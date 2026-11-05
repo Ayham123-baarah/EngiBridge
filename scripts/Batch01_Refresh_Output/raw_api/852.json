@@ -1,0 +1,61 @@
+{
+  "id": 852,
+  "name": "LM2596 Adjustable Step Down Buck Converter Module 3.2-35V To 1.25-30V 2A",
+  "nameAr": "وحدة محوّل خافض (باك) قابل للضبط LM2596 دخل 3.2-35V خرج 1.25-30V تيار 2A",
+  "status": "published",
+  "barcode": "TL000852",
+  "secondBarcode": null,
+  "sortOrder": 702,
+  "availabilityDate": null,
+  "count": 439,
+  "retire": false,
+  "price0": 25.0,
+  "price1": 25.0,
+  "price2": 25.0,
+  "price3": 25.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "1A1E1D61-0ADE-9C01-A384-92FEBBE86A4C-lm2596-psu-01-a-500x500.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->Power Output 1.23V-30V DC-DC Buck Converter Step Down Module LM2596 Best Selling Features: Input voltage: 4V-35V Output voltage: 1.23V-30V Input current: 3A(maximum) Conversion efficiency: 92%(highest) Switching frequency: 150KHz Output ripple: 30mA9maxmum) Load regulation: ±0.5%Voltage regulation: ±2.5% Work temperature: -40 celsius- +85 celsius. Specifications: Item size: 45*20*12mm Net weight: 10g Packaging weight: 20g Package Including: 1 x Buck Converter</div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 654.0,
+  "subcategories": [
+    {
+      "name": "Modules & Boards",
+      "nameAr": "وحدات ولوحات (مديولات)",
+      "subcategories": [
+        "Power Modules & Converters"
+      ],
+      "image": "43d120f9-a94a-400c-b639-e912d87b7d61.webp",
+      "subcategoryImages": {
+        "Power Modules & Converters": "213bd023-d035-4e20-a5a5-cd47c5f93a61.webp"
+      },
+      "subcategoryNamesAr": {
+        "Power Modules & Converters": "وحدات طاقة ومحوّلات"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

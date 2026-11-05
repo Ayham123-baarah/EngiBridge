@@ -1,0 +1,61 @@
+{
+  "id": 345,
+  "name": "High-power 43A Motor Driver Module BTS7960",
+  "nameAr": "وحدة تشغيل محرّك عالية القدرة 43A بشريحة BTS7960",
+  "status": "published",
+  "barcode": "TL000345",
+  "secondBarcode": null,
+  "sortOrder": 523,
+  "availabilityDate": null,
+  "count": 59,
+  "retire": false,
+  "price0": 60.0,
+  "price1": 60.0,
+  "price2": 60.0,
+  "price3": 60.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": true,
+  "renewed": null,
+  "onNew": false,
+  "image": "High-power-motor-drive-module-Smart-car-BTS7960-43.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "61.4 g",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block--><strong>BTS7960B H-bridge 43A high-power motor driver Module</strong>&nbsp;<strong>Overview:<br></strong><br></div><div><!--block--><br>\t</div><ul><li><!--block-->This driver uses Infineon chips BTS7960 composed of high-power drive full H-bridge driver module with thermal over-current protection. Double BTS7960 H-bridge driver circuit, with a strong drive and braking, effectively isolating the microcontroller and motor driver! High-current 43A<br><br></li></ul><div><!--block--><strong>Features:<br></strong><br></div><div><!--block-->Double BTS7960 large current (43 A) H bridge driver;<br><br></div><div><!--block-->5V isolate with MCU, and effectively protect MCU;<br><br></div><div><!--block-->5V power indicator on board;<br><br></div><div><!--block-->voltage indication of motor driver output end;<br><br></div><div><!--block-->can solder heat sink;<br><br></div><div><!--block-->&nbsp;<br><br></div><div><!--block-->&nbsp;<br><br></div><div><!--block-->Just need four lines from MCU to driver module (GND. 5V. PWM1. PWM2);<br><br></div><div><!--block-->isolation chip 5 V power supply (can share with MCU 5 V);<br><br></div><div><!--block-->size: 4 * 5 * 1.2 cm;<br><br></div><div><!--block-->Able to reverse the motor forward, two PWM input frequency up to 25kHZ;<br><br>two heat flow passing through an error signal output;<br><br>isolated chip 5V power supply (can be shared with the MCU 5V), can also use the on-board 5V supply;<br><br>the supply voltage 5.5V to 27V;<br><br></div><div><!--block--><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:919,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/HTB18HJpKpXXXXX9XpXXq6xXFXXXY/220878921/HTB18HJpKpXXXXX9XpXXq6xXFXXXY.jpg&quot;,&quot;width&quot;:1024}\" data-trix-content-type=\"image\" data-trix-id=\"44105\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/HTB18HJpKpXXXXX9XpXXq6xXFXXXY/220878921/HTB18HJpKpXXXXX9XpXXq6xXFXXXY.jpg\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/44105/44106/https://ae01.alicdn.com/kf/HTB18HJpKpXXXXX9XpXXq6xXFXXXY/220878921/HTB18HJpKpXXXXX9XpXXq6xXFXXXY.jpg\" width=\"1024\" height=\"919\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 73.0,
+  "subcategories": [
+    {
+      "name": "Robotics",
+      "nameAr": "روبوتات",
+      "subcategories": [
+        "Motor Drivers"
+      ],
+      "image": "cee727a3-5f66-4d59-9cf7-10ebde30609f.webp",
+      "subcategoryImages": {
+        "Motor Drivers": "ab5f6719-71d5-4064-8d12-8f3677f1b8d5.webp"
+      },
+      "subcategoryNamesAr": {
+        "Motor Drivers": "مشغّلات محرّكات (درايفر)"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

@@ -1,0 +1,90 @@
+{
+  "id": 5564,
+  "name": "NEMA 17 Used Stepper Motor 37-41mm Length 5mm Shaft",
+  "nameAr": "محرّك خطوة (ستيبر) NEMA 17 مستعمل طول 37-41mm محور 5mm",
+  "status": "published",
+  "barcode": "TL005564",
+  "secondBarcode": null,
+  "sortOrder": 100000313,
+  "availabilityDate": null,
+  "count": 1,
+  "retire": false,
+  "price0": 50.0,
+  "price1": 50.0,
+  "price2": 50.0,
+  "price3": 50.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": true,
+  "renewed": null,
+  "onNew": false,
+  "image": "5ee08cab-304c-41a5-b821-0b527f39ab2b.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "268.4 g",
+  "totalThreshold": null,
+  "posItem": false,
+  "onDemand": false,
+  "description": " ",
+  "features": " ",
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 33.0,
+  "subcategories": [
+    {
+      "name": "Robotics",
+      "nameAr": "روبوتات",
+      "subcategories": [
+        "Robot Motors"
+      ],
+      "image": "cee727a3-5f66-4d59-9cf7-10ebde30609f.webp",
+      "subcategoryImages": {
+        "Robot Motors": "b930b6d3-7596-434d-a0e5-3bd2c74b82fe.webp"
+      },
+      "subcategoryNamesAr": {
+        "Robot Motors": "محرّكات الروبوت"
+      }
+    },
+    {
+      "name": "Motors & Actuators",
+      "nameAr": "محرّكات ومشغّلات",
+      "subcategories": [
+        "Stepper Motors"
+      ],
+      "image": "bab8651c-4497-49cd-bd4c-c490d23abd2d.png",
+      "subcategoryImages": {
+        "Stepper Motors": "2dd84eec-baa8-47fb-b1b4-3ad8f99382ca.webp"
+      },
+      "subcategoryNamesAr": {
+        "Stepper Motors": "محرّكات خطوية (ستيبر)"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [
+    {
+      "id": 826,
+      "itemId": 5564,
+      "filename": "867dbc59-770b-4ca5-806d-cffb487170c8.jpg",
+      "filepath": "a388d207-a1c3-4c6b-83a4-6bb1ce999886.jpg",
+      "waterMark": true
+    },
+    {
+      "id": 827,
+      "itemId": 5564,
+      "filename": "f8beb448-8442-4215-bd74-c79244c75bf7.jpg",
+      "filepath": "a5bd982d-c761-41ba-9541-37a3aba5dd6c.jpg",
+      "waterMark": true
+    }
+  ],
+  "itemsDocuments": []
+}

@@ -1,0 +1,61 @@
+{
+  "id": 315,
+  "name": "XL4015 Adjustable Step Down Buck Converter Module 4-38V To 1.25–36V 5A",
+  "nameAr": "وحدة محوّل خافض (باك) قابل للضبط XL4015 دخل 4-38V خرج 1.25–36V تيار 5A",
+  "status": "published",
+  "barcode": "TL000315",
+  "secondBarcode": null,
+  "sortOrder": 785,
+  "availabilityDate": null,
+  "count": 57,
+  "retire": false,
+  "price0": 30.0,
+  "price1": 30.0,
+  "price2": 30.0,
+  "price3": 30.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": true,
+  "renewed": null,
+  "onNew": false,
+  "image": "XL4015 DC-DC 5A Step Down Adjustable Power Supply Module.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "12 g",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->Module highlights: 5A high power ,high efficiency and low ripple with power indicator !!!<br><br></div><div><!--block-->&nbsp;<br><br></div><div><!--block-->1. Input voltage range:4~38VDC(Note:input voltage not exceeding 38V)<br><br></div><div><!--block-->2. Output voltage range:1.25-36VDC adjustable<br><br></div><div><!--block-->3. Output current: 0-5A, recommended for use in 4.5A.<br><br></div><div><!--block-->4. Output power: 75W<br><br></div><div><!--block-->5.Working temperature: -40~+85 degrees<br><br></div><div><!--block-->6.Operating frequency: 180KHz<br><br></div><div><!--block-->7.Efficiency:96%(max)<br><br></div><div><!--block-->8.Short circuit protection: yes(limit current 8A).<br><br></div><div><!--block-->9.Over temperature protection<br><br></div><div><!--block-->10.Input reverse polarity protection: None (if required, high current diode in series with the input).<br><br></div><div><!--block-->11.L x W x H = 54 * 23 * 18mm<br><br></div><div><!--block-->&nbsp;<br><br></div><div><!--block-->Application:<br><br></div><div><!--block-->&nbsp;<br><br></div><div><!--block-->The DC/DC buck module applications the input voltage is higher than the output voltage of the buck field, such as battery, power transformer, DIY adjustable regulated power supply, 24V Vehicle notebook power supply,industrial equipment buck.12V buck to 3.3V, 12V buck to 5V,&nbsp; 24V buck to 5V,24V buck to 12V,&nbsp; 36V buck to 24V etc.<br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 301.0,
+  "subcategories": [
+    {
+      "name": "Modules & Boards",
+      "nameAr": "وحدات ولوحات (مديولات)",
+      "subcategories": [
+        "Power Modules & Converters"
+      ],
+      "image": "43d120f9-a94a-400c-b639-e912d87b7d61.webp",
+      "subcategoryImages": {
+        "Power Modules & Converters": "213bd023-d035-4e20-a5a5-cd47c5f93a61.webp"
+      },
+      "subcategoryNamesAr": {
+        "Power Modules & Converters": "وحدات طاقة ومحوّلات"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

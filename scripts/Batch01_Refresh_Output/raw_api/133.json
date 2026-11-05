@@ -1,0 +1,77 @@
+{
+  "id": 133,
+  "name": "GY-NEO6MV2 GPS Module With Antenna (u-blox)",
+  "nameAr": "وحدة تحديد المواقع GPS طراز GY-NEO6MV2 مع هوائي (u-blox)",
+  "status": "published",
+  "barcode": "TL000133",
+  "secondBarcode": null,
+  "sortOrder": 785,
+  "availabilityDate": null,
+  "count": 13,
+  "retire": false,
+  "price0": 70.0,
+  "price1": 70.0,
+  "price2": 70.0,
+  "price3": 70.0,
+  "discountPrice": 55.0,
+  "saleEndDate": "2026-11-19",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": true,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "gps-gy-neo6mv2.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->GPS modules NEO-6M, 3V-5V power supply Universal<br><br></div><div><!--block-->Module with ceramic destined antenna, super signal<br><br></div><div><!--block-->EEPROM power down to save the configuration parameters data<br><br></div><div><!--block-->LED signal indicator<br><br></div><div><!--block-->With data backup battery<br><br></div><div><!--block-->The default baud rate: 9600<br><br></div><div><!--block-->Mounting Hole 3mm<br><br>Module size 23mm * 30mm<br><br>Antenna size 12 * 12mm<br><br></div><div><!--block-->Cable:20mm<br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 33.0,
+  "subcategories": [
+    {
+      "name": "Wireless & RF",
+      "nameAr": "اتصال لاسلكي",
+      "subcategories": [
+        "GPS",
+        "GSM / GPRS"
+      ],
+      "image": "1fef361c-66fc-45b2-b1bc-5310d1d7c0b0.webp",
+      "subcategoryImages": {
+        "GSM / GPRS": "cc772077-9af7-4fbf-97da-6fb5c696391d.webp"
+      },
+      "subcategoryNamesAr": {
+        "GPS": "GPS تتبّع",
+        "GSM / GPRS": "GSM شرائح اتصال"
+      }
+    },
+    {
+      "name": "Modules & Boards",
+      "nameAr": "وحدات ولوحات (مديولات)",
+      "subcategories": [
+        "Communication Modules"
+      ],
+      "image": "43d120f9-a94a-400c-b639-e912d87b7d61.webp",
+      "subcategoryImages": {
+        "Communication Modules": "b72bda99-446e-4b50-a94d-8af02ad3d734.webp"
+      },
+      "subcategoryNamesAr": {
+        "Communication Modules": "وحدات اتصال"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

@@ -1,0 +1,61 @@
+{
+  "id": 860,
+  "name": "Ultrasonic Sensor Module HC-SR04 4-6V Normal Type",
+  "nameAr": "وحدة حسّاس موجات فوق صوتية (ألتراسونيك) HC-SR04 جهد 4-6V نوع عادي",
+  "status": "published",
+  "barcode": "TL000860",
+  "secondBarcode": null,
+  "sortOrder": 119,
+  "availabilityDate": null,
+  "count": 249,
+  "retire": false,
+  "price0": 20.0,
+  "price1": 20.0,
+  "price2": 20.0,
+  "price3": 20.0,
+  "discountPrice": 18.0,
+  "saleEndDate": "2026-09-09",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "57ECEB99-CE78-1618-4280-C37F0F0F633D-HC-SR04-Ultrasonic-Distance-Sensor-Module-600x600.png",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 100.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->Module main technical parameters: 1.Working Voltage : 5V(DC) 2.Static current: Less than 2mA. 3.Output signal: Electric frequency signal, high level 5V, low level 0V. 4.Sensor angle: Not more than 15 degrees. 5.Detection distance: 2cm-450cm. 6.High precision: Up to 0.3cm 7.Input trigger signal: 10us TTL impulse 8.Echo signal : output TTL PWL signal<br><br></div>",
+  "features": "<p><br></p>",
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 693.0,
+  "subcategories": [
+    {
+      "name": "Sensors",
+      "nameAr": "حسّاسات",
+      "subcategories": [
+        "Other Sensors"
+      ],
+      "image": "0bf2a203-23ae-43a1-b622-05e7fec9a331.webp",
+      "subcategoryImages": {
+        "Other Sensors": "0bd52b30-61da-4ff6-bec4-4e853ed20c46.webp"
+      },
+      "subcategoryNamesAr": {
+        "Other Sensors": "حسّاسات أخرى"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

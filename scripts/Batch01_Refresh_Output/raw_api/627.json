@@ -1,0 +1,61 @@
+{
+  "id": 627,
+  "name": "DRV8825 Bipolar Stepper Motor Driver Module with Heatsink",
+  "nameAr": "وحدة تشغيل محرّك خطوة (ستيبر) ثنائي القطب DRV8825 مع مشتّت حرارة",
+  "status": "published",
+  "barcode": "TL000627",
+  "secondBarcode": null,
+  "sortOrder": 797,
+  "availabilityDate": null,
+  "count": 15,
+  "retire": false,
+  "price0": 30.0,
+  "price1": 30.0,
+  "price2": 30.0,
+  "price3": 30.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "71203BFD-416F-6139-E96D-1DE28C571471-SKU187158a.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->The DRV8825 stepper motor driver carrier is a breakout board for TI’s DRV8825 microstepping bipolar stepper motor driver. The module has a pinout and interface that are nearly identical to those of our A4988 stepper motor driver carriers, so it can be used as a higher-performance drop-in replacement for those boards in many applications. The DRV8825 features adjustable current limiting, overcurrent and overtemperature protection, and six microstep resolutions (down to 1/32-step). It operates from 8.2 – 45 V and can deliver up to approximately 1.5 A per phase without a heat sink or forced air flow (rated for up to 2.2 A per coil with sufficient additional cooling).<br><br><br>Features:<br><br>1. Simple step and direction control interface<br>2. Six different step resolutions: full-step, half-step, 1/4-step, 1/8-step, 1/16-step, and 1/32-step<br>3. Can interface directly with 3.3 V and 5 V systems<br>4. Over-temperature thermal shutdown, over-current shutdown, and under-voltage lockout<br>5. Short-to-ground and shorted-load protection<br>6. 4-layer, 2 oz copper PCB for improved heat dissipation<br>7. Exposed solderable ground pad below the driver IC on the bottom of the PCB<br>8. Module size, pinout, and interface match those of our A4988 stepper motor driver carriers in most respects (see the bottom of this page for more information)<br>9. Adjustable current control lets you set the maximum current output with a potentiometer, which lets you use voltages above your stepper motor’s rated voltage to achieve higher step rates<br>10. Intelligent chopping control that automatically selects the correct current decay mode (fast decay or slow decay)<br>11. 45 V maximum supply voltage<br>12. Built-in regulator (no external logic voltage supply needed)</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block--><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:70,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/UT8Dx6BXMxaXXagOFbXE.jpg?size=26090&amp;height=70&amp;width=800&amp;hash=dbfcd56ba9b74d18d6957d278951fd43&quot;,&quot;width&quot;:800}\" data-trix-content-type=\"image\" data-trix-id=\"19620\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/UT8Dx6BXMxaXXagOFbXE.jpg?size=26090&amp;height=70&amp;width=800&amp;hash=dbfcd56ba9b74d18d6957d278951fd43\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/19620/19621/https://ae01.alicdn.com/kf/UT8Dx6BXMxaXXagOFbXE.jpg?size=26090&amp;height=70&amp;width=800&amp;hash=dbfcd56ba9b74d18d6957d278951fd43\" width=\"800\" height=\"70\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span></div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block--><strong>1*DRV8825 stepper motor driver</strong></div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block--><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:70,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/UT8a.YAXPRaXXagOFbXl.jpg?size=25801&amp;height=70&amp;width=800&amp;hash=b19ab934cb121d910f2ccdb12bac045b&quot;,&quot;width&quot;:800}\" data-trix-content-type=\"image\" data-trix-id=\"19804\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/UT8a.YAXPRaXXagOFbXl.jpg?size=25801&amp;height=70&amp;width=800&amp;hash=b19ab934cb121d910f2ccdb12bac045b\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/19804/19805/https://ae01.alicdn.com/kf/UT8a.YAXPRaXXagOFbXl.jpg?size=25801&amp;height=70&amp;width=800&amp;hash=b19ab934cb121d910f2ccdb12bac045b\" width=\"800\" height=\"70\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span></div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block--><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:533,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/UT8UwfKXJ4bXXagOFbXe.jpg?size=41953&amp;height=533&amp;width=800&amp;hash=c0088025fc1e9e644e5ef94cdc8619a2&quot;,&quot;width&quot;:800}\" data-trix-content-type=\"image\" data-trix-id=\"19926\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/UT8UwfKXJ4bXXagOFbXe.jpg?size=41953&amp;height=533&amp;width=800&amp;hash=c0088025fc1e9e644e5ef94cdc8619a2\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/19926/19927/https://ae01.alicdn.com/kf/UT8UwfKXJ4bXXagOFbXe.jpg?size=41953&amp;height=533&amp;width=800&amp;hash=c0088025fc1e9e644e5ef94cdc8619a2\" width=\"800\" height=\"533\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:533,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/UT8z_fMXFpaXXagOFbXI.jpg?size=52215&amp;height=533&amp;width=800&amp;hash=048295fe6a1b5896d80e48207642c382&quot;,&quot;width&quot;:800}\" data-trix-content-type=\"image\" data-trix-id=\"19930\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/UT8z_fMXFpaXXagOFbXI.jpg?size=52215&amp;height=533&amp;width=800&amp;hash=048295fe6a1b5896d80e48207642c382\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/19930/19931/https://ae01.alicdn.com/kf/UT8z_fMXFpaXXagOFbXI.jpg?size=52215&amp;height=533&amp;width=800&amp;hash=048295fe6a1b5896d80e48207642c382\" width=\"800\" height=\"533\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:533,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/UT8ZzbMXURXXXagOFbXK.jpg?size=51450&amp;height=533&amp;width=800&amp;hash=35cf4d5483aa05ae466c08e297b38c0c&quot;,&quot;width&quot;:800}\" data-trix-content-type=\"image\" data-trix-id=\"19934\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/UT8ZzbMXURXXXagOFbXK.jpg?size=51450&amp;height=533&amp;width=800&amp;hash=35cf4d5483aa05ae466c08e297b38c0c\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/19934/19935/https://ae01.alicdn.com/kf/UT8ZzbMXURXXXagOFbXK.jpg?size=51450&amp;height=533&amp;width=800&amp;hash=35cf4d5483aa05ae466c08e297b38c0c\" width=\"800\" height=\"533\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:533,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/UT8_DrNXLBXXXagOFbX7.jpg?size=67315&amp;height=533&amp;width=800&amp;hash=671c210e9aa15e2320162db4261f41a2&quot;,&quot;width&quot;:800}\" data-trix-content-type=\"image\" data-trix-id=\"19938\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/UT8_DrNXLBXXXagOFbX7.jpg?size=67315&amp;height=533&amp;width=800&amp;hash=671c210e9aa15e2320162db4261f41a2\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/19938/19939/https://ae01.alicdn.com/kf/UT8_DrNXLBXXXagOFbX7.jpg?size=67315&amp;height=533&amp;width=800&amp;hash=671c210e9aa15e2320162db4261f41a2\" width=\"800\" height=\"533\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 11.0,
+  "subcategories": [
+    {
+      "name": "Robotics",
+      "nameAr": "روبوتات",
+      "subcategories": [
+        "Motor Drivers"
+      ],
+      "image": "cee727a3-5f66-4d59-9cf7-10ebde30609f.webp",
+      "subcategoryImages": {
+        "Motor Drivers": "ab5f6719-71d5-4064-8d12-8f3677f1b8d5.webp"
+      },
+      "subcategoryNamesAr": {
+        "Motor Drivers": "مشغّلات محرّكات (درايفر)"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

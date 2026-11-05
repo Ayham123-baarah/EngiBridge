@@ -1,11 +1,5 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import 'component_details_screen.dart';
-import 'add_component_screen.dart';
-
-enum ComponentsView { list, details, add }
 
 class ComponentsScreen extends StatefulWidget {
   const ComponentsScreen({super.key});
@@ -15,271 +9,395 @@ class ComponentsScreen extends StatefulWidget {
 }
 
 class _ComponentsScreenState extends State<ComponentsScreen> {
-  ComponentsView currentView = ComponentsView.list;
-
-  // ID of the selected component
-  int? selectedComponentId;
-
-  late Future<List<Map<String, dynamic>>> componentsFuture;
+  late Future<_Catalog> _future;
+  final _searchController = TextEditingController();
+  String _search = '';
+  String _mode = 'featured';
+  int? _categoryId;
+  int? _subcategoryId;
+  Map<String, dynamic>? _details;
 
   @override
   void initState() {
     super.initState();
-    componentsFuture = fetchComponents();
+    _future = _fetch();
   }
 
-  // Fetch components from Supabase
-  Future<List<Map<String, dynamic>>> fetchComponents() async {
-    final data = await Supabase.instance.client
-        .from('components')
-        .select('id, name, manufacturer, model_number, category')
-        .order('id', ascending: true);
-
-    return List<Map<String, dynamic>>.from(data);
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
-  // Refresh components
-  void refreshComponents() {
+  Future<_Catalog> _fetch() async {
+    final db = Supabase.instance.client;
+    final cats = await db.from('engi_catalog_categories')
+        .select('id,name,sort_order').order('sort_order');
+    final subs = await db.from('engi_catalog_subcategories')
+        .select('id,category_id,name').order('name');
+    final products = await db.from('engi_catalog_components').select(
+      'catalog_id,name,category_id,subcategory_id,price_nis,image_url,'
+      'description,supplier_name,supplier_product_url,featured',
+    ).order('name');
+    return _Catalog(
+      List<Map<String, dynamic>>.from(cats),
+      List<Map<String, dynamic>>.from(subs),
+      List<Map<String, dynamic>>.from(products),
+    );
+  }
+
+  void _refresh() => setState(() {
+    _details = null;
+    _future = _fetch();
+  });
+
+  void _choose(String mode, {int? category, int? subcategory,
+      bool closeDrawer = false}) {
     setState(() {
-      componentsFuture = fetchComponents();
+      _mode = mode;
+      _categoryId = category;
+      _subcategoryId = subcategory;
+      _search = '';
+      _searchController.clear();
     });
+    if (closeDrawer) Navigator.of(context).pop();
   }
 
-  // Navigate between views
-  void changeView(ComponentsView view) {
-    setState(() {
-      currentView = view;
+  static int _id(dynamic value) =>
+      value is num ? value.toInt() : int.tryParse('$value') ?? -1;
 
-      if (view == ComponentsView.list) {
-        selectedComponentId = null;
-      }
-    });
+  String _price(dynamic value) {
+    final n = double.tryParse('$value');
+    if (n == null) return 'Price unavailable';
+    return '${n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(2)} NIS';
   }
 
-  // Open selected component details
-  void openComponentDetails(int componentId) {
-    setState(() {
-      selectedComponentId = componentId;
-      currentView = ComponentsView.details;
-    });
+  Widget _image(String url) => Container(
+    color: Colors.white,
+    width: double.infinity,
+    child: Image.network(
+      url,
+      key: ValueKey(url),
+      fit: BoxFit.contain,
+      gaplessPlayback: false,
+      // TechnoLab does not send CORS headers; use an HTML image element
+      // directly instead of first attempting a blocked byte request.
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      errorBuilder: (_, _, _) => const Center(
+        child: Icon(Icons.image_not_supported_outlined, size: 40, color: Colors.grey),
+      ),
+    ),
+  );
+
+  Widget _sidebar(_Catalog data, {required bool closeDrawer}) {
+    final colors = Theme.of(context).colorScheme;
+    Widget entry(String name, bool active, VoidCallback action,
+        {int? count, bool indented = false, IconData? icon}) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(indented ? 28 : 10, 2, 10, 2),
+        child: ListTile(
+          dense: true,
+          selected: active,
+          selectedTileColor: colors.primaryContainer,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          leading: icon == null ? null : Icon(icon, size: 19),
+          title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: count == null ? null : Text('$count'),
+          onTap: action,
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(18),
+            child: Text('CATEGORIES', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          entry('Featured', _mode == 'featured',
+            () => _choose('featured', closeDrawer: closeDrawer),
+            icon: Icons.star_outline,
+            count: data.products.where((p) => p['featured'] == true).length),
+          entry('All Components', _mode == 'all',
+            () => _choose('all', closeDrawer: closeDrawer),
+            icon: Icons.grid_view,
+            count: data.products.length),
+          const Divider(),
+          for (final cat in data.categories) ...[
+            entry(cat['name'].toString(),
+              _mode == 'category' && _categoryId == _id(cat['id']) &&
+                  _subcategoryId == null,
+              () => _choose('category', category: _id(cat['id']),
+                  closeDrawer: closeDrawer),
+              icon: Icons.folder_outlined,
+              count: data.products.where((p) =>
+                  _id(p['category_id']) == _id(cat['id'])).length),
+            if (_categoryId == _id(cat['id']))
+              for (final sub in data.subcategories.where((s) =>
+                  _id(s['category_id']) == _id(cat['id'])))
+                entry(sub['name'].toString(),
+                  _subcategoryId == _id(sub['id']),
+                  () => _choose('category', category: _id(cat['id']),
+                      subcategory: _id(sub['id']), closeDrawer: closeDrawer),
+                  indented: true,
+                  count: data.products.where((p) =>
+                      _id(p['subcategory_id']) == _id(sub['id'])).length),
+          ],
+        ],
+      ),
+    );
   }
 
-  // Build components list
-  Widget buildComponentsList() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Electronic Components',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+  List<Map<String, dynamic>> _filtered(_Catalog data) {
+    final query = _search.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      return data.products.where((p) => [
+        p['name'], data.category(_id(p['category_id'])),
+        data.subcategory(_id(p['subcategory_id'])),
+      ].join(' ').toLowerCase().contains(query)).toList();
+    }
+    if (_mode == 'featured') {
+      return data.products.where((p) => p['featured'] == true).toList();
+    }
+    if (_mode == 'category') {
+      return data.products.where((p) =>
+        _id(p['category_id']) == _categoryId &&
+        (_subcategoryId == null ||
+            _id(p['subcategory_id']) == _subcategoryId)).toList();
+    }
+    return data.products;
+  }
 
-              const SizedBox(height: 20),
+  String _heading(_Catalog data) {
+    if (_search.trim().isNotEmpty) return 'Search Results';
+    if (_mode == 'featured') return 'Featured Components';
+    if (_mode == 'all') return 'All Components';
+    if (_subcategoryId != null) return data.subcategory(_subcategoryId!);
+    return data.category(_categoryId ?? -1);
+  }
 
-              Row(
+  Widget _card(Map<String, dynamic> product, _Catalog data) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      key: ValueKey(product['catalog_id']),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: InkWell(
+        onTap: () => setState(() => _details = product),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 5, child: _image('${product['image_url']}')),
+            Expanded(flex: 4, child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ElevatedButton.icon(
-                    onPressed: () => changeView(ComponentsView.add),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add Component'),
-                  ),
-
-                  const SizedBox(width: 10),
-
-                  IconButton(
-                    onPressed: refreshComponents,
-                    icon: const Icon(Icons.refresh),
-                    tooltip: 'Refresh Components',
-                  ),
+                  Text('${product['name']}', maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 5),
+                  Text(data.subcategory(_id(product['subcategory_id'])),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall),
+                  const Spacer(),
+                  Text(_price(product['price_nis']),
+                    style: TextStyle(color: scheme.primary,
+                      fontSize: 16, fontWeight: FontWeight.bold)),
                 ],
               ),
-            ],
-          ),
+            )),
+          ],
         ),
+      ),
+    );
+  }
 
-        // Display components from Supabase
-        Expanded(
-          child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: componentsFuture,
-            builder: (context, snapshot) {
-              // Loading state
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
-
-              // Error state
-              if (snapshot.hasError) {
-                return Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          size: 40,
-                          color: Colors.red,
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        const Text(
-                          'Failed to load components',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        Text(
-                          '${snapshot.error}',
-                          textAlign: TextAlign.center,
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        ElevatedButton(
-                          onPressed: refreshComponents,
-                          child: const Text('Try Again'),
-                        ),
-                      ],
-                    ),
+  Widget _grid(_Catalog data) {
+    final items = _filtered(data);
+    return LayoutBuilder(builder: (context, size) {
+      final cols = size.maxWidth >= 1040 ? 4
+          : size.maxWidth >= 720 ? 3 : size.maxWidth >= 350 ? 2 : 1;
+      return CustomScrollView(slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+          sliver: SliverToBoxAdapter(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Components Catalog',
+                style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _search = v),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Search components...',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  suffixIcon: _search.isEmpty ? null : IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() {
+                      _searchController.clear();
+                      _search = '';
+                    }),
                   ),
-                );
-              }
-
-              final components = snapshot.data ?? [];
-
-              // Empty database
-              if (components.isEmpty) {
-                return const Center(
-                  child: Text('No components found'),
-                );
-              }
-
-              // Components list
-              return ListView.builder(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
                 ),
-                itemCount: components.length,
-                itemBuilder: (context, index) {
-                  final component = components[index];
-
-                  final componentId =
-                      (component['id'] as num).toInt();
-
-                  final name =
-                      component['name']?.toString() ??
-                      'Unnamed Component';
-
-                  final category =
-                      component['category']?.toString() ??
-                      'Uncategorized';
-
-                  final manufacturer =
-                      component['manufacturer']?.toString() ??
-                      'Unknown';
-
-                  final model =
-                      component['model_number']?.toString() ?? '';
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      leading: const Icon(
-                        Icons.memory,
-                        color: Colors.blue,
-                      ),
-
-                      title: Text(
-                        name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      subtitle: Text(
-                        '$category\n$manufacturer - $model',
-                      ),
-
-                      isThreeLine: true,
-
-                      trailing: const Icon(
-                        Icons.arrow_forward_ios,
-                        size: 18,
-                      ),
-
-                      // Open details for the selected component
-                      onTap: () {
-                        openComponentDetails(componentId);
-                      },
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+              ),
+              const SizedBox(height: 22),
+              Row(children: [
+                Expanded(child: Text(_heading(data),
+                  style: Theme.of(context).textTheme.titleLarge)),
+                Text('${items.length} items'),
+              ]),
+              if (_mode == 'featured' && _search.isEmpty)
+                TextButton(onPressed: () => _choose('all'),
+                  child: const Text('View all components')),
+            ],
+          )),
         ),
+        if (items.isEmpty)
+          const SliverFillRemaining(hasScrollBody: false,
+            child: Center(child: Text('No matching components.')))
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+            sliver: SliverGrid(
+              // Recreate image views when switching between catalog groups.
+              key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}'),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _card(items[index], data),
+                childCount: items.length,
+              ),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 14,
+                childAspectRatio: cols == 1 ? 1.2 : cols == 2 ? 0.68 : 0.86,
+              ),
+            ),
+          ),
+      ]);
+    });
+  }
+
+  Widget _productDetails(_Catalog data) {
+    final p = _details!;
+    final theme = Theme.of(context);
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('${data.category(_id(p['category_id']))} / '
+          '${data.subcategory(_id(p['subcategory_id']))}',
+          style: TextStyle(color: theme.colorScheme.primary)),
+        const SizedBox(height: 14),
+        Text('${p['name']}', style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        Text(_price(p['price_nis']), style: theme.textTheme.headlineMedium
+          ?.copyWith(fontWeight: FontWeight.bold,
+              color: theme.colorScheme.primary)),
+        const SizedBox(height: 28),
+        Text('Description', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text('${p['description']}'.trim().isEmpty
+          ? 'Description not available yet.' : '${p['description']}'),
+        const SizedBox(height: 24),
+        Text('Supplier: ${p['supplier_name']}',
+          style: theme.textTheme.titleMedium),
+        const SizedBox(height: 6),
+        SelectableText('${p['supplier_product_url']}',
+          style: TextStyle(color: theme.colorScheme.primary)),
+        const SizedBox(height: 24),
+        const Text('Engineering specifications are pending verification.'),
       ],
+    );
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 950),
+        child: LayoutBuilder(builder: (context, size) {
+          final image = SizedBox(height: 320,
+            child: ClipRRect(borderRadius: BorderRadius.circular(14),
+              child: _image('${p['image_url']}')));
+          if (size.maxWidth < 650) {
+            return Column(crossAxisAlignment: CrossAxisAlignment.start,
+              children: [image, const SizedBox(height: 24), info]);
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: image), const SizedBox(width: 26),
+              Expanded(child: info)]);
+        }),
+      )),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget content;
-
-    // Component details
-    if (currentView == ComponentsView.details &&
-        selectedComponentId != null) {
-      content = ComponentDetailsScreen(
-        key: ValueKey(selectedComponentId),
-        componentId: selectedComponentId!,
-      );
-    }
-
-    // Add component
-    else if (currentView == ComponentsView.add) {
-      content = const AddComponentScreen();
-    }
-
-    // Components list
-    else {
-      content = buildComponentsList();
-    }
-
-    return Scaffold(
-      body: Column(
-        children: [
-          // Back button
-          if (currentView != ComponentsView.list)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () {
-                  changeView(ComponentsView.list);
-                },
+    return FutureBuilder<_Catalog>(future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Components')),
+            body: Center(child: Column(mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Failed to load catalog'),
+                const SizedBox(height: 12),
+                SelectableText('${snapshot.error}', textAlign: TextAlign.center),
+                TextButton(onPressed: _refresh, child: const Text('Try Again')),
+              ])),
+          );
+        }
+        final data = snapshot.data!;
+        return LayoutBuilder(builder: (context, size) {
+          final desktop = size.maxWidth >= 850;
+          return Scaffold(
+            appBar: AppBar(
+              leading: _details == null ? null : IconButton(
                 icon: const Icon(Icons.arrow_back),
-                label: const Text('Back to Components'),
-              ),
+                onPressed: () => setState(() => _details = null)),
+              title: Text(_details == null ? 'EngiBridge Components' : 'Details'),
+              actions: [if (_details == null)
+                IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh))],
             ),
-
-          Expanded(
-            child: content,
-          ),
-        ],
-      ),
+            drawer: !desktop && _details == null
+              ? Drawer(child: _sidebar(data, closeDrawer: true)) : null,
+            body: _details != null ? _productDetails(data) : Row(children: [
+              if (desktop) ...[
+                SizedBox(width: 260,
+                  child: _sidebar(data, closeDrawer: false)),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(child: _grid(data)),
+            ]),
+          );
+        });
+      },
     );
+  }
+}
+
+class _Catalog {
+  final List<Map<String, dynamic>> categories;
+  final List<Map<String, dynamic>> subcategories;
+  final List<Map<String, dynamic>> products;
+
+  const _Catalog(this.categories, this.subcategories, this.products);
+
+  String category(int id) => _lookup(categories, id);
+  String subcategory(int id) => _lookup(subcategories, id);
+
+  String _lookup(List<Map<String, dynamic>> rows, int id) {
+    for (final row in rows) {
+      if (row['id'].toString() == '$id') return row['name'].toString();
+    }
+    return 'Other';
   }
 }

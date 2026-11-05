@@ -1,0 +1,59 @@
+{
+  "id": 869,
+  "name": "PIR Motion Sensor Module HC-SR501",
+  "nameAr": "وحدة حسّاس حركة PIR طراز HC-SR501",
+  "status": "published",
+  "barcode": "TL000869",
+  "secondBarcode": null,
+  "sortOrder": 547,
+  "availabilityDate": null,
+  "count": 49,
+  "retire": false,
+  "price0": 25.0,
+  "price1": 25.0,
+  "price2": 25.0,
+  "price3": 25.0,
+  "discountPrice": 16.0,
+  "saleEndDate": "2026-08-20",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "80BA6745-D484-F1AF-E4D8-991935C716B9-pir.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->Dimension: 3.2cm x 2.4cm x 1.8cm (approx)<br>Infrared sensor with control circuit board<br>The sensitivity and holding time can be adjusted<br>Working Voltage Range: DC 4.5V- 20V<br>Current drain:&lt;60uA<br>Voltage Output: High/Low level signal:3.3V TTL output<br>Detection distance: 3--7M(can be adjusted)<br>Detection range: &lt;140°<br>Delay time: 5-200S(can be adjusted, default 5s +-3%)<br>Blockade time: 2.5 S (default)<br>Trigger: L: Non-repeatable trigger&nbsp; H: Repeat Trigger (default)<br>Work temperature:-20-+80°C<br>Trigger Method: L unrepeatable trigger / H repeatable trigger<br><br></div><div><!--block--><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><figure class=\"attachment attachment-preview\" data-trix-attachment=\"{&quot;contentType&quot;:&quot;image&quot;,&quot;height&quot;:750,&quot;url&quot;:&quot;https://ae01.alicdn.com/kf/HTB1CWzDGVXXXXXlXVXXq6xXFXXXk/202798439/HTB1CWzDGVXXXXXlXVXXq6xXFXXXk.jpg?size=246829&amp;height=750&amp;width=1000&amp;hash=98a2c6862bc6b8b1d296db0b920e7ebe&quot;,&quot;width&quot;:1000}\" data-trix-content-type=\"image\" data-trix-id=\"151\" contenteditable=\"false\"><img src=\"https://ae01.alicdn.com/kf/HTB1CWzDGVXXXXXlXVXXq6xXFXXXk/202798439/HTB1CWzDGVXXXXXlXVXXq6xXFXXXk.jpg?size=246829&amp;height=750&amp;width=1000&amp;hash=98a2c6862bc6b8b1d296db0b920e7ebe\" data-trix-mutable=\"true\" data-trix-store-key=\"imageElement/151/152/https://ae01.alicdn.com/kf/HTB1CWzDGVXXXXXlXVXXq6xXFXXXk/202798439/HTB1CWzDGVXXXXXlXVXXq6xXFXXXk.jpg?size=246829&amp;height=750&amp;width=1000&amp;hash=98a2c6862bc6b8b1d296db0b920e7ebe\" width=\"1000\" height=\"750\"><figcaption class=\"caption\"></figcaption></figure><span data-trix-cursor-target=\"true\" data-trix-serialize=\"false\"></span><br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 36.0,
+  "subcategories": [
+    {
+      "name": "Sensors",
+      "nameAr": "حسّاسات",
+      "subcategories": [
+        "Motion & PIR Sensors"
+      ],
+      "image": "0bf2a203-23ae-43a1-b622-05e7fec9a331.webp",
+      "subcategoryImages": {},
+      "subcategoryNamesAr": {
+        "Motion & PIR Sensors": "حسّاسات حركة PIR"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

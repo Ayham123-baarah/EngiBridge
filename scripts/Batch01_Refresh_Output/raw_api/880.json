@@ -1,0 +1,59 @@
+{
+  "id": 880,
+  "name": "MPU6050 Module 3 Axis Analog Gyro Sensors+ 3 Axis Accelerometer Module MPU521 GY-521 IMU",
+  "nameAr": "وحدة MPU6050 جيروسكوب 3 محاور + حسّاس تسارع 3 محاور MPU521 GY-521 IMU",
+  "status": "published",
+  "barcode": "TL000880",
+  "secondBarcode": null,
+  "sortOrder": 391,
+  "availabilityDate": null,
+  "count": 42,
+  "retire": false,
+  "price0": 45.0,
+  "price1": 45.0,
+  "price2": 45.0,
+  "price3": 45.0,
+  "discountPrice": 30.0,
+  "saleEndDate": "2026-08-20",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "15B3C11B-4504-DC40-D8D9-B433855648F2-1-pcs-GY-521-MPU-6050-MPU6050-Module-3-Axis-analog-gyro-sensors-3-Axis-Accelerometer.jpg_640x640.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->MPU-6050 modules (three-axis gyroscope + three-axis accelerometer)<br><br></div><div><!--block-->&nbsp;Use the chip: MPU-6050<br><br></div><div><!--block-->Power supply :3-5v (internal low dropout regulator)<br><br></div><div><!--block-->Communication modes: standard IIC communications protocol<br><br></div><div><!--block-->Chip built-in 16bit AD converter, 16-bit data output<br><br></div><div><!--block-->Gyroscope range:&nbsp; 250 500 1000 2000 ° / s<br><br></div><div><!--block-->Acceleration range: &nbsp; 2&nbsp; &nbsp;4 &nbsp; 8&nbsp; 16g&nbsp; &nbsp;<br><br></div><div><!--block-->Immersion Gold PCB machine welding process to ensure quality<br><br></div><div><!--block-->Pin pitch 2.54mm<br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 12.0,
+  "subcategories": [
+    {
+      "name": "Sensors",
+      "nameAr": "حسّاسات",
+      "subcategories": [
+        "Accelerometers & Gyros"
+      ],
+      "image": "0bf2a203-23ae-43a1-b622-05e7fec9a331.webp",
+      "subcategoryImages": {},
+      "subcategoryNamesAr": {
+        "Accelerometers & Gyros": "حسّاسات تسارع وجيروسكوب"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

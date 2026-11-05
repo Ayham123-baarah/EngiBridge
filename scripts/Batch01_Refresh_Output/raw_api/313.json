@@ -1,0 +1,61 @@
+{
+  "id": 313,
+  "name": "XL6009 Adjustable Step Up Boost Converter Module 3-32V To 5-35V 4A",
+  "nameAr": "وحدة محوّل رافع (بوست) قابل للضبط XL6009 دخل 3-32V خرج 5-35V تيار 4A",
+  "status": "published",
+  "barcode": "TL000313",
+  "secondBarcode": null,
+  "sortOrder": 697,
+  "availabilityDate": null,
+  "count": 35,
+  "retire": false,
+  "price0": 30.0,
+  "price1": 30.0,
+  "price2": 30.0,
+  "price3": 30.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": true,
+  "renewed": null,
+  "onNew": false,
+  "image": "XL6009.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "8.3 g",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block--><strong>Features:<br></strong><br></div><div><!--block-->\t</div><ul><li><!--block-->XTW6009 is a high-performance 400KHz 4A switch currency step-up (BOOST) module. This module XL6009 is coming with the 3rd generation high-frequency switch technology as the core chip, The performance is much higher than LM2577.\t</li><li><!--block-->Wide input voltage: 3V~32V; Optimum operating voltage range: 5~32V; Wide output voltage: 5V~40V.\t</li><li><!--block-->With 4A high efficiency MOSFET switches, so the efficiency can be up to 94%, (LM2577current is 3A only).\t</li><li><!--block-->With ultra high switch frequency 400KHz , even if small capacity filtering capacitors can achieve very good results, ripple is smaller (Compare to LM2577 frequency 50KHz).</li></ul><div><!--block-->&nbsp;<br><br></div><div><!--block--><strong>Specification:<br></strong><br></div><div><!--block-->&nbsp; &nbsp; &nbsp; Model: DSN6009 boost module<br>&nbsp; &nbsp; &nbsp; Module Properties: Non-isolated boost (BOOST)<br>&nbsp; &nbsp; &nbsp; Rectification: Non-Synchronous Rectification<br>&nbsp; &nbsp; &nbsp; Input Range: 3V ~ 32V<br>&nbsp; &nbsp; &nbsp; Output Range: 5V ~ 35V<br>&nbsp; &nbsp; &nbsp; Input Current: 4A (max), no-load 18mA (5V input, 8V output, no-load is less than 18mA.Higher the voltage, the greater the load current.)<br>&nbsp; &nbsp; &nbsp; Conversion efficiency: &lt;94% (greater the pressure, the lower the efficiency)<br>&nbsp; &nbsp; &nbsp; Switching frequency: 400KHz<br>&nbsp; &nbsp; &nbsp; Output Ripple: 50mV (the higher the voltage, the greater the current, the greater the ripple)<br>&nbsp; &nbsp; &nbsp; Load Regulation: +/-0.5%<br>&nbsp; &nbsp; &nbsp; Voltage Regulation: +/-0.5%<br>&nbsp; &nbsp; &nbsp; Operating Temperature: -40 degree to +85 degree<br>&nbsp; &nbsp; &nbsp; Body Size: 43 x 20 x 12mm/1.7\" x 0.8\" x 0.47\"(L*W*T)<br>&nbsp; &nbsp; &nbsp; Input way: IN+, IN-;<br>&nbsp; &nbsp; &nbsp; Output way: OUT+, OUT-<br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 206.0,
+  "subcategories": [
+    {
+      "name": "Modules & Boards",
+      "nameAr": "وحدات ولوحات (مديولات)",
+      "subcategories": [
+        "Power Modules & Converters"
+      ],
+      "image": "43d120f9-a94a-400c-b639-e912d87b7d61.webp",
+      "subcategoryImages": {
+        "Power Modules & Converters": "213bd023-d035-4e20-a5a5-cd47c5f93a61.webp"
+      },
+      "subcategoryNamesAr": {
+        "Power Modules & Converters": "وحدات طاقة ومحوّلات"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

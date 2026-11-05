@@ -1,0 +1,102 @@
+{
+  "id": 1,
+  "name": "Arduino UNO R3 Development Board ATmega328P ATMEGA16U2 (Without Cable)",
+  "nameAr": "لوحة تطوير أردوينو UNO R3 معالج ATmega328P بشريحة ATMEGA16U2 (بدون كبل)",
+  "status": "published",
+  "barcode": "TL000001",
+  "secondBarcode": null,
+  "sortOrder": 2,
+  "availabilityDate": null,
+  "count": 327,
+  "retire": false,
+  "price0": 40.0,
+  "price1": 40.0,
+  "price2": 40.0,
+  "price3": 40.0,
+  "discountPrice": 33.0,
+  "saleEndDate": "2026-08-20",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": true,
+  "renewed": null,
+  "onNew": false,
+  "image": "6233dd84-d33e-416c-9690-5e8733659056.webp",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "29 g",
+  "totalThreshold": 20.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div class=\"product-features__description\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; line-height: 23.8px; margin-bottom: 24px; color: rgb(67, 79, 84); font-size: 14px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: 0.14px; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: normal; background-color: rgb(255, 255, 255); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial;\"><p style=\"font-family: &quot;Open Sans&quot;, &quot;Lucida Grande&quot;, lucida, verdana, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; font-size: 14px; font-style: normal; font-weight: 400; letter-spacing: 0.01em; color: rgb(67, 79, 84); line-height: 23.8px; margin: 0px 0px 12px;\">Arduino UNO is a microcontroller board based on the<span>&nbsp;</span><strong style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin;\">ATmega328P</strong>. It has 14 digital input/output pins (of which 6 can be used as PWM outputs), 6 analog inputs, a 16 MHz ceramic resonator, a USB connection, a power jack, an ICSP header and a reset button. It contains everything needed to support the microcontroller; simply connect it to a computer with a USB cable or power it with a AC-to-DC adapter or battery to get started. You can tinker with your UNO without worrying too much about doing something wrong, worst case scenario you can replace the chip for a few dollars and start over again.</p></div><div class=\"product-features--item\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; display: flex; flex-wrap: wrap; gap: 24px; color: rgb(0, 0, 0); font-size: 14px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: 0.14px; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: normal; background-color: rgb(255, 255, 255); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial;\"><div class=\"product-features__feature\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; display: flex; flex: 0 0 48%; gap: 8px; max-width: 50%; padding: 8px 0px;\"><img class=\"product-features__feature--image\" src=\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTM1Ljg4NzUgMjcuODYyNUwyNS41MjUgMTcuNUwyOC4zODc1IDE0LjY1QzI4LjUwMzQgMTQuNTM0MyAyOC41OTU0IDE0LjM5NyAyOC42NTgyIDE0LjI0NThDMjguNzIwOSAxNC4wOTQ2IDI4Ljc1MzIgMTMuOTMyNCAyOC43NTMyIDEzLjc2ODdDMjguNzUzMiAxMy42MDUgMjguNzIwOSAxMy40NDI5IDI4LjY1ODIgMTMuMjkxNkMyOC41OTU0IDEzLjE0MDQgMjguNTAzNCAxMy4wMDMxIDI4LjM4NzUgMTIuODg3NUMyOC4xNTMyIDEyLjY1MTUgMjcuODM1MSAxMi41MTc4IDI3LjUwMjYgMTIuNTE1NEMyNy4xNzAxIDEyLjUxMzEgMjYuODUwMSAxMi42NDIzIDI2LjYxMjUgMTIuODc1TDIzLjc1IDE1LjcyNUwxOC4wMjUgOS45OTk5NkwyMC44ODc1IDcuMTM3NDZDMjEuMDA0OCA3LjAyMTA4IDIxLjA5OCA2Ljg4MjY4IDIxLjE2MTcgNi43MzAyQzIxLjIyNTUgNi41Nzc3MiAyMS4yNTg0IDYuNDE0MTUgMjEuMjU4OCA2LjI0ODlDMjEuMjU5MSA2LjA4MzY0IDIxLjIyNjggNS45MTk5NSAyMS4xNjM3IDUuNzY3MkMyMS4xMDA2IDUuNjE0NDYgMjEuMDA4IDUuNDc1NjggMjAuODkxMSA1LjM1ODgzQzIwLjc3NDMgNS4yNDE5NyAyMC42MzU1IDUuMTQ5MzUgMjAuNDgyOCA1LjA4NjI2QzIwLjMzIDUuMDIzMTggMjAuMTY2MyA0Ljk5MDg4IDIwLjAwMTEgNC45OTEyMUMxOS44MzU4IDQuOTkxNTUgMTkuNjcyMyA1LjAyNDUyIDE5LjUxOTggNS4wODgyM0MxOS4zNjczIDUuMTUxOTQgMTkuMjI4OSA1LjI0NTEzIDE5LjExMjUgNS4zNjI0NkwxNi4yNSA4LjIyNDk2TDEzLjM4NzUgNS4zNjI0NkMxMy4xNTE1IDUuMTI4MjEgMTIuODMyNSA0Ljk5Njc1IDEyLjUgNC45OTY3NUMxMi4xNjc1IDQuOTk2NzUgMTEuODQ4NSA1LjEyODIxIDExLjYxMjUgNS4zNjI0Nkw0LjExMjUxIDEyLjg2MjVDMy45MjM1MiAxMy4wNTcgMy44MDA5OSAxMy4zMDY1IDMuNzYyNTEgMTMuNTc1TDIuNTEyNTEgMjIuMzI1QzIuNDc1NDcgMjIuNTgzMyAyLjUyMDc1IDIyLjg0NjcgMi42NDE5MiAyMy4wNzc4QzIuNzYzMDkgMjMuMzA4OSAyLjk1Mzk5IDIzLjQ5NiAzLjE4NzUxIDIzLjYxMjVDMy4zNjA1IDIzLjcwNDggMy41NTM5NCAyMy43NTIxIDMuNzUwMDEgMjMuNzVDNC4wODE2MiAyMy43NDg2IDQuMzk5NzUgMjMuNjE4NiA0LjYzNzUyIDIzLjM4NzVMMTIuNSAxNS41MjVMMTguMjI1IDIxLjI1TDEwLjM2MjUgMjkuMTEyNUMxMC4xNzU4IDI5LjI5NiAxMC4wNTIyIDI5LjUzNDIgMTAuMDA5NSAyOS43OTI1QzkuOTY2ODQgMzAuMDUwOSAxMC4wMDczIDMwLjMxNjEgMTAuMTI1IDMwLjU1QzEwLjIyODggMzAuNzU2MiAxMC4zODc3IDMwLjkyOTYgMTAuNTg0MSAzMS4wNTFDMTAuNzgwNSAzMS4xNzI0IDExLjAwNjYgMzEuMjM2OSAxMS4yMzc1IDMxLjIzNzVDMTEuMzAwMyAzMS4yMzk1IDExLjM2MzEgMzEuMjM1MyAxMS40MjUgMzEuMjI1TDIwLjE3NSAyOS45NzVDMjAuNDQzNSAyOS45MzY1IDIwLjY5MjkgMjkuODE0IDIwLjg4NzUgMjkuNjI1TDIzLjc1IDI2Ljc3NUwzMC4zNjI1IDMzLjM4NzVDMzAuNTk5NSAzMy42MTk4IDMwLjkxODEgMzMuNzUgMzEuMjUgMzMuNzVDMzEuNTgxOSAzMy43NSAzMS45MDA1IDMzLjYxOTggMzIuMTM3NSAzMy4zODc1TDM1Ljg4NzUgMjkuNjM3NUMzNi4xMjE3IDI5LjQwMTUgMzYuMjUzMSAyOS4wODI0IDM2LjI1MzEgMjguNzVDMzYuMjUzMSAyOC40MTc1IDM2LjEyMTcgMjguMDk4NSAzNS44ODc1IDI3Ljg2MjVWMjcuODYyNVpNMTIuNSA4LjAxMjQ2TDE0LjQ4NzUgOS45OTk5NkwxMi41IDExLjk4NzVMMTAuNTEyNSA5Ljk5OTk2TDEyLjUgOC4wMTI0NlpNNS41MTI1MSAxOC45NjI1TDYuMTc1MDIgMTQuMzM3NUw4Ljc1MDAxIDExLjc3NUwxMC43MjUgMTMuNzVMNS41MTI1MSAxOC45NjI1Wk0xNC4yNzUgMTMuNzYyNUwxNi4yNjI1IDExLjc3NUwyMS45ODc1IDE3LjVMMjAgMTkuNDg3NUwxNC4yNzUgMTMuNzYyNVpNMTkuNDEyNSAyNy41NjI1TDE0Ljc4NzUgMjguMjI1TDIwIDIzLjAyNUwyMS45NzUgMjVMMTkuNDEyNSAyNy41NjI1Wk0zMS4yNSAzMC43Mzc1TDIxLjc3NSAyMS4yNjI1TDIzLjc2MjUgMTkuMjc1TDMzLjIzNzUgMjguNzVMMzEuMjUgMzAuNzM3NVoiIGZpbGw9ImJsYWNrIi8+Cjwvc3ZnPgo=\" alt=\"Configurability\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; height: 24px; width: 24px; filter: invert(51%) sepia(2%) saturate(1757%) hue-rotate(136deg) brightness(105%) contrast(91%);\"><div style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin;\"><div class=\"product-features__feature--title\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; color: rgb(55, 65, 70); font-size: 14px; font-weight: 700; letter-spacing: 0.14px; line-height: 23.8px;\">Replaceable chip</div><div class=\"product-features__feature--content\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; color: rgb(67, 79, 84); font-size: 14px; letter-spacing: 0.12px; line-height: 23.8px; margin: 0px;\"><p style=\"font-family: &quot;Open Sans&quot;, &quot;Lucida Grande&quot;, lucida, verdana, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; font-size: 14px; font-style: normal; font-weight: 400; letter-spacing: 0.12px; color: rgb(67, 79, 84); line-height: 23.8px; margin: 0px;\">The ATmega328P can easily be replaced, as it is not soldered to the board.</p></div></div></div><div class=\"product-features__feature\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; display: flex; flex: 0 0 48%; gap: 8px; max-width: 50%; padding: 8px 0px;\"><img class=\"product-features__feature--image\" src=\"data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDI1LjAuMSwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCA0MCA0MCIgc3R5bGU9ImVuYWJsZS1iYWNrZ3JvdW5kOm5ldyAwIDAgNDAgNDA7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4KPHN0eWxlIHR5cGU9InRleHQvY3NzIj4KCS5zdDB7ZmlsbDojMkMzNTNBO30KPC9zdHlsZT4KPHBhdGggY2xhc3M9InN0MCIgZD0iTTM1LDIxLjJjMC4zLDAsMC42LTAuMSwwLjktMC40YzAuMi0wLjIsMC40LTAuNiwwLjQtMC45cy0wLjEtMC42LTAuNC0wLjljLTAuMi0wLjItMC42LTAuNC0wLjktMC40aC0yLjVWMTVIMzUKCWMwLjMsMCwwLjYtMC4xLDAuOS0wLjRjMC4yLTAuMiwwLjQtMC42LDAuNC0wLjlzLTAuMS0wLjYtMC40LTAuOWMtMC4yLTAuMi0wLjYtMC40LTAuOS0wLjRoLTIuNVY4LjhjMC0wLjMtMC4xLTAuNi0wLjQtMC45CgljLTAuMi0wLjItMC42LTAuNC0wLjktMC40aC0zLjhWNWMwLTAuMy0wLjEtMC42LTAuNC0wLjljLTAuMi0wLjItMC42LTAuNC0wLjktMC40cy0wLjYsMC4xLTAuOSwwLjRDMjUuMSw0LjQsMjUsNC43LDI1LDV2Mi41aC0zLjgKCVY1YzAtMC4zLTAuMS0wLjYtMC40LTAuOWMtMC4yLTAuMi0wLjYtMC40LTAuOS0wLjRzLTAuNiwwLjEtMC45LDAuNGMtMC4yLDAuMi0wLjQsMC42LTAuNCwwLjl2Mi41SDE1VjVjMC0wLjMtMC4xLTAuNi0wLjQtMC45CgljLTAuMi0wLjItMC42LTAuNC0wLjktMC40cy0wLjYsMC4xLTAuOSwwLjRjLTAuMiwwLjItMC40LDAuNi0wLjQsMC45djIuNUg4LjhjLTAuMywwLTAuNiwwLjEtMC45LDAuNEM3LjYsOC4xLDcuNSw4LjQsNy41LDguOHYzLjgKCUg1Yy0wLjMsMC0wLjYsMC4xLTAuOSwwLjRjLTAuMiwwLjItMC40LDAuNi0wLjQsMC45czAuMSwwLjYsMC40LDAuOUM0LjQsMTQuOSw0LjcsMTUsNSwxNWgyLjV2My44SDVjLTAuMywwLTAuNiwwLjEtMC45LDAuNAoJYy0wLjIsMC4yLTAuNCwwLjYtMC40LDAuOXMwLjEsMC42LDAuNCwwLjljMC4yLDAuMiwwLjYsMC40LDAuOSwwLjRoMi41VjI1SDVjLTAuMywwLTAuNiwwLjEtMC45LDAuNGMtMC4yLDAuMi0wLjQsMC42LTAuNCwwLjkKCXMwLjEsMC42LDAuNCwwLjljMC4yLDAuMiwwLjYsMC40LDAuOSwwLjRoMi41djMuOGMwLDAuMywwLjEsMC42LDAuNCwwLjljMC4yLDAuMiwwLjYsMC40LDAuOSwwLjRoMy44VjM1YzAsMC4zLDAuMSwwLjYsMC40LDAuOQoJYzAuMiwwLjIsMC42LDAuNCwwLjksMC40czAuNi0wLjEsMC45LTAuNGMwLjItMC4yLDAuNC0wLjYsMC40LTAuOXYtMi41aDMuOFYzNWMwLDAuMywwLjEsMC42LDAuNCwwLjljMC4yLDAuMiwwLjYsMC40LDAuOSwwLjQKCXMwLjYtMC4xLDAuOS0wLjRjMC4yLTAuMiwwLjQtMC42LDAuNC0wLjl2LTIuNUgyNVYzNWMwLDAuMywwLjEsMC42LDAuNCwwLjljMC4yLDAuMiwwLjYsMC40LDAuOSwwLjRzMC42LTAuMSwwLjktMC40CgljMC4yLTAuMiwwLjQtMC42LDAuNC0wLjl2LTIuNWgzLjhjMC4zLDAsMC42LTAuMSwwLjktMC40YzAuMi0wLjIsMC40LTAuNiwwLjQtMC45di0zLjhIMzVjMC4zLDAsMC42LTAuMSwwLjktMC40CgljMC4yLTAuMiwwLjQtMC42LDAuNC0wLjlzLTAuMS0wLjYtMC40LTAuOUMzNS42LDI1LjEsMzUuMywyNSwzNSwyNWgtMi41di0zLjhIMzV6IE0zMCwzMGgtMi41di0yLjVjMC0wLjMtMC4xLTAuNi0wLjQtMC45CglzLTAuNi0wLjQtMC45LTAuNHMtMC42LDAuMS0wLjksMC40UzI1LDI3LjIsMjUsMjcuNVYzMGgtMy44di0yLjVjMC0wLjMtMC4xLTAuNi0wLjQtMC45cy0wLjYtMC40LTAuOS0wLjRzLTAuNiwwLjEtMC45LDAuNAoJYy0wLjIsMC4yLTAuNCwwLjYtMC40LDAuOVYzMEgxNXYtMi41YzAtMC4zLTAuMS0wLjYtMC40LTAuOWMtMC4yLTAuMi0wLjYtMC40LTAuOS0wLjRzLTAuNiwwLjEtMC45LDAuNGMtMC4yLDAuMi0wLjQsMC42LTAuNCwwLjkKCVYzMEgxMFYxMGgyLjV2Mi41YzAsMC4zLDAuMSwwLjYsMC40LDAuOWMwLjIsMC4yLDAuNiwwLjQsMC45LDAuNHMwLjYtMC4xLDAuOS0wLjRjMC4yLTAuMiwwLjQtMC42LDAuNC0wLjlWMTBoMy44djIuNQoJYzAsMC4zLDAuMSwwLjYsMC40LDAuOWMwLjIsMC4yLDAuNiwwLjQsMC45LDAuNHMwLjYtMC4xLDAuOS0wLjRjMC4yLTAuMiwwLjQtMC42LDAuNC0wLjlWMTBIMjV2Mi41YzAsMC4zLDAuMSwwLjYsMC40LDAuOQoJYzAuMiwwLjIsMC42LDAuNCwwLjksMC40czAuNi0wLjEsMC45LTAuNGMwLjItMC4yLDAuNC0wLjYsMC40LTAuOVYxMEgzMFYzMHoiLz4KPC9zdmc+Cg==\" alt=\"Microcontroller\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; height: 24px; width: 24px; filter: invert(51%) sepia(2%) saturate(1757%) hue-rotate(136deg) brightness(105%) contrast(91%);\"><div style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin;\"><div class=\"product-features__feature--title\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; color: rgb(55, 65, 70); font-size: 14px; font-weight: 700; letter-spacing: 0.14px; line-height: 23.8px;\">EEPROM</div><div class=\"product-features__feature--content\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; color: rgb(67, 79, 84); font-size: 14px; letter-spacing: 0.12px; line-height: 23.8px; margin: 0px;\"><p style=\"font-family: &quot;Open Sans&quot;, &quot;Lucida Grande&quot;, lucida, verdana, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; font-size: 14px; font-style: normal; font-weight: 400; letter-spacing: 0.12px; color: rgb(67, 79, 84); line-height: 23.8px; margin: 0px;\">The ATmega328P also features 1kb of EEPROM, a memory which is not erased when powered off.</p><div class=\"product-features__single-link\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; margin-top: 4px;\"><div class=\"product-features__link\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; border-right: none; padding-right: 16px; margin-left: 16px;\"><a href=\"https://docs.arduino.cc/learn/programming/eeprom-guide\" style=\"font-family: &quot;Open Sans&quot;, &quot;Lucida Grande&quot;, lucida, verdana, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; font-size: 14px; font-weight: 700; letter-spacing: 0.01em; color: rgb(0, 129, 132); cursor: pointer; font-style: normal; text-decoration: none; transition: color 0.2s ease-out; line-height: 23.8px; align-items: center; display: flex; text-transform: uppercase;\">Documentation</a></div></div></div></div></div><div class=\"product-features__feature\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; display: flex; flex: 0 0 48%; gap: 8px; max-width: 50%; padding: 8px 0px;\"><img class=\"product-features__feature--image\" src=\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyLjUwMDQgMzYuMjVDMTIuMjk5OCAzNi4yNDk5IDEyLjEwMjEgMzYuMjAxNSAxMS45MjQgMzYuMTA4OUMxMS43NDYgMzYuMDE2MyAxMS41OTI5IDM1Ljg4MjEgMTEuNDc3NyAzNS43MTc5QzExLjM2MjQgMzUuNTUzNiAxMS4yODg0IDM1LjM2NCAxMS4yNjE5IDM1LjE2NUMxMS4yMzU0IDM0Ljk2NjEgMTEuMjU3MiAzNC43NjM3IDExLjMyNTQgMzQuNTc1TDE1LjcxMjkgMjIuNUgxMi41MDA0QzEyLjI5ODkgMjIuNDk5NyAxMi4xMDA1IDIyLjQ1MDYgMTEuOTIyIDIyLjM1N0MxMS43NDM1IDIyLjI2MzQgMTEuNTkwMyAyMi4xMjgxIDExLjQ3NTQgMjEuOTYyNUMxMS4zNjE0IDIxLjc5ODcgMTEuMjg4MyAyMS42MDk5IDExLjI2MjIgMjEuNDEyQzExLjIzNjEgMjEuMjE0MSAxMS4yNTc4IDIxLjAxMjggMTEuMzI1NCAyMC44MjVMMTYuMzI1NCA3LjA3NTAxQzE2LjQxMjggNi44MzM0MiAxNi41NzI0IDYuNjI0NjEgMTYuNzgyNyA2LjQ3Njk5QzE2Ljk5MjkgNi4zMjkzNyAxNy4yNDM2IDYuMjUwMTIgMTcuNTAwNCA2LjI1MDAxSDI2LjI1MDRDMjYuNDUyNiA2LjI0OTM1IDI2LjY1MiA2LjI5Nzc1IDI2LjgzMTQgNi4zOTEwNkMyNy4wMTA3IDYuNDg0MzYgMjcuMTY0OCA2LjYxOTc5IDI3LjI4MDMgNi43ODU3MkMyNy4zOTU5IDYuOTUxNjYgMjcuNDY5NCA3LjE0MzE0IDI3LjQ5NDcgNy4zNDM3NUMyNy41MiA3LjU0NDM2IDI3LjQ5NjIgNy43NDgxIDI3LjQyNTQgNy45Mzc1MUwyNC4zMDA0IDE2LjI1SDI4Ljc1MDRDMjguOTkzMyAxNi4yNTA4IDI5LjIzMDcgMTYuMzIyMyAyOS40MzM2IDE2LjQ1NThDMjkuNjM2NSAxNi41ODkzIDI5Ljc5NjEgMTYuNzc5MSAyOS44OTI5IDE3LjAwMThDMjkuOTg5NyAxNy4yMjQ2IDMwLjAxOTUgMTcuNDcwNyAyOS45Nzg2IDE3LjcxMDJDMjkuOTM3OCAxNy45NDk2IDI5LjgyODEgMTguMTcxOSAyOS42NjI5IDE4LjM1TDEzLjQxMjkgMzUuODVDMTMuMjk2NCAzNS45NzU3IDEzLjE1NTIgMzYuMDc2IDEyLjk5ODMgMzYuMTQ0OEMxMi44NDEzIDM2LjIxMzcgMTIuNjcxOCAzNi4yNDk1IDEyLjUwMDQgMzYuMjVaTTE0LjI4NzkgMjBIMTcuNTAwNEMxNy43MDIgMjAuMDAwMyAxNy45MDA0IDIwLjA0OTQgMTguMDc4OSAyMC4xNDNDMTguMjU3NCAyMC4yMzY2IDE4LjQxMDYgMjAuMzcxOSAxOC41MjU0IDIwLjUzNzVDMTguNjM5NSAyMC43MDE0IDE4LjcxMjYgMjAuODkwMSAxOC43Mzg3IDIxLjA4OEMxOC43NjQ4IDIxLjI4NTkgMTguNzQzMSAyMS40ODcyIDE4LjY3NTQgMjEuNjc1TDE1Ljc4NzkgMjkuNjI1TDI1Ljg4NzkgMTguNzVIMjIuNTAwNEMyMi4yOTgzIDE4Ljc1MDcgMjIuMDk4OSAxOC43MDIzIDIxLjkxOTUgMTguNjA5QzIxLjc0MDIgMTguNTE1NyAyMS41ODYxIDE4LjM4MDIgMjEuNDcwNiAxOC4yMTQzQzIxLjM1NSAxOC4wNDg0IDIxLjI4MTUgMTcuODU2OSAyMS4yNTYyIDE3LjY1NjNDMjEuMjMwOSAxNy40NTU3IDIxLjI1NDcgMTcuMjUxOSAyMS4zMjU0IDE3LjA2MjVMMjQuNDUwNCA4Ljc1MDAxSDE4LjM3NTRMMTQuMjg3OSAyMFoiIGZpbGw9IiMyQzM1M0EiLz4KPC9zdmc+Cg==\" alt=\"Power\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; height: 24px; width: 24px; filter: invert(51%) sepia(2%) saturate(1757%) hue-rotate(136deg) brightness(105%) contrast(91%);\"><div style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin;\"><div class=\"product-features__feature--title\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; color: rgb(55, 65, 70); font-size: 14px; font-weight: 700; letter-spacing: 0.14px; line-height: 23.8px;\">Battery Connector</div><div class=\"product-features__feature--content\" style=\"font-family: &quot;Open Sans&quot;, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; color: rgb(67, 79, 84); font-size: 14px; letter-spacing: 0.12px; line-height: 23.8px; margin: 0px;\"><p style=\"font-family: &quot;Open Sans&quot;, &quot;Lucida Grande&quot;, lucida, verdana, sans-serif; box-sizing: inherit; scrollbar-color: rgb(85, 85, 85) rgba(0, 0, 0, 0); scrollbar-width: thin; font-size: 14px; font-style: normal; font-weight: 400; letter-spacing: 0.12px; color: rgb(67, 79, 84); line-height: 23.8px; margin: 0px;\">The Arduino UNO features a barrel plug connector, that works great with a standard 9V battery.</p></div></div></div></div>",
+  "features": "<p><br></p>",
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 278.0,
+  "subcategories": [
+    {
+      "name": "Development Boards",
+      "nameAr": "لوحات تطوير",
+      "subcategories": [
+        "Arduino (Compatible Boards)"
+      ],
+      "image": "93762e67-9b1e-4794-8825-8884344512bb.webp",
+      "subcategoryImages": {
+        "Arduino (Compatible Boards)": "ca19428b-f353-4997-b7c6-7e420b0ff393.webp"
+      },
+      "subcategoryNamesAr": {
+        "Arduino (Compatible Boards)": "أردوينو (لوحات متوافقة)"
+      }
+    },
+    {
+      "name": "Arduinos",
+      "nameAr": "أردوينو",
+      "subcategories": [
+        "Arduino Boards"
+      ],
+      "image": "545484f0-699e-4675-a351-01822eba25d3.webp",
+      "subcategoryImages": {
+        "Arduino Boards": "2f3ce7eb-0d94-4961-8ae5-600f2c287be2.webp"
+      },
+      "subcategoryNamesAr": {
+        "Arduino Boards": "لوحات أردوينو"
+      }
+    }
+  ],
+  "relatedItemIds": [
+    1057,
+    340,
+    166,
+    4935
+  ],
+  "storeDetails": null,
+  "secondaryImages": [
+    {
+      "id": 145,
+      "itemId": 1,
+      "filename": "42be5bd3-05b9-4760-ab23-4230bade02c7-removebg-preview.png",
+      "filepath": "041f0488-3496-4340-9e25-227336a45ed2.png",
+      "waterMark": true
+    },
+    {
+      "id": 146,
+      "itemId": 1,
+      "filename": "8e8fa38c-9fe9-435d-a4d0-4185e6bc4c8d-removebg-preview.png",
+      "filepath": "ebf5ad39-ab26-4c7e-a0d0-4671f9616553.png",
+      "waterMark": true
+    },
+    {
+      "id": 147,
+      "itemId": 1,
+      "filename": "3f502f54-072d-4087-b316-b3f4643efcfb-removebg-preview.png",
+      "filepath": "9df51da9-99ca-4e9c-80c7-b024288be915.png",
+      "waterMark": true
+    }
+  ],
+  "itemsDocuments": []
+}

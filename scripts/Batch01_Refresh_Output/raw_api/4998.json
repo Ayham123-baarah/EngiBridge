@@ -1,0 +1,78 @@
+{
+  "id": 4998,
+  "name": "Arduino UNO R4 Minima Development Board",
+  "nameAr": "لوحة تطوير أردوينو UNO R4 Minima",
+  "status": "published",
+  "barcode": "TL004998",
+  "secondBarcode": null,
+  "sortOrder": 9999,
+  "availabilityDate": null,
+  "count": 1,
+  "retire": false,
+  "price0": 50.0,
+  "price1": 50.0,
+  "price2": 50.0,
+  "price3": 50.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": true,
+  "renewed": null,
+  "onNew": false,
+  "image": "C2EF9A8C-EF1D-55EA-AB74-C1D8D7B77EAC-Sf34c54d497b043fa803d09e5e6e1dbc9i.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "21.6 g ",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 33.0,
+  "subcategories": [
+    {
+      "name": "Arduinos",
+      "nameAr": "أردوينو",
+      "subcategories": [
+        "Arduino Boards"
+      ],
+      "image": "545484f0-699e-4675-a351-01822eba25d3.webp",
+      "subcategoryImages": {
+        "Arduino Boards": "2f3ce7eb-0d94-4961-8ae5-600f2c287be2.webp"
+      },
+      "subcategoryNamesAr": {
+        "Arduino Boards": "لوحات أردوينو"
+      }
+    }
+  ],
+  "relatedItemIds": [
+    5165
+  ],
+  "storeDetails": null,
+  "secondaryImages": [
+    {
+      "id": 652,
+      "itemId": 4998,
+      "filename": "8e55246b-e05a-4bf9-bd50-d801acafaa72.png",
+      "filepath": "0b31f003-9119-4a25-b249-555799dad09e.png",
+      "waterMark": true
+    },
+    {
+      "id": 653,
+      "itemId": 4998,
+      "filename": "801b8efb-e81d-4d99-96d6-db0a73531966.png",
+      "filepath": "a6d608aa-922d-464b-815c-b9b0a313086c.png",
+      "waterMark": true
+    }
+  ],
+  "itemsDocuments": []
+}

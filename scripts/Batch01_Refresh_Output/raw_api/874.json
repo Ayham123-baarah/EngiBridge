@@ -1,0 +1,63 @@
+{
+  "id": 874,
+  "name": "DHT22 AM2302 Humidity & Temperature Sensor (Aosong)",
+  "nameAr": "حسّاس رطوبة وحرارة DHT22 AM2302 (Aosong)",
+  "status": "published",
+  "barcode": "TL000874",
+  "secondBarcode": null,
+  "sortOrder": 520,
+  "availabilityDate": null,
+  "count": 5,
+  "retire": false,
+  "price0": 35.0,
+  "price1": 35.0,
+  "price2": 35.0,
+  "price3": 35.0,
+  "discountPrice": 28.0,
+  "saleEndDate": "2026-08-20",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "A9A45822-6469-116D-97F5-3EB33CAC2D53-182-2 (1).jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->High Quality DHT22 AM2302 Digital Temperature Humidity Sensor Replace SHT11 SHT15 For Arduino 1.Type:AM2302 2.Accuracy resolution:0.1 3.Humidity range:0-100%RH 4.Temperature range:-40~80 celsius 5.Humidity measurement precision:±2%RH 6.Temperature measurement precision:±0.5 celsius 7.4-pin package 8.ultra-low power 9.No additional components 10.excellent long-term stability 11.All calibration, digital output 12.completely interchangeable 13.long distance signal transmission 14.relative humidity and temperature measurement Package Including 1x Temperature And Humidity Sensor Replace SHT11 SHT15 for Arduino<br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 20.0,
+  "subcategories": [
+    {
+      "name": "Sensors",
+      "nameAr": "حسّاسات",
+      "subcategories": [
+        "Humidity & Soil Moisture",
+        "Temperature Sensors"
+      ],
+      "image": "0bf2a203-23ae-43a1-b622-05e7fec9a331.webp",
+      "subcategoryImages": {
+        "Humidity & Soil Moisture": "cddcccee-7281-4187-a6ae-4540ba6b8cf8.webp"
+      },
+      "subcategoryNamesAr": {
+        "Humidity & Soil Moisture": "حسّاسات رطوبة ورطوبة تربة",
+        "Temperature Sensors": "حسّاسات حرارة"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

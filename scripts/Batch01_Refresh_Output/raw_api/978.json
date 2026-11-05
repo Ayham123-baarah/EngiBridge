@@ -1,0 +1,59 @@
+{
+  "id": 978,
+  "name": "VL53L0X Sensor Distance Measurement And Laser Proximity Detection TOF Time Of Flight",
+  "nameAr": "حسّاس مسافة ليزري VL53L0X بتقنية زمن الطيران TOF لقياس المسافة وكشف القرب",
+  "status": "published",
+  "barcode": "TL000978",
+  "secondBarcode": null,
+  "sortOrder": 269,
+  "availabilityDate": null,
+  "count": 23,
+  "retire": false,
+  "price0": 25.0,
+  "price1": 25.0,
+  "price2": 25.0,
+  "price3": 25.0,
+  "discountPrice": null,
+  "saleEndDate": null,
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": false,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "BA2A97C8-6A04-6D76-FDD9-981D494F5085-gy-vl53l0xv2v-vl53l0x-time-of-flight-distance-sensor-breakout-module-robotics-bangladesh.jpg",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 1.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block--><strong>Descriptions:<br></strong><br></div><div><!--block-->&nbsp;The VL53L0X from ST Microelectronics is a time-of-flight ranging system integrated into a compact module. This board is a carrier for the VL53L0X, so we recommend careful reading of the VL53L0X datasheet (1MB pdf) before using this product.</div><div><!--block-->&nbsp;</div><div><!--block-->The VL53L0 uses ST's FlightSense technology to precisely measure how long it takes for emitted pulses of infrared laser light to reach the nearest object and be reflected back to a detector, so it can be considered a tiny, self-contained lidar system. This time-of-flight (TOF) measurement enables it to accurately determine the absolute distance to a target without the object's reflectance greatly influencing the measurement. The sensor can report distances of up to 2 m (6.6 ft) with 1 mm resolution, but its effective range and accuracy (noise) depend heavily on ambient conditions and target characteristics like reflectance and size, as well as the sensor configuration. (The sensor's accuracy is specified to range from ±3% at best to over ±10% in less optimal conditions.)</div><div><!--block-->&nbsp;</div><div><!--block-->Ranging measurements are available through the sensor's I⊃2;C (TWI) interface, which is also used to configure sensor settings, and the sensor provides two additional pins: a shutdown input and an interrupt output.</div><div><!--block-->&nbsp;</div><div><!--block-->The VL53L0X is a great IC, but its small, leadless, LGA package makes it difficult for the typical student or hobbyist to use. It also operates at a recommended voltage of 2.8 V, which can make interfacing difficult for microcontrollers operating at 3.3 V or 5 V. Our breakout board addresses these issues, making it easier to get started using the sensor, while keeping the overall size as small as possible.</div><div><!--block-->&nbsp;</div><div><!--block-->&nbsp;</div><div><!--block--><strong>PIN Description</strong></div><div><!--block-->&nbsp;</div><div><!--block-->VDD&nbsp; Regulated 2.8 V output. Almost 150 mA is available to power external components. (If you want to bypass the internal regulator, you can instead use this pin as a 2.8 V input with VIN disconnected.)</div><div><!--block-->&nbsp;</div><div><!--block-->VIN&nbsp; This is the main 2.6 V to 5.5 V power supply connection. The SCL and SDA level shifters pull the I⊃2;C lines high to this level.</div><div><!--block-->&nbsp;</div><div><!--block-->GND&nbsp; The ground (0 V) connection for your power supply. Your I⊃2;C control source must also share a common ground with this board.</div><div><!--block-->&nbsp;</div><div><!--block-->SDA&nbsp; &nbsp; Level-shifted I⊃2;C data line: HIGH is VIN, LOW is 0 V</div><div><!--block-->&nbsp;</div><div><!--block-->SCL&nbsp; &nbsp; &nbsp; Level-shifted I⊃2;C clock line: HIGH is VIN, LOW is 0 V</div><div><!--block-->&nbsp;</div><div><!--block-->XSHUT&nbsp; &nbsp; This pin is an active-low shutdown input; the board pulls it up to VDD to enable the sensor by default. Driving this pin low puts the sensor into hardware standby. This input is not level-shifted.&nbsp;</div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 10.0,
+  "subcategories": [
+    {
+      "name": "Sensors",
+      "nameAr": "حسّاسات",
+      "subcategories": [
+        "Distance Sensors"
+      ],
+      "image": "0bf2a203-23ae-43a1-b622-05e7fec9a331.webp",
+      "subcategoryImages": {},
+      "subcategoryNamesAr": {
+        "Distance Sensors": "حسّاسات مسافة"
+      }
+    }
+  ],
+  "relatedItemIds": [],
+  "storeDetails": null,
+  "secondaryImages": [],
+  "itemsDocuments": []
+}

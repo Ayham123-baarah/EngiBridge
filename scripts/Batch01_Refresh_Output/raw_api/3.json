@@ -1,0 +1,87 @@
+{
+  "id": 3,
+  "name": "MB-102 Full Size Breadboard 830 Points (Without Carton Bag)",
+  "nameAr": "لوحة تجارب (بريدبورد) كاملة MB-102 بـ830 نقطة (بدون علبة كرتون)",
+  "status": "published",
+  "barcode": "TL000003",
+  "secondBarcode": null,
+  "sortOrder": 416,
+  "availabilityDate": null,
+  "count": 603,
+  "retire": false,
+  "price0": 15.0,
+  "price1": 15.0,
+  "price2": 15.0,
+  "price3": 15.0,
+  "discountPrice": 13.0,
+  "saleEndDate": "2026-11-30",
+  "hidePrice": false,
+  "waterMark": true,
+  "onSale": true,
+  "comingSoon": false,
+  "renewed": null,
+  "onNew": false,
+  "image": "3BE5114E-E4FF-2E06-E25F-556448AA0931-TA0100.webp",
+  "removeImage": null,
+  "wholesalePrice": null,
+  "posNote": null,
+  "minimumPurchaseQuantity": 1,
+  "dimensions": "",
+  "weight": "",
+  "totalThreshold": 200.0,
+  "posItem": false,
+  "onDemand": false,
+  "description": "<div><!--block-->Features: MB-102 breadboard, high quality for use. Ideal for high frequency and low noise circuits.<br><br></div><div><!--block-->Interconnect any components with 20-29 AWG (0.3-0.8) wire.<br><br></div><div><!--block-->Special designed spring chip over 5,000 insertion cycles.<br><br></div><div><!--block-->Specifications:<br><br></div><div><!--block-->Color: White<br><br></div><div><!--block-->Material: PCB Points<br><br></div><div><!--block-->Quantity: 830 Item<br><br></div><div><!--block-->Size: 16.5 * 5.4 * 0.9cm / 6.5 * 2.12 * 0.35in (L * W * H)<br><br></div><div><!--block-->Item Weight: 77g / 2.7oz<br><br></div>",
+  "features": null,
+  "createdBy": null,
+  "updateBy": null,
+  "createdAt": null,
+  "updateAt": null,
+  "totalQuantity": 1303.0,
+  "subcategories": [
+    {
+      "name": "Electronic Components",
+      "nameAr": "قطع إلكترونية",
+      "subcategories": [
+        "Breadboards & Prototype PCB"
+      ],
+      "image": "173e587d-e5e4-43cb-a4a5-0858cefe6d7e.webp",
+      "subcategoryImages": {
+        "Breadboards & Prototype PCB": "e226a76f-cc54-404c-b1f7-98f9e652eb22.webp"
+      },
+      "subcategoryNamesAr": {
+        "Breadboards & Prototype PCB": "لوحات تجارب وبورد تجميع"
+      }
+    }
+  ],
+  "relatedItemIds": [
+    2,
+    415,
+    416,
+    509,
+    3425,
+    5,
+    553,
+    508,
+    511,
+    510
+  ],
+  "storeDetails": null,
+  "secondaryImages": [
+    {
+      "id": 296,
+      "itemId": 3,
+      "filename": "ecd1d01a-78ca-4d69-addd-8018d2655d79-removebg-preview.png",
+      "filepath": "1e4a6b00-9a08-4045-9512-b46a54e49faa.png",
+      "waterMark": true
+    },
+    {
+      "id": 297,
+      "itemId": 3,
+      "filename": "ba878ecc-4ab5-4f6f-8a43-035884e902d7-removebg-preview.png",
+      "filepath": "23dba382-5399-4ccd-96b2-920d60799286.png",
+      "waterMark": true
+    }
+  ],
+  "itemsDocuments": []
+}
