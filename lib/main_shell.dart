@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'design_system/design_tokens.dart';
+import 'screens/ai_tools_screen.dart';
+import 'screens/components_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/projects_screen.dart';
-import 'screens/components_screen.dart';
-import 'screens/ai_tools_screen.dart';
 
+/// Responsive application shell. Navigation and authentication are separate
+/// from the content of each feature screen.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -14,18 +17,33 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  static const _titles = <String>[
+    'Home',
+    'Projects',
+    'Components',
+    'AI Tools',
+  ];
+
+  static const _icons = <IconData>[
+    Icons.space_dashboard_rounded,
+    Icons.view_in_ar_outlined,
+    Icons.memory_outlined,
+    Icons.auto_awesome_outlined,
+  ];
+
+  static const _selectedIcons = <IconData>[
+    Icons.space_dashboard_rounded,
+    Icons.view_in_ar_rounded,
+    Icons.memory_rounded,
+    Icons.auto_awesome_rounded,
+  ];
+
   int currentIndex = 0;
   int navigationVersion = 0;
   bool _isSigningOut = false;
 
-  final List<Widget> pages = const [
-    HomeScreen(),
-    ProjectsScreen(),
-    ComponentsScreen(),
-    AiToolsScreen(),
-  ];
-
   void changePage(int index) {
+    if (index == currentIndex) return;
     setState(() {
       currentIndex = index;
       navigationVersion++;
@@ -38,8 +56,7 @@ class _MainShellState extends State<MainShell> {
 
     try {
       await Supabase.instance.client.auth.signOut();
-      // AuthGate in main.dart detects the signed-out session
-      // and automatically shows AuthScreen.
+      // AuthGate in main.dart reacts to a signed-out session.
     } on AuthException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -55,45 +72,277 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  Widget _activePage() {
+    final Widget page = switch (currentIndex) {
+      0 => HomeScreen(onNavigate: changePage),
+      1 => const ProjectsScreen(),
+      2 => const ComponentsScreen(),
+      _ => const AiToolsScreen(),
+    };
+    return KeyedSubtree(
+      key: ValueKey<int>(navigationVersion),
+      child: page,
+    );
+  }
+
+  Widget _brand(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(
+            Icons.precision_manufacturing_outlined,
+            color: scheme.onPrimary,
+            size: 26,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'EngiBridge',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.7,
+              ),
+            ),
+            Text(
+              'ENGINEERING HUB',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _navItem(BuildContext context, int index) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = currentIndex == index;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: EngiSpace.sm),
+      child: Material(
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(EngiRadius.sm),
+        child: InkWell(
+          onTap: () => changePage(index),
+          borderRadius: BorderRadius.circular(EngiRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: EngiSpace.md,
+              vertical: 14,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? _selectedIcons[index] : _icons[index],
+                  size: 21,
+                  color: selected ? scheme.onPrimaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    _titles[index],
+                    style: TextStyle(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? scheme.onPrimaryContainer
+                          : scheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: scheme.onPrimaryContainer,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sidebar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final metadata = Supabase.instance.client.auth.currentUser?.userMetadata;
+    final name = (metadata?['display_name']?.toString() ?? '').trim();
+    final displayName = name.isEmpty ? 'Engineer' : name;
+
+    return Container(
+      width: 262,
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(
+          right: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 26, 18, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _brand(context),
+            const SizedBox(height: EngiSpace.xxl),
+            Padding(
+              padding: const EdgeInsets.only(
+                left: EngiSpace.md,
+                bottom: EngiSpace.md,
+              ),
+              child: Text(
+                'WORKSPACE',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  letterSpacing: 1.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            for (var index = 0; index < _titles.length; index++)
+              _navItem(context, index),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.all(EngiSpace.md),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(EngiRadius.md),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 19,
+                    backgroundColor: scheme.primaryContainer,
+                    child: Text(
+                      displayName[0].toUpperCase(),
+                      style: TextStyle(
+                        color: scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          'Signed in',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: EngiSpace.sm),
+            TextButton.icon(
+              onPressed: _isSigningOut ? null : _signOut,
+              icon: _isSigningOut
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.logout_rounded, size: 18),
+              label: const Text('Sign out'),
+              style: TextButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.all(EngiSpace.md),
+                foregroundColor: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('EngiBridge'),
-        actions: [
-          TextButton(
-            onPressed: () => changePage(0),
-            child: const Text('Home'),
+    return LayoutBuilder(
+      builder: (context, viewport) {
+        final desktop = viewport.maxWidth >= EngiBreakpoints.desktop;
+        final scheme = Theme.of(context).colorScheme;
+
+        return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          appBar: desktop ? null : AppBar(
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.precision_manufacturing_outlined,
+                    color: scheme.primary),
+                const SizedBox(width: 9),
+                const Text(
+                  'EngiBridge',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                onPressed: _isSigningOut ? null : _signOut,
+                tooltip: 'Sign out',
+                icon: _isSigningOut
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.logout_outlined),
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
-          TextButton(
-            onPressed: () => changePage(1),
-            child: const Text('Projects'),
-          ),
-          TextButton(
-            onPressed: () => changePage(2),
-            child: const Text('Components'),
-          ),
-          TextButton(
-            onPressed: () => changePage(3),
-            child: const Text('AI Tools'),
-          ),
-          TextButton.icon(
-            onPressed: _isSigningOut ? null : _signOut,
-            icon: _isSigningOut
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+          body: SafeArea(
+            child: desktop
+                ? Row(
+                    children: [
+                      _sidebar(context),
+                      Expanded(child: _activePage()),
+                    ],
                   )
-                : const Icon(Icons.logout, size: 18),
-            label: const Text('Logout'),
+                : _activePage(),
           ),
-        ],
-      ),
-      body: KeyedSubtree(
-        key: ValueKey<int>(navigationVersion),
-        child: pages[currentIndex],
-      ),
+          bottomNavigationBar: desktop
+              ? null
+              : NavigationBar(
+                  selectedIndex: currentIndex,
+                  onDestinationSelected: changePage,
+                  height: 72,
+                  destinations: [
+                    for (var i = 0; i < _titles.length; i++)
+                      NavigationDestination(
+                        icon: Icon(_icons[i]),
+                        selectedIcon: Icon(_selectedIcons[i]),
+                        label: _titles[i],
+                      ),
+                  ],
+                ),
+        );
+      },
     );
   }
 }
