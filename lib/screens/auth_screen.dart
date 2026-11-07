@@ -9,6 +9,8 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
+  static const int _minimumPasswordLength = 8;
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -201,12 +203,28 @@ class _AuthScreenState extends State<AuthScreen> {
                             if (value == null || value.isEmpty) {
                               return 'Enter your password';
                             }
-                            if (_isSignUp && value.length < 6) {
-                              return 'Use at least 6 characters';
+                            if (_isSignUp) {
+                              if (value.length < _minimumPasswordLength) {
+                                return 'Use at least $_minimumPasswordLength characters';
+                              }
+                              if (!RegExp(r'[a-zA-Z]').hasMatch(value)) {
+                                return 'Include at least one letter (A-Z)';
+                              }
+                              if (!RegExp(r'[0-9]').hasMatch(value)) {
+                                return 'Include at least one number (0-9)';
+                              }
                             }
                             return null;
                           },
                         ),
+                        if (_isSignUp) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'At least 8 characters, including one letter and one number.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
                         const SizedBox(height: 22),
                         FilledButton(
                           onPressed: _isLoading ? null : _submit,
