@@ -52,9 +52,9 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: EngiSpace.md),
-        const ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 500),
-          child: Text(
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: const Text(
             'Discover components, explore project concepts, and bring '
             'your next build together in one place.',
             style: TextStyle(
