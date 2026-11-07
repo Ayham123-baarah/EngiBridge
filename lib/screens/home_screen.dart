@@ -311,7 +311,7 @@ class HomeScreen extends StatelessWidget {
               Text(
                 title,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w750,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
