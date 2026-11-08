@@ -55,7 +55,7 @@ USING (
   AND EXISTS (
     SELECT 1
     FROM public.marketplace_listings l
-    WHERE l.seller_id = id
+    WHERE l.seller_id = public.profiles.id
   )
 );
 
