@@ -1,4 +1,4 @@
-/// Public, app-specific user data. Authentication data stays in Supabase Auth.
+/// App-specific, RLS-protected user profile. Auth data stays in Supabase Auth.
 class UserProfile {
   const UserProfile({
     required this.id,
