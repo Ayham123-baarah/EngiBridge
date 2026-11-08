@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'design_system/design_tokens.dart';
+import 'models/user_profile.dart';
+import 'services/profile_repository.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/components_screen.dart';
 import 'screens/home_screen.dart';
@@ -41,6 +43,23 @@ class _MainShellState extends State<MainShell> {
   int currentIndex = 0;
   int navigationVersion = 0;
   bool _isSigningOut = false;
+  late Future<UserProfile> _profileFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  void _loadProfile() {
+    _profileFuture = ProfileRepository(
+      Supabase.instance.client,
+    ).getCurrentProfile();
+  }
+
+  void _retryProfile() {
+    setState(_loadProfile);
+  }
 
   void changePage(int index) {
     if (index == currentIndex) return;
@@ -178,10 +197,6 @@ class _MainShellState extends State<MainShell> {
 
   Widget _sidebar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final metadata = Supabase.instance.client.auth.currentUser?.userMetadata;
-    final name = (metadata?['display_name']?.toString() ?? '').trim();
-    final displayName = name.isEmpty ? 'Engineer' : name;
-
     return Container(
       width: 262,
       decoration: BoxDecoration(
@@ -214,47 +229,73 @@ class _MainShellState extends State<MainShell> {
             for (var index = 0; index < _titles.length; index++)
               _navItem(context, index),
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.all(EngiSpace.md),
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(EngiRadius.md),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 19,
-                    backgroundColor: scheme.primaryContainer,
-                    child: Text(
-                      displayName[0].toUpperCase(),
-                      style: TextStyle(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
+            FutureBuilder<UserProfile>(
+              future: _profileFuture,
+              builder: (context, snapshot) {
+                final profile = snapshot.data;
+                final isLoading =
+                    snapshot.connectionState != ConnectionState.done;
+                final displayName = profile?.displayName ?? 'Profile unavailable';
+
+                return Container(
+                  padding: const EdgeInsets.all(EngiSpace.md),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(EngiRadius.md),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 19,
+                        backgroundColor: scheme.primaryContainer,
+                        child: isLoading
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Icon(
+                                profile == null
+                                    ? Icons.person_off_outlined
+                                    : Icons.person_outline,
+                                color: scheme.onPrimaryContainer,
+                                size: 21,
+                              ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isLoading ? 'Loading profile...' : displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              profile != null
+                                  ? 'Signed in'
+                                  : isLoading
+                                      ? 'Connecting to Supabase'
+                                      : 'Could not load profile',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Signed in',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      ),
+                      if (!isLoading && profile == null)
+                        IconButton(
+                          icon: const Icon(Icons.refresh, size: 18),
+                          tooltip: 'Retry profile load',
+                          onPressed: _retryProfile,
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
             const SizedBox(height: EngiSpace.sm),
             TextButton.icon(
