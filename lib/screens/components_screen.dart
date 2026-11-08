@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'marketplace_screen.dart';
 
 class ComponentsScreen extends StatefulWidget {
   const ComponentsScreen({super.key});
@@ -12,7 +15,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   late Future<_Catalog> _future;
   final _searchController = TextEditingController();
   String _search = '';
-  String _mode = 'featured';
+  String _mode = 'all';
   int? _categoryId;
   int? _subcategoryId;
   Map<String, dynamic>? _details;
@@ -35,10 +38,40 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         .select('id,name,sort_order').order('sort_order');
     final subs = await db.from('engi_catalog_subcategories')
         .select('id,category_id,name').order('name');
-    final products = await db.from('engi_catalog_components').select(
+    final catalogProducts = await db.from('engi_catalog_components').select(
       'catalog_id,name,category_id,subcategory_id,price_nis,image_url,'
       'description,supplier_name,supplier_product_url,featured',
     ).order('name');
+
+    // The public marketplace is one feed: catalog reference products plus
+    // ONLY approved community sale listings. Owners can see their pending
+    // submissions in My Listings, never in the public storefront.
+    final approvedListings = await db.from('marketplace_listings').select(
+      'id,title,description,price_ils,quantity_available,item_condition',
+    ).eq('status', 'approved').order('created_at', ascending: false);
+
+    final products = <Map<String, dynamic>>[
+      ...List<Map<String, dynamic>>.from(catalogProducts),
+      for (final listing in approvedListings)
+        <String, dynamic>{
+          'catalog_id': 'listing:${listing['id']}',
+          'name': listing['title'],
+          'description': listing['description'],
+          'price_nis': listing['price_ils'],
+          'image_url': null,
+          'supplier_name': 'Student seller',
+          'supplier_product_url': null,
+          'category_id': null,
+          'subcategory_id': null,
+          'featured': false,
+          'is_student_listing': true,
+          'item_condition': listing['item_condition'],
+          'quantity_available': listing['quantity_available'],
+        },
+    ];
+    products.sort((a, b) =>
+        a['name'].toString().toLowerCase().compareTo(b['name'].toString().toLowerCase()));
+
     return _Catalog(
       List<Map<String, dynamic>>.from(cats),
       List<Map<String, dynamic>>.from(subs),
@@ -50,6 +83,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     _details = null;
     _future = _fetch();
   });
+
+  Future<void> _manageMyListings() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => const MarketplaceScreen(),
+    ));
+    if (mounted) _refresh();
+  }
 
   void _choose(String mode, {int? category, int? subcategory,
       bool closeDrawer = false}) {
@@ -69,7 +109,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   String _price(dynamic value) {
     final n = double.tryParse('$value');
     if (n == null) return 'Price unavailable';
-    return '${n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(2)} NIS';
+    return '₪${n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(2)}';
   }
 
   Widget _image(String url) => Container(
@@ -90,6 +130,17 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       ),
     ),
   );
+
+  Widget _productImage(Map<String, dynamic> product) {
+    final url = product['image_url']?.toString();
+    if (url != null && url.startsWith('http')) return _image(url);
+    // Student listing images are implemented in a later Storage phase.
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      alignment: Alignment.center,
+      child: const Icon(Icons.precision_manufacturing_outlined, size: 54),
+    );
+  }
 
   Widget _sidebar(_Catalog data, {required bool closeDrawer}) {
     final colors = Theme.of(context).colorScheme;
@@ -116,13 +167,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         children: [
           const Padding(
             padding: EdgeInsets.all(18),
-            child: Text('CATEGORIES', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text('BROWSE PRODUCTS', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           entry('Featured', _mode == 'featured',
             () => _choose('featured', closeDrawer: closeDrawer),
             icon: Icons.star_outline,
             count: data.products.where((p) => p['featured'] == true).length),
-          entry('All Components', _mode == 'all',
+          entry('All Products', _mode == 'all',
             () => _choose('all', closeDrawer: closeDrawer),
             icon: Icons.grid_view,
             count: data.products.length),
@@ -156,7 +207,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final query = _search.trim().toLowerCase();
     if (query.isNotEmpty) {
       return data.products.where((p) => [
-        p['name'], data.category(_id(p['category_id'])),
+        p['name'], p['supplier_name'], p['description'],
+        data.category(_id(p['category_id'])),
         data.subcategory(_id(p['subcategory_id'])),
       ].join(' ').toLowerCase().contains(query)).toList();
     }
@@ -175,7 +227,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   String _heading(_Catalog data) {
     if (_search.trim().isNotEmpty) return 'Search Results';
     if (_mode == 'featured') return 'Featured Components';
-    if (_mode == 'all') return 'All Components';
+    if (_mode == 'all') return 'All Products';
     if (_subcategoryId != null) return data.subcategory(_subcategoryId!);
     return data.category(_categoryId ?? -1);
   }
@@ -192,7 +244,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(flex: 5, child: _image('${product['image_url']}')),
+            Expanded(flex: 5, child: _productImage(product)),
             Expanded(flex: 4, child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(
@@ -202,7 +254,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 5),
-                  Text(data.subcategory(_id(product['subcategory_id'])),
+                  Text(
+                    product['is_student_listing'] == true
+                        ? 'Student seller · ${product['item_condition']}'
+                        : 'Supplier: ${product['supplier_name']}',
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),
                   const Spacer(),
@@ -229,7 +284,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           sliver: SliverToBoxAdapter(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Components Catalog',
+              Text('EngiBridge Marketplace',
                 style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 16),
               TextField(
@@ -237,7 +292,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 onChanged: (v) => setState(() => _search = v),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search components...',
+                  hintText: 'Search components from students and suppliers...',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   suffixIcon: _search.isEmpty ? null : IconButton(
                     icon: const Icon(Icons.close),
@@ -256,7 +311,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               ]),
               if (_mode == 'featured' && _search.isEmpty)
                 TextButton(onPressed: () => _choose('all'),
-                  child: const Text('View all components')),
+                  child: const Text('View all products')),
             ],
           )),
         ),
@@ -308,11 +363,29 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         const SizedBox(height: 24),
         Text('Supplier: ${p['supplier_name']}',
           style: theme.textTheme.titleMedium),
-        const SizedBox(height: 6),
-        SelectableText('${p['supplier_product_url']}',
-          style: TextStyle(color: theme.colorScheme.primary)),
-        const SizedBox(height: 24),
-        const Text('Engineering specifications are pending verification.'),
+        const SizedBox(height: 8),
+        if (p['is_student_listing'] == true) ...[
+          Text('Condition: ${p['item_condition']}'),
+          Text('Available quantity: ${p['quantity_available']}'),
+          const SizedBox(height: 12),
+          const Text('Contact options for student sellers are coming soon.'),
+        ] else ...[
+          const Text('This product is listed for reference. Purchase directly from TechnoLab.'),
+          const SizedBox(height: 12),
+          if (Uri.tryParse('${p['supplier_product_url']}')?.isScheme('https') == true)
+            OutlinedButton.icon(
+              onPressed: () async {
+                final url = Uri.parse('${p['supplier_product_url']}');
+                await launchUrl(url, mode: LaunchMode.externalApplication);
+              },
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('View at TechnoLab'),
+            )
+          else
+            const Text('Supplier product link unavailable.'),
+          const SizedBox(height: 16),
+          const Text('Engineering specifications are pending verification.'),
+        ],
       ],
     );
 
@@ -323,7 +396,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         child: LayoutBuilder(builder: (context, size) {
           final image = SizedBox(height: 320,
             child: ClipRRect(borderRadius: BorderRadius.circular(14),
-              child: _image('${p['image_url']}')));
+              child: _productImage(p)));
           if (size.maxWidth < 650) {
             return Column(crossAxisAlignment: CrossAxisAlignment.start,
               children: [image, const SizedBox(height: 24), info]);
@@ -345,7 +418,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         }
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Components')),
+            appBar: AppBar(title: const Text('Marketplace')),
             body: Center(child: Column(mainAxisSize: MainAxisSize.min,
               children: [
                 const Text('Failed to load catalog'),
@@ -363,9 +436,17 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               leading: _details == null ? null : IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => setState(() => _details = null)),
-              title: Text(_details == null ? 'EngiBridge Components' : 'Details'),
-              actions: [if (_details == null)
-                IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh))],
+              title: Text(_details == null ? 'EngiBridge Marketplace' : 'Details'),
+              actions: [
+                if (_details == null)
+                  IconButton(
+                    onPressed: _manageMyListings,
+                    tooltip: 'Sell / My listings',
+                    icon: const Icon(Icons.inventory_2_outlined),
+                  ),
+                if (_details == null)
+                  IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+              ],
             ),
             drawer: !desktop && _details == null
               ? Drawer(child: _sidebar(data, closeDrawer: true)) : null,
