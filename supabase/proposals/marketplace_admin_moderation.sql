@@ -59,21 +59,29 @@ USING (
   )
 );
 
--- Step 4: immutable-to-clients moderation outcome on each listing.
--- Existing INSERT column grants omit these new columns; existing users
--- also have NO UPDATE grant on marketplace_listings.
+-- Step 4: only the seller-facing rejection reason belongs on the listing.
+-- Marketplace users currently have SELECT on all columns of visible rows.
+-- DO NOT put private moderator notes or moderator IDs here: that would
+-- accidentally expose them to all users viewing approved products.
+-- Sellers can see their own rejected listing and its rejection reason.
 ALTER TABLE public.marketplace_listings
-  ADD COLUMN moderation_note text,
-  ADD COLUMN moderated_at timestamptz,
-  ADD COLUMN moderated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL;
+  ADD COLUMN rejection_reason text
+    CONSTRAINT marketplace_rejection_reason_length
+    CHECK (rejection_reason IS NULL OR char_length(rejection_reason) <= 1000);
+
+-- Existing INSERT column grants do not include rejection_reason and
+-- ordinary authenticated users have no direct UPDATE privileges.
 
 -- Step 5: review history for accountability (read-only to admins).
+-- The RESTRICT foreign keys preserve audit attribution; if an account or
+-- listing must later be removed, provide an audited retention/privacy
+-- process rather than silently deleting its moderation history.
 CREATE TABLE public.marketplace_moderation_events (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   listing_id uuid NOT NULL
-    REFERENCES public.marketplace_listings(id) ON DELETE CASCADE,
-  moderator_id uuid
-    REFERENCES public.profiles(id) ON DELETE SET NULL,
+    REFERENCES public.marketplace_listings(id) ON DELETE RESTRICT,
+  moderator_id uuid NOT NULL
+    REFERENCES public.profiles(id) ON DELETE RESTRICT,
   from_status text NOT NULL,
   to_status text NOT NULL CHECK (to_status IN ('approved', 'rejected')),
   review_note text,
@@ -97,6 +105,9 @@ USING ((SELECT public.engi_is_marketplace_admin()));
 -- Step 6: secure approval/rejection transaction.
 -- No client role has UPDATE privilege on marketplace_listings; this
 -- function checks the role again and writes the outcome + audit event.
+-- By owner decision, admins MAY moderate their own pending listings;
+-- there is intentionally no seller_id <> v_moderator condition.
+-- All moderation (including self-approval) is recorded in the audit log.
 CREATE FUNCTION public.engi_moderate_marketplace_listing(
   p_listing_id uuid,
   p_decision text,
@@ -150,9 +161,8 @@ BEGIN
 
   UPDATE public.marketplace_listings
   SET status = p_decision,
-      moderation_note = v_note,
-      moderated_by = v_moderator,
-      moderated_at = now()
+      rejection_reason = CASE WHEN p_decision = 'rejected'
+        THEN v_note ELSE NULL END
   WHERE id = p_listing_id;
 
   INSERT INTO public.marketplace_moderation_events (
