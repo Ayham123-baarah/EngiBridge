@@ -45,6 +45,9 @@ class _MainShellState extends State<MainShell> {
   int navigationVersion = 0;
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
+  // Show a confirmed saved profile immediately without waiting for a new
+  // FutureBuilder snapshot or for the user to refresh the whole page.
+  UserProfile? _savedProfile;
 
   @override
   void initState() {
@@ -53,6 +56,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _loadProfile() {
+    _savedProfile = null;
     _profileFuture = ProfileRepository(
       Supabase.instance.client,
     ).getCurrentProfile();
@@ -65,7 +69,7 @@ class _MainShellState extends State<MainShell> {
   Future<void> _editProfile() async {
     UserProfile profile;
     try {
-      profile = await _profileFuture;
+      profile = _savedProfile ?? await _profileFuture;
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -84,7 +88,9 @@ class _MainShellState extends State<MainShell> {
     );
 
     if (!mounted || updated == null) return;
-    setState(() => _profileFuture = Future.value(updated));
+    // The update API returned the saved row: put it directly in UI state.
+    // FutureBuilder remains responsible for the initial network read.
+    setState(() => _savedProfile = updated);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Display name updated.')),
     );
@@ -261,8 +267,8 @@ class _MainShellState extends State<MainShell> {
             FutureBuilder<UserProfile>(
               future: _profileFuture,
               builder: (context, snapshot) {
-                final profile = snapshot.data;
-                final isLoading =
+                final profile = _savedProfile ?? snapshot.data;
+                final isLoading = profile == null &&
                     snapshot.connectionState != ConnectionState.done;
                 final displayName = profile?.displayName ?? 'Profile unavailable';
 
