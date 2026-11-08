@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'design_system/design_tokens.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
+import 'widgets/edit_display_name_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/components_screen.dart';
 import 'screens/home_screen.dart';
@@ -44,6 +45,9 @@ class _MainShellState extends State<MainShell> {
   int navigationVersion = 0;
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
+  // Show a confirmed saved profile immediately without waiting for a new
+  // FutureBuilder snapshot or for the user to refresh the whole page.
+  UserProfile? _savedProfile;
 
   @override
   void initState() {
@@ -52,6 +56,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _loadProfile() {
+    _savedProfile = null;
     _profileFuture = ProfileRepository(
       Supabase.instance.client,
     ).getCurrentProfile();
@@ -59,6 +64,36 @@ class _MainShellState extends State<MainShell> {
 
   void _retryProfile() {
     setState(_loadProfile);
+  }
+
+  Future<void> _editProfile() async {
+    UserProfile profile;
+    try {
+      profile = _savedProfile ?? await _profileFuture;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile is unavailable. Please retry.')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    final updated = await showDialog<UserProfile>(
+      context: context,
+      builder: (context) => EditDisplayNameDialog(
+        profile: profile,
+        repository: ProfileRepository(Supabase.instance.client),
+      ),
+    );
+
+    if (!mounted || updated == null) return;
+    // The update API returned the saved row: put it directly in UI state.
+    // FutureBuilder remains responsible for the initial network read.
+    setState(() => _savedProfile = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Display name updated.')),
+    );
   }
 
   void changePage(int index) {
@@ -232,8 +267,8 @@ class _MainShellState extends State<MainShell> {
             FutureBuilder<UserProfile>(
               future: _profileFuture,
               builder: (context, snapshot) {
-                final profile = snapshot.data;
-                final isLoading =
+                final profile = _savedProfile ?? snapshot.data;
+                final isLoading = profile == null &&
                     snapshot.connectionState != ConnectionState.done;
                 final displayName = profile?.displayName ?? 'Profile unavailable';
 
@@ -286,6 +321,12 @@ class _MainShellState extends State<MainShell> {
                           ],
                         ),
                       ),
+                      if (!isLoading && profile != null)
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          tooltip: 'Edit display name',
+                          onPressed: _editProfile,
+                        ),
                       if (!isLoading && profile == null)
                         IconButton(
                           icon: const Icon(Icons.refresh, size: 18),
@@ -343,6 +384,11 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             actions: [
+              IconButton(
+                onPressed: _editProfile,
+                tooltip: 'Edit display name',
+                icon: const Icon(Icons.edit_outlined),
+              ),
               IconButton(
                 onPressed: _isSigningOut ? null : _signOut,
                 tooltip: 'Sign out',
