@@ -45,12 +45,19 @@ ON public.marketplace_listings
 FOR SELECT TO authenticated
 USING ((SELECT public.engi_is_marketplace_admin()));
 
--- Profiles already grant authenticated users SELECT, limited by RLS.
--- Moderators need seller display names, but NOT auth.users email or secrets.
-CREATE POLICY "Marketplace admins can inspect seller profiles"
+-- Moderators need seller display names for listings under review,
+-- NOT every account's profile, and NOT auth.users email or secrets.
+CREATE POLICY "Marketplace admins can inspect listing seller profiles"
 ON public.profiles
 FOR SELECT TO authenticated
-USING ((SELECT public.engi_is_marketplace_admin()));
+USING (
+  (SELECT public.engi_is_marketplace_admin())
+  AND EXISTS (
+    SELECT 1
+    FROM public.marketplace_listings l
+    WHERE l.seller_id = id
+  )
+);
 
 -- Step 4: immutable-to-clients moderation outcome on each listing.
 -- Existing INSERT column grants omit these new columns; existing users
