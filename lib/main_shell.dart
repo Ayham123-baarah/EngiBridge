@@ -8,6 +8,7 @@ import 'widgets/edit_display_name_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/components_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/marketplace_screen.dart';
 import 'screens/projects_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
@@ -25,6 +26,7 @@ class _MainShellState extends State<MainShell> {
     'Projects',
     'Components',
     'AI Tools',
+    'Marketplace',
   ];
 
   static const _icons = <IconData>[
@@ -32,6 +34,7 @@ class _MainShellState extends State<MainShell> {
     Icons.view_in_ar_outlined,
     Icons.memory_outlined,
     Icons.auto_awesome_outlined,
+    Icons.storefront_outlined,
   ];
 
   static const _selectedIcons = <IconData>[
@@ -39,6 +42,7 @@ class _MainShellState extends State<MainShell> {
     Icons.view_in_ar_rounded,
     Icons.memory_rounded,
     Icons.auto_awesome_rounded,
+    Icons.storefront_rounded,
   ];
 
   int currentIndex = 0;
@@ -131,7 +135,8 @@ class _MainShellState extends State<MainShell> {
       0 => HomeScreen(onNavigate: changePage),
       1 => const ProjectsScreen(),
       2 => const ComponentsScreen(),
-      _ => const AiToolsScreen(),
+      3 => const AiToolsScreen(),
+      _ => const MarketplaceScreen(),
     };
     return KeyedSubtree(
       key: ValueKey<int>(navigationVersion),
