@@ -1,0 +1,39 @@
+/// A seller-submitted Marketplace listing, always priced in shekels (ILS).
+class MarketplaceListing {
+  const MarketplaceListing({
+    required this.id,
+    required this.title,
+    required this.priceIls,
+    required this.quantityAvailable,
+    required this.status,
+  });
+
+  final String id;
+  final String title;
+  final num priceIls;
+  final int quantityAvailable;
+  final String status;
+
+  factory MarketplaceListing.fromJson(Map<String, dynamic> json) {
+    final price = json['price_ils'];
+    final quantity = json['quantity_available'];
+    if (json['id'] is! String ||
+        json['title'] is! String ||
+        json['status'] is! String ||
+        quantity is! int ||
+        (price is! num && price is! String)) {
+      throw const FormatException('Invalid Marketplace listing received');
+    }
+    final parsedPrice = price is num ? price : num.tryParse(price as String);
+    if (parsedPrice == null) {
+      throw const FormatException('Invalid Marketplace price');
+    }
+    return MarketplaceListing(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      priceIls: parsedPrice,
+      quantityAvailable: quantity,
+      status: json['status'] as String,
+    );
+  }
+}
