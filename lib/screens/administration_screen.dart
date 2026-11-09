@@ -196,7 +196,7 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
       final confirmed = await showDialog<bool>(context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Approve project?'),
-          content: Text('\${project['title']} will become publicly visible.'),
+          content: Text('${project['title']} will become publicly visible.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancel')),
@@ -224,10 +224,10 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
       for (final project in data.pendingProjects)
         Card(child: Padding(padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('\${project['title']}',
+            Text('${project['title']}',
               style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 6),
-            Text('\${project['description']}'),
+            Text('${project['description']}'),
             const SizedBox(height: 8),
             Wrap(spacing: 10, children: [
               if (data.canApproveProjects)
