@@ -96,7 +96,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   Card(
                     child: ListTile(
                       title: Text(listing.title),
-                      subtitle: Text('₪${listing.priceIls.toStringAsFixed(2)} per item · Qty ${listing.quantityAvailable}'),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('₪${listing.priceIls.toStringAsFixed(2)} per item · Qty ${listing.quantityAvailable}'),
+                          if (listing.status == 'rejected' && listing.rejectionReason != null)
+                            Text('Rejection reason: ${listing.rejectionReason}',
+                              style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        ],
+                      ),
                       trailing: Text(listing.status.toUpperCase()),
                     ),
                   ),
