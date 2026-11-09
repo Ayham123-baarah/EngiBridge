@@ -323,7 +323,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
             sliver: SliverGrid(
               // Recreate image views when switching between catalog groups.
-              key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}'),
+              key: ValueKey('grid-$_mode_${_categoryId}_$_subcategoryId'),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _card(items[index], data),
                 childCount: items.length,
