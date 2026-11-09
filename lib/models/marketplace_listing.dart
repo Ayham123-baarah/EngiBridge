@@ -6,6 +6,7 @@ class MarketplaceListing {
     required this.priceIls,
     required this.quantityAvailable,
     required this.status,
+    this.rejectionReason,
   });
 
   final String id;
@@ -13,6 +14,7 @@ class MarketplaceListing {
   final num priceIls;
   final int quantityAvailable;
   final String status;
+  final String? rejectionReason;
 
   factory MarketplaceListing.fromJson(Map<String, dynamic> json) {
     final price = json['price_ils'];
@@ -34,6 +36,7 @@ class MarketplaceListing {
       priceIls: parsedPrice,
       quantityAvailable: quantity,
       status: json['status'] as String,
+      rejectionReason: json['rejection_reason'] as String?,
     );
   }
 }
