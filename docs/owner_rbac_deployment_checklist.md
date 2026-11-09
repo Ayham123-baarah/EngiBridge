@@ -28,6 +28,28 @@ it is the older marketplace-only design and conflicts with app-wide RBAC.
    foundation is already on production), and avoid the obsolete PR #10 SQL.
 7. Require an explicit approval before migrating production.
 
+## Free local database validation (no hosted DB, no paid branch)
+- On **Windows**, install/start Docker Desktop (Linux containers), checkout
+  `feature/owner-rbac-complete`, then run from the repository root:
+  `powershell -ExecutionPolicy Bypass -File .\\supabase\\tests\\run_owner_rbac_local.ps1`
+- On Linux/macOS with Docker Engine, run:
+  `bash supabase/tests/run_owner_rbac_local.sh`
+- Both runners start a disposable **PostgreSQL 17** container with
+  `--network none` and *no published host ports*. Initial Docker image
+  download may require internet and disk space but uses no Supabase service.
+- The isolated baseline `supabase/tests/local_rbac_baseline.sql` creates
+  only synthetic users and a mock `auth.uid()`, plus the Marketplace
+  foundation tracked in PR #8. The RBAC migration then runs unchanged.
+- Both scripts execute schema/privilege catalog checks, simulate four users,
+  verify Marketplace + project moderation privacy and audits, assert rollback,
+  and remove the entire disposable container even on failures.
+- **Status: automated runners committed, NOT executed in the assistant
+  environment**, which has neither Docker nor PostgreSQL available.
+  A passing run must be confirmed from the actual terminal output.
+- Local SQL role-claim simulation does not replace authenticated Supabase
+  JWT/PostgREST integration testing. Never use these fixtures or scripts
+  against the live EngiBridge project.
+
 ## Required staging verification (not yet run)
 - Do **not** run the RBAC migration, staging fixtures, or privilege simulations on production.
 - Use a genuinely isolated staging database with at least four staged signed-in
