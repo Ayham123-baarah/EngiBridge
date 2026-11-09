@@ -319,7 +319,7 @@ CREATE FUNCTION public.engi_moderate_project(
  p_project_id uuid,p_decision text,p_review_note text DEFAULT NULL
 )
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
-AS $
+AS $$
 DECLARE
  v_prior text;
  v_note text := NULLIF(btrim(COALESCE(p_review_note,'')),'');
@@ -355,7 +355,7 @@ BEGIN
    project_id,moderator_id,from_status,to_status,review_note)
  VALUES(p_project_id,auth.uid(),v_prior,p_decision,v_note);
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.engi_moderate_project(uuid,text,text)
  FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.engi_moderate_project(uuid,text,text)
