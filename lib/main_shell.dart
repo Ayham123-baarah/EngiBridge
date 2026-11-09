@@ -75,8 +75,10 @@ class _MainShellState extends State<MainShell> {
           params: {'p_permission': 'projects.approve'}) == true;
       final projectReject = await db.rpc('engi_has_permission',
           params: {'p_permission': 'projects.reject'}) == true;
-      if (mounted) setState(() => _canAccessAdministration = isOwner ||
-          review || approve || reject || projectReview || projectApprove || projectReject);
+      if (mounted) {
+        setState(() => _canAccessAdministration = isOwner ||
+            review || approve || reject || projectReview || projectApprove || projectReject);
+      }
     } catch (_) {
       // Until the RBAC migration is deployed, ordinary navigation works.
       if (mounted) setState(() => _canAccessAdministration = false);
