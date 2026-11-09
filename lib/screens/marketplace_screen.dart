@@ -152,27 +152,43 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   return Column(
                     children: [
                       for (final listing in listings)
-                        Card(
-                          child: ListTile(
-                            title: Text(listing.title),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '₪${listing.priceIls.toStringAsFixed(2)} per item'
-                                  ' · Qty ${listing.quantityAvailable}',
-                                ),
-                                if (listing.status == 'rejected' &&
-                                    listing.rejectionReason != null)
-                                  Text(
-                                    'Rejection reason: ${listing.rejectionReason}',
-                                    style: TextStyle(
-                                      color: theme.colorScheme.error,
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Card(
+                            margin: EdgeInsets.zero,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 12,
+                              ),
+                              title: Text(
+                                listing.title,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '₪${listing.priceIls.toStringAsFixed(2)} per item'
+                                      ' · Qty ${listing.quantityAvailable}',
                                     ),
-                                  ),
-                              ],
+                                    if (listing.status == 'rejected' &&
+                                        listing.rejectionReason != null) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Rejection reason: ${listing.rejectionReason}',
+                                        style: TextStyle(
+                                          color: theme.colorScheme.error,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              trailing: Text(listing.status.toUpperCase()),
                             ),
-                            trailing: Text(listing.status.toUpperCase()),
                           ),
                         ),
                     ],
