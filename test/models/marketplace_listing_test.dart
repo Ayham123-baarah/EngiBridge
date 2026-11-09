@@ -28,6 +28,29 @@ void main() {
       expect(listing.priceIls, 200);
     });
 
+    test('includes seller-facing reason for rejected listing', () {
+      final listing = MarketplaceListing.fromJson({
+        'id': 'listing-2',
+        'title': 'Used Motor',
+        'price_ils': 40,
+        'quantity_available': 1,
+        'status': 'rejected',
+        'rejection_reason': 'Insufficient item details',
+      });
+      expect(listing.rejectionReason, 'Insufficient item details');
+    });
+
+    test('allows no rejection reason on pending listing', () {
+      final listing = MarketplaceListing.fromJson({
+        'id': 'listing-3',
+        'title': 'Arduino Uno R3',
+        'price_ils': 75,
+        'quantity_available': 2,
+        'status': 'pending',
+      });
+      expect(listing.rejectionReason, isNull);
+    });
+
     test('rejects missing quantity', () {
       expect(
         () => MarketplaceListing.fromJson({
