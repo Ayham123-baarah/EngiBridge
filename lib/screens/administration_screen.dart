@@ -35,7 +35,14 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
         params: {'p_permission': 'marketplace.approve'}) == true;
     final canReject = await _db.rpc('engi_has_permission',
         params: {'p_permission': 'marketplace.reject'}) == true;
-    if (!isOwner && !canReview && !canApprove && !canReject) {
+    final canReviewProjects = await _db.rpc('engi_has_permission',
+        params: {'p_permission': 'projects.review'}) == true;
+    final canApproveProjects = await _db.rpc('engi_has_permission',
+        params: {'p_permission': 'projects.approve'}) == true;
+    final canRejectProjects = await _db.rpc('engi_has_permission',
+        params: {'p_permission': 'projects.reject'}) == true;
+    if (!isOwner && !canReview && !canApprove && !canReject &&
+        !canReviewProjects && !canApproveProjects && !canRejectProjects) {
       throw StateError('No administration permissions assigned');
     }
 
@@ -44,6 +51,12 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
         ? List<Map<String, dynamic>>.from(await _db
             .from('marketplace_listings')
             .select('id,title,description,price_ils,item_condition,quantity_available')
+            .eq('status', 'pending').order('created_at', ascending: true))
+        : <Map<String, dynamic>>[];
+    final List<Map<String, dynamic>> pendingProjects = canReviewProjects
+        ? List<Map<String, dynamic>>.from(await _db
+            .from('project_submissions')
+            .select('id,title,description,technologies,repository_url')
             .eq('status', 'pending').order('created_at', ascending: true))
         : <Map<String, dynamic>>[];
     final List<Map<String, dynamic>> users = isOwner
@@ -65,7 +78,11 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
 
     return _AdminData(
       isOwner: isOwner, canApprove: canApprove, canReject: canReject,
-      canReview: canReview, pending: pending, users: users,
+      canReview: canReview, pending: pending, pendingProjects: pendingProjects,
+      canReviewProjects: canReviewProjects,
+      canApproveProjects: canApproveProjects,
+      canRejectProjects: canRejectProjects,
+      users: users,
       roles: roles, grants: grants, permissions: permissions,
     );
   }
@@ -144,6 +161,88 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
         'p_review_note': note.isEmpty ? null : note,
       });
     });
+  }
+
+  Future<void> _moderateProject(Map<String, dynamic> project, String decision) async {
+    final id = project['id'] as String;
+    String? note;
+    if (decision == 'rejected') {
+      final controller = TextEditingController();
+      try {
+        final confirmed = await showDialog<bool>(context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Reject project'),
+            content: TextField(controller: controller, maxLength: 1000,
+              maxLines: 3, decoration: const InputDecoration(
+                labelText: 'Reason (at least 5 characters)')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Reject')),
+            ],
+          ));
+        if (confirmed != true) return;
+        note = controller.text.trim();
+        if (note.length < 5) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Enter at least 5 characters.')));
+          return;
+        }
+      } finally {
+        controller.dispose();
+      }
+    } else {
+      final confirmed = await showDialog<bool>(context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Approve project?'),
+          content: Text('\${project['title']} will become publicly visible.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Approve')),
+          ],
+        ));
+      if (confirmed != true) return;
+    }
+    await _run('project:$id', () async {
+      await _db.rpc('engi_moderate_project', params: {
+        'p_project_id': id, 'p_decision': decision,
+        'p_review_note': note,
+      });
+    });
+  }
+
+  Widget _projectQueue(_AdminData data) {
+    if (!data.canReviewProjects) return const Card(child: Padding(
+      padding: EdgeInsets.all(16),
+      child: Text('Projects review permission is required to view the queue.')));
+    if (data.pendingProjects.isEmpty) return const Card(child: Padding(
+      padding: EdgeInsets.all(16), child: Text('No pending projects.')));
+    return Column(children: [
+      for (final project in data.pendingProjects)
+        Card(child: Padding(padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('\${project['title']}',
+              style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text('\${project['description']}'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 10, children: [
+              if (data.canApproveProjects)
+                FilledButton.icon(
+                  onPressed: _workingId == null
+                    ? () => _moderateProject(project,'approved') : null,
+                  icon: const Icon(Icons.check), label: const Text('Approve')),
+              if (data.canRejectProjects)
+                OutlinedButton.icon(
+                  onPressed: _workingId == null
+                    ? () => _moderateProject(project,'rejected') : null,
+                  icon: const Icon(Icons.close), label: const Text('Reject')),
+            ]),
+          ]))),
+    ]);
   }
 
   Future<void> _toggleAdmin(String id, bool enabled) =>
@@ -266,6 +365,11 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
             style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
           _queue(data),
+          const SizedBox(height: 28),
+          Text('Project moderation',
+            style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          _projectQueue(data),
           if (data.isOwner) ...[
             const SizedBox(height: 28),
             Text('Administrators and permissions',
@@ -284,9 +388,13 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
 class _AdminData {
   const _AdminData({
     required this.isOwner, required this.canReview, required this.canApprove,
-    required this.canReject, required this.pending, required this.users,
+    required this.canReject, required this.pending,
+    required this.pendingProjects, required this.canReviewProjects,
+    required this.canApproveProjects, required this.canRejectProjects,
+    required this.users,
     required this.roles, required this.grants, required this.permissions,
   });
   final bool isOwner, canReview, canApprove, canReject;
-  final List<Map<String,dynamic>> pending, users, roles, grants, permissions;
+  final bool canReviewProjects, canApproveProjects, canRejectProjects;
+  final List<Map<String,dynamic>> pending, pendingProjects, users, roles, grants, permissions;
 }
