@@ -132,8 +132,10 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
         if (confirmed != true) return;
         note = controller.text.trim();
         if (note.length < 5) {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter a longer reason.')));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Please enter a longer reason.')));
+          }
           return;
         }
       } finally {
@@ -185,8 +187,10 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
         if (confirmed != true) return;
         note = controller.text.trim();
         if (note.length < 5) {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Enter at least 5 characters.')));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Enter at least 5 characters.')));
+          }
           return;
         }
       } finally {
@@ -215,11 +219,15 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
   }
 
   Widget _projectQueue(_AdminData data) {
-    if (!data.canReviewProjects) return const Card(child: Padding(
-      padding: EdgeInsets.all(16),
-      child: Text('Projects review permission is required to view the queue.')));
-    if (data.pendingProjects.isEmpty) return const Card(child: Padding(
-      padding: EdgeInsets.all(16), child: Text('No pending projects.')));
+    if (!data.canReviewProjects) {
+      return const Card(child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Projects review permission is required to view the queue.')));
+    }
+    if (data.pendingProjects.isEmpty) {
+      return const Card(child: Padding(
+        padding: EdgeInsets.all(16), child: Text('No pending projects.')));
+    }
     return Column(children: [
       for (final project in data.pendingProjects)
         Card(child: Padding(padding: const EdgeInsets.all(16),
