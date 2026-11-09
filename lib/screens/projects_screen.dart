@@ -214,7 +214,7 @@ class _AddProjectDialogState extends State<_AddProjectDialog> {
             decoration: const InputDecoration(labelText: 'Description'),
             validator: (v) => (v ?? '').trim().length < 20
               ? 'Use at least 20 characters' : null),
-          TextFormField(controller: _technologies,
+          TextFormField(controller: _technologies, maxLength: 500,
             decoration: const InputDecoration(
               labelText: 'Technologies (optional)')),
           TextFormField(controller: _url, maxLength: 1000,
