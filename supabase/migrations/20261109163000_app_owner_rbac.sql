@@ -273,7 +273,7 @@ CREATE TABLE public.project_submissions (
  author_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
  title text NOT NULL CHECK(char_length(btrim(title)) BETWEEN 5 AND 160),
  description text NOT NULL CHECK(char_length(btrim(description)) BETWEEN 20 AND 8000),
- technologies text,
+ technologies text CHECK(technologies IS NULL OR char_length(technologies)<=500),
  repository_url text CHECK(repository_url IS NULL OR
    (char_length(repository_url)<=1000 AND repository_url ~ '^https://[^[:space:]/?#]+')),
  status text NOT NULL DEFAULT 'pending'
