@@ -63,7 +63,7 @@ psql_local < "$catalog"
 
 echo "4/5: Run role/visibility/moderation checks inside ROLLBACK transaction..."
 # -c and stdin are executed on the SAME psql connection. No real tokens used.
-psql_local -c "SET engi_test.allow = 'STAGING_ONLY';" < "$integration"
+psql_local -c "SET engi_test.allow = 'STAGING_ONLY';" -f /dev/stdin < "$integration"
 
 echo "5/5: Verify test data was rolled back..."
 psql_local -c "
