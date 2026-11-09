@@ -41,70 +41,164 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 12,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Marketplace', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                SizedBox(height: 6),
-                Text('Submit a listing. Admin approval is required before others can see it.'),
-              ],
-            ),
-            FilledButton.icon(
-              onPressed: _create,
-              icon: const Icon(Icons.add),
-              label: const Text('Create listing'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        const Text('My listings', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
-        FutureBuilder<List<MarketplaceListing>>(
-          future: _myListings,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: Padding(
-                padding: EdgeInsets.all(30),
-                child: CircularProgressIndicator(),
-              ));
-            }
-            if (snapshot.hasError) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sell / My listings')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 16,
                 children: [
-                  const Text('Could not load listings.'),
-                  TextButton(onPressed: () => setState(_reload), child: const Text('Retry')),
-                ],
-              );
-            }
-            final listings = snapshot.data ?? [];
-            if (listings.isEmpty) {
-              return const Text('No listings yet. Create one to test the pending approval process.');
-            }
-            return Column(
-              children: [
-                for (final listing in listings)
-                  Card(
-                    child: ListTile(
-                      title: Text(listing.title),
-                      subtitle: Text('₪${listing.priceIls.toStringAsFixed(2)} per item · Qty ${listing.quantityAvailable}'),
-                      trailing: Text(listing.status.toUpperCase()),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Sell an item', style: theme.textTheme.headlineSmall),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Share an item with the engineering community. '
+                        'Your listing goes live after approval.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ],
                   ),
-              ],
-            );
-          },
+                  FilledButton.icon(
+                    onPressed: _create,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Create listing'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Text('My listings', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 12),
+              FutureBuilder<List<MarketplaceListing>>(
+                future: _myListings,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(30),
+                        child: CircularProgressIndicator(),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Could not load your listings.',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton.icon(
+                              onPressed: () => setState(_reload),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  final listings = snapshot.data ?? [];
+                  if (listings.isEmpty) {
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24, vertical: 32,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.inventory_2_outlined,
+                              size: 48,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'No listings yet',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Items you submit will appear here, '
+                              'along with their approval status.',
+                              style: theme.textTheme.bodyMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: _create,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Add your first item'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final listing in listings)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Card(
+                            margin: EdgeInsets.zero,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 12,
+                              ),
+                              title: Text(
+                                listing.title,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '₪${listing.priceIls.toStringAsFixed(2)} per item'
+                                      ' · Qty ${listing.quantityAvailable}',
+                                    ),
+                                    if (listing.status == 'rejected' &&
+                                        listing.rejectionReason != null) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Rejection reason: ${listing.rejectionReason}',
+                                        style: TextStyle(
+                                          color: theme.colorScheme.error,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              trailing: Text(listing.status.toUpperCase()),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }

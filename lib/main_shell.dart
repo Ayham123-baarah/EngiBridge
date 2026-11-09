@@ -5,6 +5,7 @@ import 'design_system/design_tokens.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
+import 'screens/administration_screen.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/components_screen.dart';
 import 'screens/home_screen.dart';
@@ -44,6 +45,7 @@ class _MainShellState extends State<MainShell> {
   int currentIndex = 0;
   int navigationVersion = 0;
   bool _isSigningOut = false;
+  bool _canAccessAdministration = false;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
   // FutureBuilder snapshot or for the user to refresh the whole page.
@@ -53,6 +55,34 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadProfile();
+    _checkAdministration();
+  }
+
+  Future<void> _checkAdministration() async {
+    try {
+      final db = Supabase.instance.client;
+      final roles = await db.from('user_roles').select('role').limit(1);
+      final isOwner = roles.any((role) => role['role'] == 'owner');
+      final review = await db.rpc('engi_has_permission',
+          params: {'p_permission': 'marketplace.review'}) == true;
+      final approve = await db.rpc('engi_has_permission',
+          params: {'p_permission': 'marketplace.approve'}) == true;
+      final reject = await db.rpc('engi_has_permission',
+          params: {'p_permission': 'marketplace.reject'}) == true;
+      final projectReview = await db.rpc('engi_has_permission',
+          params: {'p_permission': 'projects.review'}) == true;
+      final projectApprove = await db.rpc('engi_has_permission',
+          params: {'p_permission': 'projects.approve'}) == true;
+      final projectReject = await db.rpc('engi_has_permission',
+          params: {'p_permission': 'projects.reject'}) == true;
+      if (mounted) {
+        setState(() => _canAccessAdministration = isOwner ||
+            review || approve || reject || projectReview || projectApprove || projectReject);
+      }
+    } catch (_) {
+      // Until the RBAC migration is deployed, ordinary navigation works.
+      if (mounted) setState(() => _canAccessAdministration = false);
+    }
   }
 
   void _loadProfile() {
@@ -94,6 +124,12 @@ class _MainShellState extends State<MainShell> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Display name updated.')),
     );
+  }
+
+  void _openAdministration() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const AdministrationScreen(),
+    )).then((_) => _checkAdministration());
   }
 
   void changePage(int index) {
@@ -263,6 +299,12 @@ class _MainShellState extends State<MainShell> {
             ),
             for (var index = 0; index < _titles.length; index++)
               _navItem(context, index),
+            if (_canAccessAdministration)
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Administration'),
+                onTap: _openAdministration,
+              ),
             const Spacer(),
             FutureBuilder<UserProfile>(
               future: _profileFuture,
@@ -384,6 +426,12 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             actions: [
+              if (_canAccessAdministration)
+                IconButton(
+                  tooltip: 'Administration',
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  onPressed: _openAdministration,
+                ),
               IconButton(
                 onPressed: _editProfile,
                 tooltip: 'Edit display name',

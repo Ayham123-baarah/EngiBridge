@@ -19,7 +19,7 @@ class MarketplaceRepository {
     final userId = _currentUserId();
     final rows = await _client
         .from('marketplace_listings')
-        .select('id,title,price_ils,quantity_available,status')
+        .select('id,title,price_ils,quantity_available,status,rejection_reason')
         .eq('seller_id', userId)
         .order('created_at', ascending: false);
     return rows.map(MarketplaceListing.fromJson).toList();
