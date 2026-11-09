@@ -27,6 +27,36 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'marketplace_moderation_events RLS disabled';
   END IF;
+  -- Ensure every new public RBAC/moderation table exists and uses RLS.
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('user_roles'), ('permissions'), ('admin_permissions'),
+                 ('admin_audit_log'), ('project_submissions'),
+                 ('marketplace_moderation_events'),
+                 ('project_moderation_events')) AS required(table_name)
+    LEFT JOIN pg_class c
+      ON c.relname = required.table_name
+     AND c.relnamespace = 'public'::regnamespace
+    WHERE c.oid IS NULL OR NOT c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'One or more RBAC/moderation tables lack RLS or are missing';
+  END IF;
+  -- No direct authenticated modifications to protected role or audit tables,
+  -- even if their row policies would currently reject the operation.
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('user_roles'), ('permissions'), ('admin_permissions'),
+                 ('admin_audit_log'), ('marketplace_moderation_events'),
+                 ('project_moderation_events')) AS protected(table_name)
+    WHERE has_table_privilege('authenticated',
+                format('public.%I', protected.table_name), 'INSERT')
+       OR has_table_privilege('authenticated',
+                format('public.%I', protected.table_name), 'UPDATE')
+       OR has_table_privilege('authenticated',
+                format('public.%I', protected.table_name), 'DELETE')
+  ) THEN
+    RAISE EXCEPTION 'Direct client writes permitted on protected tables';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_index i
     JOIN pg_class t ON t.oid=i.indrelid
@@ -53,6 +83,19 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Client can directly set moderation status';
   END IF;
+  -- Column-level grants can exist while has_table_privilege(UPDATE)
+  -- reports false. Check sensitive moderation fields explicitly.
+  IF has_column_privilege('authenticated',
+       'public.marketplace_listings','status','UPDATE')
+    OR has_column_privilege('authenticated',
+       'public.marketplace_listings','rejection_reason','UPDATE')
+    OR has_column_privilege('authenticated',
+       'public.project_submissions','status','UPDATE')
+    OR has_column_privilege('authenticated',
+       'public.project_submissions','rejection_reason','UPDATE')
+  THEN
+    RAISE EXCEPTION 'Authenticated can modify moderation fields directly';
+  END IF;
   IF NOT has_column_privilege('authenticated',
     'public.marketplace_listings','rejection_reason','SELECT')
   THEN
@@ -64,6 +107,13 @@ BEGIN
     OR has_function_privilege('anon','public.engi_moderate_project(uuid,text,text)','EXECUTE')
   THEN
     RAISE EXCEPTION 'Anonymous can execute privileged RPCs';
+  END IF;
+  -- SECURITY DEFINER helper functions must not be anonymously callable.
+  IF has_function_privilege('anon','public.engi_is_owner()','EXECUTE')
+    OR has_function_privilege('anon',
+       'public.engi_has_permission(text)','EXECUTE')
+  THEN
+    RAISE EXCEPTION 'Anonymous can execute RBAC authorization helpers';
   END IF;
   IF NOT has_function_privilege('authenticated',
     'public.engi_set_admin(uuid,boolean)','EXECUTE')
