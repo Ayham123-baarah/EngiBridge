@@ -176,7 +176,7 @@ REVOKE ALL ON FUNCTION public.engi_set_admin_permission(uuid,text,boolean) FROM 
 GRANT EXECUTE ON FUNCTION public.engi_set_admin(uuid,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.engi_set_admin_permission(uuid,text,boolean) TO authenticated;
 
--- Marketplace status is server-managed. Review permission is distinct from
+-- Owner can view basic account profiles to select admins; normal users retain\n-- their existing self-only profile visibility.\nCREATE POLICY "Owner can browse account profiles"\n ON public.profiles FOR SELECT TO authenticated\n USING ((SELECT public.engi_is_owner()));\n\n-- Marketplace status is server-managed. Review permission is distinct from
 -- approval/rejection, and neither grants owner/admin assignment capabilities.
 ALTER TABLE public.marketplace_listings
  ADD COLUMN rejection_reason text
@@ -249,6 +249,100 @@ $$;
 REVOKE ALL ON FUNCTION public.engi_moderate_marketplace_listing(uuid,text,text)
  FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.engi_moderate_marketplace_listing(uuid,text,text)
+ TO authenticated;
+
+-- Projects are separate user submissions, with independent moderation.
+CREATE TABLE public.project_submissions (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ author_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+ title text NOT NULL CHECK(char_length(btrim(title)) BETWEEN 5 AND 160),
+ description text NOT NULL CHECK(char_length(btrim(description)) BETWEEN 20 AND 8000),
+ technologies text,
+ repository_url text CHECK(repository_url IS NULL OR
+   (char_length(repository_url)<=1000 AND repository_url ~ '^https://')),
+ status text NOT NULL DEFAULT 'pending'
+   CHECK(status IN ('pending','approved','rejected')),
+ rejection_reason text CHECK(rejection_reason IS NULL OR char_length(rejection_reason)<=1000),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX project_submissions_author_idx
+ ON public.project_submissions(author_id,created_at DESC);
+CREATE INDEX project_submissions_pending_idx
+ ON public.project_submissions(created_at) WHERE status='pending';
+ALTER TABLE public.project_submissions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.project_submissions FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.project_submissions TO authenticated;
+GRANT INSERT(author_id,title,description,technologies,repository_url)
+ ON public.project_submissions TO authenticated;
+CREATE POLICY "Students can submit own pending projects"
+ ON public.project_submissions FOR INSERT TO authenticated
+ WITH CHECK(author_id=(SELECT auth.uid()) AND status='pending');
+CREATE POLICY "Approved and own projects and delegated reviewers"
+ ON public.project_submissions FOR SELECT TO authenticated
+ USING(status='approved' OR author_id=(SELECT auth.uid())
+   OR (SELECT public.engi_has_permission('projects.review')));
+
+CREATE TABLE public.project_moderation_events (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ project_id uuid NOT NULL REFERENCES public.project_submissions(id) ON DELETE RESTRICT,
+ moderator_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+ from_status text NOT NULL,
+ to_status text NOT NULL CHECK(to_status IN ('approved','rejected')),
+ review_note text,
+ reviewed_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.project_moderation_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.project_moderation_events FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.project_moderation_events TO authenticated;
+CREATE POLICY "Project reviewers can read review history"
+ ON public.project_moderation_events FOR SELECT TO authenticated
+ USING ((SELECT public.engi_has_permission('projects.review')));
+
+CREATE FUNCTION public.engi_moderate_project(
+ p_project_id uuid,p_decision text,p_review_note text DEFAULT NULL
+)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $
+DECLARE
+ v_prior text;
+ v_note text := NULLIF(btrim(COALESCE(p_review_note,'')),'');
+ v_permission text;
+BEGIN
+ IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') THEN
+   RAISE EXCEPTION 'Invalid project decision' USING ERRCODE='22023';
+ END IF;
+ v_permission := CASE WHEN p_decision='approved'
+   THEN 'projects.approve' ELSE 'projects.reject' END;
+ IF auth.uid() IS NULL OR NOT public.engi_has_permission(v_permission) THEN
+   RAISE EXCEPTION 'Not permitted to moderate projects' USING ERRCODE='42501';
+ END IF;
+ IF v_note IS NOT NULL AND char_length(v_note)>1000 THEN
+   RAISE EXCEPTION 'Review note too long' USING ERRCODE='22023';
+ END IF;
+ IF p_decision='rejected' AND (v_note IS NULL OR char_length(v_note)<5) THEN
+   RAISE EXCEPTION 'Rejection requires a reason' USING ERRCODE='22023';
+ END IF;
+ SELECT status INTO v_prior FROM public.project_submissions
+   WHERE id=p_project_id FOR UPDATE;
+ IF NOT FOUND THEN
+   RAISE EXCEPTION 'Project not found' USING ERRCODE='P0002';
+ END IF;
+ IF v_prior<>'pending' THEN
+   RAISE EXCEPTION 'Only pending projects may be reviewed' USING ERRCODE='22023';
+ END IF;
+ UPDATE public.project_submissions SET
+   status=p_decision,updated_at=now(),
+   rejection_reason=CASE WHEN p_decision='rejected' THEN v_note ELSE NULL END
+ WHERE id=p_project_id;
+ INSERT INTO public.project_moderation_events(
+   project_id,moderator_id,from_status,to_status,review_note)
+ VALUES(p_project_id,auth.uid(),v_prior,p_decision,v_note);
+END;
+$;
+REVOKE ALL ON FUNCTION public.engi_moderate_project(uuid,text,text)
+ FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.engi_moderate_project(uuid,text,text)
  TO authenticated;
 
 -- No owner account inserted automatically. After deployment, the trusted
