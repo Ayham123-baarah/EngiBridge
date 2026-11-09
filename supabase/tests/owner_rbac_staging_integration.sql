@@ -48,6 +48,7 @@ SELECT set_config('request.jwt.claim.sub', current_setting('engi_test.student'),
 DO $student$
 DECLARE
   v_listing uuid;
+  v_project uuid;
 BEGIN
   IF public.engi_is_owner() OR
      public.engi_has_permission('marketplace.review') OR
@@ -88,6 +89,20 @@ BEGIN
          'Temporary test listing: must never be visible to strangers',30,1,'used')
   RETURNING id INTO v_listing;
   PERFORM set_config('engi_test.reject_listing',v_listing::text,true);
+  INSERT INTO public.project_submissions(
+    author_id,title,description,technologies)
+  VALUES(auth.uid(),'RBAC Test Approved Project',
+         'A temporary project used in rollback-only permission verification',
+         'Flutter, Supabase')
+  RETURNING id INTO v_project;
+  PERFORM set_config('engi_test.approve_project',v_project::text,true);
+  INSERT INTO public.project_submissions(
+    author_id,title,description,technologies)
+  VALUES(auth.uid(),'RBAC Test Rejected Project',
+         'A second temporary project used to test moderation and privacy',
+         'Flutter, Dart')
+  RETURNING id INTO v_project;
+  PERFORM set_config('engi_test.reject_project',v_project::text,true);
 END;
 $student$;
 
@@ -98,6 +113,11 @@ BEGIN
       WHERE id IN (current_setting('engi_test.approve_listing')::uuid,
                    current_setting('engi_test.reject_listing')::uuid)) THEN
     RAISE EXCEPTION 'A normal bystander can read pending listings';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.project_submissions
+       WHERE id IN (current_setting('engi_test.approve_project')::uuid,
+                    current_setting('engi_test.reject_project')::uuid)) THEN
+    RAISE EXCEPTION 'A normal bystander can read pending projects';
   END IF;
 END;
 $bystander_pending$;
@@ -122,6 +142,10 @@ BEGIN
     RAISE EXCEPTION 'Review-only admin approved a listing';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  IF EXISTS (SELECT 1 FROM public.project_submissions
+       WHERE id=current_setting('engi_test.approve_project')::uuid) THEN
+    RAISE EXCEPTION 'Marketplace-only reviewer can read pending projects';
+  END IF;
   BEGIN
     PERFORM public.engi_set_admin_permission(
       current_setting('engi_test.admin')::uuid,
@@ -142,6 +166,8 @@ BEGIN
   END IF;
   PERFORM public.engi_set_admin_permission(
     current_setting('engi_test.admin')::uuid, 'marketplace.approve', true);
+  PERFORM public.engi_set_admin_permission(
+    current_setting('engi_test.admin')::uuid, 'projects.approve', true);
 END;
 $owner$;
 
@@ -150,11 +176,15 @@ DO $admin_approve$
 BEGIN
   IF NOT public.engi_has_permission('marketplace.review')
      OR NOT public.engi_has_permission('marketplace.approve')
+     OR NOT public.engi_has_permission('projects.approve')
+     OR public.engi_has_permission('projects.reject')
      OR public.engi_has_permission('marketplace.reject') THEN
     RAISE EXCEPTION 'Delegated approve-only access failed';
   END IF;
   PERFORM public.engi_moderate_marketplace_listing(
     current_setting('engi_test.approve_listing')::uuid,'approved',NULL);
+  PERFORM public.engi_moderate_project(
+    current_setting('engi_test.approve_project')::uuid,'approved',NULL);
   IF NOT EXISTS (SELECT 1 FROM public.marketplace_listings
       WHERE id=current_setting('engi_test.approve_listing')::uuid
         AND status='approved') THEN
@@ -175,6 +205,10 @@ SELECT public.engi_set_admin_permission(
   current_setting('engi_test.admin')::uuid,'marketplace.approve',false);
 SELECT public.engi_set_admin_permission(
   current_setting('engi_test.admin')::uuid,'marketplace.reject',true);
+SELECT public.engi_set_admin_permission(
+  current_setting('engi_test.admin')::uuid,'projects.approve',false);
+SELECT public.engi_set_admin_permission(
+  current_setting('engi_test.admin')::uuid,'projects.reject',true);
 
 SELECT set_config('request.jwt.claim.sub', current_setting('engi_test.admin'), true);
 DO $admin_reject$
@@ -193,6 +227,9 @@ BEGIN
   PERFORM public.engi_moderate_marketplace_listing(
     current_setting('engi_test.reject_listing')::uuid,
     'rejected','Not enough technical specifications');
+  PERFORM public.engi_moderate_project(
+    current_setting('engi_test.reject_project')::uuid,
+    'rejected','Missing project documentation');
   BEGIN
     PERFORM public.engi_moderate_marketplace_listing(
       current_setting('engi_test.reject_listing')::uuid,
@@ -206,6 +243,12 @@ $admin_reject$;
 SELECT set_config('request.jwt.claim.sub', current_setting('engi_test.student'), true);
 DO $seller_visibility$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.project_submissions
+      WHERE id=current_setting('engi_test.reject_project')::uuid
+        AND status='rejected'
+        AND rejection_reason='Missing project documentation') THEN
+    RAISE EXCEPTION 'Author cannot see rejected project and reason';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.marketplace_listings
       WHERE id=current_setting('engi_test.reject_listing')::uuid
         AND status='rejected'
@@ -226,6 +269,15 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.marketplace_listings
       WHERE id=current_setting('engi_test.reject_listing')::uuid) THEN
     RAISE EXCEPTION 'Rejected listing is visible to unrelated user';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.project_submissions
+      WHERE id=current_setting('engi_test.approve_project')::uuid
+        AND status='approved') THEN
+    RAISE EXCEPTION 'Approved project not visible to unrelated user';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.project_submissions
+      WHERE id=current_setting('engi_test.reject_project')::uuid) THEN
+    RAISE EXCEPTION 'Rejected project visible to unrelated user';
   END IF;
 END;
 $bystander_reviewed$;
@@ -249,12 +301,12 @@ DO $audit$
 BEGIN
   IF (SELECT COUNT(*) FROM public.admin_audit_log
       WHERE target_id=current_setting('engi_test.admin')::uuid
-        AND action='permission_granted') <> 2 THEN
+        AND action='permission_granted') <> 4 THEN
     RAISE EXCEPTION 'Missing owner permission audit';
   END IF;
   IF (SELECT COUNT(*) FROM public.admin_audit_log
       WHERE target_id=current_setting('engi_test.admin')::uuid
-        AND action='permission_revoked') <> 1 THEN
+        AND action='permission_revoked') <> 2 THEN
     RAISE EXCEPTION 'Missing permission revocation audit';
   END IF;
   IF (SELECT COUNT(*) FROM public.marketplace_moderation_events
@@ -262,6 +314,12 @@ BEGIN
         AND listing_id IN (current_setting('engi_test.approve_listing')::uuid,
                            current_setting('engi_test.reject_listing')::uuid)) <> 2 THEN
     RAISE EXCEPTION 'Missing moderation decision audit events';
+  END IF;
+  IF (SELECT COUNT(*) FROM public.project_moderation_events
+      WHERE moderator_id=current_setting('engi_test.admin')::uuid
+        AND project_id IN (current_setting('engi_test.approve_project')::uuid,
+                           current_setting('engi_test.reject_project')::uuid)) <> 2 THEN
+    RAISE EXCEPTION 'Missing project moderation audit events';
   END IF;
   IF (SELECT COUNT(*) FROM public.admin_audit_log
       WHERE target_id=current_setting('engi_test.admin')::uuid
@@ -279,4 +337,4 @@ $audit$;
 ROLLBACK;
 
 -- Still required: real JWT/PostgREST end-to-end tests and independent
--- project-submission moderation tests; GUC simulation is not a JWT test.
+-- additional real-session coverage; GUC simulation is not a JWT test.
