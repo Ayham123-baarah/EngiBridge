@@ -38,12 +38,12 @@ it is the older marketplace-only design and conflicts with app-wide RBAC.
   `SET engi_test.allow = 'STAGING_ONLY';` on the *staging connection*, then execute
   `supabase/tests/owner_rbac_staging_integration.sql` **as a single batch with
   stop-on-error enabled**. It uses `SET LOCAL ROLE authenticated` with a
-  simulated user ID, performs owner/admin/student and Marketplace moderation
+  simulated user ID, performs owner/admin/student, Marketplace and independent project moderation
   checks, then rolls back. A failed batch requires an explicit `ROLLBACK`
   before the connection is reused.
 - Simulation via `request.jwt.claim.sub` does not validate actual JWT handling.
   Repeat security tests through authenticated PostgREST/Supabase clients with
-  separate real staging sessions, including project moderation and privacy.
+  separate real staging sessions, including project moderation and privacy, to validate real token handling.
 - After all staging checks pass, run `flutter analyze` and `flutter test`
   on the complete feature branch and record the actual results.
 - Draft PR #11 is based on feature/marketplace-create-listing. PRs #8/#9 are
