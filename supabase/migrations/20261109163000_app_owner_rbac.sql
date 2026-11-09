@@ -187,6 +187,10 @@ CREATE POLICY "Owner can browse account profiles"
 ALTER TABLE public.marketplace_listings
  ADD COLUMN rejection_reason text
  CHECK (rejection_reason IS NULL OR char_length(rejection_reason)<=1000);
+-- Existing marketplace clients have column-scoped SELECT privileges. Grant
+-- just this new seller-facing field so rejected sellers can read their reason.
+-- Existing row RLS still prevents unrelated users seeing rejected listings.
+GRANT SELECT(rejection_reason) ON public.marketplace_listings TO authenticated;
 CREATE POLICY "Marketplace reviewers can inspect all listings"
  ON public.marketplace_listings FOR SELECT TO authenticated
  USING (
