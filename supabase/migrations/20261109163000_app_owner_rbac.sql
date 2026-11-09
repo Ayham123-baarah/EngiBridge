@@ -20,9 +20,9 @@ INSERT INTO public.permissions(permission_code, description) VALUES
  ('marketplace.review','Read pending student listings'),
  ('marketplace.approve','Approve pending student listings'),
  ('marketplace.reject','Reject pending student listings'),
- ('projects.review','Review submitted projects (future feature)'),
- ('projects.approve','Approve projects (future feature)'),
- ('projects.reject','Reject projects (future feature)'),
+ ('projects.review','Read submitted engineering projects'),
+ ('projects.approve','Approve pending engineering projects'),
+ ('projects.reject','Reject pending engineering projects'),
  ('catalog.create','Create supplier catalog items (future feature)'),
  ('catalog.update','Update supplier catalog items (future feature)'),
  ('catalog.disable','Disable supplier catalog items (future feature)'),
@@ -176,14 +176,26 @@ REVOKE ALL ON FUNCTION public.engi_set_admin_permission(uuid,text,boolean) FROM 
 GRANT EXECUTE ON FUNCTION public.engi_set_admin(uuid,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.engi_set_admin_permission(uuid,text,boolean) TO authenticated;
 
--- Owner can view basic account profiles to select admins; normal users retain\n-- their existing self-only profile visibility.\nCREATE POLICY "Owner can browse account profiles"\n ON public.profiles FOR SELECT TO authenticated\n USING ((SELECT public.engi_is_owner()));\n\n-- Marketplace status is server-managed. Review permission is distinct from
+-- Owner can view basic account profiles to select admins; normal users retain
+-- their existing self-only profile visibility.
+CREATE POLICY "Owner can browse account profiles"
+ ON public.profiles FOR SELECT TO authenticated
+ USING ((SELECT public.engi_is_owner()));
+
+-- Marketplace status is server-managed. Review permission is distinct from
 -- approval/rejection, and neither grants owner/admin assignment capabilities.
 ALTER TABLE public.marketplace_listings
  ADD COLUMN rejection_reason text
  CHECK (rejection_reason IS NULL OR char_length(rejection_reason)<=1000);
 CREATE POLICY "Marketplace reviewers can inspect all listings"
  ON public.marketplace_listings FOR SELECT TO authenticated
- USING ((SELECT public.engi_has_permission('marketplace.review')));
+ USING (
+  (SELECT public.engi_has_permission('marketplace.review'))
+  OR (status = 'pending' AND (
+    (SELECT public.engi_has_permission('marketplace.approve'))
+    OR (SELECT public.engi_has_permission('marketplace.reject'))
+  ))
+ );
 
 CREATE TABLE public.marketplace_moderation_events (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -259,7 +271,7 @@ CREATE TABLE public.project_submissions (
  description text NOT NULL CHECK(char_length(btrim(description)) BETWEEN 20 AND 8000),
  technologies text,
  repository_url text CHECK(repository_url IS NULL OR
-   (char_length(repository_url)<=1000 AND repository_url ~ '^https://')),
+   (char_length(repository_url)<=1000 AND repository_url ~ '^https://[^[:space:]/?#]+')),
  status text NOT NULL DEFAULT 'pending'
    CHECK(status IN ('pending','approved','rejected')),
  rejection_reason text CHECK(rejection_reason IS NULL OR char_length(rejection_reason)<=1000),
@@ -281,7 +293,11 @@ CREATE POLICY "Students can submit own pending projects"
 CREATE POLICY "Approved and own projects and delegated reviewers"
  ON public.project_submissions FOR SELECT TO authenticated
  USING(status='approved' OR author_id=(SELECT auth.uid())
-   OR (SELECT public.engi_has_permission('projects.review')));
+   OR (SELECT public.engi_has_permission('projects.review'))
+   OR (status='pending' AND (
+      (SELECT public.engi_has_permission('projects.approve'))
+      OR (SELECT public.engi_has_permission('projects.reject'))
+   )));
 
 CREATE TABLE public.project_moderation_events (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
