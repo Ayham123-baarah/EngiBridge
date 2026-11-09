@@ -47,13 +47,14 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
     }
 
     final List<Map<String, dynamic>> pending =
-        (canReview || isOwner)
+        (canReview || canApprove || canReject)
         ? List<Map<String, dynamic>>.from(await _db
             .from('marketplace_listings')
             .select('id,title,description,price_ils,item_condition,quantity_available')
             .eq('status', 'pending').order('created_at', ascending: true))
         : <Map<String, dynamic>>[];
-    final List<Map<String, dynamic>> pendingProjects = canReviewProjects
+    final List<Map<String, dynamic>> pendingProjects =
+        (canReviewProjects || canApproveProjects || canRejectProjects)
         ? List<Map<String, dynamic>>.from(await _db
             .from('project_submissions')
             .select('id,title,description,technologies,repository_url')
@@ -219,7 +220,8 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
   }
 
   Widget _projectQueue(_AdminData data) {
-    if (!data.canReviewProjects) {
+    if (!data.canReviewProjects && !data.canApproveProjects &&
+        !data.canRejectProjects) {
       return const Card(child: Padding(
         padding: EdgeInsets.all(16),
         child: Text('Projects review permission is required to view the queue.')));
@@ -269,7 +271,7 @@ class _AdministrationScreenState extends State<AdministrationScreen> {
       });
 
   Widget _queue(_AdminData data) {
-    if (!data.canReview) {
+    if (!data.canReview && !data.canApprove && !data.canReject) {
       return const Card(child: Padding(
         padding: EdgeInsets.all(16),
         child: Text('Marketplace review permission is required to view the queue.')));
