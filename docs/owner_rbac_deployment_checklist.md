@@ -44,8 +44,7 @@ it is the older marketplace-only design and conflicts with app-wide RBAC.
 - Simulation via `request.jwt.claim.sub` does not validate actual JWT handling.
   Repeat security tests through authenticated PostgREST/Supabase clients with
   separate real staging sessions, including project moderation and privacy, to validate real token handling.
-- After all staging checks pass, run `flutter analyze` and `flutter test`
-  on the complete feature branch and record the actual results.
+- A dedicated GitHub Actions workflow at `.github/workflows/owner_rbac_flutter_checks.yml`\n  was added to execute `flutter analyze` and `flutter test` on the feature\n  branch with Flutter 3.47.9. Check its actual run status before merging;\n  workflow creation alone is NOT a passing test. Also run the checks locally\n  if GitHub Actions is unavailable.
 - Draft PR #11 is based on feature/marketplace-create-listing. PRs #8/#9 are
   still open drafts, even though their database foundations were applied.
   Ensure feature dependencies land in the correct order; never apply PR #10.
