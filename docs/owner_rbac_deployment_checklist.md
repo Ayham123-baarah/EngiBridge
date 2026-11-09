@@ -1,7 +1,7 @@
 # EngiBridge RBAC + moderated submissions: deployment checklist
 
 **Status: DRAFT, NOT DEPLOYED.** The code requires review, local Flutter analysis/tests,
-a staging migration test, and the application owner's explicit authorization before
+a staging migration test, staging permission/RLS checks, and the application owner's explicit authorization before
 production deployment. Branch base: `feature/marketplace-create-listing`.
 Do not apply `supabase/proposals/marketplace_admin_moderation.sql` from PR #10;
 it is the older marketplace-only design and conflicts with app-wide RBAC.
@@ -21,12 +21,34 @@ it is the older marketplace-only design and conflicts with app-wide RBAC.
 ## Before deployment
 1. Review the migration for least-privilege, RLS, function owners and grants.
 2. Run `flutter analyze` and `flutter test` on the feature branch.
-3. Test the SQL migration and rollback on an isolated Supabase staging database.
-4. Verify the owner's UUID from `auth.users` and `public.profiles` using a
+3. Run `supabase/tests/owner_rbac_preflight.sql` against the current database as a read-only prerequisites check. This has completed successfully against the live EngiBridge baseline (2026-11-09); it does NOT prove the new migration works.\n4. Test the SQL migration and rollback on an isolated Supabase staging database.
+5. Verify the owner's UUID from `auth.users` and `public.profiles` using a
    trusted operator. Do not match by display name.
-5. Confirm PR #8/#9 SQL dependencies have been applied (the marketplace
+6. Confirm PR #8/#9 SQL dependencies have been applied (the marketplace
    foundation is already on production), and avoid the obsolete PR #10 SQL.
-6. Require an explicit approval before migrating production.
+7. Require an explicit approval before migrating production.
+
+## Required staging verification (not yet run)
+- Do **not** run the RBAC migration, staging fixtures, or privilege simulations on production.
+- Use a genuinely isolated staging database with at least four staged signed-in
+  accounts that each have a `public.profiles` row and no seeded owner.
+- After the migration, execute `supabase/tests/owner_rbac_permission_checks.sql`
+  as a privileged operator for schema, grants, function and RLS catalog checks.
+- For behavior checks, explicitly opt in using
+  `SET engi_test.allow = 'STAGING_ONLY';` on the *staging connection*, then execute
+  `supabase/tests/owner_rbac_staging_integration.sql` **as a single batch with
+  stop-on-error enabled**. It uses `SET LOCAL ROLE authenticated` with a
+  simulated user ID, performs owner/admin/student and Marketplace moderation
+  checks, then rolls back. A failed batch requires an explicit `ROLLBACK`
+  before the connection is reused.
+- Simulation via `request.jwt.claim.sub` does not validate actual JWT handling.
+  Repeat security tests through authenticated PostgREST/Supabase clients with
+  separate real staging sessions, including project moderation and privacy.
+- After all staging checks pass, run `flutter analyze` and `flutter test`
+  on the complete feature branch and record the actual results.
+- Draft PR #11 is based on feature/marketplace-create-listing. PRs #8/#9 are
+  still open drafts, even though their database foundations were applied.
+  Ensure feature dependencies land in the correct order; never apply PR #10.
 
 ## After migration and with explicit owner approval
 1. Privileged database operator seeds the verified owner UUID:
