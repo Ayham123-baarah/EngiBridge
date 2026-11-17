@@ -19,7 +19,7 @@ class MarketplaceRepository {
     final userId = _currentUserId();
     final rows = await _client
         .from('marketplace_listings')
-        .select('id,title,price_ils,quantity_available,status,rejection_reason')
+        .select('id,title,price_ils,quantity_available,status')
         .eq('seller_id', userId)
         .order('created_at', ascending: false);
     return rows.map(MarketplaceListing.fromJson).toList();
@@ -46,10 +46,14 @@ class MarketplaceRepository {
         cleanDescription.runes.length > 5000) {
       throw const FormatException('Description must have 10–5000 characters');
     }
-    if (amount == null || !amount.isFinite || amount <= 0 ||
+    if (amount == null ||
+        !amount.isFinite ||
+        amount <= 0 ||
         amount > 9999999999.99 ||
         !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(priceIls.trim())) {
-      throw const FormatException('Enter a positive price in ILS (up to 2 decimals)');
+      throw const FormatException(
+        'Enter a positive price in ILS (up to 2 decimals)',
+      );
     }
     if (quantityAvailable < 1 || quantityAvailable > 10000) {
       throw const FormatException('Quantity must be between 1 and 10000');
