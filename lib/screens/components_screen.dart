@@ -53,7 +53,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final url = Uri.parse('$_catalogUrl/rest/v1/$table').replace(
       queryParameters: {
         'select': select,
-        if (order != null) 'order': order,
+        'order': ?order,
         ...filters,
       },
     );
