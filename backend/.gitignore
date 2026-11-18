@@ -1,0 +1,23 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+/generated/prisma
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Generated Prisma Client
+/generated/prisma/
+/src/generated/prisma/
+
+# Generated AI assistant resources
+.agents/
+.claude/
+.windsurf/
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
