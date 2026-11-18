@@ -99,6 +99,10 @@ class AuthApiException implements Exception {
   String toString() => message;
 }
 
+class AccountCreatedButLoginFailedException implements Exception {
+  const AccountCreatedButLoginFailedException();
+}
+
 class AuthUser {
   const AuthUser({
     required this.id,
@@ -197,7 +201,12 @@ class AuthSession extends ChangeNotifier {
   /// Registration does not issue a session. Log in with the new credentials.
   Future<void> signUp(String name, String email, String password) async {
     await _api.register(name: name, email: email, password: password);
-    await login(email, password);
+    try {
+      await login(email, password);
+    } catch (_) {
+      // The account exists now: do not let users accidentally re-register it.
+      throw const AccountCreatedButLoginFailedException();
+    }
   }
 
   Future<void> updateDisplayName(String input) async {
