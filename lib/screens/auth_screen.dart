@@ -18,6 +18,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
 
   bool _isSignUp = false;
   bool _isLoading = false;
@@ -28,6 +29,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
@@ -67,6 +69,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _isSignUp = !_isSignUp;
       _showPassword = false;
       _passwordController.clear();
+      _confirmController.clear();
       _formKey.currentState?.reset();
     });
   }
@@ -183,6 +186,26 @@ class _AuthScreenState extends State<AuthScreen> {
                             return null;
                           },
                         ),
+                        if (_isSignUp) ...[
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _confirmController,
+                            obscureText: !_showPassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            decoration: const InputDecoration(
+                              labelText: 'Confirm password',
+                              prefixIcon: Icon(Icons.verified_user_outlined),
+                              border: OutlineInputBorder(),
+                            ),
+                            validator: (value) {
+                              if (value != _passwordController.text) {
+                                return 'Passwords do not match';
+                              }
+                              return null;
+                            },
+                          ),
+                        ],
                         if (_isSignUp) ...[
                           const SizedBox(height: 8),
                           Text(
