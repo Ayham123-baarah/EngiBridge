@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/user_profile.dart';
 import '../services/profile_repository.dart';
@@ -60,9 +59,6 @@ class _EditDisplayNameDialogState extends State<EditDisplayNameDialog> {
       );
       if (!mounted) return;
       Navigator.of(context).pop(updated);
-    } on PostgrestException {
-      if (!mounted) return;
-      setState(() => _error = 'Could not save your name. Please try again.');
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = 'Could not save your name. Please try again.');
