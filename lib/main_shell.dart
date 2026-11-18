@@ -7,6 +7,7 @@ import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/components_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
 /// from the content of each feature screen.
@@ -142,7 +143,7 @@ class _MainShellState extends State<MainShell> {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage),
       1 => _legacyFeatureNotice('Engineering Projects'),
-      2 => _legacyFeatureNotice('Marketplace'),
+      2 => const ComponentsScreen(),
       _ => const AiToolsScreen(),
     };
     return KeyedSubtree(
