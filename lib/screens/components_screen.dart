@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
-import 'marketplace_screen.dart';
 
 class ComponentsScreen extends StatefulWidget {
   const ComponentsScreen({super.key});
@@ -32,23 +33,68 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     super.dispose();
   }
 
+  // Read-only public catalog. No Supabase user session or NestJS token is sent.
+  // The publishable key is public by design; database RLS still controls reads.
+  static const _catalogUrl = String.fromEnvironment(
+    'CATALOG_SUPABASE_URL',
+    defaultValue: 'https://igurgrwdogtszjlkdydu.supabase.co',
+  );
+  static const _catalogKey = String.fromEnvironment(
+    'CATALOG_SUPABASE_KEY',
+    defaultValue: 'sb_publishable_DAIdgku0BsoD015kQ9mXvA_XLCZ1-7W',
+  );
+
+  Future<List<Map<String, dynamic>>> _publicRows(
+    String table,
+    String select, {
+    String? order,
+    Map<String, String> filters = const {},
+  }) async {
+    final url = Uri.parse('$_catalogUrl/rest/v1/$table').replace(
+      queryParameters: {
+        'select': select,
+        if (order != null) 'order': order,
+        ...filters,
+      },
+    );
+    final response = await http.get(
+      url,
+      headers: {'apikey': _catalogKey, 'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw StateError('Catalog unavailable (HTTP ${response.statusCode})');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) {
+      throw const FormatException('Unexpected catalog response');
+    }
+    return decoded.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
   Future<_Catalog> _fetch() async {
-    final db = Supabase.instance.client;
-    final cats = await db.from('engi_catalog_categories')
-        .select('id,name,sort_order').order('sort_order');
-    final subs = await db.from('engi_catalog_subcategories')
-        .select('id,category_id,name').order('name');
-    final catalogProducts = await db.from('engi_catalog_components').select(
+    final cats = await _publicRows(
+      'engi_catalog_categories', 'id,name,sort_order',
+      order: 'sort_order.asc',
+    );
+    final subs = await _publicRows(
+      'engi_catalog_subcategories', 'id,category_id,name',
+      order: 'name.asc',
+    );
+    final catalogProducts = await _publicRows(
+      'engi_catalog_components',
       'catalog_id,name,category_id,subcategory_id,price_nis,image_url,'
       'description,supplier_name,supplier_product_url,featured',
-    ).order('name');
+      order: 'name.asc',
+    );
 
-    // The public marketplace is one feed: catalog reference products plus
-    // ONLY approved community sale listings. Owners can see their pending
-    // submissions in My Listings, never in the public storefront.
-    final approvedListings = await db.from('marketplace_listings').select(
+    // Publicly approved student listings may also be browsed. Submission
+    // and "My listings" stay disabled until migrated to NestJS identities.
+    final approvedListings = await _publicRows(
+      'marketplace_listings',
       'id,title,description,price_ils,quantity_available,item_condition',
-    ).eq('status', 'approved').order('created_at', ascending: false);
+      order: 'created_at.desc',
+      filters: {'status': 'eq.approved'},
+    );
 
     final products = <Map<String, dynamic>>[
       ...List<Map<String, dynamic>>.from(catalogProducts),
@@ -83,13 +129,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     _details = null;
     _future = _fetch();
   });
-
-  Future<void> _manageMyListings() async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => const MarketplaceScreen(),
-    ));
-    if (mounted) _refresh();
-  }
 
   void _choose(String mode, {int? category, int? subcategory,
       bool closeDrawer = false}) {
@@ -438,12 +477,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 onPressed: () => setState(() => _details = null)),
               title: Text(_details == null ? 'EngiBridge Marketplace' : 'Details'),
               actions: [
-                if (_details == null)
-                  IconButton(
-                    onPressed: _manageMyListings,
-                    tooltip: 'Sell / My listings',
-                    icon: const Icon(Icons.inventory_2_outlined),
-                  ),
                 if (_details == null)
                   IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
               ],
