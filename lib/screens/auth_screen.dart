@@ -54,6 +54,15 @@ class _AuthScreenState extends State<AuthScreen> {
         await authSession.login(email, password);
       }
       // AuthGate reacts to the validated NestJS session.
+    } on AccountCreatedButLoginFailedException {
+      if (mounted) {
+        setState(() {
+          _isSignUp = false;
+          _passwordController.clear();
+          _confirmController.clear();
+        });
+      }
+      _showMessage('Account created. Please sign in to continue.');
     } on AuthApiException catch (error) {
       _showMessage(error.message);
     } catch (_) {
