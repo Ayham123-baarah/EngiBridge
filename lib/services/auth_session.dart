@@ -203,9 +203,16 @@ class AuthSession extends ChangeNotifier {
   Future<void> updateDisplayName(String input) async {
     final token = _token;
     if (token == null) throw const AuthApiException('Please sign in.');
-    final response = await _api.updateName(token, input.trim());
-    _user = AuthUser.fromJson(response);
-    notifyListeners();
+    try {
+      final response = await _api.updateName(token, input.trim());
+      _user = AuthUser.fromJson(response);
+      notifyListeners();
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) {
+        await invalidate();
+      }
+      rethrow;
+    }
   }
 
   Future<void> signOut() async {
