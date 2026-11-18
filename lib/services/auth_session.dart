@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -83,8 +82,6 @@ class AuthApi {
       rethrow;
     } on TimeoutException {
       throw const AuthApiException('Server timed out. Please try again.');
-    } on SocketException {
-      throw const AuthApiException('Cannot reach the server. Check the API URL.');
     } on http.ClientException {
       throw const AuthApiException('Cannot reach the server. Check the API URL.');
     }
