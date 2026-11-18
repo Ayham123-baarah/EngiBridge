@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/auth_session.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_auth_header.dart';
@@ -42,37 +42,20 @@ class _AuthScreenState extends State<AuthScreen> {
     if (_isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-    final auth = Supabase.instance.client.auth;
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
     try {
       if (_isSignUp) {
-        final result = await auth.signUp(
-          email: email,
-          password: password,
-          data: {'display_name': _nameController.text.trim()},
-        );
-
-        if (result.session == null && mounted) {
-          setState(() {
-            _isSignUp = false;
-            _passwordController.clear();
-          });
-          _showMessage(
-            'Account created. Check your email to confirm it, then log in.',
-          );
-        }
-        // If email confirmation is disabled, signUp gives a session and
-        // AuthGate automatically opens MainShell.
+        await authSession.signUp(_nameController.text.trim(), email, password);
       } else {
-        await auth.signInWithPassword(email: email, password: password);
-        // AuthGate automatically opens MainShell after successful sign-in.
+        await authSession.login(email, password);
       }
-    } on AuthException catch (error) {
+      // AuthGate reacts to the validated NestJS session.
+    } on AuthApiException catch (error) {
       _showMessage(error.message);
     } catch (_) {
-      _showMessage('Something went wrong. Please try again.');
+      _showMessage('Could not connect. Check that the backend is running.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
