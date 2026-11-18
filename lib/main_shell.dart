@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/auth_session.dart';
 
 import 'design_system/design_tokens.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
-import 'screens/administration_screen.dart';
 import 'screens/ai_tools_screen.dart';
-import 'screens/components_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/projects_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
 /// from the content of each feature screen.
@@ -45,7 +42,6 @@ class _MainShellState extends State<MainShell> {
   int currentIndex = 0;
   int navigationVersion = 0;
   bool _isSigningOut = false;
-  bool _canAccessAdministration = false;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
   // FutureBuilder snapshot or for the user to refresh the whole page.
@@ -55,41 +51,11 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadProfile();
-    _checkAdministration();
-  }
-
-  Future<void> _checkAdministration() async {
-    try {
-      final db = Supabase.instance.client;
-      final roles = await db.from('user_roles').select('role').limit(1);
-      final isOwner = roles.any((role) => role['role'] == 'owner');
-      final review = await db.rpc('engi_has_permission',
-          params: {'p_permission': 'marketplace.review'}) == true;
-      final approve = await db.rpc('engi_has_permission',
-          params: {'p_permission': 'marketplace.approve'}) == true;
-      final reject = await db.rpc('engi_has_permission',
-          params: {'p_permission': 'marketplace.reject'}) == true;
-      final projectReview = await db.rpc('engi_has_permission',
-          params: {'p_permission': 'projects.review'}) == true;
-      final projectApprove = await db.rpc('engi_has_permission',
-          params: {'p_permission': 'projects.approve'}) == true;
-      final projectReject = await db.rpc('engi_has_permission',
-          params: {'p_permission': 'projects.reject'}) == true;
-      if (mounted) {
-        setState(() => _canAccessAdministration = isOwner ||
-            review || approve || reject || projectReview || projectApprove || projectReject);
-      }
-    } catch (_) {
-      // Until the RBAC migration is deployed, ordinary navigation works.
-      if (mounted) setState(() => _canAccessAdministration = false);
-    }
   }
 
   void _loadProfile() {
     _savedProfile = null;
-    _profileFuture = ProfileRepository(
-      Supabase.instance.client,
-    ).getCurrentProfile();
+    _profileFuture = ProfileRepository(authSession).getCurrentProfile();
   }
 
   void _retryProfile() {
@@ -113,7 +79,7 @@ class _MainShellState extends State<MainShell> {
       context: context,
       builder: (context) => EditDisplayNameDialog(
         profile: profile,
-        repository: ProfileRepository(Supabase.instance.client),
+        repository: ProfileRepository(authSession),
       ),
     );
 
@@ -124,12 +90,6 @@ class _MainShellState extends State<MainShell> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Display name updated.')),
     );
-  }
-
-  void _openAdministration() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const AdministrationScreen(),
-    )).then((_) => _checkAdministration());
   }
 
   void changePage(int index) {
@@ -143,30 +103,46 @@ class _MainShellState extends State<MainShell> {
   Future<void> _signOut() async {
     if (_isSigningOut) return;
     setState(() => _isSigningOut = true);
-
     try {
-      await Supabase.instance.client.auth.signOut();
-      // AuthGate in main.dart reacts to a signed-out session.
-    } on AuthException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not sign out: ${error.message}')),
-      );
+      await authSession.signOut();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not sign out. Please try again.')),
+        const SnackBar(content: Text('Could not clear saved session.')),
       );
     } finally {
       if (mounted) setState(() => _isSigningOut = false);
     }
   }
 
+  Widget _legacyFeatureNotice(String title) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.construction_outlined, size: 46),
+            const SizedBox(height: 12),
+            Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            const Text(
+              'This feature is being migrated from the old Supabase database '
+              'to EngiBridge. Your NestJS account cannot access legacy user data.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage),
-      1 => const ProjectsScreen(),
-      2 => const ComponentsScreen(),
+      1 => _legacyFeatureNotice('Engineering Projects'),
+      2 => _legacyFeatureNotice('Marketplace'),
       _ => const AiToolsScreen(),
     };
     return KeyedSubtree(
@@ -299,12 +275,6 @@ class _MainShellState extends State<MainShell> {
             ),
             for (var index = 0; index < _titles.length; index++)
               _navItem(context, index),
-            if (_canAccessAdministration)
-              ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text('Administration'),
-                onTap: _openAdministration,
-              ),
             const Spacer(),
             FutureBuilder<UserProfile>(
               future: _profileFuture,
@@ -354,7 +324,7 @@ class _MainShellState extends State<MainShell> {
                               profile != null
                                   ? 'Signed in'
                                   : isLoading
-                                      ? 'Connecting to Supabase'
+                                      ? 'Loading from EngiBridge'
                                       : 'Could not load profile',
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
@@ -426,12 +396,6 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             actions: [
-              if (_canAccessAdministration)
-                IconButton(
-                  tooltip: 'Administration',
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  onPressed: _openAdministration,
-                ),
               IconButton(
                 onPressed: _editProfile,
                 tooltip: 'Edit display name',
