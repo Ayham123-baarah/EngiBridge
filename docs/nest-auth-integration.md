@@ -12,10 +12,10 @@ Supabase Auth. The backend owns passwords, roles, and the JWT signing key.
 2. Open a second terminal at the project root:
    ```powershell
    flutter pub get
-   flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000
+   flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000
    ```
 
-The browser and the NestJS API should both run on the same computer.
+Use the same `--web-port` on subsequent runs to preserve the browser origin\nand its secure session storage. The browser and the NestJS API should both run on the same computer.
 For an Android emulator use `http://10.0.2.2:3000` instead of localhost.
 For a physical phone configure a reachable API URL and HTTPS for production.
 
