@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'screens/auth_screen.dart';
@@ -5,11 +7,11 @@ import 'main_shell.dart';
 import 'design_system/engi_theme.dart';
 import 'services/auth_session.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Validate a stored NestJS JWT with GET /auth/me before granting access.
-  await authSession.restore();
   runApp(const MyApp());
+  unawaited(authSession.restore());
 }
 
 class MyApp extends StatelessWidget {
