@@ -1,0 +1,93 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:engibridge/services/auth_session.dart';
+
+void main() {
+  test('login sends credentials and parses a token', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:3000',
+      client: MockClient((request) async {
+        expect(request.url.path, '/auth/login');
+        expect(request.method, 'POST');
+        expect(jsonDecode(request.body), {
+          'email': 'student@example.com',
+          'password': 'Password123',
+        });
+        return http.Response(
+          jsonEncode({
+            'accessToken': 'signed.jwt',
+            'user': {
+              'id': 'user-id',
+              'name': 'Student',
+              'email': 'student@example.com',
+              'role': 'USER',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final result = await api.login(
+      email: 'student@example.com',
+      password: 'Password123',
+    );
+    expect(result['accessToken'], 'signed.jwt');
+    api.close();
+  });
+
+  test('register submits the NestJS required fields', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:3000',
+      client: MockClient((request) async {
+        expect(request.url.path, '/auth/register');
+        expect(jsonDecode(request.body), {
+          'name': 'Student',
+          'email': 'student@example.com',
+          'password': 'Password123',
+        });
+        return http.Response('{"message":"Account created successfully"}', 201);
+      }),
+    );
+    final result = await api.register(
+      name: 'Student',
+      email: 'student@example.com',
+      password: 'Password123',
+    );
+    expect(result['message'], 'Account created successfully');
+    api.close();
+  });
+
+  test('error status exposes a safe API message', () async {
+    final api = AuthApi(
+      client: MockClient((_) async =>
+          http.Response('{"message":"Invalid email or password"}', 401)),
+    );
+    await expectLater(
+      api.login(email: 'a@b.com', password: 'bad'),
+      throwsA(isA<AuthApiException>()
+          .having((e) => e.statusCode, 'status code', 401)),
+    );
+    api.close();
+  });
+
+  test('authorized requests attach Bearer JWT', () async {
+    final api = AuthApi(
+      client: MockClient((request) async {
+        expect(request.headers['Authorization'], 'Bearer token123');
+        expect(request.url.path, '/auth/me');
+        return http.Response(
+          '{"id":"id","name":"Student","email":"student@example.com","role":"USER"}',
+          200,
+        );
+      }),
+    );
+    final result = await api.me('token123');
+    expect(result['role'], 'USER');
+    api.close();
+  });
+}

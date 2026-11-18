@@ -1,6 +1,8 @@
 
 import {
+  BadRequestException,
   ConflictException,
+  NotFoundException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -9,6 +11,7 @@ import { Prisma, Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import * as argon2 from 'argon2';
 
 @Injectable()
@@ -17,6 +20,34 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
   ) {}
+
+  private readonly publicUserSelect = {
+    id: true,
+    name: true,
+    email: true,
+    role: true,
+  } as const;
+
+  async getProfile(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: this.publicUserSelect,
+    });
+    if (!user) throw new NotFoundException('Account no longer exists');
+    return user;
+  }
+
+  async updateProfile(id: string, data: UpdateProfileDto) {
+    const name = data.name.trim();
+    if (Array.from(name).length < 2 || Array.from(name).length > 80) {
+      throw new BadRequestException('Name must be 2-80 characters');
+    }
+    return this.prisma.user.update({
+      where: { id },
+      data: { name },
+      select: this.publicUserSelect,
+    });
+  }
 
   // REGISTER: Create a new user account
   async register(data: RegisterDto) {

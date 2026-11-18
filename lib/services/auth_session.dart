@@ -1,0 +1,247 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+/// Set with --dart-define=API_BASE_URL=http://localhost:3000 on Flutter web.
+/// Android emulator: http://10.0.2.2:3000. Physical phones require a reachable
+/// LAN address and HTTPS for production.
+class AuthApi {
+  AuthApi({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _base = Uri.parse(baseUrl ??
+            const String.fromEnvironment('API_BASE_URL',
+                defaultValue: 'http://localhost:3000'));
+
+  final http.Client _client;
+  final Uri _base;
+
+  Future<Map<String, dynamic>> register({
+    required String name,
+    required String email,
+    required String password,
+  }) => _request('POST', '/auth/register',
+      body: {'name': name, 'email': email, 'password': password});
+
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) => _request('POST', '/auth/login',
+      body: {'email': email, 'password': password});
+
+  Future<Map<String, dynamic>> me(String accessToken) =>
+      _request('GET', '/auth/me', accessToken: accessToken);
+
+  Future<Map<String, dynamic>> updateName(
+          String accessToken, String name) =>
+      _request('PATCH', '/auth/me',
+          accessToken: accessToken, body: {'name': name});
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String route, {
+    Map<String, dynamic>? body,
+    String? accessToken,
+  }) async {
+    final uri = _base.resolve(route);
+    final request = http.Request(method, uri);
+    request.headers['Accept'] = 'application/json';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    if (accessToken != null) {
+      request.headers['Authorization'] = 'Bearer $accessToken';
+    }
+    try {
+      final streamed = await _client.send(request).timeout(
+          const Duration(seconds: 15));
+      final response = await http.Response.fromStream(streamed);
+      Object? decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } on FormatException {
+        throw const AuthApiException('Unexpected response from the server.');
+      }
+      if (decoded is! Map<String, dynamic>) {
+        throw const AuthApiException('Unexpected response from the server.');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = decoded['message'];
+        final explanation = message is String
+            ? message
+            : message is List
+                ? message.join(', ')
+                : 'Request failed. Please try again.';
+        throw AuthApiException(explanation, statusCode: response.statusCode);
+      }
+      return decoded;
+    } on AuthApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const AuthApiException('Server timed out. Please try again.');
+    } on http.ClientException {
+      throw const AuthApiException('Cannot reach the server. Check the API URL.');
+    }
+  }
+
+  void close() => _client.close();
+}
+
+class AuthApiException implements Exception {
+  const AuthApiException(this.message, {this.statusCode});
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+class AccountCreatedButLoginFailedException implements Exception {
+  const AccountCreatedButLoginFailedException();
+}
+
+class AuthUser {
+  const AuthUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String role;
+
+  factory AuthUser.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final name = json['name'];
+    final email = json['email'];
+    final role = json['role'];
+    if (id is! String || id.isEmpty || name is! String ||
+        name.trim().isEmpty || email is! String || role is! String) {
+      throw const FormatException('Invalid user data from server');
+    }
+    return AuthUser(id: id, name: name, email: email, role: role);
+  }
+}
+
+/// The NestJS session is separate from the legacy Supabase feature data.
+/// Never grant permissions based on Flutter UI state alone.
+class AuthSession extends ChangeNotifier {
+  AuthSession({
+    AuthApi? api,
+    FlutterSecureStorage? storage,
+  })  : _api = api ?? AuthApi(),
+        _storage = storage ?? const FlutterSecureStorage();
+
+  static const _tokenKey = 'engibridge_nest_access_token';
+  final AuthApi _api;
+  final FlutterSecureStorage _storage;
+
+  bool _initializing = true;
+  String? _token;
+  AuthUser? _user;
+  int _generation = 0;
+
+  bool get initializing => _initializing;
+  bool get isAuthenticated => _user != null && _token != null;
+  AuthUser? get user => _user;
+
+  Future<void> restore() async {
+    final current = ++_generation;
+    try {
+      final token = await _storage.read(key: _tokenKey);
+      if (current != _generation) return;
+      if (token != null && token.isNotEmpty) {
+        final response = await _api.me(token);
+        if (current != _generation) return;
+        _user = AuthUser.fromJson(response);
+        _token = token;
+      }
+    } catch (_) {
+      if (current != _generation) return;
+      _token = null;
+      _user = null;
+      try {
+        await _storage.delete(key: _tokenKey);
+      } catch (_) {
+        // A storage failure must not authenticate a user.
+      }
+    } finally {
+      if (current == _generation) {
+        _initializing = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> login(String email, String password) async {
+    final current = ++_generation;
+    final response = await _api.login(email: email, password: password);
+    final token = response['accessToken'];
+    final userData = response['user'];
+    if (token is! String || token.isEmpty ||
+        userData is! Map<String, dynamic>) {
+      throw const AuthApiException('Invalid login response from server.');
+    }
+    final user = AuthUser.fromJson(userData);
+    if (current != _generation) return;
+    await _storage.write(key: _tokenKey, value: token);
+    if (current != _generation) return;
+    _token = token;
+    _user = user;
+    _initializing = false;
+    notifyListeners();
+  }
+
+  /// Registration does not issue a session. Log in with the new credentials.
+  Future<void> signUp(String name, String email, String password) async {
+    await _api.register(name: name, email: email, password: password);
+    try {
+      await login(email, password);
+    } catch (_) {
+      // The account exists now: do not let users accidentally re-register it.
+      throw const AccountCreatedButLoginFailedException();
+    }
+  }
+
+  Future<void> updateDisplayName(String input) async {
+    final token = _token;
+    if (token == null) throw const AuthApiException('Please sign in.');
+    try {
+      final response = await _api.updateName(token, input.trim());
+      _user = AuthUser.fromJson(response);
+      notifyListeners();
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) {
+        await invalidate();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> signOut() async {
+    ++_generation;
+    _token = null;
+    _user = null;
+    _initializing = false;
+    notifyListeners();
+    await _storage.delete(key: _tokenKey);
+  }
+
+  /// Call when a protected request returns 401. A server-side expired token
+  /// should never leave an authenticated screen active.
+  Future<void> invalidate() => signOut();
+
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
+}
+
+final authSession = AuthSession();

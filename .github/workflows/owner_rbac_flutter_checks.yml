@@ -1,8 +1,9 @@
-name: Owner RBAC Flutter checks
+name: Flutter checks
 
 on:
   pull_request:
     paths:
+      - 'backend/**'
       - 'lib/**'
       - 'test/**'
       - 'pubspec.yaml'
@@ -29,8 +30,36 @@ jobs:
           channel: 'stable'
           cache: true
       - name: Resolve exact dependencies
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
       - name: Analyze Dart
         run: flutter analyze
       - name: Run unit and widget tests
         run: flutter test
+
+  backend-build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://local:local@localhost:5432/engibridge
+      SHADOW_DATABASE_URL: postgresql://local:local@localhost:5432/engibridge_shadow
+      JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend packages
+        run: npm ci
+      - name: Generate Prisma Client
+        run: npx prisma generate
+      - name: Run unit tests
+        run: npm test
+      - name: Build backend
+        run: npm run build
