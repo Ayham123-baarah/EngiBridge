@@ -89,12 +89,17 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
 
     // Publicly approved student listings may also be browsed. Submission
     // and "My listings" stay disabled until migrated to NestJS identities.
-    final approvedListings = await _publicRows(
-      'marketplace_listings',
-      'id,title,description,price_ils,quantity_available,item_condition',
-      order: 'created_at.desc',
-      filters: {'status': 'eq.approved'},
-    );
+    List<Map<String, dynamic>> approvedListings = [];
+    try {
+      approvedListings = await _publicRows(
+        'marketplace_listings',
+        'id,title,description,price_ils,quantity_available,item_condition',
+        order: 'created_at.desc',
+        filters: {'status': 'eq.approved'},
+      );
+    } catch (_) {
+      // A non-public legacy marketplace must not hide the public catalog.
+    }
 
     final products = <Map<String, dynamic>>[
       ...List<Map<String, dynamic>>.from(catalogProducts),
