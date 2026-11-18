@@ -1,4 +1,4 @@
-/// App-specific, RLS-protected user profile. Auth data stays in Supabase Auth.
+/// App-specific profile backed by NestJS and PostgreSQL.
 class UserProfile {
   const UserProfile({
     required this.id,
