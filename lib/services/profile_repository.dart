@@ -1,49 +1,20 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../models/user_profile.dart';
+import 'auth_session.dart';
 
-/// All app profile access goes through this repository, not auth.userMetadata.
-///
-/// The id filter makes queries specific; database RLS is the security
-/// boundary and independently restricts which rows users may access.
+/// Profile data is owned by NestJS/PostgreSQL, not legacy Supabase Auth.
 class ProfileRepository {
-  const ProfileRepository(this._client);
-
-  final SupabaseClient _client;
+  const ProfileRepository(this._session);
+  final AuthSession _session;
 
   Future<UserProfile> getCurrentProfile() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      throw StateError('A signed-in user is required to read a profile');
-    }
-
-    final row = await _client
-        .from('profiles')
-        .select('id, display_name')
-        .eq('id', user.id)
-        .single();
-
-    return UserProfile.fromJson(row);
+    final user = _session.user;
+    if (user == null) throw StateError('Sign in to view your profile');
+    return UserProfile(id: user.id, displayName: user.name);
   }
 
-  /// Change ONLY the current user's display name, returning the saved row.
-  ///
-  /// Flutter validates input for a friendly error, and PostgreSQL enforces
-  /// the length/trim check, UPDATE column grant, and RLS independently.
   Future<UserProfile> updateDisplayName(String input) async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
-      throw StateError('A signed-in user is required to update a profile');
-    }
-
-    final displayName = UserProfile.normalizeDisplayName(input);
-    final row = await _client
-        .from('profiles')
-        .update({'display_name': displayName})
-        .eq('id', user.id)
-        .select('id, display_name')
-        .single();
-
-    return UserProfile.fromJson(row);
+    final name = UserProfile.normalizeDisplayName(input);
+    await _session.updateDisplayName(name);
+    return getCurrentProfile();
   }
 }
