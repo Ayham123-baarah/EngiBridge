@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
+import 'marketplace_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -49,6 +50,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _rows('/catalog/categories'),
       _rows('/catalog/subcategories'),
       _rows('/catalog/components'),
+      _rows('/marketplace/approved'),
     ]);
     final cats = results[0].map((c) => {
       'id': c['id'], 'name': c['name'], 'sort_order': c['sortOrder'],
@@ -68,6 +70,24 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       'supplier_product_url': p['supplierProductUrl'],
       'featured': p['featured'],
     }).toList();
+    for (final p in results[3]) {
+      products.add(<String, dynamic>{
+        'catalog_id': 'listing:${p['id']}',
+        'name': p['title'],
+        'category_id': null,
+        'subcategory_id': null,
+        'price_nis': p['priceIls'],
+        'image_url': null,
+        'description': p['description'],
+        'supplier_name': 'Student seller',
+        'supplier_product_url': null,
+        'featured': false,
+        'is_student_listing': true,
+        'item_condition': p['itemCondition'],
+        'quantity_available': p['quantityAvailable'],
+      });
+    }
+    products.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
     return _Catalog(cats, subs, products);
   }
 
@@ -75,6 +95,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     _details = null;
     _future = _fetch();
   });
+
+  Future<void> _manageMyListings() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => const MarketplaceScreen(),
+    ));
+    if (mounted) _refresh();
+  }
 
   void _choose(String mode, {int? category, int? subcategory,
       bool closeDrawer = false}) {
@@ -423,6 +450,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 onPressed: () => setState(() => _details = null)),
               title: Text(_details == null ? 'EngiBridge Marketplace' : 'Details'),
               actions: [
+                if (_details == null)
+                  IconButton(
+                    onPressed: _manageMyListings,
+                    tooltip: 'Sell / My listings',
+                    icon: const Icon(Icons.inventory_2_outlined),
+                  ),
                 if (_details == null)
                   IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
               ],
