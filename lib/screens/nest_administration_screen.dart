@@ -272,9 +272,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     reason.dispose();
     if (confirmed != true) return;
     if (!approve && rejectionReason.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('A rejection reason is required')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A rejection reason is required')),
+        );
+      }
       return;
     }
     await _act('PATCH', '/marketplace/${item['id']}/review', {
