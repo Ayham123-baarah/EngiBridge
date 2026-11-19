@@ -41,3 +41,24 @@ CREATE UNIQUE INDEX "CatalogSubcategory_categoryId_name_key"
   ON "CatalogSubcategory"("categoryId", "name");
 CREATE INDEX "CatalogComponent_categoryId_idx" ON "CatalogComponent"("categoryId");
 CREATE INDEX "CatalogComponent_subcategoryId_idx" ON "CatalogComponent"("subcategoryId");
+
+-- Student sale listings are kept separate from supplier catalog records.
+CREATE TYPE "ListingStatus" AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
+CREATE TABLE "MarketplaceListing" (
+  "id" UUID NOT NULL,
+  "sellerId" UUID NOT NULL,
+  "title" TEXT NOT NULL,
+  "description" TEXT NOT NULL,
+  "priceIls" DECIMAL(12,2) NOT NULL,
+  "quantityAvailable" INTEGER NOT NULL,
+  "itemCondition" TEXT NOT NULL,
+  "status" "ListingStatus" NOT NULL DEFAULT 'PENDING',
+  "rejectionReason" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
+  CONSTRAINT "MarketplaceListing_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "MarketplaceListing_sellerId_fkey" FOREIGN KEY ("sellerId")
+    REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX "MarketplaceListing_sellerId_createdAt_idx" ON "MarketplaceListing"("sellerId", "createdAt");
+CREATE INDEX "MarketplaceListing_status_createdAt_idx" ON "MarketplaceListing"("status", "createdAt");
