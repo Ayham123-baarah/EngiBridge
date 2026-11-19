@@ -10,6 +10,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 
 type JwtPayload = {
   sub: string;
+  v?: number;
 };
 
 type AuthenticatedRequest = Request & {
