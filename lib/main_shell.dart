@@ -5,6 +5,7 @@ import 'design_system/design_tokens.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
+import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
@@ -100,6 +101,13 @@ class _MainShellState extends State<MainShell> {
       currentIndex = index;
       navigationVersion++;
     });
+  }
+
+  void _changePassword() {
+    showDialog<void>(
+      context: context,
+      builder: (_) => const ChangePasswordDialog(),
+    );
   }
 
   Future<void> _signOut() async {
@@ -366,6 +374,11 @@ class _MainShellState extends State<MainShell> {
             ),
             const SizedBox(height: EngiSpace.sm),
             TextButton.icon(
+              onPressed: _changePassword,
+              icon: const Icon(Icons.lock_reset_outlined, size: 18),
+              label: const Text('Change password'),
+            ),
+            TextButton.icon(
               onPressed: _isSigningOut ? null : _signOut,
               icon: _isSigningOut
                   ? const SizedBox(
@@ -410,6 +423,11 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'Change password',
+                icon: const Icon(Icons.lock_reset_outlined),
+                onPressed: _changePassword,
+              ),
               if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
                 IconButton(
                   tooltip: 'Administration',
