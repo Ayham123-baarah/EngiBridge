@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Role, AccountStatus } from '../generated/prisma/client.js';
 import { UsersService } from './users.service.js';
 
 const actor = { sub: 'a6e6355b-c3a7-48c9-86e0-7ea57c6965d3', role: 'OWNER' };
@@ -30,7 +31,7 @@ describe('UsersService', () => {
     const { service, findUnique, update } = fixture();
     findUnique.mockResolvedValue({ id: other, role: 'USER' });
     update.mockResolvedValue({ id: other, role: 'ADMIN' });
-    await expect(service.changeRole(actor, other, 'ADMIN')).resolves.toMatchObject({ role: 'ADMIN' });
+    await expect(service.changeRole(actor, other, Role.ADMIN)).resolves.toMatchObject({ role: 'ADMIN' });
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: other }, data: { role: 'ADMIN' },
     }));
@@ -39,13 +40,13 @@ describe('UsersService', () => {
   it('blocks OWNER grant through API', async () => {
     const { service, findUnique, update } = fixture();
     findUnique.mockResolvedValue({ id: other, role: 'USER' });
-    await expect(service.changeRole(actor, other, 'OWNER')).rejects.toThrow('Cannot assign OWNER');
+    await expect(service.changeRole(actor, other, Role.OWNER)).rejects.toThrow('Cannot assign OWNER');
     expect(update).not.toHaveBeenCalled();
   });
 
   it('blocks admin from changing roles', async () => {
     const { service, update } = fixture();
-    await expect(service.changeRole({ ...actor, role: 'ADMIN' }, other, 'ADMIN'))
+    await expect(service.changeRole({ ...actor, role: 'ADMIN' }, other, Role.ADMIN))
       .rejects.toThrow('Only OWNER');
     expect(update).not.toHaveBeenCalled();
   });
@@ -54,9 +55,9 @@ describe('UsersService', () => {
     const { service, findUnique, update } = fixture();
     findUnique.mockResolvedValueOnce({ id: actor.sub, role: 'OWNER' })
       .mockResolvedValueOnce({ id: other, role: 'OWNER' });
-    await expect(service.changeStatus(actor, actor.sub, 'SUSPENDED'))
+    await expect(service.changeStatus(actor, actor.sub, AccountStatus.SUSPENDED))
       .rejects.toThrow('Cannot suspend your own account');
-    await expect(service.changeStatus(actor, other, 'SUSPENDED'))
+    await expect(service.changeStatus(actor, other, AccountStatus.SUSPENDED))
       .rejects.toThrow('Cannot change a privileged account');
     expect(update).not.toHaveBeenCalled();
   });
@@ -65,7 +66,7 @@ describe('UsersService', () => {
     const { service, findUnique, update } = fixture();
     findUnique.mockResolvedValue({ id: other, role: 'USER' });
     update.mockResolvedValue({ id: other, status: 'SUSPENDED' });
-    await expect(service.changeStatus({ ...actor, role: 'ADMIN' }, other, 'SUSPENDED'))
+    await expect(service.changeStatus({ ...actor, role: 'ADMIN' }, other, AccountStatus.SUSPENDED))
       .resolves.toMatchObject({ status: 'SUSPENDED' });
   });
 });
