@@ -30,6 +30,7 @@ model User {
   passwordHash String
   role         Role          @default(USER)
   status       AccountStatus @default(ACTIVE)
+  listings     MarketplaceListing[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -70,4 +71,28 @@ model CatalogComponent {
 
   @@index([categoryId])
   @@index([subcategoryId])
+}
+
+enum ListingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model MarketplaceListing {
+  id                String        @id @default(uuid()) @db.Uuid
+  sellerId          String        @db.Uuid
+  title             String
+  description       String
+  priceIls          Decimal       @db.Decimal(12, 2)
+  quantityAvailable Int
+  itemCondition     String
+  status            ListingStatus @default(PENDING)
+  rejectionReason   String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  seller            User          @relation(fields: [sellerId], references: [id])
+
+  @@index([sellerId, createdAt])
+  @@index([status, createdAt])
 }
