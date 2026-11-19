@@ -1,12 +1,12 @@
 import {
-  Body, Controller, Delete, Get, Param, Patch,
+  Body, Controller, Delete, Get, Param, ParseIntPipe, Patch,
   Post, Req, UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { CatalogService } from './catalog.service.js';
 import { CreateComponentDto, UpdateComponentDto } from './dto/component.dto.js';
-import { CreateCategoryDto, CreateSubcategoryDto } from './dto/category.dto.js';
+import { CreateCategoryDto, CreateSubcategoryDto, UpdateCategoryDto, UpdateSubcategoryDto } from './dto/category.dto.js';
 
 type SecuredRequest = Request & { user: { sub: string; role: string } };
 
@@ -38,6 +38,38 @@ export class CatalogController {
   createSubcategory(@Req() req: SecuredRequest, @Body() body: CreateSubcategoryDto) {
     this.catalog.requireEditor(req.user.role);
     return this.catalog.createSubcategory(body.name, body.categoryId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('categories/:id')
+  updateCategory(@Req() req: SecuredRequest,
+    @Param('id', ParseIntPipe) id: number, @Body() body: UpdateCategoryDto) {
+    this.catalog.requireEditor(req.user.role);
+    return this.catalog.updateCategory(id, body.name, body.sortOrder);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('categories/:id')
+  deleteCategory(@Req() req: SecuredRequest,
+    @Param('id', ParseIntPipe) id: number) {
+    this.catalog.requireEditor(req.user.role);
+    return this.catalog.deleteCategory(id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('subcategories/:id')
+  updateSubcategory(@Req() req: SecuredRequest,
+    @Param('id', ParseIntPipe) id: number, @Body() body: UpdateSubcategoryDto) {
+    this.catalog.requireEditor(req.user.role);
+    return this.catalog.updateSubcategory(id, body.name ?? '');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('subcategories/:id')
+  deleteSubcategory(@Req() req: SecuredRequest,
+    @Param('id', ParseIntPipe) id: number) {
+    this.catalog.requireEditor(req.user.role);
+    return this.catalog.deleteSubcategory(id);
   }
 
   @UseGuards(JwtAuthGuard)
