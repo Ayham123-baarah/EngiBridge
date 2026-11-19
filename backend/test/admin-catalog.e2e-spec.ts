@@ -108,6 +108,16 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
         description: 'Stepper motor for robotics',
         featured: true,
       }).expect(201);
+    // Linked categories cannot be deleted while still in use.
+    await request(app.getHttpServer()).delete('/catalog/categories/' + category.body.id)
+      .set(ownerAuth).expect(409);
+    await request(app.getHttpServer()).delete('/catalog/subcategories/' + subcategory.body.id)
+      .set(ownerAuth).expect(409);
+    await request(app.getHttpServer()).patch('/catalog/categories/' + category.body.id)
+      .set(ownerAuth).send({ name: 'Robotics Parts' }).expect(200);
+    await request(app.getHttpServer()).patch('/catalog/subcategories/' + subcategory.body.id)
+      .set(ownerAuth).send({ name: 'Stepper Motors' }).expect(200);
+
     const publicProducts = await request(app.getHttpServer())
       .get('/catalog/components').expect(200);
     expect(publicProducts.body.items.some((x: { id: string }) =>
@@ -171,5 +181,9 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
 
     await request(app.getHttpServer())
       .delete('/catalog/components/' + componentId).set(ownerAuth).expect(200);
+    await request(app.getHttpServer())
+      .delete('/catalog/subcategories/' + subcategory.body.id).set(ownerAuth).expect(200);
+    await request(app.getHttpServer())
+      .delete('/catalog/categories/' + category.body.id).set(ownerAuth).expect(200);
   });
 });
