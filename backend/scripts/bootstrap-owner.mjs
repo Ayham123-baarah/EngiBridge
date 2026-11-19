@@ -1,6 +1,6 @@
 // One-time, local-only owner bootstrap. Never expose this operation as HTTP.
 import 'dotenv/config';
-import { PrismaClient } from '../dist/src/generated/prisma/client.js';
+import { PrismaClient } from '../dist/generated/prisma/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
