@@ -1,6 +1,7 @@
 -- Extend existing accounts without removing users.
 CREATE TYPE "AccountStatus" AS ENUM ('ACTIVE', 'SUSPENDED');
 ALTER TABLE "User" ADD COLUMN "status" "AccountStatus" NOT NULL DEFAULT 'ACTIVE';
+ALTER TABLE "User" ADD COLUMN "tokenVersion" INTEGER NOT NULL DEFAULT 0;
 
 -- Catalog models are independent from the legacy Supabase database.
 CREATE TABLE "CatalogCategory" (
