@@ -1,0 +1,182 @@
+[
+  {
+    "id": 1,
+    "category_id": 6,
+    "name": "Bluetooth Modules"
+  },
+  {
+    "id": 2,
+    "category_id": 6,
+    "name": "GPS Modules"
+  },
+  {
+    "id": 3,
+    "category_id": 6,
+    "name": "LoRa Modules"
+  },
+  {
+    "id": 4,
+    "category_id": 6,
+    "name": "RF Modules"
+  },
+  {
+    "id": 5,
+    "category_id": 6,
+    "name": "Wired Communication"
+  },
+  {
+    "id": 6,
+    "category_id": 7,
+    "name": "Keypads & Inputs"
+  },
+  {
+    "id": 7,
+    "category_id": 7,
+    "name": "LCD Displays"
+  },
+  {
+    "id": 8,
+    "category_id": 7,
+    "name": "LED Displays"
+  },
+  {
+    "id": 9,
+    "category_id": 7,
+    "name": "OLED Displays"
+  },
+  {
+    "id": 10,
+    "category_id": 8,
+    "name": "Capacitors"
+  },
+  {
+    "id": 11,
+    "category_id": 8,
+    "name": "Relays"
+  },
+  {
+    "id": 12,
+    "category_id": 8,
+    "name": "Resistors"
+  },
+  {
+    "id": 13,
+    "category_id": 8,
+    "name": "Transistors"
+  },
+  {
+    "id": 14,
+    "category_id": 10,
+    "name": "Ball Screws"
+  },
+  {
+    "id": 15,
+    "category_id": 10,
+    "name": "Bearings"
+  },
+  {
+    "id": 16,
+    "category_id": 10,
+    "name": "Lead Screws"
+  },
+  {
+    "id": 17,
+    "category_id": 10,
+    "name": "Linear Guides"
+  },
+  {
+    "id": 18,
+    "category_id": 1,
+    "name": "Arduino Boards"
+  },
+  {
+    "id": 19,
+    "category_id": 1,
+    "name": "Raspberry Pi Boards"
+  },
+  {
+    "id": 20,
+    "category_id": 4,
+    "name": "DC Motor Drivers"
+  },
+  {
+    "id": 21,
+    "category_id": 4,
+    "name": "Stepper Motor Drivers"
+  },
+  {
+    "id": 22,
+    "category_id": 3,
+    "name": "DC Gear Motors"
+  },
+  {
+    "id": 23,
+    "category_id": 3,
+    "name": "Linear Actuators"
+  },
+  {
+    "id": 24,
+    "category_id": 3,
+    "name": "Servo Motors"
+  },
+  {
+    "id": 25,
+    "category_id": 3,
+    "name": "Stepper Motors"
+  },
+  {
+    "id": 26,
+    "category_id": 5,
+    "name": "Batteries"
+  },
+  {
+    "id": 27,
+    "category_id": 5,
+    "name": "Battery Charging & Protection"
+  },
+  {
+    "id": 28,
+    "category_id": 5,
+    "name": "DC-DC Converters"
+  },
+  {
+    "id": 29,
+    "category_id": 5,
+    "name": "Power Supplies"
+  },
+  {
+    "id": 30,
+    "category_id": 2,
+    "name": "Distance & Proximity"
+  },
+  {
+    "id": 31,
+    "category_id": 2,
+    "name": "Electrical Measurement"
+  },
+  {
+    "id": 32,
+    "category_id": 2,
+    "name": "Environmental"
+  },
+  {
+    "id": 33,
+    "category_id": 2,
+    "name": "Motion & Orientation"
+  },
+  {
+    "id": 34,
+    "category_id": 2,
+    "name": "Motion & Presence"
+  },
+  {
+    "id": 35,
+    "category_id": 9,
+    "name": "Jumper Wires"
+  },
+  {
+    "id": 36,
+    "category_id": 9,
+    "name": "Prototyping Boards"
+  }
+]
