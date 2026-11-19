@@ -1,86 +1,80 @@
-
 # EngiBridge
 
-### AI-Powered Engineering Project & Hardware Platform
+Engineering projects, electronic components and a student-to-student hardware
+Marketplace. Computer Engineering graduation project.
 
-EngiBridge is a Computer Engineering graduation project designed
-to help engineering students discover project ideas, find electronic
-components, plan their projects, and check hardware compatibility.
+## Current application stack
 
-## Project Objectives
+| Layer | Technology |
+|---|---|
+| Frontend | Flutter / Dart (Web and Android) |
+| Backend | NestJS 12 / TypeScript |
+| Database | PostgreSQL 17 |
+| ORM | Prisma 7 |
+| Authentication | Argon2id passwords, server-verified JWT |
+| Authorization | USER / ADMIN / OWNER, suspended account protection |
 
-- Simplify engineering project discovery.
-- Help students find electronic components.
-- Support hardware compatibility checking.
-- Enable engineering project sharing.
-- Assist students with AI-powered recommendations.
-- Encourage technical knowledge sharing.
+**Supabase is not used by the active application flow.**
+The old Supabase-specific Flutter screens are preserved under `legacy_flutter/`.
+The old Supabase database remains untouched, but its project is currently
+INACTIVE and **its catalog data has not been copied** to local PostgreSQL.
+Do not delete the old Supabase project or backups until a verified data import
+and sign-off.
 
-## Main Modules
+## Quick start on Windows
 
-- Home
-- Engineering Projects
-- Electronic Components
-- AI Project Advisor
-- Project Planner
-- Compatibility Checker
-- Component Identifier
-- User Authentication
-- Technical Questions
-- Administration
+Clone the repository, then open `backend/`:
 
-## Technologies
-
-- Flutter
-- Dart
-- Material Design
-
-Planned integrations:
-- Supabase / PostgreSQL
-- Python / FastAPI
-- AI-powered services
-
-## Current Development Status
-
-EngiBridge is currently in its early development stage.
-
-Implemented:
-- Flutter project structure
-- Main navigation system
-- Project listing and placeholder detail pages
-- Component listing and placeholder detail pages
-- AI tools navigation
-- Basic login page
-
-Backend, authentication, database integration,
-and AI functionality are not yet implemented.
-
-## Getting Started
-
-### Requirements
-
-- Flutter SDK
-- Dart SDK
-- Visual Studio Code or Android Studio
-
-### Run the Project
-
-```bash
-flutter pub get
-flutter run -d chrome
+```powershell
+npm.cmd ci
 ```
 
-## Project Structure
+Set up PostgreSQL, create `backend/.env` using `backend/.env.example`,
+and use your own secure credentials / random JWT secret (64 hex characters).
 
-- `lib/main.dart` - Application entry point
-- `lib/main_shell.dart` - Main navigation
-- `lib/screens/` - Application screens
-- `lib/models/` - Data models, as implemented
+```powershell
+npx.cmd prisma migrate deploy
+npx.cmd prisma generate
+npm.cmd test
+npm.cmd run start:dev
+```
 
-## Project Status
+The Backend runs on `http://localhost:3000`.
 
-Under active development.
+Open another terminal in the project root:
 
-## Academic Project
+```powershell
+flutter pub get
+flutter run -d chrome --web-port 8081 --dart-define=API_BASE_URL=http://localhost:3000
+```
 
-Computer Engineering Graduation Project.
+Flutter must run with the NestJS server online. The first account signs up
+with USER role. For secure first-owner promotion see
+[the owner setup guide](docs/admin-catalog-migration.md). The account
+management screen is visible to ADMIN/OWNER after re-login.
+
+## Features
+- Sign up, log in, secure logout and password change
+- Persisted, validated JWT session and user profile display-name editing
+- OWNER-only promotions USER ⇄ ADMIN
+- ADMIN/OWNER account suspension, safe constraints and audit-friendly actions
+- Public category and component browsing
+- ADMIN/OWNER catalog editing
+- Student Marketplace listings, own submissions, and moderation queue
+- AI feature UI (some services are still placeholders)
+- Old Projects implementation preserved for migration reference
+
+## Validation and migration
+
+See [admin and catalog migration guide](docs/admin-catalog-migration.md) for
+safe migration, test cases and local database commands. GitHub Actions runs
+Flutter analyzer/tests, NestJS tests/build and PostgreSQL migrations.
+
+## Work with a teammate
+
+Work in separate Git branches, submit Pull Requests, review, and merge only
+after checks pass. Never commit `backend/.env`, database exports or backups.
+
+Each developer needs a separate local PostgreSQL database or a deliberately
+shared database server with safe access. Cloning the Git repository does not
+copy a running PostgreSQL database.
