@@ -58,7 +58,6 @@ jobs:
         working-directory: backend
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge
-      SHADOW_DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge
       JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     steps:
       - name: Check out code
