@@ -3,7 +3,7 @@
 import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PrismaClient } from '../dist/src/generated/prisma/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 const folder = resolve(process.argv[2] || './import-data');
