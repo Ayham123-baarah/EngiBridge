@@ -57,11 +57,15 @@ export class JwtAuthGuard implements CanActivate {
     // Check the current account, not a potentially stale role inside the JWT.
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, role: true, status: true },
+      select: { id: true, role: true, status: true, tokenVersion: true },
     });
 
     if (!user) {
       throw new UnauthorizedException('Account no longer exists');
+    }
+
+    if (!Number.isInteger(payload.v) || payload.v !== user.tokenVersion) {
+      throw new UnauthorizedException('Session has been revoked');
     }
 
     if (user.status === 'SUSPENDED') {
