@@ -13,10 +13,10 @@
 1. Back up your local PostgreSQL database first.
 2. Run `npx.cmd prisma migrate deploy`.
 3. Run `npx.cmd prisma generate`.
-4. Run `npm.cmd test` and `npm.cmd run build`.
+4. Run `npm.cmd test`, `npm.cmd run build`, and `npm.cmd run test:e2e` against a disposable test database (the e2e tests create and modify users).
 5. Start the server with `npm.cmd run start:dev`.
 
-These operations preserve existing User rows. A new empty catalog schema is
+The Prisma migrations preserve existing User rows. The integration tests MUST run only against a separate disposable test database, not your development database. A new empty catalog schema is
 created; do **not** expect Supabase products to appear automatically.
 
 ## Assign the first OWNER
@@ -100,3 +100,22 @@ must not contain secrets.
 - Existing Supabase seller listings are NOT copied, since Supabase seller IDs
   belong to the old authentication system. Legacy seller-data mapping will
   require a separate verified account reconciliation.
+
+## Server-side sessions and password change
+- POST `/auth/logout` requires JWT and increments the token version in PostgreSQL,
+  invalidating all issued access tokens for that user.
+- PATCH `/auth/password` requires JWT, the current password and a valid new
+  password, then revokes all prior sessions.
+- Flutter Sign Out attempts to revoke the session and always clears local storage.
+  If the API is unreachable, only the local token is cleared; an intercepted JWT
+  may remain valid until its one-hour expiration.
+- Login must be performed again after the migration because pre-migration JWTs
+  don't contain tokenVersion.
+
+## Owner/admin workflow and testing
+- No user can assign OWNER in Sign Up or via HTTP API.
+- Initial OWNER is granted only with the trusted local setup script.
+- Existing OWNER can assign ADMIN to ordinary USER accounts, and demote them.
+- ADMIN cannot modify OWNER or other ADMIN accounts.
+- `npm.cmd run test:e2e` is destructive to the *test database* it targets;
+  run only with isolated test DB credentials, as GitHub Actions does.
