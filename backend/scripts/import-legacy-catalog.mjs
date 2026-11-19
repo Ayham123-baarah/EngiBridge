@@ -104,11 +104,11 @@ try {
   }, { timeout: 120000 });
   // Explicit legacy IDs require realigning serial sequences.
   if (cats.length) {
-    await prisma.$executeRaw`SELECT setval(pg_get_serial_sequence('"CatalogCategory"', 'id'),
+    await prisma.$queryRaw`SELECT setval(pg_get_serial_sequence('"CatalogCategory"', 'id'),
       (SELECT MAX("id") FROM "CatalogCategory"), true)`;
   }
   if (subs.length) {
-    await prisma.$executeRaw`SELECT setval(pg_get_serial_sequence('"CatalogSubcategory"', 'id'),
+    await prisma.$queryRaw`SELECT setval(pg_get_serial_sequence('"CatalogSubcategory"', 'id'),
       (SELECT MAX("id") FROM "CatalogSubcategory"), true)`;
   }
   const counts = await Promise.all([
