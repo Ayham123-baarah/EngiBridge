@@ -51,7 +51,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       where: { id: ownerId }, data: { role: Role.OWNER },
     });
 
-    const login = async (email: string, pass: string) =>
+    const login = (email: string, pass: string) =>
       request(app.getHttpServer())
         .post('/auth/login').send({ email, password: pass });
     const ownerLogin = await login(ownerEmail, password).expect(201);
