@@ -48,16 +48,23 @@ describe('JwtAuthGuard', () => {
     await expect(guard.canActivate(context)).rejects.toThrow('Account no longer exists');
   });
 
+  it('rejects suspended accounts with a valid token', async () => {
+    const { guard, context, verifyAsync, findUnique } = createFixture('Bearer valid');
+    verifyAsync.mockResolvedValue({ sub: userId, role: 'OWNER' });
+    findUnique.mockResolvedValue({ id: userId, role: 'OWNER', status: 'SUSPENDED' });
+    await expect(guard.canActivate(context)).rejects.toThrow('Account suspended');
+  });
+
   it('uses the current role from the database, not the JWT role', async () => {
     const { guard, context, request, verifyAsync, findUnique } =
       createFixture('Bearer valid');
     verifyAsync.mockResolvedValue({ sub: userId, role: 'OWNER' });
-    findUnique.mockResolvedValue({ id: userId, role: 'USER' });
+    findUnique.mockResolvedValue({ id: userId, role: 'USER', status: 'ACTIVE' });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(findUnique).toHaveBeenCalledWith({
       where: { id: userId },
-      select: { id: true, role: true },
+      select: { id: true, role: true, status: true },
     });
     expect(request.user).toEqual({ sub: userId, role: 'USER' });
   });
