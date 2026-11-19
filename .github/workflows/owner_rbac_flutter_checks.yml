@@ -39,12 +39,26 @@ jobs:
   backend-build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: engibridge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d engibridge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: postgresql://local:local@localhost:5432/engibridge
-      SHADOW_DATABASE_URL: postgresql://local:local@localhost:5432/engibridge_shadow
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge
+      SHADOW_DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge
       JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     steps:
       - name: Check out code
@@ -59,6 +73,8 @@ jobs:
         run: npm ci
       - name: Generate Prisma Client
         run: npx prisma generate
+      - name: Apply migrations to fresh PostgreSQL
+        run: npx prisma migrate deploy
       - name: Run unit tests
         run: npm test
       - name: Build backend
