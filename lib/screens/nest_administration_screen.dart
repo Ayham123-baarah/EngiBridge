@@ -149,6 +149,57 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
+  Future<void> _renameGroup(Map<String, dynamic> row, {required bool sub}) async {
+    final text = TextEditingController(text: '${row['name']}');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(sub ? 'Rename subcategory' : 'Rename category'),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, text.text.trim()),
+            child: const Text('Save')),
+        ],
+      ),
+    );
+    text.dispose();
+    if (result == null || result.isEmpty) return;
+    await _act('PATCH', '/catalog/${sub ? 'subcategories' : 'categories'}/${row['id']}',
+      {'name': result});
+  }
+
+  Future<void> _deleteGroup(Map<String, dynamic> row, {required bool sub}) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('Delete ${sub ? 'subcategory' : 'category'}?'),
+        content: Text('You cannot delete ${row['name']} while it has linked items.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      await authSession.authorizedRequest('DELETE',
+        '/catalog/${sub ? 'subcategories' : 'categories'}/${row['id']}');
+      await _reload();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
+  }
+
   Future<void> _editComponent([Map<String, dynamic>? value]) async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -337,6 +388,35 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height: 14),
       Text('Categories: ${_categories.length} · Subcategories: ${_subcategories.length} · Components: ${_components.length}'),
       const SizedBox(height: 10),
+      for (final category in _categories)
+        ExpansionTile(
+          title: Text('${category['name']}'),
+          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Rename category',
+              onPressed: () => _renameGroup(category, sub: false),
+              icon: const Icon(Icons.edit_outlined)),
+            IconButton(tooltip: 'Delete category',
+              onPressed: () => _deleteGroup(category, sub: false),
+              icon: const Icon(Icons.delete_outline)),
+          ]),
+          children: [
+            for (final subcategory in _subcategories.where((s) =>
+                s['categoryId'] == category['id']))
+              ListTile(
+                title: Text('${subcategory['name']}'),
+                leading: const Icon(Icons.subdirectory_arrow_right),
+                trailing: Wrap(children: [
+                  IconButton(tooltip: 'Rename subcategory',
+                    onPressed: () => _renameGroup(subcategory, sub: true),
+                    icon: const Icon(Icons.edit_outlined)),
+                  IconButton(tooltip: 'Delete subcategory',
+                    onPressed: () => _deleteGroup(subcategory, sub: true),
+                    icon: const Icon(Icons.delete_outline)),
+                ]),
+              ),
+          ],
+        ),
+      const Divider(),
       for (final item in _components)
         Card(child: ListTile(
           title: Text('${item['name']}'),
