@@ -224,8 +224,9 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool revokeServer = true}) async {
     ++_generation;
+    final oldToken = _token;
     _token = null;
     _user = null;
     _initializing = false;
@@ -250,7 +251,7 @@ class AuthSession extends ChangeNotifier {
 
   /// Call when a protected request returns 401. A server-side expired token
   /// should never leave an authenticated screen active.
-  Future<void> invalidate() => signOut();
+  Future<void> invalidate() => signOut(revokeServer: false);
 
   @override
   void dispose() {
