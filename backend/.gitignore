@@ -21,3 +21,8 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Private database exports and backups: never commit
+import-data/
+*.backup
+*.dump
