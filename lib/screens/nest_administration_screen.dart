@@ -19,6 +19,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   List<Map<String, dynamic>> _components = [];
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _subcategories = [];
+  List<Map<String, dynamic>> _pendingListings = [];
 
   bool get _owner => authSession.user?.role == 'OWNER';
 
@@ -32,6 +33,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     setState(() { _loading = true; _error = null; });
     try {
       final users = await authSession.authorizedRequest('GET', '/users');
+      final pending = await authSession.authorizedRequest('GET', '/marketplace/pending');
       final catalogApi = AuthApi();
       try {
         final catalog = await Future.wait([
@@ -42,6 +44,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         if (!mounted) return;
         setState(() {
           _users = _parseList(users);
+          _pendingListings = _parseList(pending);
           _categories = _parseList(catalog[0]);
           _subcategories = _parseList(catalog[1]);
           _components = _parseList(catalog[2]);
@@ -237,6 +240,79 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     );
   }
 
+  Future<void> _reviewListing(Map<String, dynamic> item, bool approve) async {
+    final reason = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(approve ? 'Approve this listing?' : 'Reject this listing?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${item['title']}'),
+            if (!approve)
+              TextField(
+                controller: reason,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  labelText: 'Reason for rejection (required)',
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true),
+            child: Text(approve ? 'Approve' : 'Reject')),
+        ],
+      ),
+    );
+    final rejectionReason = reason.text.trim();
+    reason.dispose();
+    if (confirmed != true) return;
+    if (!approve && rejectionReason.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A rejection reason is required')),
+      );
+      return;
+    }
+    await _act('PATCH', '/marketplace/${item['id']}/review', {
+      'status': approve ? 'APPROVED' : 'REJECTED',
+      if (!approve) 'rejectionReason': rejectionReason,
+    });
+  }
+
+  Widget _reviewView() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Pending listings: ${_pendingListings.length}',
+        style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 12),
+      if (_pendingListings.isEmpty)
+        const Text('No pending listings.'),
+      for (final item in _pendingListings)
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${item['title']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('${item['description']}'),
+              Text('₪${item['priceIls']} · Quantity: ${item['quantityAvailable']} · ${item['itemCondition']}'),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, children: [
+                FilledButton(onPressed: () => _reviewListing(item, true),
+                  child: const Text('Approve')),
+                OutlinedButton(onPressed: () => _reviewListing(item, false),
+                  child: const Text('Reject')),
+              ]),
+            ],
+          ),
+        )),
+    ],
+  );
+
   Widget _catalogView() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -292,6 +368,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               segments: const [
                 ButtonSegment(value: 0, label: Text('Users'), icon: Icon(Icons.people_outline)),
                 ButtonSegment(value: 1, label: Text('Components'), icon: Icon(Icons.memory)),
+                ButtonSegment(value: 2, label: Text('Review'), icon: Icon(Icons.fact_check_outlined)),
               ],
               selected: {_tab},
               onSelectionChanged: (choice) => setState(() => _tab = choice.first),
@@ -302,7 +379,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
             const SizedBox(height: 16),
-            if (!_loading) _tab == 0 ? _usersView() : _catalogView(),
+            if (!_loading) switch (_tab) {
+              0 => _usersView(),
+              1 => _catalogView(),
+              _ => _reviewView(),
+            },
             if (_error != null) TextButton(onPressed: _reload, child: const Text('Retry')),
           ],
         ),
