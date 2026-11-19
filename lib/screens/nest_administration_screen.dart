@@ -130,7 +130,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             FilledButton(
-              onPressed: name.text.trim().isEmpty ? null : () => Navigator.pop(context, {
+              onPressed: () => Navigator.pop(context, {
                 'name': name.text.trim(),
                 if (sub) 'categoryId': categoryId,
               }),
