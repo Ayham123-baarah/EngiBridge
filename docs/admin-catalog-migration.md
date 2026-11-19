@@ -73,3 +73,30 @@ copy is attempted without real source data.
 - Public catalog reads without login.
 - Add, edit, delete a catalog component; category/subcategory linkage validated.
 - Old Supabase database has not been altered.
+
+## Import legacy supplier catalog when Supabase becomes available
+Export each of these public tables as JSON arrays and save them locally under
+`backend/import-data/` (the folder is gitignored):
+- `engi_catalog_categories.json`
+- `engi_catalog_subcategories.json`
+- `engi_catalog_components.json`
+
+Then from `backend/` run:
+```powershell
+node scripts/import-legacy-catalog.mjs
+node scripts/import-legacy-catalog.mjs ./import-data --apply
+```
+The first command checks source IDs, relations and counts without writing.
+The second requires an EMPTY target catalog, inserts in a transaction,
+and verifies row counts. Existing data is never overwritten, and exports
+must not contain secrets.
+
+## Marketplace sales
+- `GET /marketplace/approved` is public and shows only approved listings.
+- `GET /marketplace/mine` and `POST /marketplace` require a NestJS JWT.
+- `GET /marketplace/pending` and `PATCH /marketplace/:id/review` require ADMIN/OWNER.
+- Submissions begin PENDING. Only moderators can approve or reject.
+- Seller identity comes from verified JWT, not submitted form fields.
+- Existing Supabase seller listings are NOT copied, since Supabase seller IDs
+  belong to the old authentication system. Legacy seller-data mapping will
+  require a separate verified account reconciliation.
