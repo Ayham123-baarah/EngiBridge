@@ -1,0 +1,75 @@
+# EngiBridge: NestJS account administration and catalog
+
+## Current source of truth
+- Login, Signup, Logout, profiles, roles: **NestJS / local PostgreSQL**.
+- Active Components/Marketplace product browser and administration: **NestJS / local PostgreSQL**.
+- Supabase data and old Flutter screens are preserved in Git history. The old
+  Supabase project is currently reported INACTIVE; its rows have **not**
+  been migrated. Do not delete it or promise the old catalog is already copied.
+- The old project submissions and seller listings still await migration. They
+  are not accessible using NestJS accounts.
+
+## Apply database migration (Windows, in backend/)
+1. Back up your local PostgreSQL database first.
+2. Run `npx.cmd prisma migrate deploy`.
+3. Run `npx.cmd prisma generate`.
+4. Run `npm.cmd test` and `npm.cmd run build`.
+5. Start the server with `npm.cmd run start:dev`.
+
+These operations preserve existing User rows. A new empty catalog schema is
+created; do **not** expect Supabase products to appear automatically.
+
+## Assign the first OWNER
+Register the intended account through Sign Up first, then **from the backend
+directory on the trusted development machine**, in PowerShell:
+
+```powershell
+$env:OWNER_EMAIL = "YOUR_EXISTING_ACCOUNT_EMAIL"
+node scripts/bootstrap-owner.mjs
+Remove-Item Env:OWNER_EMAIL
+```
+
+The script works only if no OWNER exists; it never accepts an arbitrary JWT or
+creates an owner over HTTP. Other admins cannot promote themselves or users to
+OWNER. Restart/re-login (or refresh) to display the admin dashboard.
+
+## Roles
+| Actor | View users | Promote USER/ADMIN | Suspend accounts | Manage components |
+|---|---|---|---|---|
+| USER | no | no | no | no |
+| ADMIN | yes | no | USER accounts only | yes |
+| OWNER | yes | USER ⇄ ADMIN only | all non-OWNER accounts | yes |
+
+Server validates roles on every protected request against PostgreSQL, not JWT
+claims. Suspending an account blocks future login and API requests even with
+an unexpired JWT. Self-suspension and all in-API OWNER changes are blocked.
+
+## Catalog API
+- GET /catalog/categories, /catalog/subcategories, /components (public)
+- POST /catalog/categories, /subcategories (ADMIN/OWNER)
+- POST /catalog/components (ADMIN/OWNER)
+- PATCH /catalog/components/:id (ADMIN/OWNER)
+- DELETE /catalog/components/:id (ADMIN/OWNER)
+
+Product data is stored in CatalogComponent with optional category, subcategory,
+supplier URL, image URL, price in NIS, description and featured flag.
+
+## Data migration rule
+When Supabase is reactivated, export a verified backup of
+engi_catalog_categories, engi_catalog_subcategories and engi_catalog_components;
+review source counts and IDs, then import into PostgreSQL. Do not delete old
+Supabase rows unless counts, field integrity, images and URL references are
+verified and an independent backup is retained. No automatic cross-database
+copy is attempted without real source data.
+
+## Regression testing
+- Login/Signup/Logout and F5 session persistence.
+- OWNER dashboard visible only to OWNER/ADMIN.
+- USER cannot access GET /users (403).
+- ADMIN cannot change roles; OWNER can promote USER → ADMIN and back.
+- Neither role can assign OWNER through HTTP.
+- ADMIN can suspend USER; suspended account login and JWT reject.
+- OWNER account cannot be suspended or self-demoted via HTTP.
+- Public catalog reads without login.
+- Add, edit, delete a catalog component; category/subcategory linkage validated.
+- Old Supabase database has not been altered.
