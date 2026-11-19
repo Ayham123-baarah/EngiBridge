@@ -26,11 +26,11 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  getUsers(@Req() request: AuthenticatedRequest) {
+  async getUsers(@Req() request: AuthenticatedRequest) {
     if (request.user.role !== Role.ADMIN && request.user.role !== Role.OWNER) {
       throw new ForbiddenException('Insufficient permissions');
     }
-    return this.usersService.getUsers();
+    return { items: await this.usersService.getUsers() };
   }
 
   @Patch(':id/role')
