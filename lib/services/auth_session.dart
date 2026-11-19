@@ -232,6 +232,21 @@ class AuthSession extends ChangeNotifier {
     _initializing = false;
     notifyListeners();
     await _storage.delete(key: _tokenKey);
+    if (revokeServer && oldToken != null) {
+      try {
+        await _api.request('POST', '/auth/logout', accessToken: oldToken);
+      } catch (_) {
+        // Offline logout must still clear the local token.
+      }
+    }
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    await authorizedRequest('PATCH', '/auth/password', body: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+    await signOut(revokeServer: false);
   }
 
   Future<Map<String, dynamic>> authorizedRequest(
