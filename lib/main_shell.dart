@@ -8,6 +8,7 @@ import 'widgets/edit_display_name_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
+import 'screens/nest_administration_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
 /// from the content of each feature screen.
@@ -152,6 +153,12 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  void _openAdministration() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const NestAdministrationScreen(),
+    ));
+  }
+
   Widget _brand(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Row(
@@ -276,6 +283,12 @@ class _MainShellState extends State<MainShell> {
             ),
             for (var index = 0; index < _titles.length; index++)
               _navItem(context, index),
+            if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Administration'),
+                onTap: _openAdministration,
+              ),
             const Spacer(),
             FutureBuilder<UserProfile>(
               future: _profileFuture,
@@ -397,6 +410,12 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             actions: [
+              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
+                IconButton(
+                  tooltip: 'Administration',
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  onPressed: _openAdministration,
+                ),
               IconButton(
                 onPressed: _editProfile,
                 tooltip: 'Edit display name',
