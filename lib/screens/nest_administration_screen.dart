@@ -391,7 +391,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       for (final category in _categories)
         ExpansionTile(
           title: Text('${category['name']}'),
-          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+          trailing: Wrap(children: [
             IconButton(tooltip: 'Rename category',
               onPressed: () => _renameGroup(category, sub: false),
               icon: const Icon(Icons.edit_outlined)),
