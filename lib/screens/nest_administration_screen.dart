@@ -263,7 +263,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         Card(child: ListTile(
           title: Text('${item['name']}'),
           subtitle: Text('ID: ${item['id']} · ${item['supplierName'] ?? ''} · ₪${item['priceNis'] ?? '—'}'),
-          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+          trailing: Wrap(children: [
             IconButton(
               tooltip: 'Edit component',
               onPressed: () => _editComponent(item),
