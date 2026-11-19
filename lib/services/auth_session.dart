@@ -22,24 +22,24 @@ class AuthApi {
     required String name,
     required String email,
     required String password,
-  }) => _request('POST', '/auth/register',
+  }) => request('POST', '/auth/register',
       body: {'name': name, 'email': email, 'password': password});
 
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
-  }) => _request('POST', '/auth/login',
+  }) => request('POST', '/auth/login',
       body: {'email': email, 'password': password});
 
   Future<Map<String, dynamic>> me(String accessToken) =>
-      _request('GET', '/auth/me', accessToken: accessToken);
+      request('GET', '/auth/me', accessToken: accessToken);
 
   Future<Map<String, dynamic>> updateName(
           String accessToken, String name) =>
-      _request('PATCH', '/auth/me',
+      request('PATCH', '/auth/me',
           accessToken: accessToken, body: {'name': name});
 
-  Future<Map<String, dynamic>> _request(
+  Future<Map<String, dynamic>> request(
     String method,
     String route, {
     Map<String, dynamic>? body,
@@ -231,6 +231,21 @@ class AuthSession extends ChangeNotifier {
     _initializing = false;
     notifyListeners();
     await _storage.delete(key: _tokenKey);
+  }
+
+  Future<Map<String, dynamic>> authorizedRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final token = _token;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.request(method, path, body: body, accessToken: token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) await invalidate();
+      rethrow;
+    }
   }
 
   /// Call when a protected request returns 401. A server-side expired token
