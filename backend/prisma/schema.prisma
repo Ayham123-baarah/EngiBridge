@@ -30,6 +30,7 @@ model User {
   passwordHash String
   role         Role          @default(USER)
   status       AccountStatus @default(ACTIVE)
+  tokenVersion Int           @default(0)
   listings     MarketplaceListing[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
