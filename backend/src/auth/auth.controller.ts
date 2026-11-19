@@ -14,6 +14,7 @@ import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
 
 type AuthenticatedRequest = Request & {
@@ -50,5 +51,19 @@ export class AuthController {
     @Body() body: UpdateProfileDto,
   ) {
     return this.authService.updateProfile(request.user.sub, body);
+  }
+  @UseGuards(JwtAuthGuard)
+  @Post('logout')
+  logout(@Req() request: AuthenticatedRequest) {
+    return this.authService.logout(request.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('password')
+  changePassword(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(request.user.sub, body);
   }
 }
