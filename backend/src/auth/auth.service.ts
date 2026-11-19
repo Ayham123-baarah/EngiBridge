@@ -106,7 +106,7 @@ export class AuthService {
       where: { email },
     });
 
-    if (!user) {
+    if (!user || user.status === 'SUSPENDED') {
       throw new UnauthorizedException('Invalid email or password');
     }
 
