@@ -15,13 +15,13 @@ export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('categories')
-  categories() { return this.catalog.categories(); }
+  async categories() { return { items: await this.catalog.categories() }; }
 
   @Get('subcategories')
-  subcategories() { return this.catalog.subcategories(); }
+  async subcategories() { return { items: await this.catalog.subcategories() }; }
 
   @Get('components')
-  components() { return this.catalog.components(); }
+  async components() { return { items: await this.catalog.components() }; }
 
   @Get('components/:id')
   component(@Param('id') id: string) { return this.catalog.component(id); }
