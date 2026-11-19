@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -54,6 +55,58 @@ export class CatalogService {
     return this.prisma.catalogSubcategory.create({
       data: { name: cleanName, categoryId },
     });
+  }
+
+  async updateCategory(id: number, name?: string, sortOrder?: number) {
+    const existing = await this.prisma.catalogCategory.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Category not found');
+    if (name !== undefined && (!name.trim() || name.trim().length > 120)) {
+      throw new BadRequestException('Invalid category name');
+    }
+    return this.prisma.catalogCategory.update({
+      where: { id },
+      data: {
+        ...(name !== undefined && { name: name.trim() }),
+        ...(sortOrder !== undefined && { sortOrder }),
+      },
+    });
+  }
+
+  async deleteCategory(id: number) {
+    const existing = await this.prisma.catalogCategory.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Category not found');
+    const [subs, products] = await Promise.all([
+      this.prisma.catalogSubcategory.count({ where: { categoryId: id } }),
+      this.prisma.catalogComponent.count({ where: { categoryId: id } }),
+    ]);
+    if (subs || products) {
+      throw new ConflictException('Category is in use. Move or delete its items first');
+    }
+    return this.prisma.catalogCategory.delete({ where: { id } });
+  }
+
+  async updateSubcategory(id: number, name: string) {
+    const existing = await this.prisma.catalogSubcategory.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Subcategory not found');
+    if (!name.trim() || name.trim().length > 120) {
+      throw new BadRequestException('Invalid subcategory name');
+    }
+    return this.prisma.catalogSubcategory.update({
+      where: { id },
+      data: { name: name.trim() },
+    });
+  }
+
+  async deleteSubcategory(id: number) {
+    const existing = await this.prisma.catalogSubcategory.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Subcategory not found');
+    const products = await this.prisma.catalogComponent.count({
+      where: { subcategoryId: id },
+    });
+    if (products) {
+      throw new ConflictException('Subcategory has components. Move them first');
+    }
+    return this.prisma.catalogSubcategory.delete({ where: { id } });
   }
 
   private async validateLinks(categoryId?: number | null, subcategoryId?: number | null) {
