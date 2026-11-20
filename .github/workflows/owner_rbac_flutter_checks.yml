@@ -81,4 +81,4 @@ jobs:
       - name: Build backend
         run: npm run build
       - name: Validate local admin script module path
-        run: node --check scripts/bootstrap-owner.mjs && node --check scripts/import-legacy-catalog.mjs && test -f dist/generated/prisma/client.js
+        run: node --check scripts/bootstrap-owner.mjs && node --check scripts/import-legacy-catalog.mjs && node --check scripts/merge-legacy-catalog.mjs && node --check scripts/import-legacy-listings.mjs && node --check scripts/migrate-catalog-images.mjs && test -f dist/generated/prisma/client.js
