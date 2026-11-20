@@ -1,0 +1,22 @@
+[
+  {
+    "id": "c161e0c6-5b2a-4374-af3c-b61d22446627",
+    "title": "DC motor",
+    "description": "voltage 5 v \ncurrent 0 A",
+    "price_ils": "50.00",
+    "quantity_available": 1,
+    "item_condition": "used",
+    "status": "pending",
+    "created_at": "2026-11-08 16:58:25.025757+00"
+  },
+  {
+    "id": "0b13d058-d450-4751-b0d2-97217edf5a83",
+    "title": "Arduino Uno R3",
+    "description": "Arduino Uno board for student projects, in excellent condition.",
+    "price_ils": "75.00",
+    "quantity_available": 3,
+    "item_condition": "used",
+    "status": "pending",
+    "created_at": "2026-11-08 16:59:38.092018+00"
+  }
+]
