@@ -138,8 +138,8 @@ class _MainShellState extends State<MainShell> {
             Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             const Text(
-              'This feature is being migrated from the old Supabase database '
-              'to EngiBridge. Your NestJS account cannot access legacy user data.',
+              'Engineering Projects is under development. Project creation and '
+              'sharing will be available in a future release.',
               textAlign: TextAlign.center,
             ),
           ],
