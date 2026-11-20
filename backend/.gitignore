@@ -26,3 +26,6 @@ dist/
 import-data/
 *.backup
 *.dump
+
+# Local catalog media - backup separately from the PostgreSQL dump
+/var/
