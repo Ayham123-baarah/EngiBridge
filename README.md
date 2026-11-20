@@ -78,3 +78,5 @@ after checks pass. Never commit `backend/.env`, database exports or backups.
 Each developer needs a separate local PostgreSQL database or a deliberately
 shared database server with safe access. Cloning the Git repository does not
 copy a running PostgreSQL database.
+
+## Finish retiring legacy Supabase\n\nSee [local migration guide](docs/retire-supabase.md). In particular, PostgreSQL database backups **do not** include the local image files.\n
