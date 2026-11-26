@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
+import '../services/auth_session.dart';
+import 'marketplace_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
@@ -29,111 +28,80 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
 
   @override
   void dispose() {
+    _api.close();
     _searchController.dispose();
     super.dispose();
   }
 
-  // Read-only public catalog. No Supabase user session or NestJS token is sent.
-  // The publishable key is public by design; database RLS still controls reads.
-  static const _catalogUrl = String.fromEnvironment(
-    'CATALOG_SUPABASE_URL',
-    defaultValue: 'https://igurgrwdogtszjlkdydu.supabase.co',
-  );
-  static const _catalogKey = String.fromEnvironment(
-    'CATALOG_SUPABASE_KEY',
-    defaultValue: 'sb_publishable_DAIdgku0BsoD015kQ9mXvA_XLCZ1-7W',
-  );
+  // Component data is served ONLY by NestJS/PostgreSQL.
+  final AuthApi _api = AuthApi();
 
-  Future<List<Map<String, dynamic>>> _publicRows(
-    String table,
-    String select, {
-    String? order,
-    Map<String, String> filters = const {},
-  }) async {
-    final url = Uri.parse('$_catalogUrl/rest/v1/$table').replace(
-      queryParameters: {
-        'select': select,
-        'order': ?order,
-        ...filters,
-      },
-    );
-    final response = await http.get(
-      url,
-      headers: {'apikey': _catalogKey, 'Accept': 'application/json'},
-    ).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      throw StateError('Catalog unavailable (HTTP ${response.statusCode})');
+  Future<List<Map<String, dynamic>>> _rows(String route) async {
+    final payload = await _api.request('GET', route);
+    final items = payload['items'];
+    if (items is! List) {
+      throw const FormatException('Invalid catalog response');
     }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! List) {
-      throw const FormatException('Unexpected catalog response');
-    }
-    return decoded.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    return items.map((value) => Map<String, dynamic>.from(value as Map)).toList();
   }
 
   Future<_Catalog> _fetch() async {
-    final cats = await _publicRows(
-      'engi_catalog_categories', 'id,name,sort_order',
-      order: 'sort_order.asc',
-    );
-    final subs = await _publicRows(
-      'engi_catalog_subcategories', 'id,category_id,name',
-      order: 'name.asc',
-    );
-    final catalogProducts = await _publicRows(
-      'engi_catalog_components',
-      'catalog_id,name,category_id,subcategory_id,price_nis,image_url,'
-      'description,supplier_name,supplier_product_url,featured',
-      order: 'name.asc',
-    );
-
-    // Publicly approved student listings may also be browsed. Submission
-    // and "My listings" stay disabled until migrated to NestJS identities.
-    List<Map<String, dynamic>> approvedListings = [];
-    try {
-      approvedListings = await _publicRows(
-        'marketplace_listings',
-        'id,title,description,price_ils,quantity_available,item_condition',
-        order: 'created_at.desc',
-        filters: {'status': 'eq.approved'},
-      );
-    } catch (_) {
-      // A non-public legacy marketplace must not hide the public catalog.
+    final results = await Future.wait([
+      _rows('/catalog/categories'),
+      _rows('/catalog/subcategories'),
+      _rows('/catalog/components'),
+      _rows('/marketplace/approved'),
+    ]);
+    final cats = results[0].map((c) => {
+      'id': c['id'], 'name': c['name'], 'sort_order': c['sortOrder'],
+    }).toList();
+    final subs = results[1].map((s) => {
+      'id': s['id'], 'category_id': s['categoryId'], 'name': s['name'],
+    }).toList();
+    final products = results[2].map((p) => <String, dynamic>{
+      'catalog_id': p['id'],
+      'name': p['name'],
+      'category_id': p['categoryId'],
+      'subcategory_id': p['subcategoryId'],
+      'price_nis': p['priceNis'],
+      'image_url': _api.resolveCatalogImage(p['imageUrl']),
+      'description': p['description'],
+      'supplier_name': p['supplierName'],
+      'supplier_product_url': p['supplierProductUrl'],
+      'featured': p['featured'],
+    }).toList();
+    for (final p in results[3]) {
+      products.add(<String, dynamic>{
+        'catalog_id': 'listing:${p['id']}',
+        'name': p['title'],
+        'category_id': null,
+        'subcategory_id': null,
+        'price_nis': p['priceIls'],
+        'image_url': null,
+        'description': p['description'],
+        'supplier_name': 'Student seller',
+        'supplier_product_url': null,
+        'featured': false,
+        'is_student_listing': true,
+        'item_condition': p['itemCondition'],
+        'quantity_available': p['quantityAvailable'],
+      });
     }
-
-    final products = <Map<String, dynamic>>[
-      ...List<Map<String, dynamic>>.from(catalogProducts),
-      for (final listing in approvedListings)
-        <String, dynamic>{
-          'catalog_id': 'listing:${listing['id']}',
-          'name': listing['title'],
-          'description': listing['description'],
-          'price_nis': listing['price_ils'],
-          'image_url': null,
-          'supplier_name': 'Student seller',
-          'supplier_product_url': null,
-          'category_id': null,
-          'subcategory_id': null,
-          'featured': false,
-          'is_student_listing': true,
-          'item_condition': listing['item_condition'],
-          'quantity_available': listing['quantity_available'],
-        },
-    ];
-    products.sort((a, b) =>
-        a['name'].toString().toLowerCase().compareTo(b['name'].toString().toLowerCase()));
-
-    return _Catalog(
-      List<Map<String, dynamic>>.from(cats),
-      List<Map<String, dynamic>>.from(subs),
-      List<Map<String, dynamic>>.from(products),
-    );
+    products.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+    return _Catalog(cats, subs, products);
   }
 
   void _refresh() => setState(() {
     _details = null;
     _future = _fetch();
   });
+
+  Future<void> _manageMyListings() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => const MarketplaceScreen(),
+    ));
+    if (mounted) _refresh();
+  }
 
   void _choose(String mode, {int? category, int? subcategory,
       bool closeDrawer = false}) {
@@ -482,6 +450,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 onPressed: () => setState(() => _details = null)),
               title: Text(_details == null ? 'EngiBridge Marketplace' : 'Details'),
               actions: [
+                if (_details == null)
+                  IconButton(
+                    onPressed: _manageMyListings,
+                    tooltip: 'Sell / My listings',
+                    icon: const Icon(Icons.inventory_2_outlined),
+                  ),
                 if (_details == null)
                   IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
               ],

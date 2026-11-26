@@ -12,10 +12,10 @@ Supabase Auth. The backend owns passwords, roles, and the JWT signing key.
 2. Open a second terminal at the project root:
    ```powershell
    flutter pub get
-   flutter run -d chrome --web-port 8080 --dart-define=API_BASE_URL=http://localhost:3000
+   flutter run -d chrome --web-port 8081 --dart-define=API_BASE_URL=http://localhost:3000
    ```
 
-Use the same `--web-port` on subsequent runs to preserve the browser origin\nand its secure session storage. The browser and the NestJS API should both run on the same computer.
+Use the same `--web-port` on subsequent runs to preserve the browser origin and its secure session storage. The browser and the NestJS API should both run on the same computer.
 For an Android emulator use `http://10.0.2.2:3000` instead of localhost.
 For a physical phone configure a reachable API URL and HTTPS for production.
 
@@ -46,11 +46,7 @@ project environment; connector changes alone do not prove builds pass.
 
 ## Migration note
 
-Legacy projects, Marketplace, and administration were previously backed by
-Supabase tables and RLS tied to Supabase user IDs. **Do not mix a NestJS
-session with a persisted Supabase identity.** Those sections are temporarily
-shown as migration placeholders until they have equivalent NestJS APIs.
-The home dashboard and AI Tools navigation remain accessible.
+Account administration and Marketplace now use NestJS APIs. Projects and some AI services are still under development. Legacy authentication credentials were not imported; see [migration status](retire-supabase.md).
 
 This integration does **not** yet implement email verification, password
 reset email delivery, third-party login or refresh tokens. These require

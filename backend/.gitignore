@@ -21,3 +21,17 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Private database exports and backups: never commit
+import-data/
+*.backup
+*.dump
+
+# Local catalog media - backup separately from the PostgreSQL dump
+/var/
+
+# Local catalog image backup
+/engibridge_catalog_images_backup.zip
+
+# Temporary local seed data under review
+/seed-data/

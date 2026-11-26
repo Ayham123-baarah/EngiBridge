@@ -18,28 +18,47 @@ class AuthApi {
   final http.Client _client;
   final Uri _base;
 
+  /// Resolve API-owned media paths against the configured API origin.
+  String? resolveCatalogImage(Object? value) {
+    if (value is! String || value.trim().isEmpty) return null;
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null) return null;
+    final localPath = RegExp(r'^/media/catalog/[a-f0-9]{64}\.(webp|png|jpg|jpeg|gif)$');
+    final localHost = const ['localhost', '127.0.0.1', '10.0.2.2', '::1'].contains(uri.host);
+    if (localPath.hasMatch(uri.path) &&
+        ((!uri.hasScheme && !uri.hasAuthority) ||
+            (localHost && (uri.scheme == 'http' || uri.scheme == 'https')))) {
+      return _base.resolve(uri.path).toString();
+    }
+    if (uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty) {
+      return uri.toString();
+    }
+    return null;
+  }
+
+
   Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String password,
-  }) => _request('POST', '/auth/register',
+  }) => request('POST', '/auth/register',
       body: {'name': name, 'email': email, 'password': password});
 
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
-  }) => _request('POST', '/auth/login',
+  }) => request('POST', '/auth/login',
       body: {'email': email, 'password': password});
 
   Future<Map<String, dynamic>> me(String accessToken) =>
-      _request('GET', '/auth/me', accessToken: accessToken);
+      request('GET', '/auth/me', accessToken: accessToken);
 
   Future<Map<String, dynamic>> updateName(
           String accessToken, String name) =>
-      _request('PATCH', '/auth/me',
+      request('PATCH', '/auth/me',
           accessToken: accessToken, body: {'name': name});
 
-  Future<Map<String, dynamic>> _request(
+  Future<Map<String, dynamic>> request(
     String method,
     String route, {
     Map<String, dynamic>? body,
@@ -129,7 +148,7 @@ class AuthUser {
   }
 }
 
-/// The NestJS session is separate from the legacy Supabase feature data.
+/// Manages the authentication session provided by the NestJS backend.
 /// Never grant permissions based on Flutter UI state alone.
 class AuthSession extends ChangeNotifier {
   AuthSession({
@@ -224,18 +243,49 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool revokeServer = true}) async {
     ++_generation;
+    final oldToken = _token;
     _token = null;
     _user = null;
     _initializing = false;
     notifyListeners();
     await _storage.delete(key: _tokenKey);
+    if (revokeServer && oldToken != null) {
+      try {
+        await _api.request('POST', '/auth/logout', accessToken: oldToken);
+      } catch (_) {
+        // Offline logout must still clear the local token.
+      }
+    }
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    await authorizedRequest('PATCH', '/auth/password', body: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+    await signOut(revokeServer: false);
+  }
+
+  Future<Map<String, dynamic>> authorizedRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final token = _token;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.request(method, path, body: body, accessToken: token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) await invalidate();
+      rethrow;
+    }
   }
 
   /// Call when a protected request returns 401. A server-side expired token
   /// should never leave an authenticated screen active.
-  Future<void> invalidate() => signOut();
+  Future<void> invalidate() => signOut(revokeServer: false);
 
   @override
   void dispose() {

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/marketplace_listing.dart';
 import '../services/marketplace_repository.dart';
@@ -19,7 +18,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = MarketplaceRepository(Supabase.instance.client);
+    _repository = const MarketplaceRepository();
     _reload();
   }
 
@@ -248,10 +247,6 @@ class _CreateListingDialogState extends State<_CreateListingDialog> {
       Navigator.of(context).pop(listing);
     } on FormatException catch (e) {
       if (mounted) setState(() => _error = e.message);
-    } on PostgrestException {
-      if (mounted) {
-        setState(() => _error = 'Could not submit the listing. Please check the details and retry.');
-      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not submit the listing. Try again.');
     } finally {

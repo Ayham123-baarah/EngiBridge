@@ -1,5 +1,13 @@
 # EngiBridge RBAC + moderated submissions: deployment checklist
 
+> **Historical document — retired Supabase architecture.**
+>
+> This checklist describes the previous Supabase-based authorization design.
+> It is retained for development history only.
+>
+> The current application uses NestJS, Prisma, PostgreSQL, and server-side JWT authorization.
+> Do not execute the legacy migration or deployment commands below against the current database.
+
 **Status: DRAFT, NOT DEPLOYED.** The code requires review, local Flutter analysis/tests,
 a staging migration test, staging permission/RLS checks, and the application owner's explicit authorization before
 production deployment. Branch base: `feature/marketplace-create-listing`.

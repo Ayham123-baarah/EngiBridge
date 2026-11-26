@@ -5,9 +5,11 @@ import 'design_system/design_tokens.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
+import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
+import 'screens/nest_administration_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
 /// from the content of each feature screen.
@@ -101,6 +103,13 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
+  void _changePassword() {
+    showDialog<void>(
+      context: context,
+      builder: (_) => const ChangePasswordDialog(),
+    );
+  }
+
   Future<void> _signOut() async {
     if (_isSigningOut) return;
     setState(() => _isSigningOut = true);
@@ -129,8 +138,8 @@ class _MainShellState extends State<MainShell> {
             Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             const Text(
-              'This feature is being migrated from the old Supabase database '
-              'to EngiBridge. Your NestJS account cannot access legacy user data.',
+              'Engineering Projects is under development. Project creation and '
+              'sharing will be available in a future release.',
               textAlign: TextAlign.center,
             ),
           ],
@@ -150,6 +159,12 @@ class _MainShellState extends State<MainShell> {
       key: ValueKey<int>(navigationVersion),
       child: page,
     );
+  }
+
+  void _openAdministration() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const NestAdministrationScreen(),
+    ));
   }
 
   Widget _brand(BuildContext context) {
@@ -276,6 +291,12 @@ class _MainShellState extends State<MainShell> {
             ),
             for (var index = 0; index < _titles.length; index++)
               _navItem(context, index),
+            if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
+              ListTile(
+                leading: const Icon(Icons.admin_panel_settings_outlined),
+                title: const Text('Administration'),
+                onTap: _openAdministration,
+              ),
             const Spacer(),
             FutureBuilder<UserProfile>(
               future: _profileFuture,
@@ -353,6 +374,11 @@ class _MainShellState extends State<MainShell> {
             ),
             const SizedBox(height: EngiSpace.sm),
             TextButton.icon(
+              onPressed: _changePassword,
+              icon: const Icon(Icons.lock_reset_outlined, size: 18),
+              label: const Text('Change password'),
+            ),
+            TextButton.icon(
               onPressed: _isSigningOut ? null : _signOut,
               icon: _isSigningOut
                   ? const SizedBox(
@@ -397,6 +423,17 @@ class _MainShellState extends State<MainShell> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'Change password',
+                icon: const Icon(Icons.lock_reset_outlined),
+                onPressed: _changePassword,
+              ),
+              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
+                IconButton(
+                  tooltip: 'Administration',
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  onPressed: _openAdministration,
+                ),
               IconButton(
                 onPressed: _editProfile,
                 tooltip: 'Edit display name',

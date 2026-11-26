@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import * as argon2 from 'argon2';
 
 @Injectable()
@@ -47,6 +48,36 @@ export class AuthService {
       data: { name },
       select: this.publicUserSelect,
     });
+  }
+
+  async logout(userId: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    return { message: 'Session revoked' };
+  }
+
+  async changePassword(userId: string, data: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (!user) throw new NotFoundException('Account no longer exists');
+    if (!await argon2.verify(user.passwordHash, data.currentPassword)) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    if (data.currentPassword === data.newPassword) {
+      throw new BadRequestException('New password must be different');
+    }
+    const passwordHash = await argon2.hash(data.newPassword, {
+      type: argon2.argon2id,
+    });
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+    });
+    return { message: 'Password changed. Please sign in again' };
   }
 
   // REGISTER: Create a new user account
@@ -106,7 +137,7 @@ export class AuthService {
       where: { email },
     });
 
-    if (!user) {
+    if (!user || user.status === 'SUSPENDED') {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -122,6 +153,7 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
       role: user.role,
+      v: user.tokenVersion,
     });
 
     return {

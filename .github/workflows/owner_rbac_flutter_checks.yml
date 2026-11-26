@@ -1,17 +1,13 @@
-name: Flutter checks
+name: EngiBridge checks
 
 on:
   pull_request:
-    paths:
-      - 'backend/**'
-      - 'lib/**'
-      - 'test/**'
-      - 'pubspec.yaml'
-      - 'pubspec.lock'
-      - '.github/workflows/owner_rbac_flutter_checks.yml'
   push:
     branches:
-      - feature/owner-rbac-complete
+      - main
+      - 'feature/**'
+      - 'chore/**'
+      - 'fix/**'
 
 permissions:
   contents: read
@@ -39,12 +35,25 @@ jobs:
   backend-build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: engibridge_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d engibridge_ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: postgresql://local:local@localhost:5432/engibridge
-      SHADOW_DATABASE_URL: postgresql://local:local@localhost:5432/engibridge_shadow
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge_ci_test
       JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     steps:
       - name: Check out code
@@ -57,9 +66,32 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - name: Install backend packages
         run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev
+      - name: Audit all dependencies
+        run: npm audit
       - name: Generate Prisma Client
-        run: npx prisma generate
+        run: npx prisma generate --config ./prisma7.config.ts
+      - name: Apply migrations to fresh PostgreSQL
+        run: npx prisma migrate deploy --config ./prisma7.config.ts
       - name: Run unit tests
         run: npm test
       - name: Build backend
         run: npm run build
+      - name: Run PostgreSQL integration tests
+        run: npm run test:e2e
+      - name: Create a separate seed-test database
+        run: docker exec ${{ job.services.postgres.id }} createdb -U ci engibridge_seed_test
+      - name: Validate synthetic seed on disposable database
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge_seed_test
+        run: |
+          npx prisma migrate deploy --config ./prisma7.config.ts
+          node scripts/seed-demo-catalog.mjs
+          node scripts/seed-demo-catalog.mjs --apply
+          if node scripts/seed-demo-catalog.mjs --apply; then
+            echo 'Seed unexpectedly accepted a nonempty catalog'
+            exit 1
+          fi
+      - name: Validate local admin script module path
+        run: node --check scripts/bootstrap-owner.mjs && node --check scripts/import-legacy-catalog.mjs && node --check scripts/seed-demo-catalog.mjs && test -f dist/generated/prisma/client.js

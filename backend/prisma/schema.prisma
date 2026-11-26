@@ -18,12 +18,82 @@ enum Role {
   OWNER
 }
 
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   name         String
   email        String   @unique
   passwordHash String
-  role         Role     @default(USER)
+  role         Role          @default(USER)
+  status       AccountStatus @default(ACTIVE)
+  tokenVersion Int           @default(0)
+  listings     MarketplaceListing[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model CatalogCategory {
+  id            Int                  @id @default(autoincrement())
+  name          String               @unique
+  sortOrder     Int                  @default(0)
+  subcategories CatalogSubcategory[]
+  components    CatalogComponent[]
+}
+
+model CatalogSubcategory {
+  id         Int                @id @default(autoincrement())
+  categoryId Int
+  name       String
+  category   CatalogCategory    @relation(fields: [categoryId], references: [id])
+  components CatalogComponent[]
+
+  @@unique([categoryId, name])
+}
+
+model CatalogComponent {
+  id                 String              @id
+  name               String
+  categoryId         Int?
+  subcategoryId      Int?
+  priceNis           Decimal?            @db.Decimal(12, 2)
+  imageUrl           String?
+  description        String              @default("")
+  supplierName       String              @default("")
+  supplierProductUrl String?
+  featured           Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  category           CatalogCategory?    @relation(fields: [categoryId], references: [id])
+  subcategory        CatalogSubcategory? @relation(fields: [subcategoryId], references: [id])
+
+  @@index([categoryId])
+  @@index([subcategoryId])
+}
+
+enum ListingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model MarketplaceListing {
+  id                String        @id @default(uuid()) @db.Uuid
+  sellerId          String        @db.Uuid
+  title             String
+  description       String
+  priceIls          Decimal       @db.Decimal(12, 2)
+  quantityAvailable Int
+  itemCondition     String
+  status            ListingStatus @default(PENDING)
+  rejectionReason   String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  seller            User          @relation(fields: [sellerId], references: [id])
+
+  @@index([sellerId, createdAt])
+  @@index([status, createdAt])
 }

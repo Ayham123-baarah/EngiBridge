@@ -20,9 +20,7 @@ brand or page layout. Work continues feature-by-feature after owner review.
   contains **no** authentication logic
 
 ## First preview
-The Auth screen now uses the branded header and spacing primitives. The original
-Supabase sign-in/sign-up flows, required fields, validation, and password rules
-have deliberately not changed.
+The original design pass introduced the branded header and spacing primitives without changing authentication logic. The current application uses NestJS authentication; see [the integration guide](nest-auth-integration.md).
 
 Other screens inherit the shared app theme. Their **layouts are still prototypes**.
 
@@ -39,10 +37,10 @@ Other screens inherit the shared app theme. Their **layouts are still prototypes
 - Agree on logo/brand direction and typeface *without introducing unlicensed assets*.
 - Build common page shell/navigation (sidebar desktop / bottom navigation mobile).
 - Build reusable catalog cards, filter controls, states (loading/empty/error).
-- Migrate Marketplace screens first, followed by Projects and AI Tools.
+- Continue refining Marketplace, followed by Projects and AI Tools.
 - Add widget tests and screenshot comparisons as part of future changes.
 
 ## Engineering constraints
-- No database, Auth provider, RLS, or Storage change is made in this branch.
+- Keep design-only changes independent of database and authentication changes.
 - Keep business logic separate from presentation components.
 - This branch must not be merged without a local Flutter run and review.

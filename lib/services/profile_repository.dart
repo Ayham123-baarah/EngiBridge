@@ -1,7 +1,7 @@
 import '../models/user_profile.dart';
 import 'auth_session.dart';
 
-/// Profile data is owned by NestJS/PostgreSQL, not legacy Supabase Auth.
+/// Profile data is managed by the NestJS backend and PostgreSQL.
 class ProfileRepository {
   const ProfileRepository(this._session);
   final AuthSession _session;
