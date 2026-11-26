@@ -33,12 +33,12 @@ No active Flutter Supabase SDK is installed.
 - `profiles` / legacy auth: 3 each. Supabase password hashes/sessions are NOT imported.
   Existing NestJS users use their own credentials. Other legacy users must register afresh.
 - `storage.objects`: 50 WEBP images in bucket `component-images` (~632 KB total).
-  ALL 50 catalog image URLs point at legacy Supabase storage until migration.
+  Before migration all 50 catalog image URLs pointed at legacy storage; local verification on November 26 confirmed that none remain in the local catalog.
 - No persisted engineering-project tables were found in the public schema.
   The current Projects page is a placeholder, not a functioning Supabase integration.
-- Old screens are archived under `legacy_flutter/`, not part of the running application.
+- Old screens have been removed from the active tree and are available through Git history.
 
-## Before running migration (on the machine hosting local PostgreSQL)
+## Historical migration procedure (do not run during normal setup)
 
 From `backend/`:
 
