@@ -71,9 +71,11 @@ jobs:
         run: npx prisma migrate deploy --config ./prisma7.config.ts
       - name: Run unit tests
         run: npm test
-      - name: Run PostgreSQL integration tests
-        run: npm run test:e2e
       - name: Build backend
         run: npm run build
+      - name: Run PostgreSQL integration tests
+        run: npm run test:e2e
+      - name: Validate synthetic seed on disposable database
+        run: node scripts/seed-demo-catalog.mjs && node scripts/seed-demo-catalog.mjs --apply
       - name: Validate local admin script module path
         run: node --check scripts/bootstrap-owner.mjs && node --check scripts/import-legacy-catalog.mjs && node --check scripts/merge-legacy-catalog.mjs && node --check scripts/import-legacy-listings.mjs && node --check scripts/migrate-catalog-images.mjs && test -f dist/generated/prisma/client.js
