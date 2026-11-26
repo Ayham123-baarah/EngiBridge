@@ -129,7 +129,7 @@ class AuthUser {
   }
 }
 
-/// The NestJS session is separate from the legacy Supabase feature data.
+/// Manages the authentication session provided by the NestJS backend.
 /// Never grant permissions based on Flutter UI state alone.
 class AuthSession extends ChangeNotifier {
   AuthSession({
