@@ -64,12 +64,15 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      - name: Resolve development security overrides and show lockfile diff
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff -- package-lock.json
       - name: Install backend packages
         run: npm ci
       - name: Audit runtime dependencies
         run: npm audit --omit=dev
-      - name: Report development dependency audit
-        continue-on-error: true
+      - name: Audit all dependencies
         run: npm audit
       - name: Generate Prisma Client
         run: npx prisma generate --config ./prisma7.config.ts
