@@ -34,8 +34,8 @@ Set up PostgreSQL, create `backend/.env` using `backend/.env.example`,
 and use your own secure credentials / random JWT secret (64 hex characters).
 
 ```powershell
-npx.cmd prisma migrate deploy
-npx.cmd prisma generate
+npx.cmd prisma migrate deploy --config ./prisma7.config.ts
+npx.cmd prisma generate --config ./prisma7.config.ts
 npm.cmd test
 npm.cmd run start:dev
 ```
@@ -80,4 +80,6 @@ Each developer needs a separate local PostgreSQL database or a deliberately
 shared database server with safe access. Cloning the Git repository does not
 copy a running PostgreSQL database.
 
-## Finish retiring legacy Supabase\n\nSee [local migration guide](docs/retire-supabase.md). In particular, PostgreSQL database backups **do not** include the local image files.\n
+## Legacy migration and recovery
+
+See [local migration guide](docs/retire-supabase.md). PostgreSQL database backups **do not** include the local image files. Do not run legacy migration scripts as part of normal setup.
