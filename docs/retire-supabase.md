@@ -1,5 +1,25 @@
 # Retire the legacy Supabase project safely
 
+## Migration status — November 26, 2026
+
+The following checks were completed successfully in the local development environment:
+
+- Supabase Flutter dependencies removed.
+- PostgreSQL catalog: 11 categories, 37 subcategories, and 51 components.
+- Catalog images: 50 local images served successfully with HTTP 200.
+- No remaining Supabase image URLs in the catalog database.
+- Flutter static analysis: no issues found.
+- Flutter tests: 20 passed.
+- Backend unit tests: 31 passed.
+- Backend build: successful.
+- Prisma migrations: successfully applied to an isolated test database.
+- Backend end-to-end tests: 2 passed.
+- Legacy Flutter screens and Supabase migration/test files removed from the active repository tree.
+
+The historical migration instructions below are retained for reference. They are not required for normal application startup.
+
+Final cloud project deletion remains pending backup recovery verification.
+
 The active Flutter application uses NestJS/PostgreSQL for registration, login,
 account administration, the electronic component catalog, and student listings.
 No active Flutter Supabase SDK is installed.

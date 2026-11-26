@@ -14,12 +14,13 @@ Marketplace. Computer Engineering graduation project.
 | Authentication | Argon2id passwords, server-verified JWT |
 | Authorization | USER / ADMIN / OWNER, suspended account protection |
 
-**Supabase is not used by the active application flow.**
-The old Supabase-specific Flutter screens are preserved under `legacy_flutter/`.
-The old Supabase database remains untouched, but its project is currently
-INACTIVE and **its catalog data has not been copied** to local PostgreSQL.
-Do not delete the old Supabase project or backups until a verified data import
-and sign-off.
+**The active application runs on NestJS and PostgreSQL without Supabase dependencies.**
+
+The legacy catalog data and 50 catalog images have been migrated to local PostgreSQL and backend filesystem storage, respectively.
+
+Legacy Supabase-specific source files have been removed from the active repository tree and remain accessible through Git history.
+
+The legacy cloud project and migration backups should be retained until recovery and final retirement checks are completed.
 
 ## Quick start on Windows
 
@@ -62,7 +63,7 @@ management screen is visible to ADMIN/OWNER after re-login.
 - ADMIN/OWNER catalog editing
 - Student Marketplace listings, own submissions, and moderation queue
 - AI feature UI (some services are still placeholders)
-- Old Projects implementation preserved for migration reference
+- Engineering Projects module (under development)
 
 ## Validation and migration
 
