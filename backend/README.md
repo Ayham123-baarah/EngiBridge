@@ -27,6 +27,6 @@ Use a separate disposable PostgreSQL database for `npm.cmd run test:e2e`. Set `D
 
 ## Catalog and accounts
 
-A fresh database contains schema only. See the [admin guide](../docs/admin-catalog-migration.md) for owner setup. Supplier data and images require separate review before distribution. Do not run historical migration scripts during normal installation.
+A fresh database contains schema only. For a standalone demonstration without supplier data, create a dedicated local database named `engibridge_dev` or `engibridge_demo`, configure `DATABASE_URL` for it, apply migrations and build as above. Run `node scripts/seed-demo-catalog.mjs` to preview, then `node scripts/seed-demo-catalog.mjs --apply` to insert 4 categories, 4 subcategories and 8 synthetic components. The script refuses production, other database names and non-empty catalogs; it does not create users or listings. Demo images are intentionally absent. See the [admin guide](../docs/admin-catalog-migration.md) for owner setup. Supplier data and images require separate review before distribution. Do not run historical migration scripts during normal installation.
 
 Keep PostgreSQL backups and media backups separately, outside Git. See the [migration and recovery notes](../docs/retire-supabase.md).
