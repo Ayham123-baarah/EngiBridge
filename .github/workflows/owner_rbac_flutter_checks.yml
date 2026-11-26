@@ -64,10 +64,6 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      - name: Resolve development security overrides and show lockfile diff
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git diff -- package-lock.json
       - name: Install backend packages
         run: npm ci
       - name: Audit runtime dependencies
