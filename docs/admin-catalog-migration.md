@@ -3,16 +3,13 @@
 ## Current source of truth
 - Login, Signup, Logout, profiles, roles: **NestJS / local PostgreSQL**.
 - Active Components/Marketplace product browser and administration: **NestJS / local PostgreSQL**.
-- Supabase data and old Flutter screens are preserved in Git history. The old
-  Supabase project is currently reported INACTIVE; its rows have **not**
-  been migrated. Do not delete it or promise the old catalog is already copied.
-- The old project submissions and seller listings still await migration. They
-  are not accessible using NestJS accounts.
+- Local verification on November 26, 2026 recorded 11 categories, 37 subcategories, 51 components, 50 locally served images and 3 marketplace listings. Two legacy listings were imported through verified seller mapping. See [migration status](retire-supabase.md).
+- Old Flutter screens remain available in Git history. Projects are under development; legacy auth credentials were not imported. Cloud retirement remains pending recovery verification.
 
 ## Apply database migration (Windows, in backend/)
 1. Back up your local PostgreSQL database first.
-2. Run `npx.cmd prisma migrate deploy`.
-3. Run `npx.cmd prisma generate`.
+2. Run `npx.cmd prisma migrate deploy --config ./prisma7.config.ts`.
+3. Run `npx.cmd prisma generate --config ./prisma7.config.ts`.
 4. Run `npm.cmd test`, `npm.cmd run build`, and `npm.cmd run test:e2e` against a disposable test database (the e2e tests create and modify users).
 5. Start the server with `npm.cmd run start:dev`.
 
@@ -54,8 +51,8 @@ an unexpired JWT. Self-suspension and all in-API OWNER changes are blocked.
 Product data is stored in CatalogComponent with optional category, subcategory,
 supplier URL, image URL, price in NIS, description and featured flag.
 
-## Data migration rule
-When Supabase is reactivated, export a verified backup of
+## Historical data migration rule
+If recovery from the legacy source is required, export a verified backup of
 engi_catalog_categories, engi_catalog_subcategories and engi_catalog_components;
 review source counts and IDs, then import into PostgreSQL. Do not delete old
 Supabase rows unless counts, field integrity, images and URL references are
@@ -74,7 +71,7 @@ copy is attempted without real source data.
 - Add, edit, delete a catalog component; category/subcategory linkage validated.
 - Old Supabase database has not been altered.
 
-## Import legacy supplier catalog when Supabase becomes available
+## Historical catalog import (not normal developer setup)
 Export each of these public tables as JSON arrays and save them locally under
 `backend/import-data/` (the folder is gitignored):
 - `engi_catalog_categories.json`
@@ -97,9 +94,7 @@ must not contain secrets.
 - `GET /marketplace/pending` and `PATCH /marketplace/:id/review` require ADMIN/OWNER.
 - Submissions begin PENDING. Only moderators can approve or reject.
 - Seller identity comes from verified JWT, not submitted form fields.
-- Existing Supabase seller listings are NOT copied, since Supabase seller IDs
-  belong to the old authentication system. Legacy seller-data mapping will
-  require a separate verified account reconciliation.
+- Two legacy listings were imported through verified local OWNER mapping. Do not automatically import seller accounts or credentials.
 
 ## Server-side sessions and password change
 - POST `/auth/logout` requires JWT and increments the token version in PostgreSQL,
