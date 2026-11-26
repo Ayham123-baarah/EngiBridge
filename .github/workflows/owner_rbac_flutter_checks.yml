@@ -63,8 +63,15 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      # Temporary lockfile generation for this security review branch.
+      - name: Resolve security override and show lockfile diff
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff -- package-lock.json
       - name: Install backend packages
         run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev
       - name: Generate Prisma Client
         run: npx prisma generate --config ./prisma7.config.ts
       - name: Apply migrations to fresh PostgreSQL
