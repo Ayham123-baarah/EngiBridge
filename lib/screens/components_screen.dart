@@ -64,7 +64,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       'category_id': p['categoryId'],
       'subcategory_id': p['subcategoryId'],
       'price_nis': p['priceNis'],
-      'image_url': p['imageUrl'],
+      'image_url': _api.resolveCatalogImage(p['imageUrl']),
       'description': p['description'],
       'supplier_name': p['supplierName'],
       'supplier_product_url': p['supplierProductUrl'],

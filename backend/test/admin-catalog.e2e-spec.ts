@@ -108,6 +108,15 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
         description: 'Stepper motor for robotics',
         featured: true,
       }).expect(201);
+    const imagePath = '/media/catalog/' + 'a'.repeat(64) + '.webp';
+    await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
+      .set(ownerAuth).send({ imageUrl: imagePath }).expect(200);
+    const imageRecord = await request(app.getHttpServer())
+      .get('/catalog/components/' + componentId).expect(200);
+    expect(imageRecord.body.imageUrl).toBe(imagePath);
+    await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
+      .set(ownerAuth).send({ imageUrl: '/media/catalog/../secret' }).expect(400);
+
     // Linked categories cannot be deleted while still in use.
     await request(app.getHttpServer()).delete('/catalog/categories/' + category.body.id)
       .set(ownerAuth).expect(409);

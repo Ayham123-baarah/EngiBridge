@@ -14,7 +14,7 @@ npm.cmd run build
 npm.cmd run start:dev
 ```
 
-The default API origin is http://localhost:3000. Catalog media is stored separately in the local directory configured by `CATALOG_MEDIA_DIR`.
+The default API origin is http://localhost:3000. For an Android emulator use Flutter's `--dart-define=API_BASE_URL=http://10.0.2.2:3000`; physical devices need a reachable API origin. New local image references can use `/media/catalog/<hash>.webp`. Flutter resolves these paths and previous localhost image URLs against the configured API origin. Existing PostgreSQL records are unchanged. Native-device networking still needs a real device/emulator check. Catalog media is stored separately in the local directory configured by `CATALOG_MEDIA_DIR`.
 
 ## Tests
 

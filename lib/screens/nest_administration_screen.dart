@@ -532,7 +532,8 @@ class _ComponentEditorState extends State<_ComponentEditor> {
       'name': name.text.trim(),
       'description': description.text.trim(),
       'priceNis': price.text.trim().isEmpty ? null : num.parse(price.text.trim()),
-      'imageUrl': imageUrl.text.trim().isEmpty ? null : imageUrl.text.trim(),
+      if (widget.initial == null || imageUrl.text.trim() != '${widget.initial?['imageUrl'] ?? ''}')
+        'imageUrl': imageUrl.text.trim().isEmpty ? null : imageUrl.text.trim(),
       'supplierName': supplierName.text.trim(),
       'supplierProductUrl': supplierProductUrl.text.trim().isEmpty ? null : supplierProductUrl.text.trim(),
       'categoryId': categoryId,
@@ -546,6 +547,82 @@ class _ComponentEditorState extends State<_ComponentEditor> {
     if (text == null || text.trim().isEmpty) return null;
     if (Uri.tryParse(text.trim())?.scheme != 'https') return 'Use an HTTPS URL';
     return null;
+  }
+
+  String? _validImage(String? text) {
+    if (text == null || text.trim().isEmpty) return null;
+    if (text.trim() == '${widget.initial?['imageUrl'] ?? ''}') return null;
+    if (RegExp(r'^/media/catalog/[a-f0-9]{64}\.(webp|png|jpg|jpeg|gif)
+    content: SizedBox(
+      width: 520,
+      child: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (widget.initial == null) TextFormField(
+              controller: id, decoration: const InputDecoration(labelText: 'Component ID'),
+              validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+            ),
+            TextFormField(
+              controller: name, decoration: const InputDecoration(labelText: 'Name'),
+              validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+            ),
+            TextFormField(controller: description, maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Description')),
+            TextFormField(controller: price, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Price (NIS)'),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                final n = num.tryParse(v);
+                if (n == null || n < 0 || n > 9999999999.99) return 'Invalid price';
+                return null;
+              }),
+            TextFormField(controller: imageUrl,
+              decoration: const InputDecoration(labelText: 'Image HTTPS URL or local media path'),
+              validator: _validImage),
+            TextFormField(controller: supplierName,
+              decoration: const InputDecoration(labelText: 'Supplier name')),
+            TextFormField(controller: supplierProductUrl,
+              decoration: const InputDecoration(labelText: 'Supplier HTTPS URL'),
+              validator: _validHttps),
+            DropdownButtonFormField<int>(
+              initialValue: categoryId,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: [
+                const DropdownMenuItem<int>(value: null, child: Text('Uncategorized')),
+                ...widget.categories.map((c) => DropdownMenuItem<int>(
+                  value: c['id'] as int, child: Text('${c['name']}'))),
+              ],
+              onChanged: (v) => setState(() { categoryId = v; subcategoryId = null; }),
+            ),
+            DropdownButtonFormField<int>(
+              key: ValueKey(categoryId),
+              initialValue: subcategoryId,
+              decoration: const InputDecoration(labelText: 'Subcategory'),
+              items: [
+                const DropdownMenuItem<int>(value: null, child: Text('None')),
+                ...widget.subcategories.where((s) => s['categoryId'] == categoryId).map((s) =>
+                  DropdownMenuItem<int>(value: s['id'] as int, child: Text('${s['name']}'))),
+              ],
+              onChanged: (v) => setState(() => subcategoryId = v),
+            ),
+            SwitchListTile(
+              title: const Text('Featured'),
+              value: featured,
+              onChanged: (v) => setState(() => featured = v),
+            ),
+          ]),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
+}
+).hasMatch(text.trim())) return null;
+    return _validHttps(text);
   }
 
   @override
