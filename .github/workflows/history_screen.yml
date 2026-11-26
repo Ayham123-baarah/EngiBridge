@@ -1,0 +1,18 @@
+name: Private historical screening
+on:
+  push:
+    branches: ['chore/history-review']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history-screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Screen reachable history without exposing values
+        run: python3 .github/scripts/history_screen.py
