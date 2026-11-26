@@ -75,5 +75,25 @@ if proc.wait():
 print("Content candidates (type, blob identifier, path; never matched values):")
 for label, oid, path in sorted(findings):
     print(label, oid[:12], json.dumps(path, ensure_ascii=True))
+print("Classification of database and JWT candidates (values withheld):")
+for label, oid, path in sorted(findings):
+    if label not in {"database-url-with-password", "literal-jwt-secret"}:
+        continue
+    data = git("cat-file", "blob", oid)
+    if label == "database-url-with-password":
+        for match in re.finditer(rb"postgres(?:ql)?://([^/\s:@]+):([^/\s@]+)@([^/\s:?#'\"]+)(?::\d+)?/([^/\s?#'\"]+)", data, re.I):
+            user, password, host, db = match.groups()
+            local = host.lower() in {b"localhost", b"127.0.0.1", b"postgres"}
+            ci_context = path.startswith(".github/workflows/") and b"services:" in data and local and user == b"ci" and password == b"ci"
+            placeholder = bool(re.search(rb"your|replace|change|example|placeholder|<password>", password, re.I))
+            category = "isolated-ci-credential" if ci_context else "example-placeholder" if path.endswith(".env.example") and local and placeholder else "needs-private-review"
+            print(label, oid[:12], category, "local-host" if local else "nonlocal-host", json.dumps(path))
+    else:
+        for match in re.finditer(rb"JWT_SECRET\s*[:=]\s*['\"]?([0-9a-fA-F]{64})(?![0-9a-fA-F])", data):
+            key = match.group(1)
+            known_dummy = key == b"0123456789abcdef" * 4 or len(set(key.lower())) == 1
+            category = "ci-dummy-key" if path.startswith(".github/workflows/") and known_dummy else "needs-private-review"
+            print(label, oid[:12], category, json.dumps(path))
+
 print("Summary:", json.dumps(dict(stats), sort_keys=True))
 print("Limited screening only; false positives and missed secrets are possible. Review candidates privately; do not publish values.")
