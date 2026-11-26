@@ -17,7 +17,7 @@ The Prisma migrations preserve existing User rows. The integration tests MUST ru
 created; do **not** expect Supabase products to appear automatically.
 
 ## Assign the first OWNER
-Register the intended account through Sign Up first, then **from the backend
+Register the intended account through Sign Up first, build the backend (`npm.cmd run build`), then **from the backend
 directory on the trusted development machine**, in PowerShell:
 
 ```powershell
@@ -72,6 +72,8 @@ copy is attempted without real source data.
 - Old Supabase database has not been altered.
 
 ## Historical catalog import (not normal developer setup)
+The original exports are no longer included in the active checkout. Keep authorized copies privately or consult the recovery guide. New developers should use the synthetic seed described in the backend README.
+
 Export each of these public tables as JSON arrays and save them locally under
 `backend/import-data/` (the folder is gitignored):
 - `engi_catalog_categories.json`
@@ -80,7 +82,7 @@ Export each of these public tables as JSON arrays and save them locally under
 
 Then from `backend/` run:
 ```powershell
-node scripts/import-legacy-catalog.mjs
+node scripts/import-legacy-catalog.mjs ./import-data
 node scripts/import-legacy-catalog.mjs ./import-data --apply
 ```
 The first command checks source IDs, relations and counts without writing.

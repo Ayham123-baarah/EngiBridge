@@ -40,6 +40,8 @@ No active Flutter Supabase SDK is installed.
 
 ## Historical migration procedure (do not run during normal setup)
 
+The original supplier exports, research cache and one-time listing/image migration scripts are no longer distributed in the active tree. If recovery is necessary, inspect [the pre-cleanup revision](https://github.com/Ayham123-baarah/EngiBridge/tree/a9e9e54211b553c0cf243af3ee62591706dbe6aa) in a separate worktree. Do not restore third-party assets to the shared branch without verifying redistribution rights. The commands below refer to that historical revision. Before updating an existing checkout, retain a private local copy of any historical exports you still need.
+
 From `backend/`:
 
 1. Ensure all code is up to date and compile it: `git pull --ff-only`,

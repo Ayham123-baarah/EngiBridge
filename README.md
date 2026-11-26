@@ -18,13 +18,13 @@ Marketplace. Computer Engineering graduation project.
 
 The legacy catalog data and 50 catalog images have been migrated to local PostgreSQL and backend filesystem storage, respectively.
 
-Legacy Supabase-specific source files have been removed from the active repository tree and remain accessible through Git history.
+One-time cloud migration scripts and supplier research exports are not distributed in the active tree. Historical revisions remain accessible through Git history.
 
 The legacy cloud project and migration backups should be retained until recovery and final retirement checks are completed.
 
 ## Quick start on Windows
 
-Clone the repository, then open `backend/`:
+Install Node.js 24, PostgreSQL 17, Git and the Flutter SDK version used in [CI](.github/workflows/owner_rbac_flutter_checks.yml). Clone the repository, then open `backend/`:
 
 ```powershell
 npm.cmd ci
@@ -37,6 +37,7 @@ and use your own secure credentials / random JWT secret (64 hex characters).
 npx.cmd prisma migrate deploy --config ./prisma7.config.ts
 npx.cmd prisma generate --config ./prisma7.config.ts
 npm.cmd test
+npm.cmd run build
 npm.cmd run start:dev
 ```
 
@@ -78,7 +79,7 @@ after checks pass. Never commit `backend/.env`, database exports or backups.
 
 Each developer needs a separate local PostgreSQL database or a deliberately
 shared database server with safe access. Cloning the Git repository does not
-copy a running PostgreSQL database.
+copy a running PostgreSQL database. For an independent developer catalog, use the [synthetic seed instructions](backend/README.md#catalog-and-accounts). Real supplier exports and media require a separate approved transfer.
 
 ## Legacy migration and recovery
 

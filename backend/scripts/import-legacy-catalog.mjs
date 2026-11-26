@@ -1,13 +1,18 @@
-// Offline import of verified legacy public catalog JSON snapshots.
-// This reads local files; it never writes to or deletes Supabase data.
+// Offline import of authorized local catalog JSON snapshots.
+// This tool is not part of normal startup. It reads local files only.
 import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { PrismaClient } from '../dist/generated/prisma/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 
-const folder = resolve(process.argv[2] || './import-data');
-const apply = process.argv.includes('--apply');
+const args = process.argv.slice(2);
+const paths = args.filter(arg => !arg.startsWith('--'));
+if (paths.length !== 1 || args.some(arg => arg.startsWith('--') && arg !== '--apply')) {
+  throw new Error('Usage: node scripts/import-legacy-catalog.mjs <local-folder> [--apply]');
+}
+const folder = resolve(paths[0]);
+const apply = args.includes('--apply');
 
 async function readRows(name) {
   const text = await readFile(resolve(folder, name + '.json'), 'utf8');
@@ -32,6 +37,7 @@ const str = (v, label) => {
 };
 const categoryIds = new Set(cats.map(x => int(x.id, 'category id')));
 const subcategoryIds = new Set(subs.map(x => int(x.id, 'subcategory id')));
+const subcategoryParents = new Map(subs.map(x => [int(x.id, 'subcategory id'), int(x.category_id, 'subcategory category')]));
 if (categoryIds.size !== cats.length || subcategoryIds.size !== subs.length) {
   throw new Error('Duplicate category/subcategory ids');
 }
@@ -50,6 +56,9 @@ for (const row of parts) {
   }
   if (row.subcategory_id != null && !subcategoryIds.has(int(row.subcategory_id, 'component subcategory'))) {
     throw new Error('Component references missing subcategory: ' + id);
+  }
+  if (row.subcategory_id != null && (row.category_id == null || subcategoryParents.get(int(row.subcategory_id, 'subcategory id')) !== int(row.category_id, 'category id'))) {
+    throw new Error('Component subcategory does not belong to category: ' + id);
   }
 }
 console.log(JSON.stringify({

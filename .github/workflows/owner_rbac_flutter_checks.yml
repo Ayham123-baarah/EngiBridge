@@ -75,7 +75,18 @@ jobs:
         run: npm run build
       - name: Run PostgreSQL integration tests
         run: npm run test:e2e
+      - name: Create a separate seed-test database
+        run: docker exec ${{ job.services.postgres.id }} createdb -U ci engibridge_seed_test
       - name: Validate synthetic seed on disposable database
-        run: node scripts/seed-demo-catalog.mjs && node scripts/seed-demo-catalog.mjs --apply
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/engibridge_seed_test
+        run: |
+          npx prisma migrate deploy --config ./prisma7.config.ts
+          node scripts/seed-demo-catalog.mjs
+          node scripts/seed-demo-catalog.mjs --apply
+          if node scripts/seed-demo-catalog.mjs --apply; then
+            echo 'Seed unexpectedly accepted a nonempty catalog'
+            exit 1
+          fi
       - name: Validate local admin script module path
-        run: node --check scripts/bootstrap-owner.mjs && node --check scripts/import-legacy-catalog.mjs && node --check scripts/merge-legacy-catalog.mjs && node --check scripts/import-legacy-listings.mjs && node --check scripts/migrate-catalog-images.mjs && test -f dist/generated/prisma/client.js
+        run: node --check scripts/bootstrap-owner.mjs && node --check scripts/import-legacy-catalog.mjs && node --check scripts/seed-demo-catalog.mjs && test -f dist/generated/prisma/client.js
