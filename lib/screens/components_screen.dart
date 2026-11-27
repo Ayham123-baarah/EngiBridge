@@ -121,15 +121,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (mounted) _refresh();
   }
 
-  void _choose(String mode, {int? category, int? subcategory,
-      bool closeDrawer = false}) {
+  void _choose(String mode, {int? category, int? subcategory}) {
     setState(() {
       _mode = mode;
       _categoryId = category;
       _subcategoryId = subcategory;
-
     });
-    if (closeDrawer) Navigator.of(context).pop();
   }
 
   static int _id(dynamic value) =>
@@ -167,74 +164,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     );
   }
 
-  Widget _sidebar(_Catalog data, {required bool closeDrawer}) {
-    final colors = Theme.of(context).colorScheme;
-    Widget entry(String name, bool active, VoidCallback action,
-        {int? count, bool indented = false, IconData? icon}) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(indented ? 16 : 4, 1, 4, 1),
-        child: ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-          selected: active,
-          selectedTileColor: EngiColors.primary,
-          selectedColor: EngiColors.canvas,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          leading: icon == null ? null : Icon(icon, size: 19),
-          title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: count == null ? null : Text('$count',
-            style: TextStyle(color: active ? EngiColors.canvas : colors.onSurfaceVariant)),
-          onTap: action,
-        ),
-      );
-    }
-
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text('Categories', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          ),
-          entry('Featured', _mode == 'featured',
-            () => _choose('featured', closeDrawer: closeDrawer),
-            icon: Icons.star_outline,
-            count: data.products.where((p) => p['featured'] == true).length),
-          entry('All Products', _mode == 'all',
-            () => _choose('all', closeDrawer: closeDrawer),
-            icon: Icons.grid_view,
-            count: data.products.length),
-          entry('Student listings', _mode == 'student',
-            () => _choose('student', closeDrawer: closeDrawer),
-            icon: Icons.person_outline,
-            count: data.products.where((p) => p['is_student_listing'] == true).length),
-          const Divider(),
-          for (final cat in data.categories) ...[
-            entry(cat['name'].toString(),
-              _mode == 'category' && _categoryId == _id(cat['id']) &&
-                  _subcategoryId == null,
-              () => _choose('category', category: _id(cat['id']),
-                  closeDrawer: closeDrawer),
-              icon: Icons.folder_outlined,
-              count: data.products.where((p) =>
-                  _id(p['category_id']) == _id(cat['id'])).length),
-            if (_categoryId == _id(cat['id']))
-              for (final sub in data.subcategories.where((s) =>
-                  _id(s['category_id']) == _id(cat['id'])))
-                entry(sub['name'].toString(),
-                  _subcategoryId == _id(sub['id']),
-                  () => _choose('category', category: _id(cat['id']),
-                      subcategory: _id(sub['id']), closeDrawer: closeDrawer),
-                  indented: true,
-                  count: data.products.where((p) =>
-                      _id(p['subcategory_id']) == _id(sub['id'])).length),
-          ],
-        ],
-      ),
-    );
-  }
-
   List<Map<String, dynamic>> _filtered(_Catalog data) {
     final query = _search.trim().toLowerCase();
     final matches = data.products.where((p) {
@@ -262,7 +191,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     return data.category(_categoryId ?? -1);
   }
 
-  Widget _card(Map<String, dynamic> product, _Catalog data) => EngiProductCard(
+  Widget _card(Map<String, dynamic> product, _Catalog data, {bool horizontal = false}) => EngiProductCard(
     key: ValueKey(product['catalog_id']),
     name: '${product['name']}',
     category: product['is_student_listing'] == true
@@ -273,99 +202,232 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     price: product['price_nis'],
     imageUrl: product['image_url']?.toString(),
     reserveTitleSpace: true,
+    horizontal: horizontal,
+    marketplace: true,
     onDetails: () => setState(() => _details = product),
   );
 
-  Widget _grid(_Catalog data, {required bool desktop}) {
-    final items = _filtered(data);
-    return LayoutBuilder(builder: (context, size) {
-      final cols = size.maxWidth >= 1000 ? 4
-          : size.maxWidth >= 680 ? 3 : size.maxWidth >= 420 ? 2 : 1;
-      final cardWidth = (size.maxWidth - (cols - 1) * 14) / cols;
-      final textTheme = Theme.of(context).textTheme;
-      return CustomScrollView(slivers: [
-        SliverToBoxAdapter(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _filterField<T>({
+    required String label,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return InputDecorator(
+      decoration: InputDecoration(labelText: label, isDense: true,
+        filled: true, fillColor: const Color(0xFFFFFBF3),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          value: value,
+          isExpanded: true,
+          isDense: true,
+          items: items,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+
+  Widget _marketHeader(_Catalog data) {
+    final theme = Theme.of(context);
+    final studentCount = data.products.where((p) => p['is_student_listing'] == true).length;
+    final featuredCount = data.products.where((p) => p['featured'] == true).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 20, runSpacing: 12,
           children: [
-            TextField(
-              controller: _searchController,
-              onChanged: (v) => setState(() => _search = v),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: 'Search components...',
-                suffixIcon: _search.isEmpty ? null : IconButton(
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(() {
-                    _searchController.clear();
-                    _search = '';
-                  }),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12, runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_heading(data), style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700)),
-                    Text('${items.length} items', style: textTheme.bodySmall),
-                  ],
-                ),
-                if (!desktop)
-                  OutlinedButton.icon(
-                    onPressed: () => Scaffold.of(context).openDrawer(),
-                    icon: const Icon(Icons.tune, size: 18),
-                    label: const Text('Categories'),
-                  ),
-                DropdownButton<MarketplaceSort>(
-                  value: _sort,
-                  onChanged: (value) {
-                    if (value != null) setState(() => _sort = value);
-                  },
-                  items: [
-                    for (final order in MarketplaceSort.values)
-                      DropdownMenuItem(value: order, child: Text(order.label)),
-                  ],
-                ),
-                if (_mode != 'all' || _search.isNotEmpty)
-                  TextButton(
-                    onPressed: () {
-                      _choose('all');
-                      setState(() { _search = ''; _searchController.clear(); });
-                    },
-                    child: const Text('Clear filters'),
-                  ),
+                Text('Marketplace', style: theme.textTheme.headlineMedium?.copyWith(
+                  fontFamily: 'EngiSerif', color: EngiColors.primary,
+                  fontWeight: FontWeight.w700)),
+                const SizedBox(height: 5),
+                Text('Find components for your next build.',
+                  style: theme.textTheme.bodyMedium),
               ],
             ),
-            const SizedBox(height: 16),
+            Wrap(spacing: 8, runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _manageMyListings(),
+                  icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                  label: const Text('My listings'),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
+                    foregroundColor: EngiColors.accentInk),
+                  onPressed: () => _manageMyListings(create: true),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Sell a component'),
+                ),
+                IconButton(tooltip: 'Refresh marketplace',
+                  onPressed: _refresh, icon: const Icon(Icons.refresh)),
+              ]),
+          ],
+        ),
+        const SizedBox(height: 22),
+        TextField(
+          controller: _searchController,
+          onChanged: (v) => setState(() => _search = v),
+          decoration: InputDecoration(
+            filled: true, fillColor: const Color(0xFFFFFBF3),
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'Search components...',
+            suffixIcon: _search.isEmpty ? null : IconButton(
+              tooltip: 'Clear search',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() {
+                _searchController.clear();
+                _search = '';
+              }),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8, runSpacing: 8,
+          children: [
+            for (final tab in [
+              ('all', 'All products', data.products.length),
+              ('featured', 'Featured', featuredCount),
+              ('student', 'Student listings', studentCount),
+            ])
+              ChoiceChip(
+                label: Text('${tab.$2}  ${tab.$3}'),
+                selected: _mode == tab.$1,
+                showCheckmark: false,
+                selectedColor: EngiColors.primary,
+                backgroundColor: EngiColors.surface,
+                labelStyle: TextStyle(
+                  color: _mode == tab.$1 ? EngiColors.canvas : EngiColors.primary,
+                  fontWeight: FontWeight.w600),
+                onSelected: (_) => _choose(tab.$1),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Divider(height: 1),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  Widget _grid(_Catalog data) {
+    final items = _filtered(data);
+    final validCategory = data.categories.any((c) => _id(c['id']) == _categoryId)
+        ? _categoryId : null;
+    final subs = data.subcategories.where((c) =>
+      _id(c['category_id']) == validCategory).toList();
+    final validSub = subs.any((c) => _id(c['id']) == _subcategoryId)
+        ? _subcategoryId : null;
+    return LayoutBuilder(builder: (context, size) {
+      final mobile = size.maxWidth < 440;
+      final cols = size.maxWidth >= 1050 ? 4
+          : size.maxWidth >= 720 ? 3 : 2;
+      final cardWidth = (size.maxWidth - (cols - 1) * 16) / cols;
+      final textTheme = Theme.of(context).textTheme;
+      return CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: _marketHeader(data)),
+        SliverToBoxAdapter(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(builder: (context, area) {
+              final fieldWidth = area.maxWidth < 540
+                  ? area.maxWidth : (area.maxWidth - 24) / 3;
+              return Wrap(
+                spacing: 12, runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(width: fieldWidth, child: _filterField<int>(
+                    label: 'Category',
+                    value: validCategory ?? -1,
+                    items: [
+                      const DropdownMenuItem(value: -1, child: Text('All categories')),
+                      for (final cat in data.categories)
+                        DropdownMenuItem(value: _id(cat['id']), child: Text(
+                          cat['name'].toString(), overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (value) => value == null || value == -1
+                        ? _choose('all') : _choose('category', category: value),
+                  )),
+                  if (validCategory != null && subs.isNotEmpty)
+                    SizedBox(width: fieldWidth, child: _filterField<int>(
+                      label: 'Subcategory',
+                      value: validSub ?? -1,
+                      items: [
+                        const DropdownMenuItem(value: -1, child: Text('All subcategories')),
+                        for (final sub in subs)
+                          DropdownMenuItem(value: _id(sub['id']), child: Text(
+                            sub['name'].toString(), overflow: TextOverflow.ellipsis)),
+                      ],
+                      onChanged: (value) => _choose('category', category: validCategory,
+                        subcategory: value == -1 ? null : value),
+                    )),
+                  SizedBox(width: fieldWidth, child: _filterField<MarketplaceSort>(
+                    label: 'Sort by',
+                    value: _sort,
+                    items: [
+                      for (final order in MarketplaceSort.values)
+                        DropdownMenuItem(value: order, child: Text(
+                          order.label, overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _sort = value);
+                    },
+                  )),
+                ],
+              );
+            }),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: Text(_heading(data),
+                style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+              Text('${items.length} items', style: textTheme.bodySmall),
+              if (_mode != 'all' || _search.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    _choose('all');
+                    setState(() { _search = ''; _searchController.clear(); });
+                  },
+                  child: const Text('Clear'),
+                ),
+            ]),
+            const SizedBox(height: 14),
           ],
         )),
         if (items.isEmpty)
-          const SliverFillRemaining(hasScrollBody: false,
-            child: Center(child: Text('No matching components.')))
+          const SliverToBoxAdapter(child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: Text('No matching components.'))))
+        else if (mobile)
+          SliverList(delegate: SliverChildBuilderDelegate(
+            (context, index) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _card(items[index], data, horizontal: true)),
+            childCount: items.length,
+          ))
         else
-          SliverPadding(
-            padding: const EdgeInsets.only(bottom: 24),
-            sliver: SliverGrid(
-              key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}_${_sort.name}_$_search'),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _card(items[index], data),
-                childCount: items.length,
-              ),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 14,
-                mainAxisExtent: cardWidth < 214 ? 350 : 320,
-              ),
+          SliverGrid(
+            key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}_${_sort.name}_$_search'),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _card(items[index], data),
+              childCount: items.length,
+            ),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 16,
+              mainAxisExtent: cardWidth < 214 ? 320 : 300,
             ),
           ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ]);
     });
   }
@@ -470,78 +532,26 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         }
         final data = snapshot.data!;
         return LayoutBuilder(builder: (context, size) {
-          final desktop = size.maxWidth >= 850;
-          final theme = Theme.of(context);
-          return Scaffold(
-            drawer: !desktop && _details == null
-                ? Drawer(child: Material(
-                    color: theme.colorScheme.surface,
-                    child: _sidebar(data, closeDrawer: true))) : null,
-            body: Center(child: ConstrainedBox(
+          return Center(child: Padding(
+            padding: EdgeInsets.all(EngiContent.insetFor(size.maxWidth)),
+            child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-              child: Padding(
-                padding: EdgeInsets.all(EngiContent.insetFor(size.maxWidth)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_details != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => setState(() => _details = null),
-                          icon: const Icon(Icons.arrow_back),
-                          label: const Text('Back to marketplace'),
-                        ),
-                      )
-                    else ...[
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 16, runSpacing: 12,
-                        children: [
-                          Text('Marketplace', style: theme.textTheme.headlineMedium?.copyWith(
-                            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
-                          Wrap(spacing: 8, runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () => _manageMyListings(),
-                                icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                                label: const Text('My listings'),
-                              ),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: EngiColors.accent,
-                                  foregroundColor: EngiColors.accentInk),
-                                onPressed: () => _manageMyListings(create: true),
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Sell a component'),
-                              ),
-                              IconButton(tooltip: 'Refresh marketplace',
-                                onPressed: _refresh, icon: const Icon(Icons.refresh)),
-                            ]),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Find components from suppliers and the engineering community.',
-                        style: theme.textTheme.bodyMedium),
-                      const SizedBox(height: 20),
-                    ],
-                    Expanded(child: _details != null ? _productDetails(data) :
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        if (desktop) ...[
-                          SizedBox(width: 218, child: Card(
-                            margin: EdgeInsets.zero,
-                            child: _sidebar(data, closeDrawer: false))),
-                          const SizedBox(width: 18),
-                        ],
-                        Expanded(child: _grid(data, desktop: desktop)),
-                      ])),
-                  ],
-                ),
+              child: _details == null ? _grid(data) : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _details = null),
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Back to marketplace'),
+                    ),
+                  ),
+                  Expanded(child: _productDetails(data)),
+                ],
               ),
-            )),
-          );
+            ),
+          ));
         });
       },
     );

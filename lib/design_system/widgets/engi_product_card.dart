@@ -14,6 +14,7 @@ class EngiProductCard extends StatelessWidget {
     required this.onDetails,
     this.reserveTitleSpace = false,
     this.horizontal = false,
+    this.marketplace = false,
   });
 
   final String name;
@@ -24,6 +25,7 @@ class EngiProductCard extends StatelessWidget {
   final VoidCallback onDetails;
   final bool reserveTitleSpace;
   final bool horizontal;
+  final bool marketplace;
 
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
@@ -79,6 +81,7 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
+      color: marketplace ? const Color(0xFFFFFBF3) : null,
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, constraints) {
         final imageWidth = constraints.maxWidth < 300 ? 86.0 : 108.0;
@@ -172,6 +175,7 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Card(
+      color: marketplace ? const Color(0xFFFFFBF3) : null,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,7 +207,10 @@ class EngiProductCard extends StatelessWidget {
                     color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 5),
                 _titleAndSupplier(context),
-                Divider(height: reserveTitleSpace ? 12 : 18),
+                if (marketplace)
+                  const SizedBox(height: 4)
+                else
+                  Divider(height: reserveTitleSpace ? 12 : 18),
                 LayoutBuilder(builder: (context, size) {
                   final amount = Text(formatPrice(price),
                     style: theme.textTheme.titleMedium?.copyWith(
