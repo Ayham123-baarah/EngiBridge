@@ -10,7 +10,7 @@ abstract final class EngiTheme {
 
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    final surface = isDark ? EngiColors.darkSurface : Colors.white;
+    final surface = isDark ? EngiColors.darkSurface : EngiColors.surface;
     final background = isDark ? EngiColors.darkCanvas : EngiColors.canvas;
     final border = isDark ? EngiColors.darkBorder : EngiColors.border;
 
@@ -18,13 +18,27 @@ abstract final class EngiTheme {
       seedColor: EngiColors.primary,
       brightness: brightness,
     ).copyWith(
-      primary: isDark ? const Color(0xFF91AEFF) : EngiColors.primary,
-      onPrimary: isDark ? EngiColors.navy : Colors.white,
-      secondary: isDark ? const Color(0xFF72E0D5) : EngiColors.accent,
+      primary: isDark ? EngiColors.canvas : EngiColors.primary,
+      onPrimary: isDark ? EngiColors.primary : EngiColors.canvas,
+      primaryContainer: EngiColors.accent,
+      onPrimaryContainer: EngiColors.accentInk,
+      secondary: isDark ? EngiColors.accent : EngiColors.accentDark,
+      onSecondary: isDark ? EngiColors.accentInk : EngiColors.surface,
+      secondaryContainer: EngiColors.accent,
+      onSecondaryContainer: EngiColors.accentInk,
+      tertiary: isDark ? EngiColors.canvas : EngiColors.primary,
+      onTertiary: isDark ? EngiColors.primary : EngiColors.canvas,
       surface: surface,
-      onSurface: isDark ? const Color(0xFFE8EDF8) : EngiColors.ink,
-      outline: border,
+      surfaceContainerLowest: background,
+      surfaceContainerLow: surface,
+      surfaceContainer: surface,
+      surfaceContainerHigh: surface,
+      surfaceContainerHighest: surface,
+      onSurface: isDark ? EngiColors.canvas : EngiColors.ink,
+      onSurfaceVariant: isDark ? EngiColors.darkMuted : EngiColors.muted,
+      outline: isDark ? EngiColors.darkMuted : EngiColors.strongBorder,
       outlineVariant: border,
+      surfaceTint: Colors.transparent,
     );
 
     final base = ThemeData(
@@ -69,7 +83,7 @@ abstract final class EngiTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
@@ -78,7 +92,7 @@ abstract final class EngiTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(
             horizontal: EngiSpace.lg,
             vertical: EngiSpace.md,
@@ -98,11 +112,24 @@ abstract final class EngiTheme {
           side: BorderSide(color: border),
         ),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: EngiColors.primary,
+        indicatorColor: EngiColors.accent,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? EngiColors.accentInk : EngiColors.canvas,
+        )),
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(color: EngiColors.canvas, fontWeight: FontWeight.w500),
+        ),
+      ),
       dividerTheme: DividerThemeData(color: border, thickness: 1),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? const Color(0xFF30415D) : EngiColors.navy,
-        contentTextStyle: const TextStyle(color: Colors.white),
+        backgroundColor: EngiColors.primary,
+        contentTextStyle: const TextStyle(color: EngiColors.canvas),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
         ),

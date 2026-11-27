@@ -1,46 +1,28 @@
-# EngiBridge Design System — Foundation (proposal)
+# EngiBridge design system
 
-This is a first-pass reusable visual foundation, **not** the final approved
-brand or page layout. Work continues feature-by-feature after owner review.
+## Approved visual direction (November 27, 2026)
 
-## Visual direction
-- Contemporary engineering/SaaS interface
-- Primary: deep accessible blue `#2457E6`
-- Secondary accent: teal `#16B5A8`
-- Light canvas: `#F6F8FC`; clear cards, calm borders
-- Dark-mode palette using system brightness
-- Compact but generous spacing; clean Material 3 structure
+Student-selected warm cream `#EBDAB5`, dark brown `#5A2414`, turquoise
+`#26A8A1`. Use the 60/30/10 rule as a visual guideline, not an exact area
+calculation. Supporting cream surfaces, darker teal text, and dark foreground
+on turquoise keep small text readable. No new fonts or external image assets
+are introduced in this phase.
 
-## Reusable values
-- `lib/design_system/design_tokens.dart`: colors, `4/8/16/24/32/48` spacing,
-  corner radii, desktop breakpoint
-- `lib/design_system/engi_theme.dart`: global Material 3 themes for light/dark;
-  consistent inputs, buttons, app bars, cards, snack bars
-- `lib/design_system/widgets/engi_auth_header.dart`: branded auth intro that
-  contains **no** authentication logic
+## Phase 1: shared foundation
+- Central tokens, Material 3 light and dark themes.
+- Smaller corner radii, flat cards and consistent fields.
+- Brown desktop sidebar and mobile navigation, turquoise selected states.
+- Keep system light/dark preference and the existing navigation and account logic.
+- Preserve the historical `navy` alias until all existing consumers are reviewed.
 
-## First preview
-The original design pass introduced the branded header and spacing primitives without changing authentication logic. The current application uses NestJS authentication; see [the integration guide](nest-auth-integration.md).
+## Follow-up
+The Home screen still contains hard-coded styling and will be redesigned
+separately. Authentication, Marketplace, Projects, AI Tools and administration
+layouts will be reviewed individually. Do not present unfinished features as
+implemented. The approved mockup is visual inspiration, not a functional spec.
 
-Other screens inherit the shared app theme. Their **layouts are still prototypes**.
-
-## Validation checklist (required before merge)
-1. `flutter pub get`
-2. `flutter analyze`
-3. `flutter run -d chrome`
-4. Check Sign In and Create Account on both phone-width and desktop-width Chrome.
-5. Check the existing Components catalog, navigation, and logout.
-6. Check light and dark system appearance.
-7. Confirm catalog photos and text remain readable; report any overflow.
-
-## Follow-up design work
-- Agree on logo/brand direction and typeface *without introducing unlicensed assets*.
-- Build common page shell/navigation (sidebar desktop / bottom navigation mobile).
-- Build reusable catalog cards, filter controls, states (loading/empty/error).
-- Continue refining Marketplace, followed by Projects and AI Tools.
-- Add widget tests and screenshot comparisons as part of future changes.
-
-## Engineering constraints
-- Keep design-only changes independent of database and authentication changes.
-- Keep business logic separate from presentation components.
-- This branch must not be merged without a local Flutter run and review.
+## Review before merge
+Run flutter pub get, flutter analyze and flutter test. Open the application
+with the existing NestJS backend. Inspect login, navigation, catalog and account
+controls on desktop and mobile widths in light and dark appearances.
+No database, backend, authentication or dependency changes in this phase.

@@ -258,6 +258,33 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _desktopNavigation(BuildContext context) {
+    final base = Theme.of(context);
+    final scheme = base.colorScheme.copyWith(
+      surface: EngiColors.primary,
+      onSurface: EngiColors.canvas,
+      onSurfaceVariant: EngiColors.canvas,
+      primary: EngiColors.canvas,
+      onPrimary: EngiColors.primary,
+      outlineVariant: EngiColors.primary,
+    );
+    return Theme(
+      data: base.copyWith(
+        colorScheme: scheme,
+        textTheme: base.textTheme.apply(
+          bodyColor: EngiColors.canvas,
+          displayColor: EngiColors.canvas,
+        ),
+        iconTheme: const IconThemeData(color: EngiColors.canvas),
+        listTileTheme: const ListTileThemeData(
+          textColor: EngiColors.canvas,
+          iconColor: EngiColors.canvas,
+        ),
+      ),
+      child: Builder(builder: _sidebar),
+    );
+  }
+
   Widget _sidebar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
@@ -309,7 +336,7 @@ class _MainShellState extends State<MainShell> {
                 return Container(
                   padding: const EdgeInsets.all(EngiSpace.md),
                   decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.06),
+                    color: EngiColors.canvas.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(EngiRadius.md),
                   ),
                   child: Row(
@@ -457,7 +484,7 @@ class _MainShellState extends State<MainShell> {
             child: desktop
                 ? Row(
                     children: [
-                      _sidebar(context),
+                      _desktopNavigation(context),
                       Expanded(child: _activePage()),
                     ],
                   )

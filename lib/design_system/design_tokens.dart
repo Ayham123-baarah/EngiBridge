@@ -5,16 +5,26 @@ import 'package:flutter/material.dart';
 /// Keep new screens consistent by using these values instead of inventing
 /// different colors, corners, and spacing on each page.
 abstract final class EngiColors {
-  static const primary = Color(0xFF2457E6);
-  static const accent = Color(0xFF16B5A8);
-  static const navy = Color(0xFF0D1B3A);
-  static const canvas = Color(0xFFF6F8FC);
-  static const ink = Color(0xFF15233B);
-  static const muted = Color(0xFF66758C);
-  static const border = Color(0xFFE3E9F2);
-  static const darkCanvas = Color(0xFF0B1221);
-  static const darkSurface = Color(0xFF162239);
-  static const darkBorder = Color(0xFF30415D);
+  // Approved brand palette.
+  static const canvas = Color(0xFFEBDAB5);
+  static const primary = Color(0xFF5A2414);
+  static const accent = Color(0xFF26A8A1);
+
+  // Supporting colors for readable text and distinct surfaces.
+  static const surface = Color(0xFFF5E8CF);
+  static const ink = Color(0xFF332219);
+  static const muted = Color(0xFF6C5141);
+  static const border = Color(0xFFBDA585);
+  static const strongBorder = Color(0xFF8C6E55);
+  static const accentInk = Color(0xFF102D2B);
+  static const accentDark = Color(0xFF146B67);
+  static const darkCanvas = Color(0xFF211A16);
+  static const darkSurface = Color(0xFF30251E);
+  static const darkBorder = Color(0xFF79604C);
+  static const darkMuted = Color(0xFFD1BEA5);
+
+  // Compatibility alias until older screen styling is migrated.
+  static const navy = primary;
 }
 
 abstract final class EngiSpace {
@@ -27,9 +37,9 @@ abstract final class EngiSpace {
 }
 
 abstract final class EngiRadius {
-  static const double sm = 10;
-  static const double md = 16;
-  static const double lg = 24;
+  static const double sm = 6;
+  static const double md = 10;
+  static const double lg = 16;
 }
 
 abstract final class EngiBreakpoints {
