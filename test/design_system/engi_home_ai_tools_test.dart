@@ -17,6 +17,14 @@ void main() {
         )),
       )));
       expect(find.textContaining('Under development'), findsOneWidget);
+      expect(find.text('Your engineering toolkit.'), findsOneWidget);
+      final intro = tester.getTopLeft(find.text('Your engineering toolkit.'));
+      final tool = tester.getTopLeft(find.text('AI Project Advisor'));
+      if (width < 620) {
+        expect(tool.dy, greaterThan(intro.dy));
+      } else {
+        expect(tool.dx, greaterThan(intro.dx));
+      }
       final links = {
         'AI Project Advisor': AiToolsView.advisor,
         'Project Planner': AiToolsView.planner,
