@@ -547,7 +547,7 @@ class _MainShellState extends State<MainShell> {
                       _desktopNavigation(context),
                       Expanded(child: Column(
                         children: [
-                          _desktopHeader(context),
+                          if (currentIndex != 2) _desktopHeader(context),
                           Expanded(child: _activePage()),
                         ],
                       )),

@@ -5,7 +5,9 @@ import '../services/marketplace_repository.dart';
 
 /// First Marketplace feature: submit a pending listing and view your own.
 class MarketplaceScreen extends StatefulWidget {
-  const MarketplaceScreen({super.key});
+  const MarketplaceScreen({super.key, this.openCreate = false});
+
+  final bool openCreate;
 
   @override
   State<MarketplaceScreen> createState() => _MarketplaceScreenState();
@@ -20,6 +22,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     super.initState();
     _repository = const MarketplaceRepository();
     _reload();
+    if (widget.openCreate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _create();
+      });
+    }
   }
 
   void _reload() {
@@ -43,7 +50,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sell / My listings')),
+      appBar: AppBar(title: const Text('My listings'),
+        actions: [IconButton(tooltip: 'Refresh listings',
+          onPressed: () => setState(_reload), icon: const Icon(Icons.refresh))]),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
@@ -59,7 +68,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Sell an item', style: theme.textTheme.headlineSmall),
+                      Text('Sell a component', style: theme.textTheme.headlineSmall?.copyWith(
+                        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
                       Text(
                         'Share an item with the engineering community. '
@@ -76,7 +86,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 ],
               ),
               const SizedBox(height: 28),
-              Text('My listings', style: theme.textTheme.titleLarge),
+              Text('Your submitted listings', style: theme.textTheme.titleLarge?.copyWith(
+                fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
               const SizedBox(height: 12),
               FutureBuilder<List<MarketplaceListing>>(
                 future: _myListings,
@@ -186,7 +197,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                                   ],
                                 ),
                               ),
-                              trailing: Text(listing.status.toUpperCase()),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(6)),
+                                child: Text(listing.status.toUpperCase(),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w700)),
+                              ),
                             ),
                           ),
                         ),
@@ -257,7 +276,8 @@ class _CreateListingDialogState extends State<_CreateListingDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Create Marketplace listing'),
+      title: const Text('Sell a component', style: TextStyle(
+        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
       content: SizedBox(
         width: 430,
         child: SingleChildScrollView(
@@ -266,10 +286,12 @@ class _CreateListingDialogState extends State<_CreateListingDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const Text('Add the component details. An administrator will review your listing before it becomes public.'),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _title,
                   maxLength: 120,
-                  decoration: const InputDecoration(labelText: 'Title'),
+                  decoration: const InputDecoration(labelText: 'Component name'),
                   validator: (v) {
                     final n = (v ?? '').trim().runes.length;
                     return n < 5 || n > 120 ? 'Use 5–120 characters' : null;
@@ -321,7 +343,7 @@ class _CreateListingDialogState extends State<_CreateListingDialog> {
                   },
                 ),
                 const SizedBox(height: 12),
-                const Text('Your listing will be PENDING until an admin approves it.'),
+                const Text('Photos and direct seller contact are not available yet.'),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -341,7 +363,7 @@ class _CreateListingDialogState extends State<_CreateListingDialog> {
           onPressed: _saving ? null : _submit,
           child: _saving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Submit'),
+              : const Text('Submit for review'),
         ),
       ],
     );

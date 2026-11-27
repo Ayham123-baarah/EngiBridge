@@ -47,3 +47,6 @@ The Home AI panel uses a brown introduction with a line-drawn processor and a cr
 
 ## Mobile Home refinement
 Home uses horizontal product rows below 600 logical pixels of content width. Mobile Home has a search field connected to the existing marketplace search; account actions are grouped in a popup and administration remains role-gated. Desktop layout is unchanged.
+
+## Marketplace redesign
+The marketplace owns its single search field; the shell desktop search remains on other pages and routes here. Categories and student listings combine with search, sorting uses actual creation dates and numeric prices (unknown values last). The public approved listing API exposes createdAt only, with no schema migration. The existing submission and moderation flow is retained. Product photography for student listings and contact remain unimplemented. The listing form and details use the shared theme.
