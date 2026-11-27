@@ -446,46 +446,50 @@ class _MainShellState extends State<MainShell> {
 
   Widget _sidebar(BuildContext context) {
     final rule = EngiColors.canvas.withValues(alpha: 0.22);
-    return Container(
+    return SizedBox(
       width: 220,
-      color: EngiColors.primary,
-      padding: const EdgeInsets.fromLTRB(14, 22, 14, 8),
-      child: LayoutBuilder(
-        builder: (context, area) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _brand(context),
-            const SizedBox(height: 18),
-            Divider(color: rule, height: 1),
-            const SizedBox(height: 14),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  for (final index in _navigationOrder)
-                    _navItem(context, index),
-                  if (authSession.user?.role == 'ADMIN' ||
-                      authSession.user?.role == 'OWNER') ...[
-                    Divider(color: rule, height: 20),
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      leading: const Icon(Icons.admin_panel_settings_outlined, size: 21),
-                      title: const Text('Administration', style: TextStyle(fontSize: 13)),
-                      onTap: _openAdministration,
-                    ),
-                  ],
-                ],
-              ),
+      child: Material(
+        color: EngiColors.primary,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 22, 14, 8),
+          child: LayoutBuilder(
+            builder: (context, area) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _brand(context),
+                const SizedBox(height: 18),
+                Divider(color: rule, height: 1),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (final index in _navigationOrder)
+                        _navItem(context, index),
+                      if (authSession.user?.role == 'ADMIN' ||
+                          authSession.user?.role == 'OWNER') ...[
+                        Divider(color: rule, height: 20),
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                          leading: const Icon(Icons.admin_panel_settings_outlined, size: 21),
+                          title: const Text('Administration', style: TextStyle(fontSize: 13)),
+                          onTap: _openAdministration,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (area.maxHeight >= 480)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: EngiBridgeDecoration(),
+                  ),
+                Divider(color: rule, height: 1),
+                _accountMenu(context),
+              ],
             ),
-            if (area.maxHeight >= 480)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: EngiBridgeDecoration(),
-              ),
-            Divider(color: rule, height: 1),
-            _accountMenu(context),
-          ],
+          ),
         ),
       ),
     );
