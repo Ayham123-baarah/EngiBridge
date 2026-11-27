@@ -1,10 +1,5 @@
 # EngiBridge brand assets
 
-The Home hero accepts an original illustrative workbench asset named
-`workbench.webp` in this directory. Until it is installed the hero uses
-the existing catalog image fallback.
+`workbench.webp` is an AI-generated decorative electronics-workbench illustration, not a catalog product photograph. It is bundled locally for the Home hero.
 
-The optional serif family EngiSerif is Lora from the Google Fonts
-repository, licensed SIL OFL 1.1. Install the original font and accompanying
-license before adding the font declaration to pubspec.yaml. Do not use
-the hero illustration as an actual catalog product photograph.
+`../fonts/Lora.ttf` is the Lora variable typeface from Google Fonts, pinned to revision `186331d77cc99caaa9c3b52391fd2b519c9e1ee8`, licensed under SIL OFL 1.1. See `../fonts/OFL-Lora.txt`. Flutter registers it as `EngiSerif`.

@@ -20,3 +20,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/fonts/OFL-Lora.txt
+  fonts:
+    - family: EngiSerif
+      fonts:
+        - asset: assets/fonts/Lora.ttf
