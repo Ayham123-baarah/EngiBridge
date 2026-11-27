@@ -5,7 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key});
+  const ComponentsScreen({super.key, this.initialSearch = ''});
+
+  final String initialSearch;
 
   @override
   State<ComponentsScreen> createState() => _ComponentsScreenState();
@@ -23,6 +25,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   @override
   void initState() {
     super.initState();
+    _search = widget.initialSearch.trim();
+    _searchController.text = _search;
     _future = _fetch();
   }
 

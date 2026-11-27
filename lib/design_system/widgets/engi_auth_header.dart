@@ -15,7 +15,7 @@ class EngiAuthHeader extends StatelessWidget {
         const SizedBox(height: 26),
         Text(isSignUp ? 'Create an account' : 'Sign in',
           style: theme.textTheme.headlineMedium?.copyWith(
-            fontFamily: 'Georgia', fontWeight: FontWeight.w700,
+            fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700,
             color: theme.colorScheme.primary)),
         const SizedBox(height: 8),
         Text(isSignUp ? 'Join EngiBridge.' : 'Welcome back to EngiBridge.',

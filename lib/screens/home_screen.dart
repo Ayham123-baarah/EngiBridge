@@ -61,7 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Text('Build, share,\nand collaborate.',
           style: theme.textTheme.headlineLarge?.copyWith(
-            fontFamily: 'Georgia', fontWeight: FontWeight.w700,
+            fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700,
             color: theme.colorScheme.primary, height: 1.12,
           )),
         const SizedBox(height: 14),
@@ -89,30 +89,35 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: LayoutBuilder(builder: (context, area) {
-          final visual = Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _image(product, height: 175),
-              if (product != null)
-                Text('${product['name']}', textAlign: TextAlign.center,
-                  maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall),
-            ],
+      child: LayoutBuilder(builder: (context, area) {
+        final visual = Image.asset(
+          'assets/brand/workbench.webp',
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: area.maxWidth < 650 ? 190 : 280,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => ColoredBox(
+            color: EngiColors.surface,
+            child: _image(product, height: 175),
+          ),
+        );
+        final copy = Padding(
+          padding: EdgeInsets.all(area.maxWidth < 650 ? 20 : 30),
+          child: intro,
+        );
+        if (area.maxWidth < 650) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [copy, visual],
           );
-          if (area.maxWidth < 610) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [intro, const SizedBox(height: 20), visual]);
-          }
-          return Row(children: [
-            Expanded(flex: 3, child: intro),
-            const SizedBox(width: 24),
-            Expanded(flex: 2, child: visual),
-          ]);
-        }),
-      ),
+        }
+        return Row(
+          children: [
+            Expanded(flex: 5, child: copy),
+            Expanded(flex: 5, child: visual),
+          ],
+        );
+      }),
     );
   }
 
@@ -179,16 +184,17 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, snapshot) {
                 final items = snapshot.data ?? [];
                 final featured = items.where((p) => p['featured'] == true).toList();
-                final preview = (featured.isEmpty ? items : featured).take(3).toList();
+                final candidates = featured.isEmpty ? items : featured;
+                final withImages = candidates.where((p) =>
+                  _api.resolveCatalogImage(p['imageUrl']) != null).toList();
+                final preview = [...withImages, ...candidates.where((p) =>
+                  _api.resolveCatalogImage(p['imageUrl']) == null)].take(3).toList();
                 final heroProduct = items.where((p) =>
                   '${p['name']}'.toLowerCase().contains('arduino') &&
                   _api.resolveCatalogImage(p['imageUrl']) != null).firstOrNull
                   ?? preview.firstOrNull;
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Home', style: theme.textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 18),
                     _hero(context, heroProduct),
                     const SizedBox(height: 20),
                     LayoutBuilder(builder: (context, area) {
@@ -207,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(children: [
                       Expanded(child: Text('Featured components',
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          fontFamily: 'Georgia', fontWeight: FontWeight.w700))),
+                          fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700))),
                       TextButton(onPressed: () => widget.onNavigate(2),
                         child: const Text('View marketplace')),
                     ]),

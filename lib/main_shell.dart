@@ -40,6 +40,8 @@ class _MainShellState extends State<MainShell> {
 
   int currentIndex = 0;
   int navigationVersion = 0;
+  String _catalogQuery = '';
+  final _headerSearch = TextEditingController();
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
@@ -50,6 +52,12 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _headerSearch.dispose();
+    super.dispose();
   }
 
   void _loadProfile() {
@@ -95,8 +103,98 @@ class _MainShellState extends State<MainShell> {
     if (index == currentIndex) return;
     setState(() {
       currentIndex = index;
+      _catalogQuery = '';
+      _headerSearch.clear();
       navigationVersion++;
     });
+  }
+
+  void _searchCatalog(String value) {
+    final query = value.trim();
+    if (query.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _catalogQuery = query;
+      currentIndex = 2;
+      navigationVersion++;
+    });
+  }
+
+  Widget _desktopHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: EngiColors.border)),
+      ),
+      child: Row(
+        children: [
+          Flexible(
+            flex: 3,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: TextField(
+                controller: _headerSearch,
+                textInputAction: TextInputAction.search,
+                onSubmitted: _searchCatalog,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Search components...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: IconButton(
+                    tooltip: 'Search marketplace',
+                    onPressed: () => _searchCatalog(_headerSearch.text),
+                    icon: const Icon(Icons.arrow_forward, size: 18),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const Spacer(),
+          Flexible(
+            flex: 2,
+            child: FutureBuilder<UserProfile>(
+              future: _profileFuture,
+              builder: (context, snapshot) {
+                final profile = _savedProfile ?? snapshot.data;
+                final name = profile?.displayName.trim();
+                final firstName = name == null || name.isEmpty
+                    ? null : name.split(RegExp(r'\s+')).first;
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: EngiColors.primary,
+                      foregroundColor: EngiColors.canvas,
+                      child: Text(name == null ? 'EB' : _initials(name),
+                        style: const TextStyle(fontSize: 12)),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(firstName == null ? 'Welcome' : 'Welcome, $firstName',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            )),
+                          Text('Engineering workspace',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _changePassword() {
@@ -148,7 +246,7 @@ class _MainShellState extends State<MainShell> {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage),
       1 => _legacyFeatureNotice('Engineering Projects'),
-      2 => const ComponentsScreen(),
+      2 => ComponentsScreen(initialSearch: _catalogQuery),
       _ => const AiToolsScreen(),
     };
     return KeyedSubtree(
@@ -419,7 +517,12 @@ class _MainShellState extends State<MainShell> {
                 ? Row(
                     children: [
                       _desktopNavigation(context),
-                      Expanded(child: _activePage()),
+                      Expanded(child: Column(
+                        children: [
+                          _desktopHeader(context),
+                          Expanded(child: _activePage()),
+                        ],
+                      )),
                     ],
                   )
                 : _activePage(),

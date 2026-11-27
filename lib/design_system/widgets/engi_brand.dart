@@ -62,8 +62,8 @@ class EngiBrand extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: foreground,
-                fontFamily: 'Georgia',
-                fontFamilyFallback: const ['Times New Roman', 'serif'],
+                fontFamily: 'EngiSerif',
+                fontFamilyFallback: const ['Georgia', 'Times New Roman', 'serif'],
                 fontWeight: FontWeight.w700,
                 fontSize: compact ? 20 : 22,
                 letterSpacing: -0.6,

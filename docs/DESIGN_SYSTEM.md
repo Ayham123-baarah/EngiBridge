@@ -26,8 +26,13 @@ are introduced in this phase.
 - Administration remains restricted to ADMIN/OWNER. Profile editing, password changes, retry and sign out remain available in the account popup.
 - Subtle bridge illustration above the account section; omitted at short heights.
 
+## Header and hero
+- Desktop header searches actual marketplace data through the existing catalog filter and shows the signed-in user's real name.
+- The wide hero uses a two-column layout; at narrow widths it stacks vertically.
+- Lora (OFL 1.1) is the selected serif direction; the local asset setup must be completed before the font is available on all platforms.
+
 ## Follow-up
-Home now uses the approved palette and real featured catalog rows; no sample listings or projects are invented. The existing catalog card layout is more compact. Authentication header is simplified. The hero uses a real catalog image rather than an editorial stock photo. Authentication, Marketplace, Projects, AI Tools and administration
+Home now uses the approved palette and real featured catalog rows; no sample listings or projects are invented. The existing catalog card layout is more compact. Authentication header is simplified. The Home hero has a wide workbench illustration slot, with a real catalog image fallback until the local brand asset is added. The illustration is AI-generated, decorative, and not a catalog product photograph. Authentication, Marketplace, Projects, AI Tools and administration
 layouts will be reviewed individually. Do not present unfinished features as
 implemented. The approved mockup is visual inspiration, not a functional spec.
 
