@@ -38,22 +38,31 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     color: EngiColors.primary,
   );
 
-  Widget _sectionHeader(String title, String subtitle, Widget action) {
-    final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: _heading),
-      const SizedBox(height: 4),
-      Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-    ]);
-    return LayoutBuilder(builder: (context, area) {
-      if (area.maxWidth < 520) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.start,
-          children: [copy, const SizedBox(height: 8), action]);
-      }
-      return Row(children: [
-        Expanded(child: copy), const SizedBox(width: 12), action,
+  Widget _sectionHeader(String title, Widget action) =>
+      Row(children: [
+        Expanded(child: Text(title, style: _heading)),
+        Flexible(child: Align(alignment: Alignment.centerRight, child: action)),
       ]);
-    });
-  }
+
+  Widget _productHeader() => LayoutBuilder(builder: (context, area) {
+    final title = Text(_newest ? 'New arrivals' : 'Featured products',
+      style: _heading);
+    final action = _link('View all products', widget.onBrowse);
+    if (area.maxWidth >= 940 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 16) {
+      return Row(children: [
+        Expanded(child: title),
+        _previewTabs(),
+        const SizedBox(width: 12),
+        action,
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [Expanded(child: title), Flexible(child: action)]),
+      const SizedBox(height: 6),
+      _previewTabs(),
+    ]);
+  });
 
   Widget _link(String label, VoidCallback onTap) => TextButton.icon(
     onPressed: onTap,
@@ -95,7 +104,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
       size: 44, color: EngiColors.primary));
     final count = products.length;
     return Card(
-      margin: EdgeInsets.zero, color: EngiColors.surface,
+      margin: EdgeInsets.zero, color: const Color(0xFFFFF6E5),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => widget.onCategory(cat['id']),
@@ -103,16 +112,16 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
           child: Column(children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
-              child: SizedBox(height: 104, width: double.infinity,
-                child: ColoredBox(color: url == null ? EngiColors.surface : Colors.white,
+              child: SizedBox(height: 78, width: double.infinity,
+                child: ColoredBox(color: Colors.white,
                   child: url == null ? placeholder
                     : Padding(padding: const EdgeInsets.all(3),
                         child: Image.network(url, fit: BoxFit.contain,
                           webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
                           errorBuilder: (_, _, _) => placeholder)))),
             ),
-            const SizedBox(height: 8),
-            SizedBox(height: 42 * MediaQuery.textScalerOf(context).scale(1),
+            const SizedBox(height: 4),
+            SizedBox(height: 34 * MediaQuery.textScalerOf(context).scale(1),
               child: Center(child: Text(name, textAlign: TextAlign.center,
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))),
@@ -129,7 +138,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
   }
 
   Widget _categories() => LayoutBuilder(builder: (context, area) {
-    final cols = area.maxWidth >= 1000 ? 6 : area.maxWidth >= 760 ? 5
+    final cols = area.maxWidth >= 1100 ? 8 : area.maxWidth >= 900 ? 6 : area.maxWidth >= 760 ? 5
         : area.maxWidth >= 520 ? 3 : 2;
     final width = (area.maxWidth - (cols - 1) * 12) / cols;
     final shown = _expanded ? widget.categories : widget.categories.take(cols);
@@ -192,8 +201,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Suppliers', style: _heading),
       const SizedBox(height: 4),
-      const Text('Browse components by supplier.'),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       LayoutBuilder(builder: (context, area) {
         final cols = area.maxWidth >= 1000 ? 3 : area.maxWidth >= 620 ? 2 : 1;
         final width = (area.maxWidth - (cols - 1) * 12) / cols;
@@ -211,21 +219,17 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
       : widget.products.where((p) => p['featured'] == true),
       MarketplaceSort.newest).take(3).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _sectionHeader('Shop by category', 'Browse the parts you need by type.',
+      _sectionHeader('Shop by category',
         _link(_expanded ? 'Show less' : 'View all categories',
           () => setState(() => _expanded = !_expanded))),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
       if (widget.categories.isEmpty) const Text('No categories available.')
       else _categories(),
-      const SizedBox(height: 24),
+      const SizedBox(height: 18),
       const Divider(height: 1, color: EngiColors.border),
-      const SizedBox(height: 20),
-      _sectionHeader('Discover components',
-        _newest ? 'The latest additions to the marketplace.' : 'Selected components from the catalog.',
-        _link('View all products', widget.onBrowse)),
       const SizedBox(height: 12),
-      Align(alignment: Alignment.centerRight, child: _previewTabs()),
-      const SizedBox(height: 12),
+      _productHeader(),
+      const SizedBox(height: 10),
       if (preview.isEmpty) const Text('No products in this section yet.')
       else LayoutBuilder(builder: (context, area) {
         final cols = area.maxWidth >= 1000 ? 3 : area.maxWidth >= 680 ? 2 : 1;
@@ -235,9 +239,9 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
             SizedBox(width: width, child: widget.productBuilder(product)),
         ]);
       }),
-      const SizedBox(height: 26),
+      const SizedBox(height: 18),
       const Divider(height: 1, color: EngiColors.border),
-      const SizedBox(height: 20),
+      const SizedBox(height: 14),
       _suppliers(),
       const SizedBox(height: 24),
     ]);

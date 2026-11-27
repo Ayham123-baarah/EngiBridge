@@ -296,16 +296,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         Expanded(child: Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
           fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary))),
         if (name.isNotEmpty && MediaQuery.sizeOf(context).width >= 900)
-          Flexible(child: Text('Welcome, ${name.split(RegExp(r'\\s+')).first}',
+          Expanded(child: Text('Welcome, ${name.split(RegExp(r'\s+')).first}',
             maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
             style: Theme.of(context).textTheme.titleSmall)),
       ]),
-      const SizedBox(height: 14),
+      const SizedBox(height: 10),
       LayoutBuilder(builder: (context, area) => area.maxWidth >= 800
         ? Row(children: [Expanded(child: search), const SizedBox(width: 16), actions])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [search, const SizedBox(height: 10), actions])),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       if (_browse) ...[
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
           onPressed: _overview, icon: const Icon(Icons.arrow_back),

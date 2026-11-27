@@ -173,14 +173,27 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      color: EngiColors.surface,
+      color: const Color(0xFFFFF6E5),
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, area) {
-        final narrow = area.maxWidth < 330;
-        final photoWidth = (area.maxWidth * .40)
-          .clamp(86.0, 172.0).toDouble();
+        final photoWidth = (area.maxWidth * .38)
+          .clamp(86.0, 160.0).toDouble();
         final scale = MediaQuery.textScalerOf(context).scale(1);
-        final height = (narrow ? 190.0 : 176.0) + (scale > 1 ? (scale - 1) * 160 : 0);
+        final inline = area.maxWidth - photoWidth - 20 >= 175 && scale <= 1.2;
+        final height = (inline ? 152.0 : 190.0) +
+          (scale > 1 ? (scale - 1) * 180 : 0);
+        final amount = Text(formatPrice(price), maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: EngiColors.primary, fontWeight: FontWeight.w700));
+        final button = FilledButton(
+          onPressed: onDetails,
+          style: FilledButton.styleFrom(
+            backgroundColor: EngiColors.accent,
+            foregroundColor: EngiColors.accentInk,
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 10)),
+          child: const Text('Details', maxLines: 1));
         return SizedBox(height: height, child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -191,7 +204,7 @@ class EngiProductCard extends StatelessWidget {
                   : Image.network(imageUrl!, fit: BoxFit.contain,
                       webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
                       errorBuilder: (_, _, _) => _placeholder())))),
-            Expanded(child: Padding(padding: const EdgeInsets.all(12),
+            Expanded(child: Padding(padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(color: EngiColors.muted)),
@@ -203,18 +216,14 @@ class EngiProductCard extends StatelessWidget {
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall),
                 const Spacer(),
-                Text(formatPrice(price), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: EngiColors.primary, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 5),
-                SizedBox(width: double.infinity, child: FilledButton(
-                  onPressed: onDetails,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: EngiColors.accent,
-                    foregroundColor: EngiColors.accentInk,
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 8)),
-                  child: const Text('Details', maxLines: 1))),
+                if (inline)
+                  Row(children: [Expanded(child: amount),
+                    const SizedBox(width: 6), button])
+                else ...[
+                  amount,
+                  const SizedBox(height: 4),
+                  Align(alignment: Alignment.centerRight, child: button),
+                ],
               ]))),
           ],
         ));
