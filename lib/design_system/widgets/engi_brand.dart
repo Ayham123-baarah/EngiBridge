@@ -65,7 +65,7 @@ class EngiBrand extends StatelessWidget {
                 fontFamily: 'Georgia',
                 fontFamilyFallback: const ['Times New Roman', 'serif'],
                 fontWeight: FontWeight.w700,
-                fontSize: compact ? 20 : 25,
+                fontSize: compact ? 20 : 22,
                 letterSpacing: -0.6,
               ),
             ),
@@ -76,9 +76,36 @@ class EngiBrand extends StatelessWidget {
   }
 }
 
+/// Decorative bridge silhouette for the desktop navigation footer.
+class EngiBridgeDecoration extends StatelessWidget {
+  const EngiBridgeDecoration({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 78,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _BridgePainter(
+            EngiColors.canvas.withValues(alpha: 0.18),
+            accent: EngiColors.canvas.withValues(alpha: 0.10),
+            lineWidth: 0.65,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BridgePainter extends CustomPainter {
-  const _BridgePainter(this.color);
+  const _BridgePainter(this.color, {
+    this.accent = EngiColors.accent,
+    this.lineWidth = 1.8,
+  });
   final Color color;
+  final Color accent;
+  final double lineWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -91,7 +118,7 @@ class _BridgePainter extends CustomPainter {
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
+      ..strokeWidth = lineWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
@@ -109,11 +136,12 @@ class _BridgePainter extends CustomPainter {
       canvas.drawLine(Offset(x, y), Offset(x, 27), stroke);
     }
     canvas.drawLine(const Offset(2, 31), const Offset(42, 31),
-        stroke..color = EngiColors.accent..strokeWidth = 2);
+        stroke..color = accent..strokeWidth = lineWidth);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _BridgePainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.accent != accent ||
+      oldDelegate.lineWidth != lineWidth;
 }

@@ -20,6 +20,12 @@ are introduced in this phase.
 - Compact bridge with EB monogram for mobile navigation. Flutter draws the bridge directly; no new assets or dependencies.
 - Prefer a classic serif wordmark and readable sans-serif body; actual font fallback depends on platform until a licensed bundled typeface is selected.
 
+## Desktop navigation
+- Compact 220 logical pixel sidebar, without the workspace label.
+- Home, Marketplace, Projects, AI Tools in that order; existing page IDs are unchanged.
+- Administration remains restricted to ADMIN/OWNER. Profile editing, password changes, retry and sign out remain available in the account popup.
+- Subtle bridge illustration above the account section; omitted at short heights.
+
 ## Follow-up
 Home now uses the approved palette and real featured catalog rows; no sample listings or projects are invented. The existing catalog card layout is more compact. Authentication header is simplified. The hero uses a real catalog image rather than an editorial stock photo. Authentication, Marketplace, Projects, AI Tools and administration
 layouts will be reviewed individually. Do not present unfinished features as
