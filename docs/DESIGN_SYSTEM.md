@@ -12,12 +12,11 @@ are introduced in this phase.
 - Central tokens, Material 3 light and dark themes.
 - Smaller corner radii, flat cards and consistent fields.
 - Brown desktop sidebar and mobile navigation, turquoise selected states.
-- Keep system light/dark preference and the existing navigation and account logic.
+- Light mode is the default for the current visual review. Dark theme remains defined; existing navigation and account logic are preserved.
 - Preserve the historical `navy` alias until all existing consumers are reviewed.
 
 ## Follow-up
-The Home screen still contains hard-coded styling and will be redesigned
-separately. Authentication, Marketplace, Projects, AI Tools and administration
+Home now uses the approved palette and real featured catalog rows; no sample listings or projects are invented. The existing catalog card layout is more compact. Authentication header is simplified. The hero uses a real catalog image rather than an editorial stock photo. Authentication, Marketplace, Projects, AI Tools and administration
 layouts will be reviewed individually. Do not present unfinished features as
 implemented. The approved mockup is visual inspiration, not a functional spec.
 

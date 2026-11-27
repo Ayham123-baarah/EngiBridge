@@ -93,14 +93,15 @@ class _AuthScreenState extends State<AuthScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(EngiSpace.lg),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: const BoxConstraints(maxWidth: 500),
               child: Card(
-                elevation: 1,
+                elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(EngiRadius.lg),
+                  borderRadius: BorderRadius.circular(EngiRadius.md),
+                  side: BorderSide(color: scheme.outlineVariant),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(EngiSpace.xl),
+                  padding: const EdgeInsets.all(EngiSpace.lg),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -228,6 +229,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           onPressed: _isLoading ? null : _submit,
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
+                            backgroundColor: EngiColors.accent,
+                            foregroundColor: EngiColors.accentInk,
                           ),
                           child: _isLoading
                               ? const SizedBox(
@@ -235,7 +238,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   height: 22,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Colors.white,
+                                    color: EngiColors.accentInk,
                                   ),
                                 )
                               : Text(_isSignUp ? 'Create account' : 'Sign in'),

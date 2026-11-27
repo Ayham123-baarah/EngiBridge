@@ -164,10 +164,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           dense: true,
           selected: active,
           selectedTileColor: colors.primaryContainer,
+          selectedColor: colors.onPrimaryContainer,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           leading: icon == null ? null : Icon(icon, size: 19),
           title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: count == null ? null : Text('$count'),
+          trailing: count == null ? null : Text('$count',
+            style: TextStyle(color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant)),
           onTap: action,
         ),
       );
@@ -250,14 +252,17 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       key: ValueKey(product['catalog_id']),
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
       child: InkWell(
         onTap: () => setState(() => _details = product),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(flex: 5, child: _productImage(product)),
-            Expanded(flex: 4, child: Padding(
+            Expanded(flex: 3, child: _productImage(product)),
+            Expanded(flex: 2, child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,17 +293,15 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _grid(_Catalog data) {
     final items = _filtered(data);
     return LayoutBuilder(builder: (context, size) {
-      final cols = size.maxWidth >= 1040 ? 4
-          : size.maxWidth >= 720 ? 3 : size.maxWidth >= 350 ? 2 : 1;
+      final cols = size.maxWidth >= 940 ? 4
+          : size.maxWidth >= 620 ? 3 : size.maxWidth >= 350 ? 2 : 1;
       return CustomScrollView(slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
           sliver: SliverToBoxAdapter(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('EngiBridge Marketplace',
-                style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 16),
+              
               TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _search = v),
@@ -344,7 +347,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 crossAxisCount: cols,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 14,
-                childAspectRatio: cols == 1 ? 1.2 : cols == 2 ? 0.68 : 0.86,
+                mainAxisExtent: 260,
               ),
             ),
           ),
@@ -448,7 +451,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               leading: _details == null ? null : IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => setState(() => _details = null)),
-              title: Text(_details == null ? 'EngiBridge Marketplace' : 'Details'),
+              title: Text(_details == null ? 'Marketplace' : 'Details'),
               actions: [
                 if (_details == null)
                   IconButton(
