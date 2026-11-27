@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../design_tokens.dart';
+import 'engi_brand.dart';
 
 class EngiAuthHeader extends StatelessWidget {
   const EngiAuthHeader({super.key, required this.isSignUp});
@@ -11,21 +11,7 @@ class EngiAuthHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(children: [
-          Container(
-            width: 38, height: 38,
-            decoration: BoxDecoration(
-              color: EngiColors.primary,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(Icons.precision_manufacturing_outlined,
-              color: EngiColors.canvas, size: 24),
-          ),
-          const SizedBox(width: 10),
-          Text('EngiBridge', style: theme.textTheme.titleLarge?.copyWith(
-            fontFamily: 'Georgia', fontWeight: FontWeight.w700,
-            color: theme.colorScheme.primary)),
-        ]),
+        const EngiBrand(),
         const SizedBox(height: 26),
         Text(isSignUp ? 'Create an account' : 'Sign in',
           style: theme.textTheme.headlineMedium?.copyWith(

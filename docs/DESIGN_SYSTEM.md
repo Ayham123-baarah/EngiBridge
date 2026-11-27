@@ -15,6 +15,11 @@ are introduced in this phase.
 - Light mode is the default for the current visual review. Dark theme remains defined; existing navigation and account logic are preserved.
 - Preserve the historical `navy` alias until all existing consumers are reviewed.
 
+## Brand mark
+- Approved bridge line mark and EngiBridge wordmark for desktop navigation and authentication.
+- Compact bridge with EB monogram for mobile navigation. Flutter draws the bridge directly; no new assets or dependencies.
+- Prefer a classic serif wordmark and readable sans-serif body; actual font fallback depends on platform until a licensed bundled typeface is selected.
+
 ## Follow-up
 Home now uses the approved palette and real featured catalog rows; no sample listings or projects are invented. The existing catalog card layout is more compact. Authentication header is simplified. The hero uses a real catalog image rather than an editorial stock photo. Authentication, Marketplace, Projects, AI Tools and administration
 layouts will be reviewed individually. Do not present unfinished features as

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'services/auth_session.dart';
 
 import 'design_system/design_tokens.dart';
+import 'design_system/widgets/engi_brand.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
@@ -167,46 +168,7 @@ class _MainShellState extends State<MainShell> {
     ));
   }
 
-  Widget _brand(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(
-            Icons.precision_manufacturing_outlined,
-            color: scheme.onPrimary,
-            size: 26,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'EngiBridge',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.7,
-              ),
-            ),
-            Text(
-              'ENGINEERING HUB',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
 
   Widget _navItem(BuildContext context, int index) {
     final scheme = Theme.of(context).colorScheme;
@@ -367,7 +329,10 @@ class _MainShellState extends State<MainShell> {
                               isLoading ? 'Loading profile...' : displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: EngiColors.canvas,
+                              ),
                             ),
                             Text(
                               profile != null
@@ -432,23 +397,11 @@ class _MainShellState extends State<MainShell> {
     return LayoutBuilder(
       builder: (context, viewport) {
         final desktop = viewport.maxWidth >= EngiBreakpoints.desktop;
-        final scheme = Theme.of(context).colorScheme;
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: desktop ? null : AppBar(
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.precision_manufacturing_outlined,
-                    color: scheme.primary),
-                const SizedBox(width: 9),
-                const Text(
-                  'EngiBridge',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ],
-            ),
+            title: const EngiBrand(compact: true),
             actions: [
               IconButton(
                 tooltip: 'Change password',
