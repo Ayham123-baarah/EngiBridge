@@ -353,7 +353,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           SliverPadding(
             padding: const EdgeInsets.only(bottom: 24),
             sliver: SliverGrid(
-              key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}_${_sort.name}_${_search}'),
+              key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}_${_sort.name}_$_search'),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _card(items[index], data),
                 childCount: items.length,
@@ -411,8 +411,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
                   if (!opened) throw StateError('Could not open link');
                 } catch (_) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not open supplier link.')));
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Could not open supplier link.')));
+                  }
                 }
               },
               icon: const Icon(Icons.open_in_new),
