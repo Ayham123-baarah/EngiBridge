@@ -165,10 +165,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     return LayoutBuilder(builder: (context, viewport) {
       return SingleChildScrollView(
-        padding: EdgeInsets.all(viewport.maxWidth < 600 ? 16 : 24),
+        padding: EdgeInsets.all(EngiContent.insetFor(viewport.maxWidth)),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1180),
+            constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _catalog,
               builder: (context, snapshot) {

@@ -45,3 +45,13 @@ abstract final class EngiRadius {
 abstract final class EngiBreakpoints {
   static const double desktop = 900;
 }
+
+/// Shared content alignment for the desktop header and Home screen.
+abstract final class EngiContent {
+  static const double maxWidth = 1180;
+  static const double desktopInset = 24;
+  static const double mobileInset = 16;
+
+  static double insetFor(double width) =>
+      width < 600 ? mobileInset : desktopInset;
+}
