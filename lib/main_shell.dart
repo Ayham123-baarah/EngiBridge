@@ -41,6 +41,7 @@ class _MainShellState extends State<MainShell> {
   int currentIndex = 0;
   int navigationVersion = 0;
   String _catalogQuery = '';
+  String? _catalogComponentId;
   final _headerSearch = TextEditingController();
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
@@ -104,7 +105,18 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       currentIndex = index;
       _catalogQuery = '';
+      _catalogComponentId = null;
       _headerSearch.clear();
+      navigationVersion++;
+    });
+  }
+
+  void _openCatalogComponent(String id) {
+    setState(() {
+      _catalogQuery = '';
+      _headerSearch.clear();
+      _catalogComponentId = id;
+      currentIndex = 2;
       navigationVersion++;
     });
   }
@@ -115,6 +127,7 @@ class _MainShellState extends State<MainShell> {
     FocusScope.of(context).unfocus();
     setState(() {
       _catalogQuery = query;
+      _catalogComponentId = null;
       currentIndex = 2;
       navigationVersion++;
     });
@@ -244,9 +257,9 @@ class _MainShellState extends State<MainShell> {
 
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
-      0 => HomeScreen(onNavigate: changePage),
+      0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent),
       1 => _legacyFeatureNotice('Engineering Projects'),
-      2 => ComponentsScreen(initialSearch: _catalogQuery),
+      2 => ComponentsScreen(initialSearch: _catalogQuery, initialComponentId: _catalogComponentId),
       _ => const AiToolsScreen(),
     };
     return KeyedSubtree(

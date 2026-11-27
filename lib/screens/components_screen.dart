@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
+import '../design_system/widgets/engi_product_card.dart';
 import 'marketplace_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = ''});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId});
 
   final String initialSearch;
+  final String? initialComponentId;
 
   @override
   State<ComponentsScreen> createState() => _ComponentsScreenState();
@@ -21,10 +23,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   int? _categoryId;
   int? _subcategoryId;
   Map<String, dynamic>? _details;
+  String? _pendingComponentId;
 
   @override
   void initState() {
     super.initState();
+    _pendingComponentId = widget.initialComponentId;
     _search = widget.initialSearch.trim();
     _searchController.text = _search;
     _future = _fetch();
@@ -92,6 +96,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       });
     }
     products.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+    final requestedId = _pendingComponentId;
+    if (mounted && requestedId != null) {
+      _details = products.where((p) => p['catalog_id']?.toString() == requestedId).firstOrNull;
+      _pendingComponentId = null;
+    }
     return _Catalog(cats, subs, products);
   }
 
@@ -250,55 +259,25 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     return data.category(_categoryId ?? -1);
   }
 
-  Widget _card(Map<String, dynamic> product, _Catalog data) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      key: ValueKey(product['catalog_id']),
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: InkWell(
-        onTap: () => setState(() => _details = product),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: _productImage(product)),
-            Expanded(flex: 2, child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${product['name']}', maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(height: 5),
-                  Text(
-                    product['is_student_listing'] == true
-                        ? 'Student seller · ${product['item_condition']}'
-                        : 'Supplier: ${product['supplier_name']}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall),
-                  const Spacer(),
-                  Text(_price(product['price_nis']),
-                    style: TextStyle(color: scheme.primary,
-                      fontSize: 16, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            )),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _card(Map<String, dynamic> product, _Catalog data) => EngiProductCard(
+    key: ValueKey(product['catalog_id']),
+    name: '${product['name']}',
+    category: product['is_student_listing'] == true
+        ? 'Student listing' : data.category(_id(product['category_id'])),
+    supplier: product['is_student_listing'] == true
+        ? 'Student seller · ${product['item_condition']}'
+        : product['supplier_name']?.toString() ?? '',
+    price: product['price_nis'],
+    imageUrl: product['image_url']?.toString(),
+    onDetails: () => setState(() => _details = product),
+  );
 
   Widget _grid(_Catalog data) {
     final items = _filtered(data);
     return LayoutBuilder(builder: (context, size) {
       final cols = size.maxWidth >= 940 ? 4
           : size.maxWidth >= 620 ? 3 : size.maxWidth >= 350 ? 2 : 1;
+      final cardWidth = (size.maxWidth - 36 - (cols - 1) * 14) / cols;
       return CustomScrollView(slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
@@ -351,7 +330,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 crossAxisCount: cols,
                 mainAxisSpacing: 14,
                 crossAxisSpacing: 14,
-                mainAxisExtent: 260,
+                mainAxisExtent: cardWidth < 214 ? 340 : 300,
               ),
             ),
           ),

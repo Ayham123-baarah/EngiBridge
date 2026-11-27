@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
+import '../design_system/widgets/engi_product_card.dart';
 import '../utils/latest_components.dart';
 import '../services/auth_session.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onNavigate});
+  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails});
 
   final ValueChanged<int> onNavigate;
+  final ValueChanged<String> onProductDetails;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -30,10 +32,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadCatalog() async {
-    final response = await _api.request('GET', '/catalog/components');
-    final rows = response['items'];
-    if (rows is! List) throw const FormatException('Invalid catalog');
-    return rows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+    final responses = await Future.wait([
+      _api.request('GET', '/catalog/components'),
+      _api.request('GET', '/catalog/categories'),
+    ]);
+    final rows = responses[0]['items'];
+    final categories = responses[1]['items'];
+    if (rows is! List || categories is! List) {
+      throw const FormatException('Invalid catalog');
+    }
+    final names = <String, String>{
+      for (final category in categories.whereType<Map>())
+        '${category['id']}': '${category['name']}',
+    };
+    return rows.whereType<Map>().map((row) => <String, dynamic>{
+      ...Map<String, dynamic>.from(row),
+      'categoryName': names['${row['categoryId']}'] ?? 'Other',
+    }).toList();
   }
 
   Widget _image(Map<String, dynamic>? product, {double height = 140}) {
@@ -160,28 +175,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _product(BuildContext context, Map<String, dynamic> product) {
-    final price = double.tryParse('${product['priceNis']}');
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _image(product, height: 120),
-            const SizedBox(height: 10),
-            Text('${product['name']}', maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            Text(price == null ? 'Price unavailable' : '₪${price.toStringAsFixed(price == price.roundToDouble() ? 0 : 2)}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w700)),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _product(Map<String, dynamic> product) => EngiProductCard(
+    key: ValueKey(product['id']),
+    name: '${product['name']}',
+    category: '${product['categoryName']}',
+    supplier: product['supplierName']?.toString() ?? '',
+    price: product['priceNis'],
+    imageUrl: _api.resolveCatalogImage(product['imageUrl']),
+    onDetails: () => widget.onProductDetails('${product['id']}'),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +241,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         final width = (area.maxWidth - (cols - 1) * 12) / cols;
                         return Wrap(spacing: 12, runSpacing: 12, children: [
                           for (final product in preview)
-                            SizedBox(width: width, child: _product(context, product)),
+                            SizedBox(width: width, height: width < 214 ? 340 : 300,
+                              child: _product(product)),
                         ]);
                       }),
                   ],
