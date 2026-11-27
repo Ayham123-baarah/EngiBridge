@@ -41,3 +41,6 @@ Run flutter pub get, flutter analyze and flutter test. Open the application
 with the existing NestJS backend. Inspect login, navigation, catalog and account
 controls on desktop and mobile widths in light and dark appearances.
 No database, backend, authentication or dependency changes in this phase.
+
+## Home AI tools
+The brown Home panel links to the four existing AI preview screens and explicitly labels them under development. Each tile opens its corresponding screen; no AI backend functionality is added by this design change.

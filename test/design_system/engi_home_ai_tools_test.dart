@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:engibridge/design_system/widgets/engi_home_ai_tools.dart';
+import 'package:engibridge/screens/ai_tools_screen.dart';
+
+void main() {
+  for (final width in [320.0, 1100.0]) {
+    testWidgets('AI preview links at width $width', (tester) async {
+      tester.view.physicalSize = Size(width, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      AiToolsView? selected;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: SingleChildScrollView(child: EngiHomeAiTools(
+          onOpen: (view) => selected = view,
+        )),
+      )));
+      expect(find.textContaining('Under development'), findsOneWidget);
+      final links = {
+        'AI Project Advisor': AiToolsView.advisor,
+        'Project Planner': AiToolsView.planner,
+        'Compatibility Checker': AiToolsView.compatibility,
+        'Component Identifier': AiToolsView.identifier,
+        'Explore tools': AiToolsView.list,
+      };
+      for (final entry in links.entries) {
+        final target = find.text(entry.key);
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        expect(selected, entry.value);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('AI screen opens requested preview and can return to list',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: AiToolsScreen(initialView: AiToolsView.identifier),
+    ));
+    expect(find.text('AI Component Identifier'), findsOneWidget);
+    await tester.tap(find.text('Back to AI Tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('EngiBridge AI Tools'), findsOneWidget);
+  });
+}

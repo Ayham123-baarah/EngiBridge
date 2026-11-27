@@ -3,14 +3,17 @@ import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../design_system/widgets/engi_latest_project.dart';
+import '../design_system/widgets/engi_home_ai_tools.dart';
+import 'ai_tools_screen.dart';
 import '../utils/latest_components.dart';
 import '../services/auth_session.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails});
+  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool});
 
   final ValueChanged<int> onNavigate;
   final ValueChanged<String> onProductDetails;
+  final ValueChanged<AiToolsView> onAiTool;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -217,6 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       }),
                     const SizedBox(height: 28),
                     EngiLatestProject(onBrowse: () => widget.onNavigate(1)),
+                    const SizedBox(height: 28),
+                    EngiHomeAiTools(onOpen: widget.onAiTool),
                   ],
                 );
               },

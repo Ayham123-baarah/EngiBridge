@@ -42,6 +42,7 @@ class _MainShellState extends State<MainShell> {
   int navigationVersion = 0;
   String _catalogQuery = '';
   String? _catalogComponentId;
+  AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
@@ -101,12 +102,24 @@ class _MainShellState extends State<MainShell> {
   }
 
   void changePage(int index) {
-    if (index == currentIndex) return;
+    if (index == currentIndex && index != 3) return;
     setState(() {
       currentIndex = index;
+      _initialAiView = AiToolsView.list;
       _catalogQuery = '';
       _catalogComponentId = null;
       _headerSearch.clear();
+      navigationVersion++;
+    });
+  }
+
+  void _openAiTool(AiToolsView view) {
+    setState(() {
+      _initialAiView = view;
+      _catalogQuery = '';
+      _catalogComponentId = null;
+      _headerSearch.clear();
+      currentIndex = 3;
       navigationVersion++;
     });
   }
@@ -251,10 +264,10 @@ class _MainShellState extends State<MainShell> {
 
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
-      0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent),
+      0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent, onAiTool: _openAiTool),
       1 => _legacyFeatureNotice('Engineering Projects'),
       2 => ComponentsScreen(initialSearch: _catalogQuery, initialComponentId: _catalogComponentId),
-      _ => const AiToolsScreen(),
+      _ => AiToolsScreen(initialView: _initialAiView),
     };
     return KeyedSubtree(
       key: ValueKey<int>(navigationVersion),
