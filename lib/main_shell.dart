@@ -499,6 +499,15 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, viewport) {
+        // Chrome can briefly report a near-zero viewport while switching
+        // responsive presets. Do not lay out a toolbar or navigation bar
+        // until there is enough space for their controls.
+        if (viewport.maxWidth < 320 || viewport.maxHeight < 200) {
+          return ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: const SizedBox.expand(),
+          );
+        }
         final desktop = viewport.maxWidth >= EngiBreakpoints.desktop;
 
         return Scaffold(

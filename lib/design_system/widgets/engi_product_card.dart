@@ -82,14 +82,20 @@ class EngiProductCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, constraints) {
         final imageWidth = constraints.maxWidth < 300 ? 86.0 : 108.0;
-        return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: imageWidth,
-                height: imageWidth,
-                child: ColoredBox(
-                  color: Colors.white,
+        return Stack(
+          children: [
+            Positioned(
+              left: 0, top: 0, bottom: 0, width: imageWidth,
+              child: const ColoredBox(
+                key: ValueKey('horizontal-product-image-background'),
+                color: Colors.white,
+              ),
+            ),
+            Row(
+              children: [
+                SizedBox(
+                  width: imageWidth,
+                  height: imageWidth,
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: imageUrl == null || imageUrl!.isEmpty
@@ -99,33 +105,30 @@ class EngiProductCard extends StatelessWidget {
                             errorBuilder: (_, _, _) => _placeholder()),
                   ),
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall),
-                      const SizedBox(height: 3),
-                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700)),
-                      Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 10, runSpacing: 4,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(formatPrice(price), style: theme.textTheme.titleMedium
-                            ?.copyWith(color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w700)),
-                          FilledButton(
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall),
+                        const SizedBox(height: 3),
+                        Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700)),
+                        Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 6),
+                        LayoutBuilder(builder: (context, area) {
+                          final amount = Text(formatPrice(price),
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700));
+                          final button = FilledButton(
                             onPressed: onDetails,
                             style: FilledButton.styleFrom(
                               backgroundColor: EngiColors.accent,
@@ -133,14 +136,31 @@ class EngiProductCard extends StatelessWidget {
                               minimumSize: const Size(0, 40),
                               padding: const EdgeInsets.symmetric(horizontal: 12)),
                             child: const Text('Details'),
-                          ),
-                        ],
-                      ),
-                    ],
+                          );
+                          if (area.maxWidth < 155 ||
+                              MediaQuery.textScalerOf(context).scale(14) > 20) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                amount,
+                                const SizedBox(height: 4),
+                                Align(alignment: Alignment.centerRight, child: button),
+                              ],
+                            );
+                          }
+                          return Row(children: [
+                            Expanded(child: amount),
+                            const SizedBox(width: 8),
+                            button,
+                          ]);
+                        }),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
+          ],
         );
       }),
     );

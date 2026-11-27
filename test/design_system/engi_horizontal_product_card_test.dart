@@ -15,6 +15,12 @@ void main() {
         ))),
       )));
       expect(find.text('₪18'), findsOneWidget);
+      final cardRect = tester.getRect(find.byType(Card));
+      final imageRect = tester.getRect(
+        find.byKey(const ValueKey('horizontal-product-image-background')));
+      final buttonRect = tester.getRect(find.byType(FilledButton));
+      expect(imageRect.height, closeTo(cardRect.height, 0.1));
+      expect(buttonRect.right, closeTo(cardRect.right - 10, 0.1));
       await tester.tap(find.text('Details'));
       expect(opened, isTrue);
       expect(tester.takeException(), isNull);
