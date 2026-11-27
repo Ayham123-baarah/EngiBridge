@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
+import '../utils/latest_components.dart';
 import '../services/auth_session.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -90,22 +91,34 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     return Card(
       child: LayoutBuilder(builder: (context, area) {
-        final visual = Image.asset(
-          'assets/brand/workbench.webp',
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: area.maxWidth < 650 ? 190 : 280,
-          excludeFromSemantics: true,
-          errorBuilder: (_, _, _) => ColoredBox(
-            color: EngiColors.surface,
-            child: _image(product, height: 175),
+        final wide = area.maxWidth >= 650;
+        final visual = AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Image.asset(
+            'assets/brand/workbench.webp',
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => ColoredBox(
+              color: EngiColors.surface,
+              child: _image(product, height: 175),
+            ),
           ),
         );
+        final blendedVisual = wide
+            ? ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [Colors.transparent, Colors.white, Colors.white],
+                  stops: [0, 0.13, 1],
+                ).createShader(bounds),
+                child: visual,
+              )
+            : visual;
         final copy = Padding(
           padding: EdgeInsets.all(area.maxWidth < 650 ? 20 : 30),
           child: intro,
         );
-        if (area.maxWidth < 650) {
+        if (!wide) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [copy, visual],
@@ -114,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return Row(
           children: [
             Expanded(flex: 5, child: copy),
-            Expanded(flex: 5, child: visual),
+            Expanded(flex: 5, child: blendedVisual),
           ],
         );
       }),
@@ -183,12 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
               future: _catalog,
               builder: (context, snapshot) {
                 final items = snapshot.data ?? [];
-                final featured = items.where((p) => p['featured'] == true).toList();
-                final candidates = featured.isEmpty ? items : featured;
-                final withImages = candidates.where((p) =>
-                  _api.resolveCatalogImage(p['imageUrl']) != null).toList();
-                final preview = [...withImages, ...candidates.where((p) =>
-                  _api.resolveCatalogImage(p['imageUrl']) == null)].take(3).toList();
+                final preview = latestComponents(items);
                 final heroProduct = items.where((p) =>
                   '${p['name']}'.toLowerCase().contains('arduino') &&
                   _api.resolveCatalogImage(p['imageUrl']) != null).firstOrNull
@@ -211,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     }),
                     const SizedBox(height: 28),
                     Row(children: [
-                      Expanded(child: Text('Featured components',
+                      Expanded(child: Text('Recently added',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700))),
                       TextButton(onPressed: () => widget.onNavigate(2),
