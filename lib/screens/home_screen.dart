@@ -153,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _product(Map<String, dynamic> product) => EngiProductCard(
+  Widget _product(Map<String, dynamic> product, {bool horizontal = false}) => EngiProductCard(
     key: ValueKey(product['id']),
     name: '${product['name']}',
     category: '${product['categoryName']}',
@@ -161,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
     price: product['priceNis'],
     imageUrl: _api.resolveCatalogImage(product['imageUrl']),
     reserveTitleSpace: true,
+    horizontal: horizontal,
     onDetails: () => widget.onProductDetails('${product['id']}'),
   );
 
@@ -210,6 +211,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Text('No catalog components yet.')
                     else
                       LayoutBuilder(builder: (context, area) {
+                        if (area.maxWidth < 600) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final product in preview)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _product(product, horizontal: true),
+                                ),
+                            ],
+                          );
+                        }
                         final cols = area.maxWidth >= 650 ? 3 : area.maxWidth >= 400 ? 2 : 1;
                         final width = (area.maxWidth - (cols - 1) * 12) / cols;
                         return Wrap(spacing: 12, runSpacing: 12, children: [

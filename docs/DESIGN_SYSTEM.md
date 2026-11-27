@@ -44,3 +44,6 @@ No database, backend, authentication or dependency changes in this phase.
 
 ## Home AI tools
 The Home AI panel uses a brown introduction with a line-drawn processor and a cream list of four tools. It stacks vertically on narrow screens and explicitly labels the tools under development. Each row opens its corresponding existing preview screen; no AI backend functionality is added by this design change.
+
+## Mobile Home refinement
+Home uses horizontal product rows below 600 logical pixels of content width. Mobile Home has a search field connected to the existing marketplace search; account actions are grouped in a popup and administration remains role-gated. Desktop layout is unchanged.

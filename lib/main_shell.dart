@@ -506,32 +506,27 @@ class _MainShellState extends State<MainShell> {
           appBar: desktop ? null : AppBar(
             title: const EngiBrand(compact: true),
             actions: [
-              IconButton(
-                tooltip: 'Change password',
-                icon: const Icon(Icons.lock_reset_outlined),
-                onPressed: _changePassword,
-              ),
-              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
-                IconButton(
-                  tooltip: 'Administration',
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  onPressed: _openAdministration,
-                ),
-              IconButton(
-                onPressed: _editProfile,
-                tooltip: 'Edit display name',
-                icon: const Icon(Icons.edit_outlined),
-              ),
-              IconButton(
-                onPressed: _isSigningOut ? null : _signOut,
-                tooltip: 'Sign out',
-                icon: _isSigningOut
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.logout_outlined),
+              PopupMenuButton<String>(
+                tooltip: 'Account menu',
+                enabled: !_isSigningOut,
+                icon: const Icon(Icons.account_circle_outlined),
+                onSelected: (action) {
+                  switch (action) {
+                    case 'password': _changePassword(); break;
+                    case 'edit': _editProfile(); break;
+                    case 'admin': _openAdministration(); break;
+                    case 'logout': _signOut(); break;
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit display name')),
+                  const PopupMenuItem(value: 'password', child: Text('Change password')),
+                  if (authSession.user?.role == 'ADMIN' ||
+                      authSession.user?.role == 'OWNER')
+                    const PopupMenuItem(value: 'admin', child: Text('Administration')),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(value: 'logout', child: Text('Sign out')),
+                ],
               ),
               const SizedBox(width: 8),
             ],
@@ -549,7 +544,30 @@ class _MainShellState extends State<MainShell> {
                       )),
                     ],
                   )
-                : _activePage(),
+                : Column(
+                    children: [
+                      if (currentIndex == 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: TextField(
+                            controller: _headerSearch,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: _searchCatalog,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'Search components...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: IconButton(
+                                tooltip: 'Search marketplace',
+                                onPressed: () => _searchCatalog(_headerSearch.text),
+                                icon: const Icon(Icons.arrow_forward),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Expanded(child: _activePage()),
+                    ],
+                  ),
           ),
           bottomNavigationBar: desktop
               ? null

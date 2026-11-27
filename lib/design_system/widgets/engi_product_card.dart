@@ -13,6 +13,7 @@ class EngiProductCard extends StatelessWidget {
     required this.imageUrl,
     required this.onDetails,
     this.reserveTitleSpace = false,
+    this.horizontal = false,
   });
 
   final String name;
@@ -22,6 +23,7 @@ class EngiProductCard extends StatelessWidget {
   final String? imageUrl;
   final VoidCallback onDetails;
   final bool reserveTitleSpace;
+  final bool horizontal;
 
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
@@ -73,8 +75,80 @@ class EngiProductCard extends StatelessWidget {
     );
   }
 
+  Widget _horizontalCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final imageWidth = constraints.maxWidth < 300 ? 86.0 : 108.0;
+        return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: imageWidth,
+                height: imageWidth,
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: imageUrl == null || imageUrl!.isEmpty
+                        ? _placeholder()
+                        : Image.network(imageUrl!, fit: BoxFit.contain,
+                            webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+                            errorBuilder: (_, _, _) => _placeholder()),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall),
+                      const SizedBox(height: 3),
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700)),
+                      Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10, runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(formatPrice(price), style: theme.textTheme.titleMedium
+                            ?.copyWith(color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700)),
+                          FilledButton(
+                            onPressed: onDetails,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: EngiColors.accent,
+                              foregroundColor: EngiColors.accentInk,
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(horizontal: 12)),
+                            child: const Text('Details'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+        );
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (horizontal) return _horizontalCard(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Card(
