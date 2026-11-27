@@ -16,7 +16,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         theme: EngiTheme.light,
         home: Scaffold(body: Center(child: SizedBox(
-          width: width, height: width < 214 ? 340 : 300,
+          width: width, height: width < 214 ? 340 : 280,
           child: EngiProductCard(
             name: 'Long electronic component name',
             category: 'Microcontrollers & Boards',
@@ -24,6 +24,7 @@ void main() {
             price: '40.00',
             imageUrl: null,
             onDetails: () => opened++,
+            reserveTitleSpace: true,
           ),
         ))),
       ));

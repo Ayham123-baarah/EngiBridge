@@ -12,6 +12,7 @@ class EngiProductCard extends StatelessWidget {
     required this.price,
     required this.imageUrl,
     required this.onDetails,
+    this.reserveTitleSpace = false,
   });
 
   final String name;
@@ -20,6 +21,7 @@ class EngiProductCard extends StatelessWidget {
   final Object? price;
   final String? imageUrl;
   final VoidCallback onDetails;
+  final bool reserveTitleSpace;
 
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
@@ -30,6 +32,24 @@ class EngiProductCard extends StatelessWidget {
   Widget _placeholder() => const Center(
     child: Icon(Icons.memory_outlined, color: EngiColors.muted, size: 40),
   );
+
+  Widget _twoLineTitle(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleSmall!
+        .copyWith(fontWeight: FontWeight.w700);
+    final painter = TextPainter(
+      text: TextSpan(text: 'Ag\nAg', style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 2,
+    )..layout();
+    final height = painter.height;
+    painter.dispose();
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
+      child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+        style: style),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,9 +86,12 @@ class EngiProductCard extends StatelessWidget {
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 5),
-                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700)),
+                if (reserveTitleSpace)
+                  _twoLineTitle(context)
+                else
+                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
                   maxLines: 1, overflow: TextOverflow.ellipsis,

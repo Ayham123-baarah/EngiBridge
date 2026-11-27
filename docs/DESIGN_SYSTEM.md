@@ -32,7 +32,7 @@ are introduced in this phase.
 - Lora (OFL 1.1) is the selected serif direction; the local asset setup must be completed before the font is available on all platforms.
 
 ## Follow-up
-Home now uses the approved palette and real featured catalog rows; no sample listings or projects are invented. The existing catalog card layout is more compact. Authentication header is simplified. The Home hero has a wide workbench illustration slot, with a real catalog image fallback until the local brand asset is added. The illustration is AI-generated, decorative, and not a catalog product photograph. Authentication, Marketplace, Projects, AI Tools and administration
+Home uses the approved palette and shows up to three real catalog records ordered by createdAt, with a refresh control. No sample listings or projects are invented. Home product cards reserve two title lines for consistent image alignment. The existing catalog card layout is more compact. Authentication header is simplified. The Home hero has a wide workbench illustration slot, with a real catalog image fallback until the local brand asset is added. The illustration is AI-generated, decorative, and not a catalog product photograph. Authentication, Marketplace, Projects, AI Tools and administration
 layouts will be reviewed individually. Do not present unfinished features as
 implemented. The approved mockup is visual inspiration, not a functional spec.
 

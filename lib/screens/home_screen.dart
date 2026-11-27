@@ -155,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: InkWell(
         onTap: () => widget.onNavigate(index),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(children: [
             Icon(icon, color: Theme.of(context).colorScheme.primary, size: 27),
             const SizedBox(width: 12),
@@ -182,6 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
     supplier: product['supplierName']?.toString() ?? '',
     price: product['priceNis'],
     imageUrl: _api.resolveCatalogImage(product['imageUrl']),
+    reserveTitleSpace: true,
     onDetails: () => widget.onProductDetails('${product['id']}'),
   );
 
@@ -190,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     return LayoutBuilder(builder: (context, viewport) {
       return SingleChildScrollView(
-        padding: EdgeInsets.all(viewport.maxWidth < 600 ? 16 : 28),
+        padding: EdgeInsets.all(viewport.maxWidth < 600 ? 16 : 24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1180),
@@ -206,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _hero(context, heroProduct),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     LayoutBuilder(builder: (context, area) {
                       final cols = area.maxWidth >= 750 ? 3 : 1;
                       final width = (area.maxWidth - (cols - 1) * 12) / cols;
@@ -219,11 +220,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icons.build_outlined, 'AI Tools', 'Preview tools', 3)),
                       ]);
                     }),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 22),
                     Row(children: [
                       Expanded(child: Text('Recently added',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700))),
+                      IconButton(
+                        tooltip: 'Refresh recently added components',
+                        onPressed: snapshot.connectionState == ConnectionState.done
+                            ? () => setState(() => _catalog = _loadCatalog())
+                            : null,
+                        icon: const Icon(Icons.refresh, size: 20),
+                      ),
                       TextButton(onPressed: () => widget.onNavigate(2),
                         child: const Text('View marketplace')),
                     ]),
@@ -241,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final width = (area.maxWidth - (cols - 1) * 12) / cols;
                         return Wrap(spacing: 12, runSpacing: 12, children: [
                           for (final product in preview)
-                            SizedBox(width: width, height: width < 214 ? 340 : 300,
+                            SizedBox(width: width, height: width < 214 ? 340 : 280,
                               child: _product(product)),
                         ]);
                       }),
