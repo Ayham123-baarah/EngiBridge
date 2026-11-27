@@ -171,7 +171,7 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
               const Spacer(),
-              Flexible(
+              Expanded(
                 flex: 2,
                 child: FutureBuilder<UserProfile>(
                   future: _profileFuture,

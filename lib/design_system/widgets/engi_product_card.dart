@@ -86,7 +86,7 @@ class EngiProductCard extends StatelessWidget {
             child: ColoredBox(
               color: Colors.white,
               child: Padding(
-                padding: EdgeInsets.all(reserveTitleSpace ? 6 : 12),
+                padding: EdgeInsets.all(reserveTitleSpace ? 2 : 12),
                 child: imageUrl == null || imageUrl!.isEmpty
                     ? _placeholder()
                     : Image.network(
