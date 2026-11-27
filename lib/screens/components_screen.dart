@@ -334,12 +334,18 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final validSub = subs.any((c) => _id(c['id']) == _subcategoryId)
         ? _subcategoryId : null;
     return LayoutBuilder(builder: (context, size) {
-      final mobile = size.maxWidth < 440;
-      final cols = size.maxWidth >= 1050 ? 4
-          : size.maxWidth >= 720 ? 3 : 2;
-      final cardWidth = (size.maxWidth - (cols - 1) * 16) / cols;
+      // Keep the scroll viewport full width, with centered content inside
+      // its slivers so the scrollbar never overlaps the product cards.
+      final inset = EngiContent.insetFor(size.maxWidth);
+      final horizontalInset = ((size.maxWidth - EngiContent.maxWidth) / 2)
+          .clamp(inset, size.maxWidth / 2).toDouble();
+      final contentWidth = size.maxWidth - 2 * horizontalInset;
+      final mobile = contentWidth < 440;
+      final cols = contentWidth >= 1050 ? 4
+          : contentWidth >= 720 ? 3 : 2;
+      final cardWidth = (contentWidth - (cols - 1) * 16) / cols;
       final textTheme = Theme.of(context).textTheme;
-      return CustomScrollView(controller: _scroll, slivers: [
+      final slivers = <Widget>[
         SliverToBoxAdapter(child: _marketHeader(data)),
         if (!_browse)
           SliverToBoxAdapter(child: EngiMarketplaceStorefront(
@@ -448,7 +454,26 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
-      ]);
+      ];
+      return ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: Scrollbar(
+          controller: _scroll,
+          scrollbarOrientation: ScrollbarOrientation.right,
+          child: CustomScrollView(
+            controller: _scroll,
+            slivers: [
+              SliverToBoxAdapter(child: SizedBox(height: inset)),
+              for (final sliver in slivers)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalInset),
+                  sliver: sliver,
+                ),
+              SliverToBoxAdapter(child: SizedBox(height: inset)),
+            ],
+          ),
+        ),
+      );
     });
   }
 
@@ -551,12 +576,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           );
         }
         final data = snapshot.data!;
+        if (_details == null) return _grid(data);
         return LayoutBuilder(builder: (context, size) {
           return Center(child: Padding(
             padding: EdgeInsets.all(EngiContent.insetFor(size.maxWidth)),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-              child: _details == null ? _grid(data) : Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Align(
