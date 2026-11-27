@@ -22,7 +22,7 @@ class EngiHomeAiTools extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const Center(
             child: SizedBox(
@@ -35,6 +35,7 @@ class EngiHomeAiTools extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text('Your engineering toolkit.',
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'EngiSerif',
               fontFamilyFallback: ['Georgia', 'serif'],
@@ -45,6 +46,7 @@ class EngiHomeAiTools extends StatelessWidget {
             )),
           const SizedBox(height: 10),
           const Text('Under development',
+            textAlign: TextAlign.center,
             style: TextStyle(color: EngiColors.canvas, fontSize: 13)),
         ],
       ),
