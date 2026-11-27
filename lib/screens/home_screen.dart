@@ -141,8 +141,8 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return Row(
           children: [
-            Expanded(flex: 5, child: copy),
-            Expanded(flex: 5, child: blendedVisual),
+            Expanded(flex: 11, child: copy),
+            Expanded(flex: 9, child: blendedVisual),
           ],
         );
       }),

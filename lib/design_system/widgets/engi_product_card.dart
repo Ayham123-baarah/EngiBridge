@@ -33,21 +33,43 @@ class EngiProductCard extends StatelessWidget {
     child: Icon(Icons.memory_outlined, color: EngiColors.muted, size: 40),
   );
 
-  Widget _twoLineTitle(BuildContext context) {
-    final style = Theme.of(context).textTheme.titleSmall!
+  Widget _titleAndSupplier(BuildContext context) {
+    final theme = Theme.of(context);
+    final titleStyle = theme.textTheme.titleSmall!
         .copyWith(fontWeight: FontWeight.w700);
-    final painter = TextPainter(
-      text: TextSpan(text: 'Ag\nAg', style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 2,
-    )..layout();
-    final height = painter.height;
-    painter.dispose();
+    final supplierStyle = theme.textTheme.bodySmall!
+        .copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final title = Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+      style: titleStyle);
+    final seller = Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
+      maxLines: 1, overflow: TextOverflow.ellipsis, style: supplierStyle);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [title, SizedBox(height: reserveTitleSpace ? 2 : 4), seller],
+    );
+    if (!reserveTitleSpace) return content;
+
+    double textHeight(String sample, TextStyle style, int lines) {
+      final painter = TextPainter(
+        text: TextSpan(text: sample, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: lines,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    // Keep the supplier adjacent to the title. Reserve any extra line below
+    // the pair instead, so all Home cards align without a gap between labels.
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: height),
-      child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-        style: style),
+      constraints: BoxConstraints(
+        minHeight: textHeight('Ag\nAg', titleStyle, 2) +
+            2 + textHeight('Ag', supplierStyle, 1),
+      ),
+      child: content,
     );
   }
 
@@ -64,7 +86,7 @@ class EngiProductCard extends StatelessWidget {
             child: ColoredBox(
               color: Colors.white,
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.all(reserveTitleSpace ? 6 : 12),
                 child: imageUrl == null || imageUrl!.isEmpty
                     ? _placeholder()
                     : Image.network(
@@ -77,7 +99,7 @@ class EngiProductCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(reserveTitleSpace ? 9 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -86,18 +108,8 @@ class EngiProductCard extends StatelessWidget {
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 5),
-                if (reserveTitleSpace)
-                  _twoLineTitle(context)
-                else
-                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant)),
-                const Divider(height: 18),
+                _titleAndSupplier(context),
+                Divider(height: reserveTitleSpace ? 12 : 18),
                 LayoutBuilder(builder: (context, size) {
                   final amount = Text(formatPrice(price),
                     style: theme.textTheme.titleMedium?.copyWith(

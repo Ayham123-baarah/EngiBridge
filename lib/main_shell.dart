@@ -180,33 +180,18 @@ class _MainShellState extends State<MainShell> {
                     final name = profile?.displayName.trim();
                     final firstName = name == null || name.isEmpty
                         ? null : name.split(RegExp(r'\s+')).first;
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: EngiColors.primary,
-                          foregroundColor: EngiColors.canvas,
-                          child: Text(name == null ? 'EB' : _initials(name),
-                            style: const TextStyle(fontSize: 12)),
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(firstName == null ? 'Welcome' : 'Welcome, $firstName',
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                )),
-                              Text('Engineering workspace',
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall),
-                            ],
-                          ),
-                        ),
+                        Text(firstName == null ? 'Welcome' : 'Welcome, $firstName',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          )),
+                        Text('Engineering workspace',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall),
                       ],
                     );
                   },
