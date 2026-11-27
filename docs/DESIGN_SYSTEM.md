@@ -55,3 +55,5 @@ Marketplace visual revision: one global navigation rail only. Browsing controls 
 
 ## Modern marketplace storefront
 The approved modern concept is implemented as an overview and a separate full catalog view. It uses actual category thumbnails, featured/newest products and supplier counts. The existing workbench asset is reused initially. No shipping, rating, inventory, cart or verified-supplier claims are fabricated. Home and the database are unchanged.
+
+Marketplace overview refinement: the decorative hero was removed at the user's request. Category browsing starts immediately below the search and listing actions. The Home hero asset remains in use on Home.

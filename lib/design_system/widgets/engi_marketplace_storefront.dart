@@ -10,7 +10,6 @@ class EngiMarketplaceStorefront extends StatefulWidget {
     required this.categories,
     required this.products,
     required this.onBrowse,
-    required this.onSell,
     required this.onStudents,
     required this.onCategory,
     required this.onSupplier,
@@ -20,7 +19,6 @@ class EngiMarketplaceStorefront extends StatefulWidget {
   final List<Map<String, dynamic>> categories;
   final List<Map<String, dynamic>> products;
   final VoidCallback onBrowse;
-  final VoidCallback onSell;
   final VoidCallback onStudents;
   final ValueChanged<Object?> onCategory;
   final ValueChanged<String> onSupplier;
@@ -44,63 +42,6 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         Expanded(child: Text(title, style: _heading(context))),
         TextButton(onPressed: onTap, child: Text(action)),
       ]);
-
-  Widget _hero() => Card(
-    margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
-    color: EngiColors.surface,
-    child: LayoutBuilder(builder: (context, area) {
-      final wide = area.maxWidth >= 680;
-      final copy = Padding(
-        padding: EdgeInsets.all(wide ? 26 : 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('ENGIBRIDGE MARKETPLACE', style: TextStyle(
-              color: EngiColors.muted, fontSize: 11,
-              letterSpacing: 1.4, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            Text('Find, source, and sell engineering components.',
-              style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
-                color: EngiColors.primary, height: 1.12)),
-            const SizedBox(height: 10),
-            const Text('Electronic and mechanical parts from suppliers and fellow students.'),
-            const SizedBox(height: 16),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              FilledButton.icon(
-                onPressed: widget.onBrowse,
-                style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
-                  foregroundColor: EngiColors.accentInk),
-                icon: const Icon(Icons.storefront_outlined, size: 18),
-                label: const Text('Explore products')),
-              OutlinedButton(onPressed: widget.onSell,
-                child: const Text('Sell on EngiBridge')),
-            ]),
-          ],
-        ),
-      );
-      final image = AspectRatio(
-        aspectRatio: 16 / 9,
-        child: Image.asset('assets/brand/workbench.webp',
-          fit: BoxFit.cover, excludeFromSemantics: true,
-          errorBuilder: (_, _, _) => const Center(
-            child: Icon(Icons.memory_outlined, size: 64))),
-      );
-      return wide
-          ? Row(children: [
-              Expanded(flex: 10, child: copy),
-              Expanded(flex: 11, child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [Colors.transparent, Colors.white, Colors.white],
-                  stops: [0, .18, 1]).createShader(bounds),
-                child: image)),
-            ])
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [copy, image]);
-    }),
-  );
 
   Widget _category(Map<String, dynamic> cat) {
     final products = widget.products.where((p) =>
@@ -177,8 +118,6 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
       : widget.products.where((p) => p['featured'] == true),
       MarketplaceSort.newest).take(3);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _hero(),
-      const SizedBox(height: 24),
       _title('Shop by category', _expanded ? 'Show less' : 'View all',
         () => setState(() => _expanded = !_expanded)),
       const SizedBox(height: 8),
