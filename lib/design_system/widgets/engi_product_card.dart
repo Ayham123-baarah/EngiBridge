@@ -84,9 +84,7 @@ class EngiProductCard extends StatelessWidget {
       color: marketplace ? const Color(0xFFFFFBF3) : null,
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, constraints) {
-        final imageWidth = marketplace && constraints.maxWidth >= 340
-            ? (constraints.maxWidth * .40).clamp(130.0, 180.0).toDouble()
-            : constraints.maxWidth < 300 ? 86.0 : 108.0;
+        final imageWidth = constraints.maxWidth < 300 ? 86.0 : 108.0;
         return Stack(
           children: [
             Positioned(
@@ -171,13 +169,67 @@ class EngiProductCard extends StatelessWidget {
     );
   }
 
+  Widget _marketplaceHorizontal(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: EngiColors.surface,
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(builder: (context, area) {
+        final narrow = area.maxWidth < 330;
+        final photoWidth = (area.maxWidth * .40)
+          .clamp(86.0, 172.0).toDouble();
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final height = (narrow ? 190.0 : 176.0) + (scale > 1 ? (scale - 1) * 160 : 0);
+        return SizedBox(height: height, child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: photoWidth, child: ColoredBox(
+              color: Colors.white,
+              child: Padding(padding: const EdgeInsets.all(5),
+                child: imageUrl == null || imageUrl!.isEmpty ? _placeholder()
+                  : Image.network(imageUrl!, fit: BoxFit.contain,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+                      errorBuilder: (_, _, _) => _placeholder())))),
+            Expanded(child: Padding(padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: EngiColors.muted)),
+                const SizedBox(height: 5),
+                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall),
+                const Spacer(),
+                Text(formatPrice(price), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: EngiColors.primary, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 5),
+                SizedBox(width: double.infinity, child: FilledButton(
+                  onPressed: onDetails,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: EngiColors.accent,
+                    foregroundColor: EngiColors.accentInk,
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  child: const Text('Details', maxLines: 1))),
+              ]))),
+          ],
+        ));
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (horizontal && marketplace) return _marketplaceHorizontal(context);
     if (horizontal) return _horizontalCard(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Card(
-      color: marketplace ? const Color(0xFFFFFBF3) : null,
+      color: marketplace ? EngiColors.surface : null,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

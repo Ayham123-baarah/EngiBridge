@@ -266,7 +266,12 @@ class _MainShellState extends State<MainShell> {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent, onAiTool: _openAiTool),
       1 => _legacyFeatureNotice('Engineering Projects'),
-      2 => ComponentsScreen(initialSearch: _catalogQuery, initialComponentId: _catalogComponentId),
+      2 => FutureBuilder<UserProfile>(
+        future: _profileFuture,
+        builder: (context, snapshot) => ComponentsScreen(
+          initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
+          displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
+      ),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     return KeyedSubtree(

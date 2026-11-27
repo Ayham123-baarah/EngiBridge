@@ -9,7 +9,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName});
+
+  final String? displayName;
 
   final String initialSearch;
   final String? initialComponentId;
@@ -189,7 +191,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   List<Map<String, dynamic>> _filtered(_Catalog data) {
     final query = _search.trim().toLowerCase();
     final matches = data.products.where((p) {
-      if (_supplier != null && p['supplier_name'] != _supplier) return false;
+      if (_supplier != null && p['supplier_name']?.toString().trim() != _supplier) return false;
       if (_mode == 'featured' && p['featured'] != true) return false;
       if (_mode == 'student' && p['is_student_listing'] != true) return false;
       if (_mode == 'category' &&
@@ -254,6 +256,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   }
 
   Widget _marketHeader(_Catalog data) {
+    final name = widget.displayName?.trim() ?? '';
     final search = TextField(
       controller: _searchController,
       onChanged: (v) => setState(() {
@@ -261,7 +264,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         if (v.trim().isNotEmpty) _browse = true;
       }),
       decoration: InputDecoration(
-        filled: true, fillColor: const Color(0xFFFFFBF3),
+        filled: true, fillColor: EngiColors.surface,
         prefixIcon: const Icon(Icons.search),
         hintText: 'Search components, suppliers, or categories...',
         suffixIcon: _search.isEmpty ? null : IconButton(
@@ -289,6 +292,15 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary))),
+        if (name.isNotEmpty && MediaQuery.sizeOf(context).width >= 900)
+          Flexible(child: Text('Welcome, ${name.split(RegExp(r'\\s+')).first}',
+            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+            style: Theme.of(context).textTheme.titleSmall)),
+      ]),
+      const SizedBox(height: 14),
       LayoutBuilder(builder: (context, area) => area.maxWidth >= 800
         ? Row(children: [Expanded(child: search), const SizedBox(width: 16), actions])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch,
