@@ -1,5 +1,5 @@
 import {
-  IsIn, IsInt, IsNotEmpty, IsNumber, IsString,
+  IsIn, IsInt, IsNumber, IsString,
   Max, MaxLength, Min, MinLength,
 } from 'class-validator';
 
