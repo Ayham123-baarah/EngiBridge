@@ -149,32 +149,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _shortcut(BuildContext context, IconData icon, String name,
-      String description, int index) {
-    return Card(
-      child: InkWell(
-        onTap: () => widget.onNavigate(index),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 27),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(description, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            )),
-            const Icon(Icons.chevron_right, size: 18),
-          ]),
-        ),
-      ),
-    );
-  }
-
   Widget _product(Map<String, dynamic> product) => EngiProductCard(
     key: ValueKey(product['id']),
     name: '${product['name']}',
@@ -207,20 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _hero(context, heroProduct),
-                    const SizedBox(height: 16),
-                    LayoutBuilder(builder: (context, area) {
-                      final cols = area.maxWidth >= 750 ? 3 : 1;
-                      final width = (area.maxWidth - (cols - 1) * 12) / cols;
-                      return Wrap(spacing: 12, runSpacing: 12, children: [
-                        SizedBox(width: width, child: _shortcut(context,
-                          Icons.storefront_outlined, 'Marketplace', 'Browse components', 2)),
-                        SizedBox(width: width, child: _shortcut(context,
-                          Icons.folder_open_outlined, 'Projects', 'Under development', 1)),
-                        SizedBox(width: width, child: _shortcut(context,
-                          Icons.build_outlined, 'AI Tools', 'Preview tools', 3)),
-                      ]);
-                    }),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 24),
                     Row(children: [
                       Expanded(child: Text('Recently added',
                         style: theme.textTheme.headlineSmall?.copyWith(
