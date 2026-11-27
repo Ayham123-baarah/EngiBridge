@@ -84,7 +84,9 @@ class EngiProductCard extends StatelessWidget {
       color: marketplace ? const Color(0xFFFFFBF3) : null,
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, constraints) {
-        final imageWidth = constraints.maxWidth < 300 ? 86.0 : 108.0;
+        final imageWidth = marketplace && constraints.maxWidth >= 340
+            ? (constraints.maxWidth * .40).clamp(130.0, 180.0).toDouble()
+            : constraints.maxWidth < 300 ? 86.0 : 108.0;
         return Stack(
           children: [
             Positioned(

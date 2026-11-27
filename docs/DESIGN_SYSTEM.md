@@ -52,3 +52,6 @@ Home uses horizontal product rows below 600 logical pixels of content width. Mob
 The marketplace owns its single search field; the shell desktop search remains on other pages and routes here. Categories and student listings combine with search, sorting uses actual creation dates and numeric prices (unknown values last). The public approved listing API exposes createdAt only, with no schema migration. The existing submission and moderation flow is retained. Product photography for student listings and contact remain unimplemented. The listing form and details use the shared theme.
 
 Marketplace visual revision: one global navigation rail only. Browsing controls use a horizontal source selector and real category/subcategory dropdowns; the catalog spans the available content width. Marketplace-only ivory product surfaces and mobile horizontal cards preserve the approved Home layout.
+
+## Modern marketplace storefront
+The approved modern concept is implemented as an overview and a separate full catalog view. It uses actual category thumbnails, featured/newest products and supplier counts. The existing workbench asset is reused initially. No shipping, rating, inventory, cart or verified-supplier claims are fabricated. Home and the database are unchanged.
