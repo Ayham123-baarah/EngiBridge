@@ -238,7 +238,8 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Card(
-      color: marketplace ? EngiColors.surface : null,
+      color: marketplace ? const Color(0xFFFFFBF3) : null,
+      margin: marketplace ? EdgeInsets.zero : null,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -247,7 +248,7 @@ class EngiProductCard extends StatelessWidget {
             child: ColoredBox(
               color: Colors.white,
               child: Padding(
-                padding: EdgeInsets.all(reserveTitleSpace ? 2 : 12),
+                padding: EdgeInsets.all(marketplace ? 10 : reserveTitleSpace ? 2 : 12),
                 child: imageUrl == null || imageUrl!.isEmpty
                     ? _placeholder()
                     : Image.network(
@@ -260,7 +261,7 @@ class EngiProductCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.all(reserveTitleSpace ? 9 : 12),
+            padding: EdgeInsets.all(marketplace ? 12 : reserveTitleSpace ? 9 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,

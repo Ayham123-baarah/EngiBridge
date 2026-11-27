@@ -264,7 +264,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         if (v.trim().isNotEmpty) _browse = true;
       }),
       decoration: InputDecoration(
-        filled: true, fillColor: EngiColors.surface,
+        filled: true, fillColor: const Color(0xFFFFFBF3),
         prefixIcon: const Icon(Icons.search),
         hintText: 'Search components, suppliers, or categories...',
         suffixIcon: _search.isEmpty ? null : IconButton(
@@ -357,7 +357,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               _choose('all');
               setState(() => _supplier = name);
             },
-            productBuilder: (product) => _card(product, data, horizontal: true),
+            productBuilder: (product, horizontal) => _card(product, data, horizontal: horizontal),
           ))
         else ...[
         SliverToBoxAdapter(child: Column(

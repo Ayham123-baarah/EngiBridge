@@ -61,3 +61,5 @@ Marketplace overview refinement: the decorative hero was removed at the user's r
 Marketplace refinement: compact title and real profile greeting, larger category photos (six per wide row), aligned cream product cards with full-width Details actions, and clickable supplier tiles. The banner remains removed, and no catalog records or supplier data are deleted. The Home product card layout is unchanged.
 
 Marketplace compact pass: shorter category tiles with a consistent white image well, warm ivory surfaces, a single wide-screen product heading/filter row, and aligned price/Details footers. Narrow screens stack the controls. The greeting is right-aligned and uses the first name. No taxonomy or database changes.
+
+Marketplace alternative layout: categories form a single warm panel without separate outer cards; desktop/tablet previews use vertically composed product cards, while narrow screens retain horizontal rows. Supplier tiles fill the available row based on actual supplier count. No banner, mock data or Home changes.

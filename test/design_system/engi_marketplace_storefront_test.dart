@@ -29,14 +29,16 @@ void main() {
           onStudents: () {},
           onCategory: (id) => category = id,
           onSupplier: (name) => supplier = name,
-          productBuilder: (product) => EngiProductCard(
+          productBuilder: (product, horizontal) => EngiProductCard(
             name: product['name'].toString(), category: 'Sensors',
             supplier: 'Real supplier', price: product['price_nis'],
-            imageUrl: null, horizontal: true, marketplace: true,
+            imageUrl: null, horizontal: horizontal, marketplace: true,
             onDetails: () => details = true),
         )),
       )));
       expect(find.text('Sensor A'), findsOneWidget);
+      expect(tester.widget<EngiProductCard>(find.byType(EngiProductCard)).horizontal,
+        width < 620);
       expect(find.text('Sensor B'), findsNothing);
       expect(find.text('Find, source, and sell engineering components.'), findsNothing);
       final categoryTile = find.text('Sensors').first;
