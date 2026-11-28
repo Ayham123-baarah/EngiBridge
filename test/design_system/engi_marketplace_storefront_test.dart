@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:engibridge/design_system/widgets/engi_product_card.dart';
+import 'package:engibridge/design_system/widgets/engi_marketplace_storefront.dart';
+
+void main() {
+  for (final width in [320.0, 1180.0]) {
+    testWidgets('marketplace overview fits $width and uses real records', (tester) async {
+      tester.view.physicalSize = Size(width, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Object? category;
+      String? supplier;
+      var browsed = false;
+      var details = false;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: SingleChildScrollView(child: EngiMarketplaceStorefront(
+          categories: const [{'id': 1, 'name': 'Sensors'}],
+          products: const [
+            {'catalog_id': 'a', 'name': 'Sensor A', 'category_id': 1,
+              'supplier_name': 'Real supplier', 'featured': true, 'price_nis': 12,
+              'created_at': '2026-11-01'},
+            {'catalog_id': 'b', 'name': 'Sensor B', 'category_id': 1,
+              'supplier_name': 'Real supplier', 'featured': false, 'price_nis': 20,
+              'created_at': '2026-11-02'},
+          ],
+          onBrowse: () => browsed = true,
+          onStudents: () {},
+          onCategory: (id) => category = id,
+          onSupplier: (name) => supplier = name,
+          productBuilder: (product, horizontal) => EngiProductCard(
+            name: product['name'].toString(), category: 'Sensors',
+            supplier: 'Real supplier', price: product['price_nis'],
+            imageUrl: null, horizontal: horizontal, marketplace: true,
+            onDetails: () => details = true),
+        )),
+      )));
+      expect(find.text('Sensor A'), findsOneWidget);
+      expect(tester.widget<EngiProductCard>(find.byType(EngiProductCard)).horizontal,
+        width < 620);
+      expect(find.text('Sensor B'), findsNothing);
+      expect(find.text('Find, source, and sell engineering components.'), findsNothing);
+      final categoryTile = find.text('Sensors').first;
+      await tester.ensureVisible(categoryTile);
+      await tester.tap(categoryTile);
+      expect(category, 1);
+      await tester.ensureVisible(find.text('New arrivals'));
+      await tester.tap(find.text('New arrivals'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sensor B'), findsOneWidget);
+      await tester.ensureVisible(find.text('Details').first);
+      await tester.tap(find.text('Details').first);
+      expect(details, isTrue);
+      await tester.ensureVisible(find.text('View all products'));
+      await tester.tap(find.text('View all products'));
+      expect(browsed, isTrue);
+      final supplierTile = find.text('2 components');
+      await tester.ensureVisible(supplierTile);
+      await tester.tap(supplierTile);
+      expect(supplier, 'Real supplier');
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

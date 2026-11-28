@@ -15,14 +15,22 @@ enum AiToolsView {
 }
 
 class AiToolsScreen extends StatefulWidget {
-  const AiToolsScreen({super.key});
+  const AiToolsScreen({super.key, this.initialView = AiToolsView.list});
+
+  final AiToolsView initialView;
 
   @override
   State<AiToolsScreen> createState() => _AiToolsScreenState();
 }
 
 class _AiToolsScreenState extends State<AiToolsScreen> {
-  AiToolsView currentView = AiToolsView.list;
+  late AiToolsView currentView;
+
+  @override
+  void initState() {
+    super.initState();
+    currentView = widget.initialView;
+  }
 
   void changeView(AiToolsView view) {
     setState(() {

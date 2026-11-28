@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'services/auth_session.dart';
 
 import 'design_system/design_tokens.dart';
+import 'design_system/widgets/engi_brand.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
@@ -28,22 +29,21 @@ class _MainShellState extends State<MainShell> {
     'AI Tools',
   ];
 
+  // Presentation order is independent of the stable page IDs used by Home.
+  static const _navigationOrder = [0, 2, 1, 3];
   static const _icons = <IconData>[
-    Icons.space_dashboard_rounded,
-    Icons.view_in_ar_outlined,
+    Icons.home_outlined,
+    Icons.folder_open_outlined,
     Icons.storefront_outlined,
-    Icons.auto_awesome_outlined,
-  ];
-
-  static const _selectedIcons = <IconData>[
-    Icons.space_dashboard_rounded,
-    Icons.view_in_ar_rounded,
-    Icons.storefront_rounded,
-    Icons.auto_awesome_rounded,
+    Icons.build_outlined,
   ];
 
   int currentIndex = 0;
   int navigationVersion = 0;
+  String _catalogQuery = '';
+  String? _catalogComponentId;
+  AiToolsView _initialAiView = AiToolsView.list;
+  final _headerSearch = TextEditingController();
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
@@ -54,6 +54,12 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _headerSearch.dispose();
+    super.dispose();
   }
 
   void _loadProfile() {
@@ -96,11 +102,119 @@ class _MainShellState extends State<MainShell> {
   }
 
   void changePage(int index) {
-    if (index == currentIndex) return;
+    if (index == currentIndex && index != 3) return;
     setState(() {
       currentIndex = index;
+      _initialAiView = AiToolsView.list;
+      _catalogQuery = '';
+      _catalogComponentId = null;
+      _headerSearch.clear();
       navigationVersion++;
     });
+  }
+
+  void _openAiTool(AiToolsView view) {
+    setState(() {
+      _initialAiView = view;
+      _catalogQuery = '';
+      _catalogComponentId = null;
+      _headerSearch.clear();
+      currentIndex = 3;
+      navigationVersion++;
+    });
+  }
+
+  void _openCatalogComponent(String id) {
+    setState(() {
+      _catalogQuery = '';
+      _headerSearch.clear();
+      _catalogComponentId = id;
+      currentIndex = 2;
+      navigationVersion++;
+    });
+  }
+
+  void _searchCatalog(String value) {
+    final query = value.trim();
+    if (query.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _catalogQuery = query;
+      _catalogComponentId = null;
+      currentIndex = 2;
+      navigationVersion++;
+    });
+  }
+
+  Widget _desktopHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: EngiContent.desktopInset,
+        vertical: 12,
+      ),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: EngiColors.border)),
+      ),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
+          child: Row(
+            children: [
+              Flexible(
+                flex: 3,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: TextField(
+                    controller: _headerSearch,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: _searchCatalog,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search components...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: IconButton(
+                        tooltip: 'Search marketplace',
+                        onPressed: () => _searchCatalog(_headerSearch.text),
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Expanded(
+                flex: 2,
+                child: FutureBuilder<UserProfile>(
+                  future: _profileFuture,
+                  builder: (context, snapshot) {
+                    final profile = _savedProfile ?? snapshot.data;
+                    final name = profile?.displayName.trim();
+                    final firstName = name == null || name.isEmpty
+                        ? null : name.split(RegExp(r'\s+')).first;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(firstName == null ? 'Welcome' : 'Welcome, $firstName',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          )),
+                        Text('Engineering workspace',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _changePassword() {
@@ -150,10 +264,15 @@ class _MainShellState extends State<MainShell> {
 
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
-      0 => HomeScreen(onNavigate: changePage),
+      0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent, onAiTool: _openAiTool),
       1 => _legacyFeatureNotice('Engineering Projects'),
-      2 => const ComponentsScreen(),
-      _ => const AiToolsScreen(),
+      2 => FutureBuilder<UserProfile>(
+        future: _profileFuture,
+        builder: (context, snapshot) => ComponentsScreen(
+          initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
+          displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
+      ),
+      _ => AiToolsScreen(initialView: _initialAiView),
     };
     return KeyedSubtree(
       key: ValueKey<int>(navigationVersion),
@@ -167,46 +286,7 @@ class _MainShellState extends State<MainShell> {
     ));
   }
 
-  Widget _brand(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Icon(
-            Icons.precision_manufacturing_outlined,
-            color: scheme.onPrimary,
-            size: 26,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'EngiBridge',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.7,
-              ),
-            ),
-            Text(
-              'ENGINEERING HUB',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
 
   Widget _navItem(BuildContext context, int index) {
     final scheme = Theme.of(context).colorScheme;
@@ -223,17 +303,17 @@ class _MainShellState extends State<MainShell> {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: EngiSpace.md,
-              vertical: 14,
+              vertical: 12,
             ),
             child: Row(
               children: [
                 Icon(
-                  selected ? _selectedIcons[index] : _icons[index],
+                  _icons[index],
                   size: 21,
                   color: selected ? scheme.onPrimaryContainer
                       : scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     _titles[index],
@@ -244,12 +324,6 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ),
                 ),
-                if (selected)
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 17,
-                    color: scheme.onPrimaryContainer,
-                  ),
               ],
             ),
           ),
@@ -258,143 +332,169 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _sidebar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 262,
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(
-          right: BorderSide(color: scheme.outlineVariant),
+  Widget _desktopNavigation(BuildContext context) {
+    final base = Theme.of(context);
+    final scheme = base.colorScheme.copyWith(
+      surface: EngiColors.primary,
+      onSurface: EngiColors.canvas,
+      onSurfaceVariant: EngiColors.canvas,
+      primary: EngiColors.canvas,
+      onPrimary: EngiColors.primary,
+      outlineVariant: EngiColors.primary,
+    );
+    return Theme(
+      data: base.copyWith(
+        colorScheme: scheme,
+        textTheme: base.textTheme.apply(
+          bodyColor: EngiColors.canvas,
+          displayColor: EngiColors.canvas,
+        ),
+        iconTheme: const IconThemeData(color: EngiColors.canvas),
+        listTileTheme: const ListTileThemeData(
+          textColor: EngiColors.canvas,
+          iconColor: EngiColors.canvas,
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 26, 18, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _brand(context),
-            const SizedBox(height: EngiSpace.xxl),
-            Padding(
-              padding: const EdgeInsets.only(
-                left: EngiSpace.md,
-                bottom: EngiSpace.md,
-              ),
-              child: Text(
-                'WORKSPACE',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.8,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            for (var index = 0; index < _titles.length; index++)
-              _navItem(context, index),
-            if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
-              ListTile(
-                leading: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text('Administration'),
-                onTap: _openAdministration,
-              ),
-            const Spacer(),
-            FutureBuilder<UserProfile>(
-              future: _profileFuture,
-              builder: (context, snapshot) {
-                final profile = _savedProfile ?? snapshot.data;
-                final isLoading = profile == null &&
-                    snapshot.connectionState != ConnectionState.done;
-                final displayName = profile?.displayName ?? 'Profile unavailable';
+      child: Builder(builder: _sidebar),
+    );
+  }
 
-                return Container(
-                  padding: const EdgeInsets.all(EngiSpace.md),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(EngiRadius.md),
-                  ),
-                  child: Row(
+  String _initials(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    if (words.isEmpty) return 'EB';
+    return words.take(2).map((word) => String.fromCharCode(word.runes.first))
+        .join().toUpperCase();
+  }
+
+  Widget _accountMenu(BuildContext context) {
+    return FutureBuilder<UserProfile>(
+      future: _profileFuture,
+      builder: (context, snapshot) {
+        final profile = _savedProfile ?? snapshot.data;
+        final loading = profile == null &&
+            snapshot.connectionState != ConnectionState.done;
+        final name = profile?.displayName ?? 'Profile unavailable';
+        return PopupMenuButton<String>(
+          tooltip: 'Account menu',
+          enabled: !_isSigningOut,
+          color: EngiColors.primary,
+          surfaceTintColor: Colors.transparent,
+          position: PopupMenuPosition.over,
+          onSelected: (action) {
+            switch (action) {
+              case 'edit':
+                _editProfile();
+                break;
+              case 'retry':
+                _retryProfile();
+                break;
+              case 'password':
+                _changePassword();
+                break;
+              case 'logout':
+                _signOut();
+                break;
+            }
+          },
+          itemBuilder: (_) => [
+            if (profile != null)
+              const PopupMenuItem(value: 'edit', child: Text('Edit display name',
+                style: TextStyle(color: EngiColors.canvas))),
+            if (!loading && profile == null)
+              const PopupMenuItem(value: 'retry', child: Text('Retry profile',
+                style: TextStyle(color: EngiColors.canvas))),
+            const PopupMenuItem(value: 'password', child: Text('Change password',
+              style: TextStyle(color: EngiColors.canvas))),
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'logout', child: Text('Sign out',
+              style: TextStyle(color: EngiColors.canvas))),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: EngiColors.accent,
+                  foregroundColor: EngiColors.accentInk,
+                  child: loading || _isSigningOut
+                      ? const SizedBox(width: 16, height: 16,
+                          child: CircularProgressIndicator(
+                            color: EngiColors.accentInk, strokeWidth: 2))
+                      : Text(profile == null ? 'EB' : _initials(name),
+                          style: const TextStyle(fontSize: 12,
+                            fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 19,
-                        backgroundColor: scheme.primaryContainer,
-                        child: isLoading
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Icon(
-                                profile == null
-                                    ? Icons.person_off_outlined
-                                    : Icons.person_outline,
-                                color: scheme.onPrimaryContainer,
-                                size: 21,
-                              ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isLoading ? 'Loading profile...' : displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              profile != null
-                                  ? 'Signed in'
-                                  : isLoading
-                                      ? 'Loading from EngiBridge'
-                                      : 'Could not load profile',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!isLoading && profile != null)
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          tooltip: 'Edit display name',
-                          onPressed: _editProfile,
-                        ),
-                      if (!isLoading && profile == null)
-                        IconButton(
-                          icon: const Icon(Icons.refresh, size: 18),
-                          tooltip: 'Retry profile load',
-                          onPressed: _retryProfile,
-                        ),
+                      Text(loading ? 'Loading profile...' : name,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: EngiColors.canvas,
+                          fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text(profile != null ? 'My account' : 'Account options',
+                        style: const TextStyle(color: EngiColors.darkMuted,
+                          fontSize: 11)),
                     ],
                   ),
-                );
-              },
+                ),
+                const Icon(Icons.expand_more, color: EngiColors.canvas, size: 18),
+              ],
             ),
-            const SizedBox(height: EngiSpace.sm),
-            TextButton.icon(
-              onPressed: _changePassword,
-              icon: const Icon(Icons.lock_reset_outlined, size: 18),
-              label: const Text('Change password'),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _sidebar(BuildContext context) {
+    final rule = EngiColors.canvas.withValues(alpha: 0.22);
+    return SizedBox(
+      width: 220,
+      child: Material(
+        color: EngiColors.primary,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 22, 14, 8),
+          child: LayoutBuilder(
+            builder: (context, area) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _brand(context),
+                const SizedBox(height: 18),
+                Divider(color: rule, height: 1),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (final index in _navigationOrder)
+                        _navItem(context, index),
+                      if (authSession.user?.role == 'ADMIN' ||
+                          authSession.user?.role == 'OWNER') ...[
+                        Divider(color: rule, height: 20),
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                          leading: const Icon(Icons.admin_panel_settings_outlined, size: 21),
+                          title: const Text('Administration', style: TextStyle(fontSize: 13)),
+                          onTap: _openAdministration,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (area.maxHeight >= 480)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: EngiBridgeDecoration(),
+                  ),
+                Divider(color: rule, height: 1),
+                _accountMenu(context),
+              ],
             ),
-            TextButton.icon(
-              onPressed: _isSigningOut ? null : _signOut,
-              icon: _isSigningOut
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.logout_rounded, size: 18),
-              label: const Text('Sign out'),
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.all(EngiSpace.md),
-                foregroundColor: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -404,51 +504,43 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, viewport) {
+        // Chrome can briefly report a near-zero viewport while switching
+        // responsive presets. Do not lay out a toolbar or navigation bar
+        // until there is enough space for their controls.
+        if (viewport.maxWidth < 320 || viewport.maxHeight < 200) {
+          return ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: const SizedBox.expand(),
+          );
+        }
         final desktop = viewport.maxWidth >= EngiBreakpoints.desktop;
-        final scheme = Theme.of(context).colorScheme;
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: desktop ? null : AppBar(
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.precision_manufacturing_outlined,
-                    color: scheme.primary),
-                const SizedBox(width: 9),
-                const Text(
-                  'EngiBridge',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ],
-            ),
+            title: const EngiBrand(compact: true),
             actions: [
-              IconButton(
-                tooltip: 'Change password',
-                icon: const Icon(Icons.lock_reset_outlined),
-                onPressed: _changePassword,
-              ),
-              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
-                IconButton(
-                  tooltip: 'Administration',
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  onPressed: _openAdministration,
-                ),
-              IconButton(
-                onPressed: _editProfile,
-                tooltip: 'Edit display name',
-                icon: const Icon(Icons.edit_outlined),
-              ),
-              IconButton(
-                onPressed: _isSigningOut ? null : _signOut,
-                tooltip: 'Sign out',
-                icon: _isSigningOut
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.logout_outlined),
+              PopupMenuButton<String>(
+                tooltip: 'Account menu',
+                enabled: !_isSigningOut,
+                icon: const Icon(Icons.account_circle_outlined),
+                onSelected: (action) {
+                  switch (action) {
+                    case 'password': _changePassword(); break;
+                    case 'edit': _editProfile(); break;
+                    case 'admin': _openAdministration(); break;
+                    case 'logout': _signOut(); break;
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit display name')),
+                  const PopupMenuItem(value: 'password', child: Text('Change password')),
+                  if (authSession.user?.role == 'ADMIN' ||
+                      authSession.user?.role == 'OWNER')
+                    const PopupMenuItem(value: 'admin', child: Text('Administration')),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(value: 'logout', child: Text('Sign out')),
+                ],
               ),
               const SizedBox(width: 8),
             ],
@@ -457,23 +549,50 @@ class _MainShellState extends State<MainShell> {
             child: desktop
                 ? Row(
                     children: [
-                      _sidebar(context),
-                      Expanded(child: _activePage()),
+                      _desktopNavigation(context),
+                      Expanded(child: Column(
+                        children: [
+                          if (currentIndex != 2) _desktopHeader(context),
+                          Expanded(child: _activePage()),
+                        ],
+                      )),
                     ],
                   )
-                : _activePage(),
+                : Column(
+                    children: [
+                      if (currentIndex == 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: TextField(
+                            controller: _headerSearch,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: _searchCatalog,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'Search components...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: IconButton(
+                                tooltip: 'Search marketplace',
+                                onPressed: () => _searchCatalog(_headerSearch.text),
+                                icon: const Icon(Icons.arrow_forward),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Expanded(child: _activePage()),
+                    ],
+                  ),
           ),
           bottomNavigationBar: desktop
               ? null
               : NavigationBar(
-                  selectedIndex: currentIndex,
-                  onDestinationSelected: changePage,
+                  selectedIndex: _navigationOrder.indexOf(currentIndex),
+                  onDestinationSelected: (index) => changePage(_navigationOrder[index]),
                   height: 72,
                   destinations: [
-                    for (var i = 0; i < _titles.length; i++)
+                    for (final i in _navigationOrder)
                       NavigationDestination(
                         icon: Icon(_icons[i]),
-                        selectedIcon: Icon(_selectedIcons[i]),
                         label: _titles[i],
                       ),
                   ],

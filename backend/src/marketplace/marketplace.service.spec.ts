@@ -25,6 +25,7 @@ describe('MarketplaceService', () => {
     await service.approved();
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { status: ListingStatus.APPROVED },
+      select: expect.objectContaining({ createdAt: true }),
     }));
   });
 

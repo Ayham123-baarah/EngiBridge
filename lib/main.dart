@@ -24,7 +24,8 @@ class MyApp extends StatelessWidget {
       title: 'EngiBridge',
       theme: EngiTheme.light,
       darkTheme: EngiTheme.dark,
-      themeMode: ThemeMode.system,
+      // Review the approved light palette independently of OS appearance.
+      themeMode: ThemeMode.light,
       home: const AuthGate(),
     );
   }

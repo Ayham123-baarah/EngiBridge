@@ -16,7 +16,7 @@ export class MarketplaceService {
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, description: true, priceIls: true,
-        quantityAvailable: true, itemCondition: true,
+        quantityAvailable: true, itemCondition: true, createdAt: true,
       },
     });
   }
