@@ -459,8 +459,9 @@ class _MainShellState extends State<MainShell> {
                 Divider(color: rule, height: 1),
                 const SizedBox(height: 14),
                 Expanded(
+                  child: ScrollConfiguration(behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                   child: ListView(
-                    padding: EdgeInsets.zero,
+                    primary: false, padding: EdgeInsets.zero,
                     children: [
                       for (final index in _navigationOrder)
                         _navItem(context, index),
@@ -476,7 +477,7 @@ class _MainShellState extends State<MainShell> {
                         ),
                       ],
                     ],
-                  ),
+                  )),
                 ),
                 if (area.maxHeight >= 480)
                   const Padding(

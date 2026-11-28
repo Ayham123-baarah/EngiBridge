@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
 
 import 'ai_project_advisor_screen.dart';
 import 'project_planner_screen.dart';
@@ -51,9 +52,8 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
     } else if (currentView == AiToolsView.identifier) {
       content = const ComponentIdentifierScreen();
     } else {
-      content = ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
+      content = EngiPageScroll(padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text(
             'EngiBridge AI Tools',
             style: TextStyle(
@@ -118,7 +118,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
               onTap: () => changeView(AiToolsView.identifier),
             ),
           ),
-        ],
+        ]),
       );
     }
 
@@ -136,7 +136,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ),
 
           Expanded(
-            child: content,
+            child: currentView == AiToolsView.list ? content : EngiPageScroll(centerVertically: true, child: content),
           ),
         ],
       ),

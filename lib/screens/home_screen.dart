@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -161,12 +162,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return LayoutBuilder(builder: (context, viewport) {
-      return SingleChildScrollView(
+      return EngiPageScroll(
+        maxWidth: EngiContent.maxWidth,
         padding: EdgeInsets.all(EngiContent.insetFor(viewport.maxWidth)),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-            child: FutureBuilder<List<Map<String, dynamic>>>(
+        child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _catalog,
               builder: (context, snapshot) {
                 final items = snapshot.data ?? [];
@@ -231,8 +230,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
-          ),
-        ),
       );
     });
   }

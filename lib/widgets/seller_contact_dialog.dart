@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
 import '../design_system/design_tokens.dart';
 
@@ -172,10 +173,9 @@ class _SellerContactPageState extends State<SellerContactPage> {
     final theme = Theme.of(context);
     final body = SafeArea(child: LayoutBuilder(builder: (context, viewport) {
         final wide = viewport.maxWidth >= 850;
-        return SingleChildScrollView(
+        return EngiPageScroll(maxWidth: 1000,
           padding: EdgeInsets.all(wide ? 32 : 16),
-          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Seller contact', style: theme.textTheme.headlineMedium?.copyWith(
                 fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
               const SizedBox(height: 8),
@@ -208,7 +208,6 @@ class _SellerContactPageState extends State<SellerContactPage> {
                 _privacy(context),
               ],
             ]),
-          )),
         );
       }));
     return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Account settings')), body: body);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
 import 'package:file_selector/file_selector.dart';
 
 import '../models/listing_photo.dart';
@@ -250,10 +251,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         actions: [IconButton(tooltip: 'Refresh listings',
           onPressed: () => setState(_reload), icon: const Icon(Icons.refresh))],
       ),
-      body: Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000),
-        child: ListView(padding: EdgeInsets.all(
-          EngiContent.insetFor(MediaQuery.sizeOf(context).width)), children: [
+      body: EngiPageScroll(maxWidth: 1000, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           LayoutBuilder(builder: (context, area) {
             final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Your listings', style: _heading(context)),
@@ -278,7 +276,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           const SizedBox(height: 24),
           _listings(context),
         ]),
-      )),
+      ),
     );
   }
 }
@@ -688,10 +686,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   Widget build(BuildContext context) {
     final heading = widget.existing == null ? 'Create a listing' : 'Edit your listing';
-    final body = LayoutBuilder(builder: (context, viewport) => Center(child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1080),
-      child: ListView(padding: EdgeInsets.all(widget.embedded ? 16 : EngiContent.insetFor(viewport.maxWidth)),
-        children: [
+    final body = EngiPageScroll(maxWidth: 1080,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.embedded) ...[
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(
               onPressed: _saving ? null : widget.onCancel,
@@ -719,7 +715,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           }),
         ],
       ),
-    )));
+    );
     return PopScope(
       canPop: !_saving,
       child: widget.embedded ? body : Scaffold(

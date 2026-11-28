@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
 
 import '../design_system/design_tokens.dart';
@@ -89,12 +90,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(EngiSpace.lg),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: Card(
+        child: EngiPageScroll(maxWidth: 500, centerVertically: true,
+          padding: const EdgeInsets.all(EngiSpace.lg),
+          child: Card(
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(EngiRadius.md),
@@ -257,8 +255,6 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ),
               ),
-            ),
-          ),
         ),
       ),
     );
