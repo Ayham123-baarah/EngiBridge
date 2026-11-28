@@ -1,7 +1,10 @@
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { ListingStatus } from '../../generated/prisma/client.js';
 
 export class ReviewListingDto {
+  @IsInt() @Min(0)
+  revision!: number;
+
   @IsEnum(ListingStatus)
   status!: ListingStatus;
 

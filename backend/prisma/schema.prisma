@@ -82,6 +82,12 @@ enum ListingStatus {
   REJECTED
 }
 
+enum ListingAvailability {
+  AVAILABLE
+  SOLD
+  ARCHIVED
+}
+
 model MarketplaceListing {
   id                String        @id @default(uuid()) @db.Uuid
   sellerId          String        @db.Uuid
@@ -92,6 +98,8 @@ model MarketplaceListing {
   itemCondition     String
   status            ListingStatus @default(PENDING)
   rejectionReason   String?
+  availability      ListingAvailability @default(AVAILABLE)
+  revision          Int @default(0)
   imageFiles        String[]      @default([])
   categoryId        Int?
   subcategoryId     Int?
@@ -102,7 +110,7 @@ model MarketplaceListing {
   seller            User          @relation(fields: [sellerId], references: [id])
 
   @@index([sellerId, createdAt])
-  @@index([status, createdAt])
+  @@index([status, availability, createdAt])
   @@index([categoryId])
   @@index([subcategoryId])
 }
