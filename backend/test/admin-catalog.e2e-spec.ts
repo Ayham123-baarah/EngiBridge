@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
@@ -10,8 +14,12 @@ import { Role } from '../src/generated/prisma/client.js';
 describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  let mediaDirectory: string;
+  const previousMediaDirectory = process.env.LISTING_MEDIA_DIR;
 
   beforeAll(async () => {
+    mediaDirectory = await mkdtemp(join(tmpdir(), 'engibridge-listings-'));
+    process.env.LISTING_MEDIA_DIR = mediaDirectory;
     const fixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -27,6 +35,9 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
 
   afterAll(async () => {
     await app?.close();
+    if (mediaDirectory) await rm(mediaDirectory, { recursive: true, force: true });
+    if (previousMediaDirectory === undefined) delete process.env.LISTING_MEDIA_DIR;
+    else process.env.LISTING_MEDIA_DIR = previousMediaDirectory;
   });
 
   it('enforces user, owner and catalog workflows end to end', async () => {
@@ -165,6 +176,50 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const after = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
     expect(after.body.items.some((x: { id: string }) => x.id === listing.body.id))
       .toBe(true);
+
+    // Image-bearing listings must stay private until approval.
+    const photo = await sharp({ create: { width: 24, height: 16, channels: 3,
+      background: '#26a8a1' } }).png().toBuffer();
+    const details = JSON.stringify({
+      title: 'Motor with photos', description: 'Working motor with two photographs',
+      priceIls: 35, quantityAvailable: 1, itemCondition: 'used',
+    });
+    const upload = () => request(app.getHttpServer()).post('/marketplace/with-images');
+    await upload().field('details', details).attach('images', photo, 'test.png').expect(401);
+    await upload().set(studentAuth).field('details', details)
+      .attach('images', Buffer.from('invalid'), 'fake.png').expect(400);
+    await upload().set(studentAuth).field('details', JSON.stringify({
+      ...JSON.parse(details), status: 'APPROVED',
+    })).attach('images', photo, 'test.png').expect(400);
+    const withPhotos = await upload().set(studentAuth).field('details', details)
+      .attach('images', photo, 'first.png').attach('images', photo, 'second.png').expect(201);
+    expect(withPhotos.body.status).toBe('PENDING');
+    const privatePaths: string[] = withPhotos.body.imageUrls;
+    expect(privatePaths).toHaveLength(2);
+    expect(privatePaths[0]).not.toBe(privatePaths[1]);
+    const publicPath = privatePaths[0].replace('/private-images/', '/images/');
+    await request(app.getHttpServer()).get(publicPath).expect(404);
+    await request(app.getHttpServer()).get(privatePaths[0]).expect(401);
+    await request(app.getHttpServer()).get(privatePaths[0]).set(studentAuth)
+      .expect('Content-Type', /image\/webp/).expect(200);
+    await request(app.getHttpServer()).get(privatePaths[0]).set(ownerAuth).expect(200);
+    const otherEmail = 'other-' + suffix + '@example.com';
+    await request(app.getHttpServer()).post('/auth/register')
+      .send({ name: 'Other Student', email: otherEmail, password }).expect(201);
+    const other = await login(otherEmail, password).expect(201);
+    await request(app.getHttpServer()).get(privatePaths[0])
+      .set({ Authorization: 'Bearer ' + other.body.accessToken }).expect(404);
+    const pendingPhotos = await request(app.getHttpServer()).get('/marketplace/pending')
+      .set(ownerAuth).expect(200);
+    expect(pendingPhotos.body.items.find((x: { id: string }) => x.id === withPhotos.body.id).imageUrls)
+      .toEqual(privatePaths);
+    await request(app.getHttpServer()).patch('/marketplace/' + withPhotos.body.id + '/review')
+      .set(ownerAuth).send({ status: 'APPROVED' }).expect(200);
+    await request(app.getHttpServer()).get(publicPath)
+      .expect('Cache-Control', 'no-store').expect('Content-Type', /image\/webp/).expect(200);
+    const publicPhotos = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
+    expect(publicPhotos.body.items.find((x: { id: string }) => x.id === withPhotos.body.id).imageUrls)
+      .toEqual(privatePaths.map(p => p.replace('/private-images/', '/images/')));
 
     // Immediate account suspension prevents existing JWT and password login.
     await request(app.getHttpServer()).patch('/users/' + studentId + '/status')

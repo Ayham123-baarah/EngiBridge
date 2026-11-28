@@ -6,3 +6,5 @@
 - Failed database insertion triggers cleanup. Crash recovery, quotas and upload rate limits are still needed before production.
 - Dependency lock resolution is temporary on this feature branch. Do not merge or apply the migration to normal data before passing tests and committing the lock.
 - Flutter selection, preview, public gallery and private image display still need implementation.
+
+The first CI run detected a high-severity advisory in sharp <=0.35.5-rc.1. Pin sharp 0.35.5 as recommended by the audit; do not bypass audits. Integration tests cover upload validation and pre/post-approval access. E2E explicitly requires an isolated local test database.
