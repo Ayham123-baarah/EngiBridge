@@ -310,8 +310,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   }) {
     return InputDecorator(
       decoration: InputDecoration(labelText: label, isDense: true,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        constraints: const BoxConstraints(minHeight: 48),
         filled: true, fillColor: const Color(0xFFFFFBF3),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
@@ -385,6 +387,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       controller: controller, keyboardType: const TextInputType.numberWithOptions(decimal: true),
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(labelText: label, prefixText: '₪ ', isDense: true,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        constraints: const BoxConstraints(minHeight: 48),
         filled: true, fillColor: const Color(0xFFFFFBF3),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
     );
@@ -403,47 +407,68 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           if (_showFilters) ...[
             const SizedBox(height: 12),
             LayoutBuilder(builder: (context, area) {
-              final cols = area.maxWidth >= 850 ? 4 : area.maxWidth >= 480 ? 2 : 1;
-              final width = (area.maxWidth - (cols - 1) * 12) / cols;
-              Widget field(Widget child) => SizedBox(width: width, child: child);
-              return Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                field(_filterField<int>(label: 'Category', value: category ?? -1, items: [
+              final taxonomyFields = <Widget>[
+                _filterField<int>(label: 'Category', value: category ?? -1, items: [
                   const DropdownMenuItem(value: -1, child: Text('All categories')),
                   for (final cat in data.categories) DropdownMenuItem(value: _id(cat['id']),
                     child: Text(cat['name'].toString(), overflow: TextOverflow.ellipsis)),
                 ], onChanged: (value) => setState(() {
                   _categoryId = value == -1 ? null : value;
                   _subcategoryId = null;
-                }))),
+                })),
                 if (category != null && subs.isNotEmpty)
-                  field(_filterField<int>(label: 'Subcategory', value: subcategory ?? -1, items: [
+                  _filterField<int>(label: 'Subcategory', value: subcategory ?? -1, items: [
                     const DropdownMenuItem(value: -1, child: Text('All subcategories')),
                     for (final sub in subs) DropdownMenuItem(value: _id(sub['id']),
                       child: Text(sub['name'].toString(), overflow: TextOverflow.ellipsis)),
-                  ], onChanged: (value) => setState(() => _subcategoryId = value == -1 ? null : value))),
+                  ], onChanged: (value) => setState(() => _subcategoryId = value == -1 ? null : value)),
                 if (sourceAllowsSupplier)
-                  field(_filterField<String>(label: 'Supplier', value: suppliers.contains(_supplier) ? _supplier! : '', items: [
+                  _filterField<String>(label: 'Supplier', value: suppliers.contains(_supplier) ? _supplier! : '', items: [
                     const DropdownMenuItem(value: '', child: Text('Any supplier')),
                     for (final name in suppliers) DropdownMenuItem(value: name,
                       child: Text(name, overflow: TextOverflow.ellipsis)),
                   ], onChanged: (value) => setState(() {
                     _supplier = value == '' ? null : value;
                     if (_supplier != null) { _condition = MarketplaceCondition.any; }
-                  }))),
+                  })),
                 if (sourceAllowsCondition)
-                  field(_filterField<MarketplaceCondition>(label: 'Condition', value: _condition, items: const [
+                  _filterField<MarketplaceCondition>(label: 'Condition', value: _condition, items: const [
                     DropdownMenuItem(value: MarketplaceCondition.any, child: Text('Any condition')),
                     DropdownMenuItem(value: MarketplaceCondition.newItem, child: Text('New (student)')),
                     DropdownMenuItem(value: MarketplaceCondition.used, child: Text('Used (student)')),
-                  ], onChanged: (value) => setState(() => _condition = value ?? MarketplaceCondition.any))),
-                field(priceField(_minPrice, 'Min price')),
-                field(priceField(_maxPrice, 'Max price')),
-                field(_filterField<MarketplaceSort>(label: 'Sort by', value: _sort, items: [
-                  for (final order in MarketplaceSort.values) DropdownMenuItem(value: order,
-                    child: Text(order.label, overflow: TextOverflow.ellipsis)),
-                ], onChanged: (value) {
-                  if (value != null) setState(() => _sort = value);
-                })),
+                  ], onChanged: (value) => setState(() => _condition = value ?? MarketplaceCondition.any)),
+              ];
+              final maxCols = area.maxWidth >= 850 ? 4 : area.maxWidth >= 480 ? 2 : 1;
+              final cols = taxonomyFields.length < maxCols ? taxonomyFields.length : maxCols;
+              final width = (area.maxWidth - (cols - 1) * 12) / cols;
+              final sort = _filterField<MarketplaceSort>(label: 'Sort by', value: _sort, items: [
+                for (final order in MarketplaceSort.values) DropdownMenuItem(value: order,
+                  child: Text(order.label, overflow: TextOverflow.ellipsis)),
+              ], onChanged: (value) {
+                if (value != null) setState(() => _sort = value);
+              });
+              final min = priceField(_minPrice, 'Min price');
+              final max = priceField(_maxPrice, 'Max price');
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Wrap(spacing: 12, runSpacing: 12, children: [
+                  for (final child in taxonomyFields) SizedBox(width: width, child: child),
+                ]),
+                const SizedBox(height: 14),
+                if (area.maxWidth >= 620)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: min), const SizedBox(width: 12),
+                    Expanded(child: max), const SizedBox(width: 12),
+                    Expanded(child: sort),
+                  ])
+                else ...[
+                  if (area.maxWidth >= 260)
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: min), const SizedBox(width: 12), Expanded(child: max),
+                    ])
+                  else ...[min, const SizedBox(height: 12), max],
+                  const SizedBox(height: 12),
+                  sort,
+                ],
               ]);
             }),
           ],
@@ -494,7 +519,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             const SizedBox(height: 20),
             Row(children: [
               Expanded(child: Text(_heading(data),
-                style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+                style: textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif',
+                  fontWeight: FontWeight.w700, color: EngiColors.primary))),
               Text('${items.length} items', style: textTheme.bodySmall),
 
             ]),
