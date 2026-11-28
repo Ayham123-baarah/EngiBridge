@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import { AccountStatus, ListingAvailability, ListingStatus, ProfilePhotoKind } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { normalizeImage, type ListingImageUpload } from '../marketplace/listing-images.js';
+import type { ListingImageUpload } from '../marketplace/listing-images.js';
+import { normalizeProfileImage } from './profile-images.js';
 import { ProfileIdentityDto } from './dto/profile-identity.dto.js';
 
 @Injectable()
@@ -57,7 +58,7 @@ export class ProfileIdentityService {
 
   async savePhoto(id: string, type: string, file: ListingImageUpload) {
     const kind = this.kind(type);
-    const bytes = await normalizeImage(file);
+    const bytes = await normalizeProfileImage(file, kind === ProfilePhotoKind.AVATAR ? 'avatar' : 'cover');
     const version = randomUUID();
     await this.prisma.profilePhoto.upsert({
       where: { userId_kind: { userId: id, kind } },

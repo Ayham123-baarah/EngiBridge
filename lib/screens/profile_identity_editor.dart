@@ -27,6 +27,8 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
   late final _github = TextEditingController(text: _profile.githubUsername);
   bool _busy = false;
   String? _error;
+  String? _photoError;
+  bool _photoBusy = false;
 
   @override
   void dispose() {
@@ -34,31 +36,31 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
     super.dispose();
   }
 
-  Future<void> _run(Future<ProfileIdentity> Function() operation) async {
+  Future<void> _run(Future<ProfileIdentity?> Function() operation, {bool photo = false}) async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() { _busy = true; _photoBusy = photo; if (photo) { _photoError = null; } else { _error = null; } });
     try {
       final updated = await operation();
-      if (!mounted) return;
+      if (!mounted || updated == null) return;
       setState(() => _profile = updated);
       widget.onChanged(updated);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated.')));
     } on AuthApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() { if (photo) { _photoError = e.message; } else { _error = e.message; } });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not update your profile. Try again.');
+      if (mounted) setState(() { if (photo) { _photoError = 'Could not update photo. Try again.'; } else { _error = 'Could not update your profile. Try again.'; } });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() { _busy = false; _photoBusy = false; });
     }
   }
 
   Future<void> _pick(String kind) => _run(() async {
     final file = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'])]);
-    if (file == null) return _profile;
-    if (await file.length() > 5 * 1024 * 1024) throw const AuthApiException('Choose an image up to 5 MiB.');
+      XTypeGroup(label: 'Images', extensions: ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'tif', 'tiff', 'avif', 'heic', 'heif'], mimeTypes: ['image/*'])]);
+    if (file == null) return null;
+    if (await file.length() > 25 * 1024 * 1024) throw const AuthApiException('Choose an image up to 25 MiB.');
     return _repository.upload(kind, await file.readAsBytes());
-  });
+  }, photo: true);
 
   Future<void> _remove(String kind) async {
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
@@ -66,7 +68,7 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove'))],
     ));
-    if (mounted && confirmed == true) await _run(() => _repository.remove(kind));
+    if (mounted && confirmed == true) await _run(() => _repository.remove(kind), photo: true);
   }
 
   Widget _field(TextEditingController controller, String label, int max, {int lines = 1,
@@ -83,7 +85,7 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
       const SizedBox(height: 16),
       Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Profile photos', style: Theme.of(context).textTheme.titleLarge),
-        const Text('Photos are visible to others, including anyone with the image link. Use JPG, PNG or WebP, up to 5 MiB.'),
+        const Text('Photos are visible to others, including anyone with the image link. High-resolution images are resized automatically. Up to 25 MiB and 80 MP. JPG, PNG, WebP, GIF, TIFF and AVIF; HEIC depends on decoder support.'),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: _busy ? null : () => _pick('avatar'), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Change avatar')),
@@ -91,6 +93,8 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
           OutlinedButton.icon(onPressed: _busy ? null : () => _pick('cover'), icon: const Icon(Icons.image_outlined), label: const Text('Change cover')),
           if (_profile.coverUrl != null) TextButton(onPressed: _busy ? null : () => _remove('cover'), child: const Text('Remove cover')),
         ]),
+        if (_photoBusy) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const Text('Processing photo...')],
+        if (_photoError != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ]))),
       const SizedBox(height: 12),
       Card(child: Padding(padding: const EdgeInsets.all(20), child: Form(key: _form, child: Column(

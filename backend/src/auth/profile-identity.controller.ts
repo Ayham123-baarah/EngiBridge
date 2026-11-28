@@ -7,7 +7,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
 import { ProfileIdentityService } from './profile-identity.service.js';
 import { ProfileIdentityDto } from './dto/profile-identity.dto.js';
-import { MAX_BYTES, type ListingImageUpload } from '../marketplace/listing-images.js';
+import type { ListingImageUpload } from '../marketplace/listing-images.js';
+import { PROFILE_MAX_BYTES } from './profile-images.js';
 
 type AuthRequest = Request & { user: { sub: string } };
 
@@ -30,7 +31,7 @@ export class ProfileIdentityController {
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'no-store')
   @Post('me/photos/:kind')
-  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_BYTES, files: 1, fields: 0, parts: 2 } }))
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: PROFILE_MAX_BYTES, files: 1, fields: 0, parts: 2 } }))
   upload(@Req() req: AuthRequest, @Param('kind') kind: string, @UploadedFile() file: ListingImageUpload) {
     return this.profiles.savePhoto(req.user.sub, kind, file);
   }
