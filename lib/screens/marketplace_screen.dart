@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 
 import '../models/listing_photo.dart';
+import '../models/listing_category.dart';
 import '../design_system/widgets/private_listing_photo.dart';
 import '../services/auth_session.dart';
 
@@ -235,6 +236,84 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final List<ListingPhoto> _photos = [];
   String? _error;
   String? _photoError;
+  List<ListingCategory>? _categories;
+  int? _categoryId;
+  int? _subcategoryId;
+  String? _categoryError;
+  bool _loadingCategories = true;
+
+  ListingCategory? get _selectedCategory =>
+    _categories?.where((c) => c.id == _categoryId).firstOrNull;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    setState(() { _loadingCategories = true; _categoryError = null; });
+    try {
+      final categories = await widget.repository.getCategories();
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _categoryId = null;
+        _subcategoryId = null;
+        if (categories.isEmpty) _categoryError = 'No categories available. Contact administration.';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _categoryError = 'Could not load categories.');
+    } finally {
+      if (mounted) setState(() => _loadingCategories = false);
+    }
+  }
+
+  Widget _categoryFields() {
+    if (_loadingCategories) return const LinearProgressIndicator();
+    if (_categoryError != null) return Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_categoryError!),
+        TextButton(onPressed: _loadCategories, child: const Text('Retry categories')),
+      ],
+    );
+    final subs = _selectedCategory?.subcategories ?? [];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DropdownButtonFormField<int>(
+        key: const ValueKey('listing-category'),
+        initialValue: _categoryId, isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Category'),
+        hint: const Text('Select category'),
+        items: [
+          for (final c in _categories ?? <ListingCategory>[])
+            DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: _saving ? null : (id) => setState(() {
+          _categoryId = id;
+          _subcategoryId = null;
+        }),
+        validator: (value) => value == null ? 'Select a category' : null,
+      ),
+      if (subs.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        DropdownButtonFormField<int>(
+          key: ValueKey('listing-subcategory-$_categoryId'),
+          initialValue: _subcategoryId, isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Subcategory'),
+          hint: const Text('Select subcategory'),
+          items: [
+            for (final sub in subs)
+              DropdownMenuItem(value: sub.id, child: Text(sub.name, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: _saving ? null : (id) => setState(() => _subcategoryId = id),
+          validator: (value) => value == null ? 'Select a subcategory' : null,
+        ),
+      ],
+      if (_selectedCategory != null && subs.isEmpty)
+        const Padding(padding: EdgeInsets.only(top: 8),
+          child: Text('No subcategories for this category.')),
+    ]);
+  }
 
   @override
   void dispose() {
@@ -314,13 +393,14 @@ class _CreateListingPageState extends State<CreateListingPage> {
   );
 
   Future<void> _submit() async {
-    if (_saving || _picking || !_formKey.currentState!.validate()) return;
+    if (_saving || _picking || _loadingCategories || _categoryError != null ||
+        !_formKey.currentState!.validate() || _selectedCategory == null) return;
     setState(() { _saving = true; _error = null; });
     try {
       final listing = await widget.repository.createListing(
         title: _title.text, description: _description.text, priceIls: _price.text,
         quantityAvailable: int.parse(_quantity.text.trim()), itemCondition: _condition,
-        photos: List.of(_photos),
+        photos: List.of(_photos), categoryId: _categoryId!, subcategoryId: _subcategoryId,
       );
       if (!mounted) return;
       setState(() => _saving = false);
@@ -355,6 +435,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
         },
       ),
       const SizedBox(height: 12),
+      _categoryFields(),
+      const SizedBox(height: 16),
       TextFormField(
         controller: _description, enabled: !_saving,
         minLines: 4, maxLines: 6, maxLength: 5000,
@@ -417,7 +499,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 10, children: [
         TextButton(onPressed: _saving ? null : widget.onCancel, child: const Text('Cancel')),
         FilledButton.icon(
-          onPressed: _saving || _picking ? null : _submit,
+          onPressed: _saving || _picking || _loadingCategories || _categoryError != null ? null : _submit,
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
             foregroundColor: EngiColors.accentInk),
           icon: _saving ? const SizedBox(width: 18, height: 18,
@@ -444,7 +526,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
             : Image.memory(_photos.first.bytes, fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))),
         const SizedBox(height: 12),
-        const Text('Student listing', style: TextStyle(color: EngiColors.muted, fontSize: 12)),
+        Text(_selectedCategory?.name ?? 'Student listing',
+          style: const TextStyle(color: EngiColors.muted, fontSize: 12)),
         const SizedBox(height: 6),
         Text(name.isEmpty ? 'Your component name' : name, maxLines: 3,
           overflow: TextOverflow.ellipsis,

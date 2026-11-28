@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_screen.dart';
 import 'package:engibridge/models/marketplace_listing.dart';
 import 'package:engibridge/models/listing_photo.dart';
+import 'package:engibridge/models/listing_category.dart';
 import 'package:engibridge/services/marketplace_repository.dart';
 
 class _Repository extends MarketplaceRepository {
@@ -13,6 +14,14 @@ class _Repository extends MarketplaceRepository {
   String? submittedDescription;
   String? submittedCondition;
   List<String> submittedPhotos = [];
+  int? submittedCategory;
+  int? submittedSubcategory;
+  @override
+  Future<List<ListingCategory>> getCategories() async => const [
+    ListingCategory(1, 'Boards', [ListingSubcategory(11, 'Development boards')]),
+    ListingCategory(2, 'Motors', [ListingSubcategory(21, 'DC motors')]),
+    ListingCategory(3, 'Other parts', []),
+  ];
   @override
   Future<List<MarketplaceListing>> getMyListings() async => const [
     MarketplaceListing(id: 'a', title: 'Arduino Uno', priceIls: 40,
@@ -25,15 +34,38 @@ class _Repository extends MarketplaceRepository {
   Future<MarketplaceListing> createListing({
     required String title, required String description, required String priceIls,
     required int quantityAvailable, required String itemCondition,
+    required int categoryId, int? subcategoryId,
     List<ListingPhoto> photos = const [],
   }) async {
     calls++;
+    submittedCategory = categoryId;
+    submittedSubcategory = subcategoryId;
     submittedDescription = description;
     submittedCondition = itemCondition;
     submittedPhotos = photos.map((photo) => photo.name).toList();
     return submitted = MarketplaceListing(id: 'new', title: title,
       priceIls: num.parse(priceIls), quantityAvailable: quantityAvailable,
       status: 'pending');
+  }
+}
+
+Future<void> chooseCategory(WidgetTester tester, {bool switchCategory = false}) async {
+  Future<void> choose(Finder field, String option) async {
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(option).last);
+    await tester.pumpAndSettle();
+  }
+  final category = find.byKey(const ValueKey('listing-category'));
+  await choose(category, 'Boards');
+  await choose(find.byKey(const ValueKey('listing-subcategory-1')), 'Development boards');
+  if (switchCategory) {
+    await choose(category, 'Motors');
+    final sub = find.byKey(const ValueKey('listing-subcategory-2'));
+    expect(find.byKey(const ValueKey('listing-subcategory-1')), findsNothing);
+    await choose(sub, 'DC motors');
   }
 }
 
@@ -47,6 +79,7 @@ void main() {
       final repository = _Repository();
       await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(
         openCreate: true, repository: repository)));
+      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(tester.takeException(), isNull, reason: 'Initial seller form layout');
       final submit = find.widgetWithText(FilledButton, 'Submit for review');
@@ -58,6 +91,7 @@ void main() {
       expect(repository.calls, 0);
       expect(find.text('Use 5–120 characters'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Validation error layout');
+      await chooseCategory(tester, switchCategory: true);
       final fields = find.byType(TextFormField);
       await tester.ensureVisible(fields.at(0));
       await tester.enterText(fields.at(0), 'Arduino Uno R3');
@@ -84,6 +118,8 @@ void main() {
       expect(repository.submitted?.quantityAvailable, 1);
       expect(repository.submittedDescription, 'A working development board.');
       expect(repository.submittedCondition, 'used');
+      expect(repository.submittedCategory, 2);
+      expect(repository.submittedSubcategory, 21);
       expect(find.text('Your listings'), findsOneWidget);
       expect(find.text('Pending review'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Listings layout after submission');
@@ -111,11 +147,13 @@ void main() {
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
+    await tester.pumpAndSettle();
     await tapVisible(find.text('Add photos'));
     expect(find.text('3/5 · JPG, PNG or WebP · 5 MiB each'), findsOneWidget);
     await tapVisible(find.text('Set as cover').first);
     await tapVisible(find.byTooltip('Remove photo 3'));
     expect(find.text('2/5 · JPG, PNG or WebP · 5 MiB each'), findsOneWidget);
+    await chooseCategory(tester);
     final fields = find.byType(TextFormField);
     for (final entry in [(0, 'Arduino Uno R3'), (1, 'Working development board'), (2, '45')]) {
       await tester.ensureVisible(fields.at(entry.$1));
@@ -127,6 +165,8 @@ void main() {
     await tapVisible(find.widgetWithText(FilledButton, 'Submit for review'));
     expect(repository.calls, 1);
     expect(repository.submittedPhotos, ['second.png', 'first.png']);
+    expect(repository.submittedCategory, 1);
+    expect(repository.submittedSubcategory, 11);
     expect(tester.takeException(), isNull);
   });
 

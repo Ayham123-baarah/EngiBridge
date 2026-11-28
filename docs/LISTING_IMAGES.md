@@ -10,3 +10,6 @@
 The first CI run detected a high-severity advisory in sharp <=0.35.5-rc.1. Pin sharp 0.35.5 as recommended by the audit; do not bypass audits. Integration tests cover upload validation and pre/post-approval access. E2E explicitly requires an isolated local test database.
 
 Home now combines catalog components and approved student listings by creation date, using the same listing-prefixed IDs as Marketplace details. Returning from Administration triggers a catalog reload in the active Home or Marketplace screen, preserving the navigation and filter state. Other clients still fetch fresh data on navigation or manual refresh; no real-time push is implemented.
+
+## Listing taxonomy
+New listings require a real catalog category; the selected subcategory must belong to it and is required if that category has subcategories. Existing listings retain null category links until explicitly edited. Both submission formats validate taxonomy on the server. Catalog deletion is restricted while listings reference it. Flutter fetches actual catalog choices, resets subcategory on parent change, sends IDs with the listing, and includes them in Home, product details, search and Marketplace category filters. Native/manual checks and automated verification of this change are pending.

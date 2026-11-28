@@ -28,7 +28,7 @@ Future<List<Map<String, dynamic>>> loadHomeProducts(AuthApi api) async {
       <String, dynamic>{
         'id': 'listing:${listing['id']}',
         'name': listing['title'],
-        'categoryName': 'Student listing',
+        'categoryName': names['${listing['categoryId']}'] ?? 'Student listing',
         'supplierName': 'Student seller',
         'priceNis': listing['priceIls'],
         'createdAt': listing['createdAt'],

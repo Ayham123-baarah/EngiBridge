@@ -8,6 +8,8 @@ class MarketplaceListing {
     required this.status,
     this.rejectionReason,
     this.imageUrls = const [],
+    this.categoryId,
+    this.subcategoryId,
   });
 
   final String id;
@@ -17,6 +19,8 @@ class MarketplaceListing {
   final String status;
   final String? rejectionReason;
   final List<String> imageUrls;
+  final int? categoryId;
+  final int? subcategoryId;
 
   factory MarketplaceListing.fromJson(Map<String, dynamic> json) {
     final price = json['price_ils'];
@@ -39,6 +43,8 @@ class MarketplaceListing {
       quantityAvailable: quantity,
       status: json['status'] as String,
       rejectionReason: json['rejection_reason'] as String?,
+      categoryId: json['category_id'] as int?,
+      subcategoryId: json['subcategory_id'] as int?,
       imageUrls: List<String>.unmodifiable((json['image_urls'] is List
         ? json['image_urls'] as List : const []).whereType<String>()),
     );

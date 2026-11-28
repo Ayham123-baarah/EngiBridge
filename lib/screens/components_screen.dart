@@ -110,8 +110,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       products.add(<String, dynamic>{
         'catalog_id': 'listing:${p['id']}',
         'name': p['title'],
-        'category_id': null,
-        'subcategory_id': null,
+        'category_id': p['categoryId'],
+        'subcategory_id': p['subcategoryId'],
         'price_nis': p['priceIls'],
         'image_url': images.firstOrNull,
         'listing_images': images,
@@ -210,9 +210,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       if (_supplier != null && p['supplier_name']?.toString().trim() != _supplier) return false;
       if (_mode == 'featured' && p['featured'] != true) return false;
       if (_mode == 'student' && p['is_student_listing'] != true) return false;
-      if (_mode == 'category' &&
-          (_id(p['category_id']) != _categoryId ||
-          (_subcategoryId != null && _id(p['subcategory_id']) != _subcategoryId))) {
+      if ((_categoryId != null && _id(p['category_id']) != _categoryId) ||
+          (_subcategoryId != null && _id(p['subcategory_id']) != _subcategoryId)) {
         return false;
       }
       return query.isEmpty || [
@@ -236,7 +235,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _card(Map<String, dynamic> product, _Catalog data, {bool horizontal = false}) => EngiProductCard(
     key: ValueKey(product['catalog_id']),
     name: '${product['name']}',
-    category: product['is_student_listing'] == true
+    category: product['is_student_listing'] == true && product['category_id'] == null
         ? 'Student listing' : data.category(_id(product['category_id'])),
     supplier: product['is_student_listing'] == true
         ? 'Student seller · ${product['item_condition']}'
@@ -395,8 +394,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                         DropdownMenuItem(value: _id(cat['id']), child: Text(
                           cat['name'].toString(), overflow: TextOverflow.ellipsis)),
                     ],
-                    onChanged: (value) => value == null || value == -1
-                        ? _choose('all') : _choose('category', category: value),
+                    onChanged: (value) => _choose(
+                      _mode == 'student' || _mode == 'featured' ? _mode
+                        : value == null || value == -1 ? 'all' : 'category',
+                      category: value == -1 ? null : value),
                   )),
                   if (validCategory != null && subs.isNotEmpty)
                     SizedBox(width: fieldWidth, child: _filterField<int>(
@@ -408,7 +409,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                           DropdownMenuItem(value: _id(sub['id']), child: Text(
                             sub['name'].toString(), overflow: TextOverflow.ellipsis)),
                       ],
-                      onChanged: (value) => _choose('category', category: validCategory,
+                      onChanged: (value) => _choose(_mode, category: validCategory,
                         subcategory: value == -1 ? null : value),
                     )),
                   SizedBox(width: fieldWidth, child: _filterField<MarketplaceSort>(
@@ -510,7 +511,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           for (final product in related) _card(product, data, horizontal: true),
         ],
         name: p['name']?.toString() ?? 'Component',
-        category: student ? 'Student listing'
+        category: student && p['category_id'] == null ? 'Student listing'
+            : p['subcategory_id'] == null ? data.category(_id(p['category_id']))
             : '${data.category(_id(p['category_id']))} / '
               '${data.subcategory(_id(p['subcategory_id']))}',
         price: _price(p['price_nis']),

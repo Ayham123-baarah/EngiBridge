@@ -353,6 +353,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             children: [
               Text('${item['title']}', style: const TextStyle(fontWeight: FontWeight.bold)),
               Text('${item['description']}'),
+              if (item['categoryId'] != null)
+                Text([
+                  ..._categories.where((c) => c['id'] == item['categoryId']).map((c) => c['name']),
+                  ..._subcategories.where((s) => s['id'] == item['subcategoryId']).map((s) => s['name']),
+                ].join(' / ')),
               if (item['imageUrls'] is List)
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final path in (item['imageUrls'] as List).whereType<String>())
