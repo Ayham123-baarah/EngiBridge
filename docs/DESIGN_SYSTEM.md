@@ -66,3 +66,5 @@ Marketplace alternative layout: categories form a single warm panel without sepa
 
 ## Product details
 The product detail view uses the existing brand palette with a dedicated photo panel, price and seller summary, and a separate description. The layout stacks on narrow screens. Supplier URLs must be valid HTTPS links with a host and no embedded credentials; student listings show their actual condition and quantity. Missing photos, descriptions and contact functionality are stated explicitly. No new backend fields or purchase functionality are introduced.
+
+Product detail refinement: equal-height desktop photo and summary panels, compact supplier action and up to three related catalog components. Suggestions prioritize the same subcategory and then newest items in the same category, excluding the open item and uncategorized student listings. Selecting a related card opens its details in place with a fresh scroll position. Empty suggestions are omitted.

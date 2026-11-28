@@ -5,6 +5,7 @@ import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/engi_marketplace_storefront.dart';
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
+import '../utils/related_components.dart';
 import 'marketplace_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -485,9 +486,15 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final validLink = !student && url != null && url.scheme == 'https' &&
         url.host.isNotEmpty && url.userInfo.isEmpty;
 
+    final related = relatedComponents(p, data.products);
     return SingleChildScrollView(
+      key: ValueKey('details-${p['catalog_id']}'),
+      primary: false,
       padding: const EdgeInsets.only(top: 12, bottom: 24),
       child: EngiProductDetails(
+        relatedCards: [
+          for (final product in related) _card(product, data, horizontal: true),
+        ],
         name: p['name']?.toString() ?? 'Component',
         category: student ? 'Student listing'
             : '${data.category(_id(p['category_id']))} / '

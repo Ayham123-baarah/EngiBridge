@@ -10,6 +10,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       var opened = false;
+      var relatedOpened = false;
       await tester.pumpWidget(MaterialApp(home: Scaffold(
         body: SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.all(16),
@@ -19,6 +20,8 @@ void main() {
             supplier: 'TechnoLab', image: const Icon(Icons.memory),
             hasImage: true, isStudentListing: false,
             onSupplierLink: () => opened = true,
+            relatedCards: [TextButton(onPressed: () => relatedOpened = true,
+              child: const Text('Related sensor'))],
           ),
         )),
       )));
@@ -29,6 +32,14 @@ void main() {
       await tester.ensureVisible(find.text('View supplier product'));
       await tester.tap(find.text('View supplier product'));
       expect(opened, isTrue);
+      if (width >= 740) {
+        final panels = find.byType(Card);
+        expect(tester.getSize(panels.at(0)).height,
+          closeTo(tester.getSize(panels.at(1)).height, 0.1));
+      }
+      await tester.ensureVisible(find.text('Related sensor'));
+      await tester.tap(find.text('Related sensor'));
+      expect(relatedOpened, isTrue);
       expect(tester.takeException(), isNull);
     });
   }
@@ -46,6 +57,7 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('No product photo available'), findsOneWidget);
     expect(find.text('View supplier product'), findsNothing);
+    expect(find.text('Related components'), findsNothing);
     expect(find.text('Description not available yet.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -17,6 +17,7 @@ class EngiProductDetails extends StatelessWidget {
     this.condition,
     this.quantity,
     this.onSupplierLink,
+    this.relatedCards = const [],
   });
 
   final String name;
@@ -30,6 +31,7 @@ class EngiProductDetails extends StatelessWidget {
   final String? condition;
   final String? quantity;
   final VoidCallback? onSupplierLink;
+  final List<Widget> relatedCards;
 
   Widget _panel(Widget child) => Card(
     margin: EdgeInsets.zero,
@@ -47,23 +49,26 @@ class EngiProductDetails extends StatelessWidget {
     );
   }
 
-  Widget _photo(double height) => _panel(Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SizedBox(
-        height: height,
-        child: ColoredBox(
-          color: Colors.white,
-          child: Padding(padding: const EdgeInsets.all(18), child: image),
-        ),
+  Widget _photo(double height, {required bool stretch}) {
+    final picture = SizedBox(
+      height: height,
+      child: ColoredBox(
+        color: Colors.white,
+        child: Padding(padding: const EdgeInsets.all(18), child: image),
       ),
-      if (!hasImage)
-        const Padding(
-          padding: EdgeInsets.all(12),
-          child: Text('No product photo available', textAlign: TextAlign.center),
-        ),
-    ],
-  ));
+    );
+    return _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stretch) Expanded(child: picture) else picture,
+        if (!hasImage)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('No product photo available', textAlign: TextAlign.center),
+          ),
+      ],
+    ));
+  }
 
   Widget _fact(BuildContext context, String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -121,7 +126,7 @@ class EngiProductDetails extends StatelessWidget {
           const Text('Direct contact with student sellers is not available yet.'),
         ] else ...[
           if (onSupplierLink != null)
-            FilledButton.icon(
+            Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
               onPressed: onSupplierLink,
               style: FilledButton.styleFrom(
                 backgroundColor: EngiColors.accent,
@@ -130,7 +135,7 @@ class EngiProductDetails extends StatelessWidget {
               ),
               icon: const Icon(Icons.open_in_new, size: 18),
               label: const Text('View supplier product'),
-            )
+            ))
           else
             const Text('Supplier product link unavailable.'),
           const SizedBox(height: 10),
@@ -145,20 +150,20 @@ class EngiProductDetails extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, area) {
       final wide = area.maxWidth >= 740;
-      final photo = _photo(wide ? 350 : 240);
+      final photo = _photo(wide ? 350 : 240, stretch: wide);
       final summary = _summary(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (wide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            IntrinsicHeight(child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(flex: 5, child: photo),
                 const SizedBox(width: 20),
                 Expanded(flex: 6, child: summary),
               ],
-            )
+            ))
           else ...[
             photo,
             const SizedBox(height: 16),
@@ -183,6 +188,20 @@ class EngiProductDetails extends StatelessWidget {
               ],
             ),
           )),
+          if (relatedCards.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text('Related components', style: _heading(context)),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, space) {
+              final columns = space.maxWidth >= 1000 ? 3
+                  : space.maxWidth >= 680 ? 2 : 1;
+              final width = (space.maxWidth - (columns - 1) * 14) / columns;
+              return Wrap(spacing: 14, runSpacing: 14, children: [
+                for (final card in relatedCards)
+                  SizedBox(width: width, child: card),
+              ]);
+            }),
+          ],
         ],
       );
     },
