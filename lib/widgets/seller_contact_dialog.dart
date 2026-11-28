@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
+import '../design_system/design_tokens.dart';
 
-class SellerContactDialog extends StatefulWidget {
-  const SellerContactDialog({super.key});
+class SellerContactPage extends StatefulWidget {
+  const SellerContactPage({super.key, required this.displayName, this.loadContact, this.saveContact});
+  final String displayName;
+  final Future<Map<String, dynamic>> Function()? loadContact;
+  final Future<void> Function(Map<String, dynamic>)? saveContact;
+
   @override
-  State<SellerContactDialog> createState() => _SellerContactDialogState();
+  State<SellerContactPage> createState() => _SellerContactPageState();
 }
 
-class _SellerContactDialogState extends State<SellerContactDialog> {
+class _SellerContactPageState extends State<SellerContactPage> {
   final _number = TextEditingController();
   bool _share = false;
   bool _loading = true;
@@ -24,7 +29,7 @@ class _SellerContactDialogState extends State<SellerContactDialog> {
   Future<void> _load() async {
     setState(() { _loading = true; _loadFailed = false; _error = null; });
     try {
-      final data = await authSession.authorizedRequest('GET', '/auth/me/contact');
+      final data = await (widget.loadContact?.call() ?? authSession.authorizedRequest('GET', '/auth/me/contact'));
       if (!mounted) return;
       setState(() {
         _number.text = data['whatsappNumber'] as String? ?? '';
@@ -51,9 +56,14 @@ class _SellerContactDialogState extends State<SellerContactDialog> {
     }
     setState(() { _saving = true; _error = null; });
     try {
-      await authSession.authorizedRequest('PATCH', '/auth/me/contact', body: {
+      final body = <String, dynamic>{
         'whatsappNumber': number.isEmpty ? null : number, 'shareWhatsapp': _share,
-      });
+      };
+      if (widget.saveContact != null) {
+        await widget.saveContact!(body);
+      } else {
+        await authSession.authorizedRequest('PATCH', '/auth/me/contact', body: body);
+      }
       if (mounted) Navigator.pop(context, true);
     } on AuthApiException catch (e) {
       if (mounted) setState(() { _saving = false; _error = e.message; });
@@ -62,30 +72,130 @@ class _SellerContactDialogState extends State<SellerContactDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Seller contact settings'),
-    content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(
-      mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (_loading) const LinearProgressIndicator()
-        else if (_loadFailed)
-          TextButton(onPressed: _load, child: const Text('Retry'))
-        else ...[
-          TextField(controller: _number, enabled: !_saving, keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'WhatsApp number (optional)', hintText: '+970...')),
-          SwitchListTile(contentPadding: EdgeInsets.zero, value: _share,
-            onChanged: _saving ? null : (value) => setState(() => _share = value),
-            title: const Text('Share with signed-in buyers')),
-          const Text('Your number is private unless you enable sharing. Buyers may save the number outside EngiBridge.'),
-        ],
-        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      ],
-    ))),
-    actions: [
-      TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _loading || _saving || _loadFailed ? null : _save,
-        child: const Text('Save')),
-    ],
+  Widget _panel(Widget child) => Card(
+    margin: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
+      side: BorderSide(color: Theme.of(context).dividerColor)),
+    elevation: 0,
+    child: Padding(padding: const EdgeInsets.all(24), child: child),
   );
+
+  Widget _settings(BuildContext context) {
+    final theme = Theme.of(context);
+    return _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          CircleAvatar(backgroundColor: EngiColors.accent.withValues(alpha: .15),
+            foregroundColor: EngiColors.accentDark, child: const Icon(Icons.chat_outlined)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('WhatsApp', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            Text('Optional contact method', style: theme.textTheme.bodySmall),
+          ])),
+        ]),
+        const SizedBox(height: 24),
+        const Text('Phone number', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        TextField(controller: _number, enabled: !_saving, keyboardType: TextInputType.phone,
+          textDirection: TextDirection.ltr,
+          decoration: const InputDecoration(hintText: '+970599000000',
+            prefixIcon: Icon(Icons.phone_outlined), helperText: 'Use + and country code, without spaces.',
+            helperMaxLines: 2, border: OutlineInputBorder())),
+        const SizedBox(height: 24),
+        const Divider(),
+        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero, value: _share,
+          onChanged: _saving ? null : (value) => setState(() => _share = value),
+          title: const Text('Allow buyers to contact me', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('Share your number with signed-in buyers on your published listings.'),
+        ),
+        const SizedBox(height: 12),
+        if (_error != null) ...[
+          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          const SizedBox(height: 12),
+        ],
+        Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
+          OutlinedButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
+            onPressed: _saving ? null : _save,
+            icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.check, size: 20),
+            label: Text(_saving ? 'Saving...' : 'Save changes')),
+        ]),
+      ],
+    ));
+  }
+
+  Widget _privacy(BuildContext context) => _panel(Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(_share ? Icons.visibility_outlined : Icons.lock_outline, size: 28, color: EngiColors.accentDark),
+      const SizedBox(height: 12),
+      Text('Contact visibility', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      Text(_share ? 'Shared when saved' : 'Private', style: TextStyle(
+        fontWeight: FontWeight.w700, color: _share ? EngiColors.accentDark : Theme.of(context).colorScheme.onSurface)),
+      const SizedBox(height: 10),
+      Text(_share
+        ? 'Signed-in buyers will be able to open WhatsApp from your published listings after you save.'
+        : 'Buyers cannot retrieve your WhatsApp number while sharing is off.'),
+      const SizedBox(height: 16),
+      const Divider(),
+      const SizedBox(height: 8),
+      const Text('Your email is never shown in seller contact details. Buyers may save a shared phone number outside EngiBridge.'),
+    ],
+  ));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Account settings')),
+      body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
+        final wide = viewport.maxWidth >= 850;
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(wide ? 32 : 16),
+          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Seller contact', style: theme.textTheme.headlineMedium?.copyWith(
+                fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
+              const SizedBox(height: 8),
+              const Text('Choose how buyers can reach you on EngiBridge.'),
+              const SizedBox(height: 24),
+              _panel(Row(children: [
+                const CircleAvatar(radius: 23, backgroundColor: EngiColors.accent,
+                  foregroundColor: EngiColors.accentInk, child: Icon(Icons.person_outline)),
+                const SizedBox(width: 14),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.displayName.isEmpty ? 'My account' : widget.displayName,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  const Text('Seller account'),
+                ])),
+              ])),
+              const SizedBox(height: 20),
+              if (_loading) const Center(child: CircularProgressIndicator())
+              else if (_loadFailed) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_error ?? 'Could not load contact settings.'),
+                TextButton(onPressed: _load, child: const Text('Retry')),
+              ]))
+              else if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 2, child: _settings(context)),
+                const SizedBox(width: 20),
+                Expanded(child: _privacy(context)),
+              ])
+              else ...[
+                _settings(context),
+                const SizedBox(height: 16),
+                _privacy(context),
+              ],
+            ]),
+          )),
+        );
+      })),
+    );
+  }
 }

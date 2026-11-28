@@ -104,8 +104,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _editSellerContact() async {
-    final saved = await showDialog<bool>(context: context,
-      barrierDismissible: false, builder: (_) => const SellerContactDialog());
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => SellerContactPage(
+        displayName: _savedProfile?.displayName ?? authSession.user?.name ?? '',
+      ),
+    ));
     if (!mounted || saved != true) return;
     setState(() => _catalogRevision++);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -393,8 +396,10 @@ class _MainShellState extends State<MainShell> {
         return PopupMenuButton<String>(
           tooltip: 'Account menu',
           enabled: !_isSigningOut,
-          color: EngiColors.primary,
+          color: const Color(0xFFFFFBF3),
           surfaceTintColor: Colors.transparent,
+          elevation: 8,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
           position: PopupMenuPosition.over,
           onSelected: (action) {
             switch (action) {
@@ -417,18 +422,13 @@ class _MainShellState extends State<MainShell> {
           },
           itemBuilder: (_) => [
             if (profile != null)
-              const PopupMenuItem(value: 'edit', child: Text('Edit display name',
-                style: TextStyle(color: EngiColors.canvas))),
+              const PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.person_outline, size: 20), SizedBox(width: 12), Text('Edit display name')])),
             if (!loading && profile == null)
-              const PopupMenuItem(value: 'retry', child: Text('Retry profile',
-                style: TextStyle(color: EngiColors.canvas))),
-            const PopupMenuItem(value: 'contact', child: Text('Seller contact settings',
-               style: TextStyle(color: EngiColors.canvas))),
-             const PopupMenuItem(value: 'password', child: Text('Change password',
-              style: TextStyle(color: EngiColors.canvas))),
+              const PopupMenuItem(value: 'retry', child: Row(children: [Icon(Icons.refresh, size: 20), SizedBox(width: 12), Text('Retry profile')])),
+            const PopupMenuItem(value: 'contact', child: Row(children: [Icon(Icons.contact_phone_outlined, size: 20), SizedBox(width: 12), Text('Seller contact settings')])),
+            const PopupMenuItem(value: 'password', child: Row(children: [Icon(Icons.lock_outline, size: 20), SizedBox(width: 12), Text('Change password')])),
             const PopupMenuDivider(),
-            const PopupMenuItem(value: 'logout', child: Text('Sign out',
-              style: TextStyle(color: EngiColors.canvas))),
+            const PopupMenuItem(value: 'logout', child: Row(children: [Icon(Icons.logout, size: 20), SizedBox(width: 12), Text('Sign out')])),
           ],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
