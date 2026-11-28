@@ -26,7 +26,7 @@ export class MarketplaceService {
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, description: true, priceIls: true,
-        quantityAvailable: true, itemCondition: true, createdAt: true, imageFiles: true,
+        quantityAvailable: true, itemCondition: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
     });
     return rows.map(row => withImageUrls(row, false));
@@ -38,7 +38,7 @@ export class MarketplaceService {
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, priceIls: true, quantityAvailable: true,
-        status: true, rejectionReason: true, imageFiles: true,
+        status: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
     });
     return rows.map(row => withImageUrls(row, true));
@@ -51,12 +51,26 @@ export class MarketplaceService {
       Array.from(description).length < 10 || Array.from(description).length > 5000) {
       throw new BadRequestException('Listing title or description length invalid');
     }
+    const category = await this.prisma.catalogCategory.findUnique({
+      where: { id: body.categoryId }, select: { id: true },
+    });
+    if (!category) throw new BadRequestException('Category not found');
+    if (body.subcategoryId != null) {
+      const sub = await this.prisma.catalogSubcategory.findUnique({
+        where: { id: body.subcategoryId }, select: { categoryId: true },
+      });
+      if (!sub || sub.categoryId !== category.id) {
+        throw new BadRequestException('Subcategory must belong to selected category');
+      }
+    } else if (await this.prisma.catalogSubcategory.count({ where: { categoryId: category.id } })) {
+      throw new BadRequestException('Select a subcategory');
+    }
     const id = randomUUID();
     const imageFiles = files.length ? await storeImages(id, files) : [];
     try {
       const row = await this.prisma.marketplaceListing.create({
       data: {
-        id, imageFiles,
+        id, imageFiles, categoryId: category.id, subcategoryId: body.subcategoryId ?? null,
         sellerId: userId,
         title,
         description,
@@ -67,7 +81,7 @@ export class MarketplaceService {
       },
       select: {
         id: true, title: true, priceIls: true, quantityAvailable: true,
-        status: true, rejectionReason: true, imageFiles: true,
+        status: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
       });
       return withImageUrls(row, true);
@@ -106,7 +120,7 @@ export class MarketplaceService {
       select: {
         id: true, title: true, description: true,
         priceIls: true, quantityAvailable: true, itemCondition: true,
-        sellerId: true, createdAt: true, imageFiles: true,
+        sellerId: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
     });
     return rows.map(row => withImageUrls(row, true));

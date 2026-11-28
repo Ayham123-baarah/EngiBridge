@@ -1,5 +1,5 @@
 import {
-  IsIn, IsInt, IsNumber, IsString,
+  IsIn, IsInt, IsNumber, IsOptional, IsString,
   Max, MaxLength, Min, MinLength,
 } from 'class-validator';
 
@@ -14,4 +14,8 @@ export class CreateListingDto {
   quantityAvailable!: number;
   @IsString() @IsIn(['new', 'used'])
   itemCondition!: string;
+  @IsInt() @Min(1)
+  categoryId!: number;
+  @IsOptional() @IsInt() @Min(1)
+  subcategoryId?: number | null;
 }

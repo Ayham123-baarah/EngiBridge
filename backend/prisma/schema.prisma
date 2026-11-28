@@ -42,6 +42,7 @@ model CatalogCategory {
   sortOrder     Int                  @default(0)
   subcategories CatalogSubcategory[]
   components    CatalogComponent[]
+  listings      MarketplaceListing[]
 }
 
 model CatalogSubcategory {
@@ -50,6 +51,7 @@ model CatalogSubcategory {
   name       String
   category   CatalogCategory    @relation(fields: [categoryId], references: [id])
   components CatalogComponent[]
+  listings   MarketplaceListing[]
 
   @@unique([categoryId, name])
 }
@@ -91,10 +93,16 @@ model MarketplaceListing {
   status            ListingStatus @default(PENDING)
   rejectionReason   String?
   imageFiles        String[]      @default([])
+  categoryId        Int?
+  subcategoryId     Int?
+  category          CatalogCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory       CatalogSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
   seller            User          @relation(fields: [sellerId], references: [id])
 
   @@index([sellerId, createdAt])
   @@index([status, createdAt])
+  @@index([categoryId])
+  @@index([subcategoryId])
 }

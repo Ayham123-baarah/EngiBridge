@@ -75,11 +75,12 @@ export class CatalogService {
   async deleteCategory(id: number) {
     const existing = await this.prisma.catalogCategory.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Category not found');
-    const [subs, products] = await Promise.all([
+    const [subs, products, listings] = await Promise.all([
       this.prisma.catalogSubcategory.count({ where: { categoryId: id } }),
       this.prisma.catalogComponent.count({ where: { categoryId: id } }),
+      this.prisma.marketplaceListing.count({ where: { categoryId: id } }),
     ]);
-    if (subs || products) {
+    if (subs || products || listings) {
       throw new ConflictException('Category is in use. Move or delete its items first');
     }
     return this.prisma.catalogCategory.delete({ where: { id } });
@@ -100,11 +101,12 @@ export class CatalogService {
   async deleteSubcategory(id: number) {
     const existing = await this.prisma.catalogSubcategory.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Subcategory not found');
-    const products = await this.prisma.catalogComponent.count({
-      where: { subcategoryId: id },
-    });
-    if (products) {
-      throw new ConflictException('Subcategory has components. Move them first');
+    const [products, listings] = await Promise.all([
+      this.prisma.catalogComponent.count({ where: { subcategoryId: id } }),
+      this.prisma.marketplaceListing.count({ where: { subcategoryId: id } }),
+    ]);
+    if (products || listings) {
+      throw new ConflictException('Subcategory has components or listings. Move them first');
     }
     return this.prisma.catalogSubcategory.delete({ where: { id } });
   }

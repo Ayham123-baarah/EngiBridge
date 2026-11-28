@@ -11,11 +11,16 @@ function fixture() {
   const findUnique = vi.fn();
   const create = vi.fn();
   const updateMany = vi.fn();
+  const category = vi.fn().mockResolvedValue({ id: 1 });
+  const subcategory = vi.fn().mockResolvedValue({ categoryId: 1 });
+  const subCount = vi.fn().mockResolvedValue(1);
   const prisma = {
+    catalogCategory: { findUnique: category },
+    catalogSubcategory: { findUnique: subcategory, count: subCount },
     marketplaceListing: { findMany, findUnique, create, updateMany },
   } as unknown as PrismaService;
   const service = new MarketplaceService(prisma);
-  return { service, findMany, findUnique, create, updateMany };
+  return { service, findMany, findUnique, create, updateMany, category, subcategory, subCount };
 }
 
 describe('MarketplaceService', () => {
@@ -37,14 +42,33 @@ describe('MarketplaceService', () => {
       description: '  High torque NEMA 23 motor  ',
       priceIls: 150,
       quantityAvailable: 1,
-      itemCondition: 'used',
+      itemCondition: 'used', categoryId: 1, subcategoryId: 2,
     });
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
-        sellerId: userId,
+        sellerId: userId, categoryId: 1, subcategoryId: 2,
         title: 'Stepper motor',
         status: ListingStatus.PENDING,
       }),
+    }));
+  });
+
+  it('rejects missing or mismatched subcategories before creating a listing', async () => {
+    const { service, create, subcategory, subCount, category } = fixture();
+    const body = { title: 'Stepper motor', description: 'Working stepper motor',
+      priceIls: 20, quantityAvailable: 1, itemCondition: 'used', categoryId: 1 };
+    await expect(service.create(userId, body)).rejects.toThrow('Select a subcategory');
+    subcategory.mockResolvedValue({ categoryId: 9 });
+    await expect(service.create(userId, { ...body, subcategoryId: 2 }))
+      .rejects.toThrow('Subcategory must belong to selected category');
+    category.mockResolvedValueOnce(null);
+    await expect(service.create(userId, body)).rejects.toThrow('Category not found');
+    expect(create).not.toHaveBeenCalled();
+    subCount.mockResolvedValue(0);
+    create.mockResolvedValue({ id: listingId });
+    await service.create(userId, body);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ categoryId: 1, subcategoryId: null }),
     }));
   });
 

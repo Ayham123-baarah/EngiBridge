@@ -152,7 +152,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
         description: 'Used but working stepper motor',
         priceIls: 120,
         quantityAvailable: 1,
-        itemCondition: 'used',
+        itemCondition: 'used', categoryId: category.body.id, subcategoryId: subcategory.body.id,
         status: 'APPROVED',
         sellerId: ownerId,
       }).expect(400);
@@ -163,9 +163,21 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
         description: 'Used but working stepper motor',
         priceIls: 120,
         quantityAvailable: 1,
-        itemCondition: 'used',
+        itemCondition: 'used', categoryId: category.body.id, subcategoryId: subcategory.body.id,
       }).expect(201);
     expect(listing.body.status).toBe('PENDING');
+    expect(listing.body.categoryId).toBe(category.body.id);
+    expect(listing.body.subcategoryId).toBe(subcategory.body.id);
+    const categoryTest = { title: 'Test category listing', description: 'Valid test description',
+      priceIls: 20, quantityAvailable: 1, itemCondition: 'used', categoryId: category.body.id };
+    await request(app.getHttpServer()).post('/marketplace').set(studentAuth)
+      .send(categoryTest).expect(400);
+    const otherCategory = await request(app.getHttpServer()).post('/catalog/categories').set(ownerAuth)
+      .send({ name: 'Different Category ' + suffix }).expect(201);
+    await request(app.getHttpServer()).post('/marketplace').set(studentAuth)
+      .send({ ...categoryTest, categoryId: otherCategory.body.id, subcategoryId: subcategory.body.id }).expect(400);
+    await request(app.getHttpServer()).delete('/catalog/categories/' + otherCategory.body.id)
+      .set(ownerAuth).expect(200);
     const before = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
     expect(before.body.items.some((x: { id: string }) => x.id === listing.body.id))
       .toBe(false);
@@ -183,6 +195,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const details = JSON.stringify({
       title: 'Motor with photos', description: 'Working motor with two photographs',
       priceIls: 35, quantityAvailable: 1, itemCondition: 'used',
+      categoryId: category.body.id, subcategoryId: subcategory.body.id,
     });
     const upload = () => request(app.getHttpServer()).post('/marketplace/with-images');
     await upload().field('details', details).attach('images', photo, 'test.png').expect(401);
@@ -194,6 +207,8 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const withPhotos = await upload().set(studentAuth).field('details', details)
       .attach('images', photo, 'first.png').attach('images', photo, 'second.png').expect(201);
     expect(withPhotos.body.status).toBe('PENDING');
+    expect(withPhotos.body.categoryId).toBe(category.body.id);
+    expect(withPhotos.body.subcategoryId).toBe(subcategory.body.id);
     const privatePaths: string[] = withPhotos.body.imageUrls;
     expect(privatePaths).toHaveLength(2);
     expect(privatePaths[0]).not.toBe(privatePaths[1]);
@@ -245,6 +260,12 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
 
     await request(app.getHttpServer())
       .delete('/catalog/components/' + componentId).set(ownerAuth).expect(200);
+    await request(app.getHttpServer())
+      .delete('/catalog/subcategories/' + subcategory.body.id).set(ownerAuth).expect(409);
+    await request(app.getHttpServer())
+      .delete('/catalog/categories/' + category.body.id).set(ownerAuth).expect(409);
+    // The database is disposable. Remove only the two fixtures before catalog cleanup.
+    await prisma.marketplaceListing.deleteMany({ where: { id: { in: [listing.body.id, withPhotos.body.id] } } });
     await request(app.getHttpServer())
       .delete('/catalog/subcategories/' + subcategory.body.id).set(ownerAuth).expect(200);
     await request(app.getHttpServer())
