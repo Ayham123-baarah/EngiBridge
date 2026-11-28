@@ -6,6 +6,9 @@ import 'package:engibridge/services/marketplace_repository.dart';
 
 class _Repository extends MarketplaceRepository {
   int calls = 0;
+  MarketplaceListing? submitted;
+  String? submittedDescription;
+  String? submittedCondition;
   @override
   Future<List<MarketplaceListing>> getMyListings() async => const [
     MarketplaceListing(id: 'a', title: 'Arduino Uno', priceIls: 40,
@@ -20,7 +23,9 @@ class _Repository extends MarketplaceRepository {
     required int quantityAvailable, required String itemCondition,
   }) async {
     calls++;
-    return MarketplaceListing(id: 'new', title: title,
+    submittedDescription = description;
+    submittedCondition = itemCondition;
+    return submitted = MarketplaceListing(id: 'new', title: title,
       priceIls: num.parse(priceIls), quantityAvailable: quantityAvailable,
       status: 'pending');
   }
@@ -37,8 +42,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(
         openCreate: true, repository: repository)));
       expect(find.byType(AlertDialog), findsNothing);
-      final submit = find.text('Submit for review');
+      final submit = find.widgetWithText(FilledButton, 'Submit for review');
       await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      expect(submit.hitTestable(), findsOneWidget);
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(repository.calls, 0);
@@ -46,14 +53,28 @@ void main() {
       final fields = find.byType(TextFormField);
       await tester.ensureVisible(fields.at(0));
       await tester.enterText(fields.at(0), 'Arduino Uno R3');
+      await tester.pumpAndSettle();
       await tester.ensureVisible(fields.at(1));
       await tester.enterText(fields.at(1), 'A working development board.');
+      await tester.pumpAndSettle();
       await tester.ensureVisible(fields.at(2));
       await tester.enterText(fields.at(2), '45');
+      // EditableText can schedule a caret-reveal scroll after text entry.
+      // Settle it before scrolling to and tapping the actual submit button.
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
       await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      expect(submit.hitTestable(), findsOneWidget);
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(repository.calls, 1);
+      expect(repository.submitted?.title, 'Arduino Uno R3');
+      expect(repository.submitted?.priceIls, 45);
+      expect(repository.submitted?.quantityAvailable, 1);
+      expect(repository.submittedDescription, 'A working development board.');
+      expect(repository.submittedCondition, 'used');
       expect(find.text('Your listings'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
