@@ -7,6 +7,9 @@ import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
 import 'screens/account_screen.dart';
+import 'models/profile_identity.dart';
+import 'services/profile_identity_repository.dart';
+import 'design_system/widgets/profile_identity_header.dart';
 import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
@@ -53,11 +56,14 @@ class _MainShellState extends State<MainShell> {
   // Show a confirmed saved profile immediately without waiting for a new
   // FutureBuilder snapshot or for the user to refresh the whole page.
   UserProfile? _savedProfile;
+  ProfileIdentity? _identity;
+  bool _identityLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _loadIdentity();
   }
 
   @override
@@ -69,6 +75,16 @@ class _MainShellState extends State<MainShell> {
   void _loadProfile() {
     _savedProfile = null;
     _profileFuture = ProfileRepository(authSession).getCurrentProfile();
+  }
+
+  Future<void> _loadIdentity() async {
+    setState(() => _identityLoading = true);
+    try {
+      final identity = await const ProfileIdentityRepository().mine();
+      if (mounted) setState(() { _identity = identity; _identityLoading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _identityLoading = false);
+    }
   }
 
   Future<void> _editProfile() async {
@@ -281,6 +297,9 @@ class _MainShellState extends State<MainShell> {
           email: authSession.user?.email ?? '',
           role: authSession.user?.role ?? 'USER',
           onEditName: _editProfile,
+          identity: _identity, identityLoading: _identityLoading,
+          onRetryIdentity: _loadIdentity,
+          onIdentityChanged: (identity) => setState(() { _identity = identity; _catalogRevision++; }),
           onChangePassword: _changePassword,
           onSignOut: _isSigningOut ? null : _signOut,
         ),
@@ -375,13 +394,6 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  String _initials(String name) {
-    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-    if (words.isEmpty) return 'EB';
-    return words.take(2).map((word) => String.fromCharCode(word.runes.first))
-        .join().toUpperCase();
-  }
-
   Widget _accountMenu(BuildContext context) {
     return FutureBuilder<UserProfile>(
       future: _profileFuture,
@@ -401,18 +413,9 @@ class _MainShellState extends State<MainShell> {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: EngiColors.accent,
-                  foregroundColor: EngiColors.accentInk,
-                  child: loading || _isSigningOut
-                      ? const SizedBox(width: 16, height: 16,
-                          child: CircularProgressIndicator(
-                            color: EngiColors.accentInk, strokeWidth: 2))
-                      : Text(profile == null ? 'EB' : _initials(name),
-                          style: const TextStyle(fontSize: 12,
-                            fontWeight: FontWeight.w700)),
-                ),
+                if (loading || _isSigningOut)
+                  const SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 2))
+                else ProfileAvatar(name: name, url: _identity?.avatarUrl, radius: 18),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(

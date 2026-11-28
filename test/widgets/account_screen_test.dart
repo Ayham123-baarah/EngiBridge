@@ -20,7 +20,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: AccountScreen(
         displayName: 'Test member', email: 'member@example.com', role: 'USER',
-        onEditName: () {}, onChangePassword: () {}, onSignOut: () {},
+        onEditName: () async {}, onChangePassword: () {}, onSignOut: () {},
         repository: _Repository(),
       ))));
       await tester.pumpAndSettle();

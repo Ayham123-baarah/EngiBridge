@@ -69,6 +69,15 @@ class AuthApi {
     return response.bodyBytes;
   }
 
+  Future<Map<String, dynamic>> uploadProfilePhoto(String kind, Uint8List bytes, String token) {
+    if (!const ['avatar', 'cover'].contains(kind)) throw const AuthApiException('Invalid photo kind.');
+    final request = http.MultipartRequest('POST', _base.resolve('/profiles/me/photos/$kind'))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token'
+      ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: 'profile.img'));
+    return _sendJson(request, timeout: const Duration(seconds: 90));
+  }
+
   Future<Map<String, dynamic>> uploadListing(
     Map<String, dynamic> details, List<ListingPhoto> photos, String token,
   ) => _uploadListing('POST', '/marketplace/with-images', details, photos, token);
@@ -342,6 +351,20 @@ class AuthSession extends ChangeNotifier {
       return await _api.request(method, path, body: body, accessToken: token);
     } on AuthApiException catch (error) {
       if (error.statusCode == 401) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadProfilePhoto(String kind, Uint8List bytes) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      final result = await _api.uploadProfilePhoto(kind, bytes, token);
+      if (generation != _generation) throw const AuthApiException('Session changed.');
+      return result;
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
       rethrow;
     }
   }

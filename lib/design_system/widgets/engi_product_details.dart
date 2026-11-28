@@ -17,6 +17,7 @@ class EngiProductDetails extends StatelessWidget {
     this.isOwnListing = false,
     this.onManageListing,
     this.onContactSeller,
+    this.onSellerProfile,
     this.condition,
     this.quantity,
     this.onSupplierLink,
@@ -34,6 +35,7 @@ class EngiProductDetails extends StatelessWidget {
   final bool isOwnListing;
   final VoidCallback? onManageListing;
   final VoidCallback? onContactSeller;
+  final VoidCallback? onSellerProfile;
   final String? condition;
   final String? quantity;
   final VoidCallback? onSupplierLink;
@@ -118,9 +120,11 @@ class EngiProductDetails extends StatelessWidget {
             children: [
               Text(isStudentListing ? 'Seller' : 'Supplier',
                 style: Theme.of(context).textTheme.bodySmall),
-              Text(supplier.trim().isEmpty ? 'Not listed' : supplier,
-                style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600)),
+              if (onSellerProfile != null)
+                InkWell(onTap: onSellerProfile, child: Text(supplier, style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: EngiColors.accentDark, decoration: TextDecoration.underline, fontWeight: FontWeight.w700)))
+              else Text(supplier.trim().isEmpty ? 'Not listed' : supplier,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             ],
           )),
         ]),

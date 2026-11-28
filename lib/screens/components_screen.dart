@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'public_profile_screen.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../design_system/widgets/engi_product_details.dart';
@@ -546,10 +548,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         url.host.isNotEmpty && url.userInfo.isEmpty;
 
     final related = relatedComponents(p, data.products);
-    return SingleChildScrollView(
+    return EngiPageScroll(
       key: ValueKey('details-${p['catalog_id']}'),
-      primary: false,
-      padding: const EdgeInsets.only(top: 12, bottom: 24),
       child: EngiProductDetails(
         relatedCards: [
           for (final product in related) _card(product, data, horizontal: true),
@@ -570,6 +570,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         isStudentListing: student,
         isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
         onManageListing: () => _manageMyListings(),
+        onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PublicProfileScreen(userId: p['seller_id'] as String, onListing: (id) {
+            if (!mounted) return;
+            final match = data.products.where((item) => item['listing_id'] == id).firstOrNull;
+            if (match != null) {
+              setState(() => _details = match);
+            } else {
+              _refresh();
+            }
+          }))) : null,
         onContactSeller: student && p['listing_id'] is String ? () => _contactSeller(p['listing_id'] as String) : null,
         condition: p['item_condition']?.toString(),
         quantity: p['quantity_available']?.toString(),
@@ -609,28 +619,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         }
         final data = snapshot.data!;
         if (_details == null) return _grid(data);
-        return LayoutBuilder(builder: (context, size) {
-          return Center(child: Padding(
-            padding: EdgeInsets.all(EngiContent.insetFor(size.maxWidth)),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => _details = null),
-                      icon: const Icon(Icons.arrow_back),
-                      label: const Text('Back to marketplace'),
-                    ),
-                  ),
-                  Expanded(child: _productDetails(data)),
-                ],
-              ),
-            ),
-          ));
-        });
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () => setState(() => _details = null),
+              icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')))),
+          Expanded(child: _productDetails(data)),
+        ]);
       },
     );
   }

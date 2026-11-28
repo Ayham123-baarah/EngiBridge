@@ -5,8 +5,13 @@ import '../models/marketplace_listing.dart';
 import '../services/marketplace_repository.dart';
 import '../widgets/seller_contact_dialog.dart';
 import 'marketplace_screen.dart';
+import '../models/profile_identity.dart';
+import '../design_system/widgets/profile_identity_header.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
+import 'profile_identity_editor.dart';
+import 'public_profile_screen.dart';
 
-enum _AccountSection { overview, listings, projects, posts, contact, security, preferences }
+enum _AccountSection { editIdentity, overview, listings, projects, posts, contact, security, preferences }
 
 const _sections = [
   (_AccountSection.overview, Icons.dashboard_outlined, 'Overview'),
@@ -23,12 +28,17 @@ class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.displayName, required this.email,
     required this.role, required this.onEditName, required this.onChangePassword,
     required this.onSignOut,
-    this.repository = const MarketplaceRepository()});
+    this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
+    this.onIdentityChanged, this.onRetryIdentity});
 
   final String displayName;
   final String email;
   final String role;
-  final VoidCallback onEditName;
+  final Future<void> Function() onEditName;
+  final ProfileIdentity? identity;
+  final bool identityLoading;
+  final ValueChanged<ProfileIdentity>? onIdentityChanged;
+  final VoidCallback? onRetryIdentity;
   final VoidCallback onChangePassword;
   final VoidCallback? onSignOut;
   final MarketplaceRepository repository;
@@ -59,11 +69,6 @@ class _AccountScreenState extends State<AccountScreen> {
     'OWNER' => 'Owner', 'ADMIN' => 'Administrator', _ => 'Member',
   };
 
-  String get _initials {
-    final words = widget.displayName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-    return words.isEmpty ? 'EB' : words.take(2).map((w) => String.fromCharCode(w.runes.first)).join().toUpperCase();
-  }
-
   Widget _panel(Widget child) => Card(
     elevation: 0, margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
@@ -74,27 +79,19 @@ class _AccountScreenState extends State<AccountScreen> {
   TextStyle? _heading(BuildContext context) => Theme.of(context).textTheme.headlineSmall?.copyWith(
     fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary);
 
-  Widget _identity(BuildContext context) => _panel(Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(children: [
-        CircleAvatar(radius: 32, backgroundColor: EngiColors.accent,
-          foregroundColor: EngiColors.accentInk,
-          child: Text(_initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-        const SizedBox(width: 16),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.displayName, style: _heading(context)),
-          const SizedBox(height: 4),
-          Text(_role, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 4),
-          const Text('Your private account', style: TextStyle(fontSize: 12)),
-        ])),
-      ]),
-      const SizedBox(height: 16),
-      OutlinedButton.icon(onPressed: widget.onEditName, icon: const Icon(Icons.edit_outlined),
-        label: const Text('Edit profile')),
+  Widget _identity(BuildContext context) => ProfileIdentityHeader(
+    name: widget.displayName, identity: widget.identity, subtitle: '$_role · Your private account',
+    actions: [
+      OutlinedButton.icon(onPressed: widget.identityLoading ? null : widget.identity != null && widget.onIdentityChanged != null
+        ? () => _select(_AccountSection.editIdentity) : widget.onEditName,
+        icon: const Icon(Icons.edit_outlined), label: const Text('Edit profile')),
+      if (widget.identity != null) OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => PublicProfileScreen(userId: widget.identity!.id))), icon: const Icon(Icons.visibility_outlined),
+        label: const Text('View public profile')),
+      if (widget.identity == null && widget.onRetryIdentity != null && !widget.identityLoading)
+        TextButton(onPressed: widget.onRetryIdentity, child: const Text('Retry profile details')),
     ],
-  ));
+  );
 
   Widget _menu(BuildContext context, {required bool wide}) {
     if (!wide) {
@@ -228,6 +225,10 @@ class _AccountScreenState extends State<AccountScreen> {
   ]));
 
   Widget _content(BuildContext context) {
+    if (_section == _AccountSection.editIdentity && widget.identity != null && widget.onIdentityChanged != null) {
+      return ProfileIdentityEditor(profile: widget.identity!, onChanged: widget.onIdentityChanged!,
+        onEditName: widget.onEditName, onBack: () => _select(_AccountSection.overview));
+    }
     if (_section == _AccountSection.listings) {
       return MarketplaceScreen(repository: widget.repository, embedded: true);
     }
@@ -245,20 +246,22 @@ class _AccountScreenState extends State<AccountScreen> {
         'Language, appearance and notification preferences will be added when those features are implemented.'),
       _ => const SizedBox.shrink(),
     };
-    return SingleChildScrollView(padding: const EdgeInsets.all(16), child: body);
+    return EngiPageScroll(maxWidth: 1180, child: body);
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, viewport) {
     final wide = viewport.maxWidth >= 900;
-    return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1250), child: Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: EdgeInsets.fromLTRB(wide ? 24 : 16, 20, 16, 8),
           child: Text('My profile', style: _heading(context))),
         if (wide)
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 242, child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: _menu(context, wide: true))),
+            SizedBox(width: 242, child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: SingleChildScrollView(primary: false,
+                padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: _menu(context, wide: true)))),
             Expanded(child: _content(context)),
           ]))
         else ...[
@@ -266,6 +269,6 @@ class _AccountScreenState extends State<AccountScreen> {
           Expanded(child: _content(context)),
         ],
       ],
-    )));
+    );
   });
 }
