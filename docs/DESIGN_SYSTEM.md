@@ -63,3 +63,6 @@ Marketplace refinement: compact title and real profile greeting, larger category
 Marketplace compact pass: shorter category tiles with a consistent white image well, warm ivory surfaces, a single wide-screen product heading/filter row, and aligned price/Details footers. Narrow screens stack the controls. The greeting is right-aligned and uses the first name. No taxonomy or database changes.
 
 Marketplace alternative layout: categories form a single warm panel without separate outer cards; desktop/tablet previews use vertically composed product cards, while narrow screens retain horizontal rows. Supplier tiles fill the available row based on actual supplier count. No banner, mock data or Home changes.
+
+## Product details
+The product detail view uses the existing brand palette with a dedicated photo panel, price and seller summary, and a separate description. The layout stacks on narrow screens. Supplier URLs must be valid HTTPS links with a host and no embedded credentials; student listings show their actual condition and quantity. Missing photos, descriptions and contact functionality are stated explicitly. No new backend fields or purchase functionality are introduced.

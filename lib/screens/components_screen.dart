@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
+import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/engi_marketplace_storefront.dart';
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
@@ -479,80 +480,38 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
 
   Widget _productDetails(_Catalog data) {
     final p = _details!;
-    final theme = Theme.of(context);
-    final info = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(p['is_student_listing'] == true ? 'Student listing' : '${data.category(_id(p['category_id']))} / '
-          '${data.subcategory(_id(p['subcategory_id']))}',
-          style: TextStyle(color: theme.colorScheme.primary)),
-        const SizedBox(height: 14),
-        Text('${p['name']}', style: theme.textTheme.headlineSmall?.copyWith(
-          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
-        const SizedBox(height: 12),
-        Text(_price(p['price_nis']), style: theme.textTheme.headlineMedium
-          ?.copyWith(fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary)),
-        const SizedBox(height: 28),
-        Text('Description', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text((p['description']?.toString() ?? '').trim().isEmpty
-          ? 'Description not available yet.' : p['description'].toString()),
-        const SizedBox(height: 24),
-        Text('Supplier: ${p['supplier_name']}',
-          style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        if (p['is_student_listing'] == true) ...[
-          Text('Condition: ${p['item_condition']}'),
-          Text('Available quantity: ${p['quantity_available']}'),
-          const SizedBox(height: 12),
-          const Text('Contact options for student sellers are coming soon.'),
-        ] else ...[
-          const Text('This product is listed for reference. Purchase directly from the supplier.'),
-          const SizedBox(height: 12),
-          if (Uri.tryParse('${p['supplier_product_url']}')?.isScheme('https') == true)
-            OutlinedButton.icon(
-              onPressed: () async {
-                final url = Uri.parse('${p['supplier_product_url']}');
-                try {
-                  final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
-                  if (!opened) throw StateError('Could not open link');
-                } catch (_) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Could not open supplier link.')));
-                  }
-                }
-              },
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('View supplier product'),
-            )
-          else
-            const Text('Supplier product link unavailable.'),
-          const SizedBox(height: 16),
-          const Text('Engineering specifications are pending verification.'),
-        ],
-      ],
-    );
+    final student = p['is_student_listing'] == true;
+    final url = Uri.tryParse(p['supplier_product_url']?.toString() ?? '');
+    final validLink = !student && url != null && url.scheme == 'https' &&
+        url.host.isNotEmpty && url.userInfo.isEmpty;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 950),
-        child: LayoutBuilder(builder: (context, size) {
-          final image = SizedBox(height: 320,
-            child: ClipRRect(borderRadius: BorderRadius.circular(14),
-              child: _productImage(p)));
-          if (size.maxWidth < 650) {
-            return Column(crossAxisAlignment: CrossAxisAlignment.start,
-              children: [image, const SizedBox(height: 24), info]);
+      padding: const EdgeInsets.only(top: 12, bottom: 24),
+      child: EngiProductDetails(
+        name: p['name']?.toString() ?? 'Component',
+        category: student ? 'Student listing'
+            : '${data.category(_id(p['category_id']))} / '
+              '${data.subcategory(_id(p['subcategory_id']))}',
+        price: _price(p['price_nis']),
+        description: p['description']?.toString() ?? '',
+        supplier: p['supplier_name']?.toString() ?? '',
+        image: _productImage(p),
+        hasImage: p['image_url']?.toString().isNotEmpty == true,
+        isStudentListing: student,
+        condition: p['item_condition']?.toString(),
+        quantity: p['quantity_available']?.toString(),
+        onSupplierLink: validLink ? () async {
+          try {
+            final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+            if (!opened) throw StateError('Could not open link');
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Could not open supplier link.')));
+            }
           }
-          return Row(crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Expanded(child: image), const SizedBox(width: 26),
-              Expanded(child: Card(child: Padding(
-                padding: const EdgeInsets.all(24), child: info)))]);
-        }),
-      )),
+        } : null,
+      ),
     );
   }
 
