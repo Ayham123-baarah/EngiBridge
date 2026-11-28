@@ -28,9 +28,21 @@ export class MarketplaceService {
       select: {
         id: true, title: true, description: true, priceIls: true,
         quantityAvailable: true, itemCondition: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        seller: { select: { id: true, name: true } },
       },
     });
     return rows.map(row => withImageUrls(row, false));
+  }
+
+  async sellerContact(id: string, viewerId: string) {
+    const row = await this.prisma.marketplaceListing.findFirst({
+      where: { id, status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE,
+        seller: { status: 'ACTIVE' } },
+      select: { sellerId: true, seller: { select: { name: true, whatsappNumber: true, shareWhatsapp: true } } },
+    });
+    if (!row) throw new NotFoundException('Listing not available');
+    return { sellerName: row.seller.name, isOwnListing: row.sellerId === viewerId,
+      whatsappNumber: row.sellerId !== viewerId && row.seller.shareWhatsapp ? row.seller.whatsappNumber : null };
   }
 
   async mine(userId: string) {

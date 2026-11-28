@@ -4,6 +4,7 @@ import {
   Patch,
   Controller,
   Get,
+  Header,
   Post,
   Req,
   UseGuards,
@@ -13,6 +14,7 @@ import type { Request } from 'express';
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { SellerContactDto } from './dto/seller-contact.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
@@ -52,6 +54,20 @@ export class AuthController {
   ) {
     return this.authService.updateProfile(request.user.sub, body);
   }
+  @UseGuards(JwtAuthGuard)
+  @Get('me/contact')
+  @Header('Cache-Control', 'private, no-store')
+  getContact(@Req() request: AuthenticatedRequest) {
+    return this.authService.getContact(request.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/contact')
+  @Header('Cache-Control', 'private, no-store')
+  updateContact(@Req() request: AuthenticatedRequest, @Body() body: SellerContactDto) {
+    return this.authService.updateContact(request.user.sub, body);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post('logout')
   logout(@Req() request: AuthenticatedRequest) {

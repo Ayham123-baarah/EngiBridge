@@ -6,6 +6,7 @@ import 'design_system/widgets/engi_brand.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
+import 'widgets/seller_contact_dialog.dart';
 import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
@@ -100,6 +101,15 @@ class _MainShellState extends State<MainShell> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Display name updated.')),
     );
+  }
+
+  Future<void> _editSellerContact() async {
+    final saved = await showDialog<bool>(context: context,
+      barrierDismissible: false, builder: (_) => const SellerContactDialog());
+    if (!mounted || saved != true) return;
+    setState(() => _catalogRevision++);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Contact settings saved.')));
   }
 
   void changePage(int index) {
@@ -394,6 +404,9 @@ class _MainShellState extends State<MainShell> {
               case 'retry':
                 _retryProfile();
                 break;
+              case 'contact':
+                _editSellerContact();
+                break;
               case 'password':
                 _changePassword();
                 break;
@@ -409,7 +422,9 @@ class _MainShellState extends State<MainShell> {
             if (!loading && profile == null)
               const PopupMenuItem(value: 'retry', child: Text('Retry profile',
                 style: TextStyle(color: EngiColors.canvas))),
-            const PopupMenuItem(value: 'password', child: Text('Change password',
+            const PopupMenuItem(value: 'contact', child: Text('Seller contact settings',
+               style: TextStyle(color: EngiColors.canvas))),
+             const PopupMenuItem(value: 'password', child: Text('Change password',
               style: TextStyle(color: EngiColors.canvas))),
             const PopupMenuDivider(),
             const PopupMenuItem(value: 'logout', child: Text('Sign out',
@@ -532,6 +547,7 @@ class _MainShellState extends State<MainShell> {
                 icon: const Icon(Icons.account_circle_outlined),
                 onSelected: (action) {
                   switch (action) {
+                    case 'contact': _editSellerContact(); break;
                     case 'password': _changePassword(); break;
                     case 'edit': _editProfile(); break;
                     case 'admin': _openAdministration(); break;
@@ -540,6 +556,7 @@ class _MainShellState extends State<MainShell> {
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'edit', child: Text('Edit display name')),
+                  const PopupMenuItem(value: 'contact', child: Text('Seller contact settings')),
                   const PopupMenuItem(value: 'password', child: Text('Change password')),
                   if (authSession.user?.role == 'ADMIN' ||
                       authSession.user?.role == 'OWNER')

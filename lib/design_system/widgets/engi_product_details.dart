@@ -14,6 +14,9 @@ class EngiProductDetails extends StatelessWidget {
     required this.image,
     required this.hasImage,
     required this.isStudentListing,
+    this.isOwnListing = false,
+    this.onManageListing,
+    this.onContactSeller,
     this.condition,
     this.quantity,
     this.onSupplierLink,
@@ -28,6 +31,9 @@ class EngiProductDetails extends StatelessWidget {
   final Widget image;
   final bool hasImage;
   final bool isStudentListing;
+  final bool isOwnListing;
+  final VoidCallback? onManageListing;
+  final VoidCallback? onContactSeller;
   final String? condition;
   final String? quantity;
   final VoidCallback? onSupplierLink;
@@ -123,7 +129,15 @@ class EngiProductDetails extends StatelessWidget {
           _fact(context, 'Condition', condition ?? 'Not specified'),
           _fact(context, 'Available quantity', quantity ?? 'Not specified'),
           const SizedBox(height: 12),
-          const Text('Direct contact with student sellers is not available yet.'),
+          if (isOwnListing) ...[
+            const Text('Your listing'),
+            OutlinedButton(onPressed: onManageListing, child: const Text('Manage my listings')),
+          ] else if (onContactSeller != null) ...[
+            OutlinedButton.icon(onPressed: onContactSeller, icon: const Icon(Icons.chat_outlined),
+              label: const Text('Contact via WhatsApp')),
+            const Text('Available only if the seller chooses to share their number.'),
+          ] else
+            const Text('Direct contact with student sellers is not available yet.'),
         ] else ...[
           if (onSupplierLink != null)
             Align(alignment: Alignment.centerLeft, child: FilledButton.icon(

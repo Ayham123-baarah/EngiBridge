@@ -116,7 +116,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         'image_url': images.firstOrNull,
         'listing_images': images,
         'description': p['description'],
-        'supplier_name': 'Student seller',
+        'supplier_name': (p['seller'] as Map?)?['name'] ?? 'Student seller',
+        'seller_id': (p['seller'] as Map?)?['id'],
+        'listing_id': p['id'],
         'supplier_product_url': null,
         'featured': false,
         'created_at': p['createdAt'],
@@ -238,7 +240,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     category: product['is_student_listing'] == true && product['category_id'] == null
         ? 'Student listing' : data.category(_id(product['category_id'])),
     supplier: product['is_student_listing'] == true
-        ? 'Student seller · ${product['item_condition']}'
+        ? '${product['supplier_name']} · ${product['item_condition']}'
         : product['supplier_name']?.toString() ?? '',
     price: product['price_nis'],
     imageUrl: product['image_url']?.toString(),
@@ -492,6 +494,151 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         ),
       );
     });
+  }
+
+  Future<void> _contactSeller(String id) async {
+    try {
+      final contact = await authSession.authorizedRequest('GET', '/marketplace/$id/contact');
+      if (!mounted) return;
+      final number = contact['whatsappNumber'];
+      if (number is! String || !RegExp(r'^\+[1-9]\d{7,14}
+    final p = _details!;
+    final student = p['is_student_listing'] == true;
+    final url = Uri.tryParse(p['supplier_product_url']?.toString() ?? '');
+    final validLink = !student && url != null && url.scheme == 'https' &&
+        url.host.isNotEmpty && url.userInfo.isEmpty;
+
+    final related = relatedComponents(p, data.products);
+    return SingleChildScrollView(
+      key: ValueKey('details-${p['catalog_id']}'),
+      primary: false,
+      padding: const EdgeInsets.only(top: 12, bottom: 24),
+      child: EngiProductDetails(
+        relatedCards: [
+          for (final product in related) _card(product, data, horizontal: true),
+        ],
+        name: p['name']?.toString() ?? 'Component',
+        category: student && p['category_id'] == null ? 'Student listing'
+            : p['subcategory_id'] == null ? data.category(_id(p['category_id']))
+            : '${data.category(_id(p['category_id']))} / '
+              '${data.subcategory(_id(p['subcategory_id']))}',
+        price: _price(p['price_nis']),
+        description: p['description']?.toString() ?? '',
+        supplier: p['supplier_name']?.toString() ?? '',
+        image: p['listing_images'] is List<String> &&
+            (p['listing_images'] as List<String>).isNotEmpty
+          ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: p['listing_images'] as List<String>)
+          : _productImage(p),
+        hasImage: p['image_url']?.toString().isNotEmpty == true,
+        isStudentListing: student,
+        isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
+        onManageListing: () => _manageMyListings(),
+        onContactSeller: student && p['listing_id'] is String ? () => _contactSeller(p['listing_id'] as String) : null,
+        condition: p['item_condition']?.toString(),
+        quantity: p['quantity_available']?.toString(),
+        onSupplierLink: validLink ? () async {
+          try {
+            final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+            if (!opened) throw StateError('Could not open link');
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Could not open supplier link.')));
+            }
+          }
+        } : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<_Catalog>(future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Marketplace')),
+            body: Center(child: Column(mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Failed to load catalog'),
+                const SizedBox(height: 12),
+                SelectableText('${snapshot.error}', textAlign: TextAlign.center),
+                TextButton(onPressed: _refresh, child: const Text('Try Again')),
+              ])),
+          );
+        }
+        final data = snapshot.data!;
+        if (_details == null) return _grid(data);
+        return LayoutBuilder(builder: (context, size) {
+          return Center(child: Padding(
+            padding: EdgeInsets.all(EngiContent.insetFor(size.maxWidth)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _details = null),
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Back to marketplace'),
+                    ),
+                  ),
+                  Expanded(child: _productDetails(data)),
+                ],
+              ),
+            ),
+          ));
+        });
+      },
+    );
+  }
+}
+
+class _Catalog {
+  final List<Map<String, dynamic>> categories;
+  final List<Map<String, dynamic>> subcategories;
+  final List<Map<String, dynamic>> products;
+
+  const _Catalog(this.categories, this.subcategories, this.products);
+
+  String category(int id) => _lookup(categories, id);
+  String subcategory(int id) => _lookup(subcategories, id);
+
+  String _lookup(List<Map<String, dynamic>> rows, int id) {
+    for (final row in rows) {
+      if (row['id'].toString() == '$id') return row['name'].toString();
+    }
+    return 'Other';
+  }
+}
+).hasMatch(number)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('The seller has not shared a WhatsApp number.')));
+        return;
+      }
+      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Contact via WhatsApp'),
+        content: Text('Open WhatsApp to contact ${contact['sellerName']}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Open WhatsApp')),
+        ],
+      ));
+      if (!mounted || confirmed != true) return;
+      if (!await launchUrl(Uri.https('wa.me', '/${number.substring(1)}'), mode: LaunchMode.externalApplication)) {
+        throw StateError('Could not open WhatsApp');
+      }
+    } on AuthApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open WhatsApp.')));
+    }
   }
 
   Widget _productDetails(_Catalog data) {

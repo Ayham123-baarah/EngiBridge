@@ -11,6 +11,7 @@ import { Prisma, Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { SellerContactDto } from './dto/seller-contact.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import * as argon2 from 'argon2';
@@ -47,6 +48,25 @@ export class AuthService {
       where: { id },
       data: { name },
       select: this.publicUserSelect,
+    });
+  }
+
+  async getContact(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id }, select: { whatsappNumber: true, shareWhatsapp: true },
+    });
+    if (!user) throw new NotFoundException('Account no longer exists');
+    return user;
+  }
+
+  async updateContact(id: string, body: SellerContactDto) {
+    if (body.shareWhatsapp && !body.whatsappNumber) {
+      throw new BadRequestException('Add a WhatsApp number before sharing it');
+    }
+    return this.prisma.user.update({
+      where: { id },
+      data: { whatsappNumber: body.whatsappNumber, shareWhatsapp: body.shareWhatsapp },
+      select: { whatsappNumber: true, shareWhatsapp: true },
     });
   }
 

@@ -189,6 +189,28 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     expect(after.body.items.some((x: { id: string }) => x.id === listing.body.id))
       .toBe(true);
 
+    const contactPath = '/marketplace/' + listing.body.id + '/contact';
+    await request(app.getHttpServer()).get(contactPath).expect(401);
+    const privateContact = await request(app.getHttpServer()).get(contactPath).set(ownerAuth).expect(200);
+    expect(privateContact.body.whatsappNumber).toBeNull();
+    await request(app.getHttpServer()).patch('/auth/me/contact').set(studentAuth)
+      .send({ whatsappNumber: null, shareWhatsapp: true }).expect(400);
+    await request(app.getHttpServer()).patch('/auth/me/contact').set(studentAuth)
+      .send({ whatsappNumber: 'bad', shareWhatsapp: true }).expect(400);
+    await request(app.getHttpServer()).patch('/auth/me/contact').set(studentAuth)
+      .send({ whatsappNumber: '+12025550123', shareWhatsapp: true }).expect(200);
+    const shared = await request(app.getHttpServer()).get(contactPath).set(ownerAuth).expect(200);
+    expect(shared.body).toEqual({ sellerName: 'Student User', isOwnListing: false, whatsappNumber: '+12025550123' });
+    const own = await request(app.getHttpServer()).get(contactPath).set(studentAuth).expect(200);
+    expect(own.body.isOwnListing).toBe(true);
+    expect(own.body.whatsappNumber).toBeNull();
+    const feedWithContact = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
+    expect(JSON.stringify(feedWithContact.body)).not.toContain('+12025550123');
+    await request(app.getHttpServer()).patch('/auth/me/contact').set(studentAuth)
+      .send({ whatsappNumber: '+12025550123', shareWhatsapp: false }).expect(200);
+    const hidden = await request(app.getHttpServer()).get(contactPath).set(ownerAuth).expect(200);
+    expect(hidden.body.whatsappNumber).toBeNull();
+
     // Image-bearing listings must stay private until approval.
     const photo = await sharp({ create: { width: 24, height: 16, channels: 3,
       background: '#26a8a1' } }).png().toBuffer();
@@ -250,6 +272,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .send({ status: 'APPROVED', revision: 2 }).expect(200);
     await request(app.getHttpServer()).patch(listingPath + '/sold').set(studentAuth)
       .send({ revision: 3 }).expect(200);
+    await request(app.getHttpServer()).get(contactPath).set(ownerAuth).expect(404);
     const soldFeed = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
     expect(soldFeed.body.items.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
     await request(app.getHttpServer()).patch(listingPath + '/archive').set(studentAuth)

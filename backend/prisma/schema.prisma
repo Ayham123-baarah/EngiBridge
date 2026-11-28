@@ -30,6 +30,8 @@ model User {
   passwordHash String
   role         Role          @default(USER)
   status       AccountStatus @default(ACTIVE)
+  whatsappNumber String? @db.VarChar(16)
+  shareWhatsapp Boolean @default(false)
   tokenVersion Int           @default(0)
   listings     MarketplaceListing[]
   createdAt    DateTime @default(now())

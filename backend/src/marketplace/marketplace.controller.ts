@@ -21,6 +21,13 @@ export class MarketplaceController {
   async approved() { return { items: await this.marketplace.approved() }; }
 
   @UseGuards(JwtAuthGuard)
+  @Get(':id/contact')
+  @Header('Cache-Control', 'private, no-store')
+  contact(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.marketplace.sellerContact(id, req.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('mine')
   async mine(@Req() req: AuthRequest) {
     return { items: await this.marketplace.mine(req.user.sub) };

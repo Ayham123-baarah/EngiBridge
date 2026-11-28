@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "whatsappNumber" VARCHAR(16), ADD COLUMN "shareWhatsapp" BOOLEAN NOT NULL DEFAULT false;
