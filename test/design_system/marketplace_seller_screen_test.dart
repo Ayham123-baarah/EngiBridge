@@ -10,6 +10,9 @@ import 'package:engibridge/services/marketplace_repository.dart';
 
 class _Repository extends MarketplaceRepository {
   int calls = 0;
+  int editCalls = 0;
+  bool sold = false;
+  bool removed = false;
   MarketplaceListing? submitted;
   String? submittedDescription;
   String? submittedCondition;
@@ -23,12 +26,32 @@ class _Repository extends MarketplaceRepository {
     ListingCategory(3, 'Other parts', []),
   ];
   @override
-  Future<List<MarketplaceListing>> getMyListings() async => const [
-    MarketplaceListing(id: 'a', title: 'Arduino Uno', priceIls: 40,
-      quantityAvailable: 2, status: 'pending'),
+  Future<List<MarketplaceListing>> getMyListings() async => [
+    if (!removed) MarketplaceListing(id: 'a', title: 'Arduino Uno', priceIls: 40,
+      quantityAvailable: sold ? 0 : 2, status: editCalls == 0 && calls == 0 ? 'approved' : 'pending',
+      availability: sold ? 'sold' : 'available', revision: 1,
+      description: 'Working development board', categoryId: 1, subcategoryId: 11),
     MarketplaceListing(id: 'b', title: 'Rejected motor', priceIls: 20,
       quantityAvailable: 1, status: 'rejected', rejectionReason: 'Needs more detail'),
   ];
+
+  @override
+  Future<void> editListing({required MarketplaceListing listing,
+    required String title, required String description, required String priceIls,
+    required int quantityAvailable, required String itemCondition, required int categoryId,
+    int? subcategoryId, required List<String> retainedImageUrls,
+    List<ListingPhoto> photos = const [],
+  }) async {
+    editCalls++;
+    submittedDescription = description;
+    submittedCategory = categoryId;
+  }
+
+  @override
+  Future<void> markSold(MarketplaceListing listing) async { sold = true; }
+
+  @override
+  Future<void> archiveListing(MarketplaceListing listing) async { removed = true; }
 
   @override
   Future<MarketplaceListing> createListing({
@@ -167,6 +190,53 @@ void main() {
     expect(repository.submittedPhotos, ['second.png', 'first.png']);
     expect(repository.submittedCategory, 1);
     expect(repository.submittedSubcategory, 11);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('seller can edit a listing using prefilled form', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _Repository();
+    await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(repository: repository)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit your listing'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Arduino Uno'), findsOneWidget);
+    final submit = find.widgetWithText(FilledButton, 'Save and submit for review');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(repository.editCalls, 1);
+    expect(repository.submittedCategory, 1);
+    expect(find.text('Pending review'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sold and remove actions confirm and refresh status', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _Repository();
+    await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(repository: repository)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Mark as sold'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Mark as sold'));
+    await tester.pumpAndSettle();
+    expect(repository.sold, isTrue);
+    expect(find.text('Sold'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Mark as sold'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Remove').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove listing'));
+    await tester.pumpAndSettle();
+    expect(repository.removed, isTrue);
+    expect(find.text('Arduino Uno'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

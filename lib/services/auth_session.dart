@@ -71,8 +71,16 @@ class AuthApi {
 
   Future<Map<String, dynamic>> uploadListing(
     Map<String, dynamic> details, List<ListingPhoto> photos, String token,
+  ) => _uploadListing('POST', '/marketplace/with-images', details, photos, token);
+
+  Future<Map<String, dynamic>> uploadEditedListing(String id,
+    Map<String, dynamic> details, List<ListingPhoto> photos, String token,
+  ) => _uploadListing('PATCH', '/marketplace/$id/with-images', details, photos, token);
+
+  Future<Map<String, dynamic>> _uploadListing(String method, String path,
+    Map<String, dynamic> details, List<ListingPhoto> photos, String token,
   ) {
-    final request = http.MultipartRequest('POST', _base.resolve('/marketplace/with-images'))
+    final request = http.MultipartRequest(method, _base.resolve(path))
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json'
@@ -346,6 +354,20 @@ class AuthSession extends ChangeNotifier {
     if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
     try {
       return await _api.uploadListing(details, photos, token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadEditedListing(String id,
+    Map<String, dynamic> details, List<ListingPhoto> photos,
+  ) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.uploadEditedListing(id, details, photos, token);
     } on AuthApiException catch (error) {
       if (error.statusCode == 401 && generation == _generation) await invalidate();
       rethrow;

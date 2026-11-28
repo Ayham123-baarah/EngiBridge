@@ -38,6 +38,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Future<List<MarketplaceListing>>? _myListings;
   String _filter = 'all';
   late bool _creating;
+  MarketplaceListing? _editing;
+  bool _mutating = false;
 
   @override
   void initState() {
@@ -52,6 +54,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   void _showListings() => setState(() {
     _creating = false;
+    _editing = null;
     _filter = 'all';
     _reload();
   });
@@ -63,8 +66,47 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     );
   }
 
+  void _edit(MarketplaceListing listing) => setState(() {
+    _editing = listing;
+    _creating = true;
+  });
+
+  Future<void> _changeAvailability(MarketplaceListing listing, {required bool sold}) async {
+    if (_mutating) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(sold ? 'Mark as sold?' : 'Remove listing?'),
+      content: Text(sold
+        ? 'This marks all remaining units as sold and removes the listing from the marketplace.'
+        : 'This removes the listing from the marketplace and your listings.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true),
+          child: Text(sold ? 'Mark as sold' : 'Remove listing')),
+      ],
+    ));
+    if (!mounted || confirmed != true || _mutating) return;
+    setState(() => _mutating = true);
+    String message;
+    try {
+      if (sold) {
+        await widget.repository.markSold(listing);
+      } else {
+        await widget.repository.archiveListing(listing);
+      }
+      message = sold ? 'Listing marked as sold.' : 'Listing removed.';
+    } on AuthApiException catch (e) {
+      message = e.message;
+    } catch (_) {
+      message = 'Could not update the listing. Try again.';
+    }
+    if (!mounted) return;
+    setState(() { _mutating = false; _reload(); });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Widget _listing(MarketplaceListing listing) {
-    final (label, color, icon) = switch (listing.status) {
+    final (label, color, icon) = switch (listing.displayStatus) {
+      'sold' => ('Sold', EngiColors.muted, Icons.sell_outlined),
       'pending' => ('Pending review', const Color(0xFF855613), Icons.schedule),
       'approved' => ('Published', EngiColors.accentDark, Icons.check_circle_outline),
       'rejected' => ('Rejected', const Color(0xFF9B3027), Icons.info_outline),
@@ -85,21 +127,30 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ),
       ]),
       const SizedBox(height: 12),
-      if (listing.imageUrls.isNotEmpty) ...[
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final path in listing.imageUrls)
-            SizedBox(width: 92, height: 80, child: PrivateListingPhoto(path: path)),
-        ]),
-        const SizedBox(height: 12),
-      ],
-      Text(listing.title, style: Theme.of(context).textTheme.titleLarge
-        ?.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      Wrap(spacing: 20, runSpacing: 6, children: [
-        Text('${EngiProductCard.formatPrice(listing.priceIls)} per item',
-          style: const TextStyle(color: EngiColors.primary, fontWeight: FontWeight.w700)),
-        Text('Quantity: ${listing.quantityAvailable}'),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 76, height: 76, child: DecoratedBox(
+          decoration: BoxDecoration(color: EngiColors.surface, borderRadius: BorderRadius.circular(8)),
+          child: listing.imageUrls.isEmpty
+            ? const Icon(Icons.memory_outlined, color: EngiColors.muted)
+            : PrivateListingPhoto(path: listing.imageUrls.first),
+        )),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(listing.title, style: Theme.of(context).textTheme.titleLarge
+            ?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 12, runSpacing: 4, children: [
+            Text('${EngiProductCard.formatPrice(listing.priceIls)} per item',
+              style: const TextStyle(color: EngiColors.primary, fontWeight: FontWeight.w700)),
+            Text('Quantity: ${listing.quantityAvailable}'),
+            Text(listing.itemCondition == 'new' ? 'New' : 'Used'),
+          ]),
+          if (listing.createdAt != null)
+            Text('Listed ${MaterialLocalizations.of(context).formatShortDate(listing.createdAt!.toLocal())}',
+              style: Theme.of(context).textTheme.bodySmall),
+        ])),
       ]),
+      const SizedBox(height: 8),
       if (listing.status == 'rejected' && listing.rejectionReason != null) ...[
         const SizedBox(height: 12),
         const Divider(),
@@ -108,6 +159,18 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         const SizedBox(height: 4),
         Text(listing.rejectionReason!),
       ],
+      const Divider(),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        if (listing.availability == 'available')
+          OutlinedButton.icon(onPressed: _mutating ? null : () => _edit(listing),
+            icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
+        if (listing.displayStatus == 'approved')
+          OutlinedButton(onPressed: _mutating ? null : () => _changeAvailability(listing, sold: true),
+            child: const Text('Mark as sold')),
+        TextButton.icon(onPressed: _mutating ? null : () => _changeAvailability(listing, sold: false),
+          icon: const Icon(Icons.delete_outline), label: const Text('Remove'),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)),
+      ]),
     ]));
   }
 
@@ -126,13 +189,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ]));
       }
       final listings = snapshot.data ?? [];
-      final visible = listings.where((l) => _filter == 'all' || l.status == _filter);
+      final visible = listings.where((l) => _filter == 'all' || l.displayStatus == _filter);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final entry in [('all', 'All'), ('pending', 'Pending'),
-            ('approved', 'Published'), ('rejected', 'Rejected')])
+            ('approved', 'Published'), ('rejected', 'Rejected'), ('sold', 'Sold')])
             ChoiceChip(
-              label: Text('${entry.$2}  ${entry.$1 == 'all' ? listings.length : listings.where((l) => l.status == entry.$1).length}'),
+              label: Text('${entry.$2}  ${entry.$1 == 'all' ? listings.length : listings.where((l) => l.displayStatus == entry.$1).length}'),
               selected: _filter == entry.$1,
               showCheckmark: false,
               selectedColor: EngiColors.accent,
@@ -166,7 +229,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     if (_creating) {
       return CreateListingPage(
         repository: widget.repository,
+        existing: _editing,
         onSubmitted: _submitted,
+        onEdited: _showListings,
         onCancel: () {
           if (widget.openCreate && _myListings == null) {
             Navigator.of(context).pop();
@@ -213,12 +278,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
 class CreateListingPage extends StatefulWidget {
   const CreateListingPage({super.key, required this.repository,
-    required this.onSubmitted, required this.onCancel, this.pickFiles});
+    required this.onSubmitted, required this.onCancel, this.pickFiles,
+    this.existing, this.onEdited});
 
   final MarketplaceRepository repository;
   final ValueChanged<MarketplaceListing> onSubmitted;
   final VoidCallback onCancel;
   final Future<List<XFile>> Function()? pickFiles;
+  final MarketplaceListing? existing;
+  final VoidCallback? onEdited;
 
   @override
   State<CreateListingPage> createState() => _CreateListingPageState();
@@ -234,6 +302,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
   bool _saving = false;
   bool _picking = false;
   final List<ListingPhoto> _photos = [];
+  final List<String> _retained = [];
+  int get _photoCount => _photos.length + _retained.length;
   String? _error;
   String? _photoError;
   List<ListingCategory>? _categories;
@@ -248,6 +318,17 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   void initState() {
     super.initState();
+    final existing = widget.existing;
+    if (existing != null) {
+      _title.text = existing.title;
+      _description.text = existing.description;
+      _price.text = existing.priceIls.toStringAsFixed(2);
+      _quantity.text = existing.quantityAvailable.toString();
+      _condition = existing.itemCondition;
+      _categoryId = existing.categoryId;
+      _subcategoryId = existing.subcategoryId;
+      _retained.addAll(existing.imageUrls);
+    }
     _loadCategories();
   }
 
@@ -258,8 +339,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
       if (!mounted) return;
       setState(() {
         _categories = categories;
-        _categoryId = null;
-        _subcategoryId = null;
+        if (!categories.any((c) => c.id == _categoryId)) _categoryId = null;
+        if (!(_selectedCategory?.subcategories.any((s) => s.id == _subcategoryId) ?? false)) {
+          _subcategoryId = null;
+        }
         if (categories.isEmpty) _categoryError = 'No categories available. Contact administration.';
       });
     } catch (_) {
@@ -327,7 +410,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   }
 
   Future<void> _pickPhotos() async {
-    if (_picking || _saving || _photos.length >= ListingPhoto.maxCount) return;
+    if (_picking || _saving || _photoCount >= ListingPhoto.maxCount) return;
     setState(() { _picking = true; _photoError = null; });
     try {
       final files = await (widget.pickFiles?.call() ?? openFiles(acceptedTypeGroups: const [
@@ -336,7 +419,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
           uniformTypeIdentifiers: ['public.jpeg', 'public.png', 'org.webmproject.webp']),
       ]));
-      if (files.length + _photos.length > ListingPhoto.maxCount) {
+      if (files.length + _photoCount > ListingPhoto.maxCount) {
         throw const FormatException('Choose no more than five photos in total.');
       }
       final picked = <ListingPhoto>[];
@@ -365,15 +448,28 @@ class _CreateListingPageState extends State<CreateListingPage> {
     children: [
       Text('Component photos', style: _heading(context)),
       const SizedBox(height: 8),
-      Text('${_photos.length}/5 · JPG, PNG or WebP · 5 MiB each'),
+      Text('$_photoCount/5 · JPG, PNG or WebP · 5 MiB each'),
       const SizedBox(height: 12),
       Wrap(spacing: 10, runSpacing: 10, children: [
+        for (var i = 0; i < _retained.length; i++)
+          SizedBox(width: 118, child: Column(children: [
+            SizedBox(height: 90, width: 118, child: PrivateListingPhoto(path: _retained[i])),
+            if (i == 0) const Text('Cover photo')
+            else TextButton(onPressed: _saving || _picking ? null : () => setState(() {
+              final selected = _retained.removeAt(i);
+              _retained.insert(0, selected);
+            }), child: const Text('Set as cover')),
+            IconButton(tooltip: 'Remove existing photo ${i + 1}',
+              onPressed: _saving || _picking ? null : () => setState(() => _retained.removeAt(i)),
+              icon: const Icon(Icons.delete_outline)),
+          ])),
         for (var i = 0; i < _photos.length; i++)
           SizedBox(width: 118, child: Column(children: [
             SizedBox(height: 90, width: 118, child: Image.memory(_photos[i].bytes,
               fit: BoxFit.contain, errorBuilder: (_, _, _) =>
                 const Center(child: Icon(Icons.broken_image_outlined)))),
-            if (i == 0) const Text('Cover photo')
+            if (i == 0 && _retained.isEmpty) const Text('Cover photo')
+            else if (_retained.isNotEmpty && i == 0) const Text('New photo')
             else TextButton(onPressed: _saving || _picking ? null : () => setState(() {
               final selected = _photos.removeAt(i);
               _photos.insert(0, selected);
@@ -383,8 +479,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
               icon: const Icon(Icons.delete_outline)),
           ])),
       ]),
+      if (_retained.isNotEmpty && _photos.isNotEmpty)
+        const Text('Existing photos appear first. Remove them to use a new cover.'),
       OutlinedButton.icon(
-        onPressed: _saving || _picking || _photos.length >= ListingPhoto.maxCount
+        onPressed: _saving || _picking || _photoCount >= ListingPhoto.maxCount
           ? null : _pickPhotos,
         icon: const Icon(Icons.add_photo_alternate_outlined),
         label: Text(_picking ? 'Selecting…' : 'Add photos')),
@@ -401,6 +499,20 @@ class _CreateListingPageState extends State<CreateListingPage> {
     }
     setState(() { _saving = true; _error = null; });
     try {
+      final existing = widget.existing;
+      if (existing != null) {
+        await widget.repository.editListing(listing: existing,
+          title: _title.text, description: _description.text, priceIls: _price.text,
+          quantityAvailable: int.parse(_quantity.text.trim()), itemCondition: _condition,
+          photos: List.of(_photos), retainedImageUrls: List.of(_retained),
+          categoryId: _categoryId!, subcategoryId: _subcategoryId);
+        if (!mounted) return;
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Changes submitted for admin review.')));
+        widget.onEdited?.call();
+        return;
+      }
       final listing = await widget.repository.createListing(
         title: _title.text, description: _description.text, priceIls: _price.text,
         quantityAvailable: int.parse(_quantity.text.trim()), itemCondition: _condition,
@@ -508,7 +620,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
             foregroundColor: EngiColors.accentInk),
           icon: _saving ? const SizedBox(width: 18, height: 18,
             child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_outlined),
-          label: Text(_saving ? 'Submitting…' : 'Submit for review'),
+          label: Text(_saving ? 'Submitting…' : widget.existing == null ? 'Submit for review' : 'Save and submit for review'),
         ),
       ]),
     ]),
@@ -525,7 +637,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
         const SizedBox(height: 16),
         Container(height: 108, decoration: BoxDecoration(
           color: EngiColors.surface, borderRadius: BorderRadius.circular(8)),
-          child: _photos.isEmpty
+          child: _retained.isNotEmpty ? PrivateListingPhoto(path: _retained.first)
+            : _photos.isEmpty
             ? const Icon(Icons.memory_outlined, size: 46, color: EngiColors.muted)
             : Image.memory(_photos.first.bytes, fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))),
@@ -545,7 +658,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         Text('${_condition == 'new' ? 'New' : 'Used'} · Qty ${qty.isEmpty ? '—' : qty}',
           maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 10),
-        Text(_photos.isEmpty ? 'No photo selected.' : '${_photos.length} photo(s) selected.',
+        Text(_photoCount == 0 ? 'No photo selected.' : '$_photoCount photo(s) selected.',
           style: TextStyle(color: EngiColors.muted, fontSize: 12)),
       ])),
       const SizedBox(height: 16),
@@ -574,15 +687,16 @@ class _CreateListingPageState extends State<CreateListingPage> {
         leading: IconButton(tooltip: 'Back',
           onPressed: _saving ? null : widget.onCancel,
           icon: const Icon(Icons.arrow_back)),
-        title: const Text('Sell a component'),
+        title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing'),
       ),
       body: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1080),
         child: ListView(padding: EdgeInsets.all(
           EngiContent.insetFor(MediaQuery.sizeOf(context).width)), children: [
-          Text('Create a listing', style: _heading(context)),
+          Text(widget.existing == null ? 'Create a listing' : 'Edit your listing', style: _heading(context)),
           const SizedBox(height: 6),
-          const Text('Share a component with the engineering community.'),
+          Text(widget.existing == null ? 'Share a component with the engineering community.'
+            : 'Saving changes sends this listing back for review and hides it from the marketplace until approved.'),
           const SizedBox(height: 24),
           LayoutBuilder(builder: (context, area) {
             if (area.maxWidth >= 760) {
