@@ -676,20 +676,22 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           );
         }
         final data = snapshot.data!;
-        if (_details == null) return Column(children: [
-          EngiWorkspaceHeader(controller: _searchController,
-            displayName: widget.displayName,
-            onChanged: _updateSearch,
-            onSubmitted: (value) {
-              _updateSearch(value);
-              FocusScope.of(context).unfocus();
-            },
-            onClear: () {
-              _searchController.clear();
-              _updateSearch('');
-            }),
-          Expanded(child: _grid(data)),
-        ]);
+        if (_details == null) {
+          return Column(children: [
+            EngiWorkspaceHeader(controller: _searchController,
+              displayName: widget.displayName,
+              onChanged: _updateSearch,
+              onSubmitted: (value) {
+                _updateSearch(value);
+                FocusScope.of(context).unfocus();
+              },
+              onClear: () {
+                _searchController.clear();
+                _updateSearch('');
+              }),
+            Expanded(child: _grid(data)),
+          ]);
+        }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(
