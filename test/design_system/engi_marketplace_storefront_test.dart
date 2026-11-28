@@ -24,9 +24,11 @@ void main() {
             {'catalog_id': 'b', 'name': 'Sensor B', 'category_id': 1,
               'supplier_name': 'Real supplier', 'featured': false, 'price_nis': 20,
               'created_at': '2026-11-02'},
+            {'catalog_id': 's', 'name': 'Student sensor', 'category_id': 1,
+              'supplier_name': 'Student A', 'is_student_listing': true, 'price_nis': 15,
+              'created_at': '2026-11-03'},
           ],
           onBrowse: () => browsed = true,
-          onStudents: () {},
           onCategory: (id) => category = id,
           onSupplier: (name) => supplier = name,
           productBuilder: (product, horizontal) => EngiProductCard(
@@ -37,8 +39,17 @@ void main() {
         )),
       )));
       expect(find.text('Sensor A'), findsOneWidget);
-      expect(tester.widget<EngiProductCard>(find.byType(EngiProductCard)).horizontal,
+      expect(tester.widget<EngiProductCard>(find.byType(EngiProductCard).first).horizontal,
         width < 620);
+      expect(find.text('Sensor B'), findsOneWidget);
+      expect(find.text('Student sensor'), findsOneWidget);
+      expect(find.text('Student marketplace'), findsNothing);
+      expect(find.text('Browse components'), findsOneWidget);
+      await tester.ensureVisible(find.text('Featured'));
+      await tester.tap(find.text('Featured'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sensor A'), findsOneWidget);
+      expect(find.text('Student sensor'), findsNothing);
       expect(find.text('Sensor B'), findsNothing);
       expect(find.text('Find, source, and sell engineering components.'), findsNothing);
       final categoryTile = find.text('Sensors').first;
@@ -49,6 +60,7 @@ void main() {
       await tester.tap(find.text('New arrivals'));
       await tester.pumpAndSettle();
       expect(find.text('Sensor B'), findsOneWidget);
+      expect(find.text('Student sensor'), findsOneWidget);
       await tester.ensureVisible(find.text('Details').first);
       await tester.tap(find.text('Details').first);
       expect(details, isTrue);

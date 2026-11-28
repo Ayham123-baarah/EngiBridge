@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import '../../utils/marketplace_sort.dart';
 
+enum _PreviewMode { all, featured, newest }
+
 /// Storefront previews use only the records already loaded by the catalog.
 class EngiMarketplaceStorefront extends StatefulWidget {
   const EngiMarketplaceStorefront({
@@ -10,7 +12,6 @@ class EngiMarketplaceStorefront extends StatefulWidget {
     required this.categories,
     required this.products,
     required this.onBrowse,
-    required this.onStudents,
     required this.onCategory,
     required this.onSupplier,
     required this.productBuilder,
@@ -19,7 +20,6 @@ class EngiMarketplaceStorefront extends StatefulWidget {
   final List<Map<String, dynamic>> categories;
   final List<Map<String, dynamic>> products;
   final VoidCallback onBrowse;
-  final VoidCallback onStudents;
   final ValueChanged<Object?> onCategory;
   final ValueChanged<String> onSupplier;
   final Widget Function(Map<String, dynamic>, bool horizontal) productBuilder;
@@ -31,7 +31,7 @@ class EngiMarketplaceStorefront extends StatefulWidget {
 
 class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
   bool _expanded = false;
-  bool _newest = false;
+  _PreviewMode _mode = _PreviewMode.all;
 
   TextStyle? get _heading => Theme.of(context).textTheme.headlineSmall?.copyWith(
     fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
@@ -45,10 +45,13 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
       ]);
 
   Widget _productHeader() => LayoutBuilder(builder: (context, area) {
-    final title = Text(_newest ? 'New arrivals' : 'Featured products',
-      style: _heading);
+    final title = Text(switch (_mode) {
+      _PreviewMode.all => 'Browse components',
+      _PreviewMode.featured => 'Featured products',
+      _PreviewMode.newest => 'New arrivals',
+    }, style: _heading);
     final action = _link('View all products', widget.onBrowse);
-    if (area.maxWidth >= 940 &&
+    if (area.maxWidth >= 1050 &&
         MediaQuery.textScalerOf(context).scale(14) <= 16) {
       return Row(children: [
         Expanded(child: title),
@@ -152,17 +155,18 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
   });
 
   Widget _previewTabs() => Wrap(spacing: 6, runSpacing: 6, children: [
-    for (final tab in [('Featured', false), ('New arrivals', true)])
+    for (final tab in [
+      ('All products', _PreviewMode.all),
+      ('Featured', _PreviewMode.featured),
+      ('New arrivals', _PreviewMode.newest),
+    ])
       ChoiceChip(
-        label: Text(tab.$1), selected: _newest == tab.$2,
+        label: Text(tab.$1), selected: _mode == tab.$2,
         showCheckmark: false, selectedColor: EngiColors.accent,
         backgroundColor: const Color(0xFFFFFBF3),
-        labelStyle: TextStyle(color: _newest == tab.$2
+        labelStyle: TextStyle(color: _mode == tab.$2
           ? EngiColors.accentInk : EngiColors.primary, fontWeight: FontWeight.w600),
-        onSelected: (_) => setState(() => _newest = tab.$2)),
-    ActionChip(
-      label: const Text('Student listings'), onPressed: widget.onStudents,
-      backgroundColor: const Color(0xFFFFFBF3)),
+        onSelected: (_) => setState(() => _mode = tab.$2)),
   ]);
 
   Widget _supplierCard(String name, int count) => Card(
@@ -235,11 +239,22 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
 
   @override
   Widget build(BuildContext context) {
-    final catalog = widget.products.where((p) => p['is_student_listing'] != true);
-    final students = sortMarketplace(widget.products.where((p) => p['is_student_listing'] == true), MarketplaceSort.newest).take(3).toList();
-    final preview = sortMarketplace(_newest ? catalog
-      : catalog.where((p) => p['featured'] == true),
-      MarketplaceSort.newest).take(3).toList();
+    final newest = sortMarketplace(widget.products, MarketplaceSort.newest);
+    // The default preview showcases both sources in ONE grid when available.
+    // New arrivals remains strictly chronological across both sources.
+    final students = newest.where((p) => p['is_student_listing'] == true).toList();
+    final suppliers = newest.where((p) => p['is_student_listing'] != true).toList();
+    final mixed = <Map<String, dynamic>>[
+      for (var i = 0; i < 3; i++) ...[
+        if (i < students.length) students[i],
+        if (i < suppliers.length) suppliers[i],
+      ],
+    ];
+    final preview = switch (_mode) {
+      _PreviewMode.all => mixed.take(3).toList(),
+      _PreviewMode.featured => newest.where((p) => p['featured'] == true).take(3).toList(),
+      _PreviewMode.newest => newest.take(3).toList(),
+    };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DecoratedBox(
         decoration: BoxDecoration(
@@ -258,13 +273,6 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
           ]),
         ),
       ),
-      const SizedBox(height: 24),
-      _sectionHeader('Student marketplace', _link('Browse student listings', widget.onStudents)),
-      const SizedBox(height: 6),
-      const Text('Find components offered by fellow engineering students.'),
-      const SizedBox(height: 12),
-      if (students.isEmpty) const Text('No published student listings yet.')
-      else _previewGrid(students),
       const SizedBox(height: 24),
       _productHeader(),
       const SizedBox(height: 12),

@@ -494,7 +494,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           SliverToBoxAdapter(child: EngiMarketplaceStorefront(
             categories: data.categories, products: data.products,
             onBrowse: () => _choose('all'),
-            onStudents: () => _choose('student'),
             onCategory: (id) => _choose('category', category: _id(id)),
             onSupplier: (name) {
               _choose('supplier');
