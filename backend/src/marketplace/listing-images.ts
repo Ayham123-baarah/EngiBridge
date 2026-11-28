@@ -56,6 +56,35 @@ export async function storeImages(id: string, files: ListingImageUpload[]): Prom
     throw error;
   }
 }
+// New files use immutable names, so a failed or competing edit cannot
+// overwrite the currently published images.
+export async function appendImages(id: string, files: ListingImageUpload[]): Promise<string[]> {
+  if (!files.length) return [];
+  if (files.length > MAX_IMAGES) throw new BadRequestException('Choose up to 5 images');
+  const dir = directory(id);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const names: string[] = [];
+  try {
+    for (const file of files) {
+      const bytes = await normalizeImage(file);
+      const name = randomUUID() + '.webp';
+      await writeFile(resolve(dir, name), bytes, { flag: 'wx', mode: 0o600 });
+      names.push(name);
+    }
+    return names;
+  } catch (error) {
+    await removeImageFiles(id, names);
+    throw error;
+  }
+}
+
+export async function removeImageFiles(id: string, names: string[]) {
+  for (const name of names) {
+    if (!IMAGE_NAME.test(name)) throw new NotFoundException('Image not found');
+    await rm(resolve(directory(id), name), { force: true });
+  }
+}
+
 export async function removeImages(id: string) {
   await rm(directory(id), { recursive: true, force: true });
 }

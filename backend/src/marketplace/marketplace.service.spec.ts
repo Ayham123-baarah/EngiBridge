@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MarketplaceService } from './marketplace.service.js';
-import { ListingStatus } from '../generated/prisma/client.js';
+import { ListingAvailability, ListingStatus } from '../generated/prisma/client.js';
 
 const userId = 'ada0e5be-a10e-4a51-9dc9-f6c1ce12a861';
 const listingId = 'b5e8ef02-5fc7-4b9d-9808-833c9454cb81';
@@ -29,7 +29,7 @@ describe('MarketplaceService', () => {
     findMany.mockResolvedValue([]);
     await service.approved();
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { status: ListingStatus.APPROVED },
+      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE },
       select: expect.objectContaining({ createdAt: true }),
     }));
   });
@@ -72,6 +72,80 @@ describe('MarketplaceService', () => {
     }));
   });
 
+  const details = { title: 'Stepper motor', description: 'Working stepper motor',
+    priceIls: 20, quantityAvailable: 1, itemCondition: 'used', categoryId: 1,
+    subcategoryId: 2, revision: 0 };
+  const owned = { id: listingId, sellerId: userId, status: ListingStatus.APPROVED,
+    availability: ListingAvailability.AVAILABLE, revision: 0, imageFiles: [] };
+
+  it('blocks edits and removal by non-owners', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue({ ...owned, sellerId: 'other' });
+    await expect(service.edit(listingId, userId, details)).rejects.toThrow('Listing not found');
+    await expect(service.archive(listingId, userId, 0)).rejects.toThrow('Listing not found');
+    await expect(service.markSold(listingId, userId, 0)).rejects.toThrow('Listing not found');
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('resubmits approved edits for moderation and checks the revision', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue(owned);
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(service.edit(listingId, userId, details))
+      .resolves.toMatchObject({ status: ListingStatus.PENDING, revision: 1 });
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ sellerId: userId, revision: 0, availability: ListingAvailability.AVAILABLE }),
+      data: expect.objectContaining({ status: ListingStatus.PENDING, rejectionReason: null, revision: { increment: 1 } }),
+    }));
+    await expect(service.edit(listingId, userId, { ...details, revision: 8 }))
+      .rejects.toThrow('Listing changed');
+    updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.edit(listingId, userId, details)).rejects.toThrow('Listing changed');
+  });
+
+  it('does not allow retaining photos from other listings', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue(owned);
+    await expect(service.edit(listingId, userId, { ...details, retainImageFiles: ['foreign.webp'] }))
+      .rejects.toThrow('Invalid retained photos');
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an administrator review of an outdated version', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue({ ...owned, status: ListingStatus.PENDING, revision: 1 });
+    await expect(service.review(listingId, { status: ListingStatus.APPROVED, revision: 0 }))
+      .rejects.toThrow('Listing changed');
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('marks approved listings sold without changing moderation status', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue(owned);
+    updateMany.mockResolvedValue({ count: 1 });
+    await service.markSold(listingId, userId, 0);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { availability: ListingAvailability.SOLD, quantityAvailable: 0, revision: { increment: 1 } },
+    }));
+    findUnique.mockResolvedValue({ ...owned, status: ListingStatus.PENDING });
+    await expect(service.markSold(listingId, userId, 0)).rejects.toThrow('Only published');
+  });
+
+  it('archives without hard-deleting and excludes archived listings from mine', async () => {
+    const { service, findUnique, updateMany, findMany } = fixture();
+    findUnique.mockResolvedValue(owned);
+    updateMany.mockResolvedValue({ count: 1 });
+    await service.archive(listingId, userId, 0);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { availability: ListingAvailability.ARCHIVED, revision: { increment: 1 } },
+    }));
+    findMany.mockResolvedValue([]);
+    await service.mine(userId);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { sellerId: userId, availability: { not: ListingAvailability.ARCHIVED } },
+    }));
+  });
+
   it('blocks USER moderation', () => {
     const { service } = fixture();
     expect(() => service.requireModerator('USER')).toThrow();
@@ -81,7 +155,7 @@ describe('MarketplaceService', () => {
   it('rejects reviews without a rejection reason', async () => {
     const { service, updateMany } = fixture();
     await expect(service.review(listingId, {
-      status: ListingStatus.REJECTED,
+      status: ListingStatus.REJECTED, revision: 0,
       rejectionReason: ' ',
     })).rejects.toThrow('Rejection reason is required');
     expect(updateMany).not.toHaveBeenCalled();
@@ -89,13 +163,13 @@ describe('MarketplaceService', () => {
 
   it('only updates a pending listing once', async () => {
     const { service, findUnique, updateMany } = fixture();
-    findUnique.mockResolvedValueOnce({ id: listingId, status: ListingStatus.PENDING })
+    findUnique.mockResolvedValueOnce({ id: listingId, status: ListingStatus.PENDING, availability: ListingAvailability.AVAILABLE, revision: 0 })
       .mockResolvedValueOnce({ id: listingId, status: ListingStatus.APPROVED });
     updateMany.mockResolvedValue({ count: 1 });
-    await expect(service.review(listingId, { status: ListingStatus.APPROVED }))
+    await expect(service.review(listingId, { status: ListingStatus.APPROVED, revision: 0 }))
       .resolves.toMatchObject({ status: ListingStatus.APPROVED });
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: listingId, status: ListingStatus.PENDING },
+      where: { id: listingId, status: ListingStatus.PENDING, availability: ListingAvailability.AVAILABLE, revision: 0 },
     }));
   });
 });

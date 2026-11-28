@@ -333,6 +333,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
     await _act('PATCH', '/marketplace/${item['id']}/review', {
       'status': approve ? 'APPROVED' : 'REJECTED',
+      'revision': item['revision'],
       if (!approve) 'rejectionReason': rejectionReason,
     });
   }

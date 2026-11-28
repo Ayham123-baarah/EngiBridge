@@ -184,7 +184,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     await request(app.getHttpServer()).get('/marketplace/pending')
       .set(studentAuth).expect(403);
     await request(app.getHttpServer()).patch('/marketplace/' + listing.body.id + '/review')
-      .set(ownerAuth).send({ status: 'APPROVED' }).expect(200);
+      .set(ownerAuth).send({ status: 'APPROVED', revision: 0 }).expect(200);
     const after = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
     expect(after.body.items.some((x: { id: string }) => x.id === listing.body.id))
       .toBe(true);
@@ -229,12 +229,33 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     expect(pendingPhotos.body.items.find((x: { id: string }) => x.id === withPhotos.body.id).imageUrls)
       .toEqual(privatePaths);
     await request(app.getHttpServer()).patch('/marketplace/' + withPhotos.body.id + '/review')
-      .set(ownerAuth).send({ status: 'APPROVED' }).expect(200);
+      .set(ownerAuth).send({ status: 'APPROVED', revision: 0 }).expect(200);
     await request(app.getHttpServer()).get(publicPath)
       .expect('Cache-Control', 'no-store').expect('Content-Type', /image\/webp/).expect(200);
     const publicPhotos = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
     expect(publicPhotos.body.items.find((x: { id: string }) => x.id === withPhotos.body.id).imageUrls)
       .toEqual(privatePaths.map(p => p.replace('/private-images/', '/images/')));
+
+    // Lifecycle: ownership, edit/re-review, stale moderation, sale and archive.
+    const editBody = { ...categoryTest, subcategoryId: subcategory.body.id, revision: 1 };
+    const otherAuth = { Authorization: 'Bearer ' + other.body.accessToken };
+    const listingPath = '/marketplace/' + listing.body.id;
+    await request(app.getHttpServer()).patch(listingPath).set(otherAuth).send(editBody).expect(404);
+    await request(app.getHttpServer()).patch(listingPath).set(studentAuth).send(editBody).expect(200);
+    const afterEdit = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
+    expect(afterEdit.body.items.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
+    await request(app.getHttpServer()).patch(listingPath + '/review').set(ownerAuth)
+      .send({ status: 'APPROVED', revision: 1 }).expect(409);
+    await request(app.getHttpServer()).patch(listingPath + '/review').set(ownerAuth)
+      .send({ status: 'APPROVED', revision: 2 }).expect(200);
+    await request(app.getHttpServer()).patch(listingPath + '/sold').set(studentAuth)
+      .send({ revision: 3 }).expect(200);
+    const soldFeed = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
+    expect(soldFeed.body.items.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
+    await request(app.getHttpServer()).patch(listingPath + '/archive').set(studentAuth)
+      .send({ revision: 4 }).expect(200);
+    const mineAfterArchive = await request(app.getHttpServer()).get('/marketplace/mine').set(studentAuth).expect(200);
+    expect(mineAfterArchive.body.items.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
 
     // Immediate account suspension prevents existing JWT and password login.
     await request(app.getHttpServer()).patch('/users/' + studentId + '/status')

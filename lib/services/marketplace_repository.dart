@@ -38,11 +38,56 @@ class MarketplaceRepository {
         'quantity_available': data['quantityAvailable'],
         'status': (data['status'] ?? '').toString().toLowerCase(),
         'rejection_reason': data['rejectionReason'],
+      'description': data['description'], 'item_condition': data['itemCondition'],
+      'availability': (data['availability'] ?? 'AVAILABLE').toString().toLowerCase(),
+      'revision': data['revision'], 'created_at': data['createdAt'],
       'image_urls': data['imageUrls'],
       'category_id': data['categoryId'],
       'subcategory_id': data['subcategoryId'],
       });
     }).toList();
+  }
+
+  Future<void> editListing({
+    required MarketplaceListing listing,
+    required String title, required String description, required String priceIls,
+    required int quantityAvailable, required String itemCondition,
+    required int categoryId, int? subcategoryId,
+    required List<String> retainedImageUrls,
+    List<ListingPhoto> photos = const [],
+  }) async {
+    final amount = num.tryParse(priceIls.trim());
+    if (amount == null || !amount.isFinite || amount <= 0 || amount > 9999999999.99) {
+      throw const FormatException('Invalid shekel price');
+    }
+    if (retainedImageUrls.length + photos.length > ListingPhoto.maxCount ||
+        photos.any((p) => p.bytes.isEmpty || p.bytes.length > ListingPhoto.maxBytes) ||
+        retainedImageUrls.any((p) => !listing.imageUrls.contains(p))) {
+      throw const FormatException('Invalid listing photos');
+    }
+    final details = <String, dynamic>{
+      'title': title.trim(), 'description': description.trim(), 'priceIls': amount,
+      'quantityAvailable': quantityAvailable, 'itemCondition': itemCondition,
+      'categoryId': categoryId, 'subcategoryId': subcategoryId,
+      'revision': listing.revision,
+      'retainImageFiles': retainedImageUrls.map((path) => Uri.parse(path).pathSegments.last).toList(),
+    };
+    final path = '/marketplace/${listing.id}';
+    if (photos.isEmpty) {
+      await authSession.authorizedRequest('PATCH', path, body: details);
+    } else {
+      await authSession.uploadEditedListing(listing.id, details, photos);
+    }
+  }
+
+  Future<void> markSold(MarketplaceListing listing) async {
+    await authSession.authorizedRequest('PATCH', '/marketplace/${listing.id}/sold',
+      body: {'revision': listing.revision});
+  }
+
+  Future<void> archiveListing(MarketplaceListing listing) async {
+    await authSession.authorizedRequest('PATCH', '/marketplace/${listing.id}/archive',
+      body: {'revision': listing.revision});
   }
 
   Future<MarketplaceListing> createListing({
@@ -81,6 +126,9 @@ class MarketplaceRepository {
       'quantity_available': data['quantityAvailable'],
       'status': (data['status'] ?? '').toString().toLowerCase(),
       'rejection_reason': data['rejectionReason'],
+      'description': data['description'], 'item_condition': data['itemCondition'],
+      'availability': (data['availability'] ?? 'AVAILABLE').toString().toLowerCase(),
+      'revision': data['revision'], 'created_at': data['createdAt'],
       'image_urls': data['imageUrls'],
       'category_id': data['categoryId'],
       'subcategory_id': data['subcategoryId'],

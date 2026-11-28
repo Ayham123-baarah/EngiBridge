@@ -1,12 +1,13 @@
 import {
-  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
-import { ListingStatus, Role } from '../generated/prisma/client.js';
+import { ListingAvailability, ListingStatus, Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateListingDto } from './dto/create-listing.dto.js';
+import { EditListingDto } from './dto/edit-listing.dto.js';
 import { ReviewListingDto } from './dto/review-listing.dto.js';
 import { randomUUID } from 'node:crypto';
-import { IMAGE_NAME, readImage, removeImages, storeImages, type ListingImageUpload } from './listing-images.js';
+import { IMAGE_NAME, MAX_IMAGES, appendImages, readImage, removeImageFiles, removeImages, storeImages, type ListingImageUpload } from './listing-images.js';
 
 function withImageUrls<T extends { id: string; imageFiles?: string[] }>(row: T, privateView: boolean) {
   const { imageFiles = [], ...rest } = row;
@@ -22,7 +23,7 @@ export class MarketplaceService {
 
   async approved() {
     const rows = await this.prisma.marketplaceListing.findMany({
-      where: { status: ListingStatus.APPROVED },
+      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, description: true, priceIls: true,
@@ -34,17 +35,18 @@ export class MarketplaceService {
 
   async mine(userId: string) {
     const rows = await this.prisma.marketplaceListing.findMany({
-      where: { sellerId: userId },
+      where: { sellerId: userId, availability: { not: ListingAvailability.ARCHIVED } },
       orderBy: { createdAt: 'desc' },
       select: {
-        id: true, title: true, priceIls: true, quantityAvailable: true,
-        status: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        id: true, title: true, description: true, priceIls: true, quantityAvailable: true,
+        itemCondition: true, status: true, availability: true, revision: true,
+        createdAt: true, updatedAt: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
     });
     return rows.map(row => withImageUrls(row, true));
   }
 
-  async create(userId: string, body: CreateListingDto, files: ListingImageUpload[] = []) {
+  private async validatedDetails(body: CreateListingDto) {
     const title = body.title.trim();
     const description = body.description.trim();
     if (Array.from(title).length < 5 || Array.from(title).length > 120 ||
@@ -65,23 +67,26 @@ export class MarketplaceService {
     } else if (await this.prisma.catalogSubcategory.count({ where: { categoryId: category.id } })) {
       throw new BadRequestException('Select a subcategory');
     }
+    return {
+      title, description, categoryId: category.id, subcategoryId: body.subcategoryId ?? null,
+      priceIls: body.priceIls, quantityAvailable: body.quantityAvailable, itemCondition: body.itemCondition,
+    };
+  }
+
+  async create(userId: string, body: CreateListingDto, files: ListingImageUpload[] = []) {
+    const details = await this.validatedDetails(body);
     const id = randomUUID();
     const imageFiles = files.length ? await storeImages(id, files) : [];
     try {
       const row = await this.prisma.marketplaceListing.create({
       data: {
-        id, imageFiles, categoryId: category.id, subcategoryId: body.subcategoryId ?? null,
-        sellerId: userId,
-        title,
-        description,
-        priceIls: body.priceIls,
-        quantityAvailable: body.quantityAvailable,
-        itemCondition: body.itemCondition,
+        id, imageFiles, sellerId: userId, ...details,
         status: ListingStatus.PENDING,
       },
       select: {
-        id: true, title: true, priceIls: true, quantityAvailable: true,
-        status: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        id: true, title: true, description: true, priceIls: true, quantityAvailable: true,
+        itemCondition: true, status: true, availability: true, revision: true,
+        createdAt: true, updatedAt: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
       });
       return withImageUrls(row, true);
@@ -94,15 +99,84 @@ export class MarketplaceService {
     }
   }
 
+  private async ownedAvailable(id: string, userId: string, revision: number) {
+    const row = await this.prisma.marketplaceListing.findUnique({ where: { id } });
+    if (!row || row.sellerId !== userId || row.availability === ListingAvailability.ARCHIVED) {
+      throw new NotFoundException('Listing not found');
+    }
+    if (row.revision !== revision) throw new ConflictException('Listing changed; refresh and retry');
+    return row;
+  }
+
+  async edit(id: string, userId: string, body: EditListingDto, files: ListingImageUpload[] = []) {
+    const row = await this.ownedAvailable(id, userId, body.revision);
+    if (row.availability !== ListingAvailability.AVAILABLE) {
+      throw new ConflictException('Only available listings can be edited');
+    }
+    const details = await this.validatedDetails(body);
+    const retained = body.retainImageFiles ?? row.imageFiles;
+    if (retained.some(name => !row.imageFiles.includes(name)) ||
+        new Set(retained).size !== retained.length || retained.length + files.length > MAX_IMAGES) {
+      throw new BadRequestException('Invalid retained photos or too many images');
+    }
+    const added = await appendImages(id, files);
+    let result;
+    try {
+      result = await this.prisma.marketplaceListing.updateMany({
+        where: { id, sellerId: userId, revision: body.revision, availability: ListingAvailability.AVAILABLE },
+        data: { ...details, imageFiles: [...retained, ...added], status: ListingStatus.PENDING,
+          rejectionReason: null, revision: { increment: 1 } },
+      });
+    } catch (error) {
+      await this.cleanupFiles(id, added);
+      throw error;
+    }
+    if (result.count !== 1) {
+      await this.cleanupFiles(id, added);
+      throw new ConflictException('Listing changed; refresh and retry');
+    }
+    await this.cleanupFiles(id, row.imageFiles.filter(name => !retained.includes(name)));
+    return { id, revision: body.revision + 1, status: ListingStatus.PENDING };
+  }
+
+  private async cleanupFiles(id: string, names: string[]) {
+    try { await removeImageFiles(id, names); }
+    catch { this.logger.error('Could not clean replaced photos for listing ' + id); }
+  }
+
+  async markSold(id: string, userId: string, revision: number) {
+    const row = await this.ownedAvailable(id, userId, revision);
+    if (row.availability !== ListingAvailability.AVAILABLE || row.status !== ListingStatus.APPROVED) {
+      throw new ConflictException('Only published available listings can be marked sold');
+    }
+    const result = await this.prisma.marketplaceListing.updateMany({
+      where: { id, sellerId: userId, revision, availability: ListingAvailability.AVAILABLE,
+        status: ListingStatus.APPROVED },
+      data: { availability: ListingAvailability.SOLD, quantityAvailable: 0, revision: { increment: 1 } },
+    });
+    if (result.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
+    return { id, revision: revision + 1, availability: ListingAvailability.SOLD };
+  }
+
+  async archive(id: string, userId: string, revision: number) {
+    const row = await this.ownedAvailable(id, userId, revision);
+    const result = await this.prisma.marketplaceListing.updateMany({
+      where: { id, sellerId: userId, revision, availability: row.availability },
+      data: { availability: ListingAvailability.ARCHIVED, revision: { increment: 1 } },
+    });
+    if (result.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
+    return { id, revision: revision + 1, availability: ListingAvailability.ARCHIVED };
+  }
+
   async image(id: string, name: string, viewer?: { sub: string; role: string }) {
     if (!IMAGE_NAME.test(name)) throw new NotFoundException('Image not found');
     const row = await this.prisma.marketplaceListing.findUnique({
-      where: { id }, select: { sellerId: true, status: true, imageFiles: true },
+      where: { id }, select: { sellerId: true, status: true, availability: true, imageFiles: true },
     });
-    if (!row || !row.imageFiles.includes(name)) throw new NotFoundException('Image not found');
+    if (!row || row.availability === ListingAvailability.ARCHIVED || !row.imageFiles.includes(name)) throw new NotFoundException('Image not found');
     const allowed = viewer
       ? viewer.sub === row.sellerId || viewer.role === Role.ADMIN || viewer.role === Role.OWNER
-      : row.status === ListingStatus.APPROVED;
+      : row.status === ListingStatus.APPROVED && row.availability === ListingAvailability.AVAILABLE;
     if (!allowed) throw new NotFoundException('Image not found');
     return readImage(id, name);
   }
@@ -115,12 +189,12 @@ export class MarketplaceService {
 
   async pending() {
     const rows = await this.prisma.marketplaceListing.findMany({
-      where: { status: ListingStatus.PENDING },
+      where: { status: ListingStatus.PENDING, availability: ListingAvailability.AVAILABLE },
       orderBy: { createdAt: 'asc' },
       select: {
         id: true, title: true, description: true,
         priceIls: true, quantityAvailable: true, itemCondition: true,
-        sellerId: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        sellerId: true, createdAt: true, revision: true, imageFiles: true, categoryId: true, subcategoryId: true,
       },
     });
     return rows.map(row => withImageUrls(row, true));
@@ -135,18 +209,19 @@ export class MarketplaceService {
       throw new BadRequestException('Rejection reason is required');
     }
     const existing = await this.prisma.marketplaceListing.findUnique({
-      where: { id }, select: { id: true, status: true },
+      where: { id }, select: { id: true, status: true, availability: true, revision: true },
     });
     if (!existing) throw new NotFoundException('Listing not found');
-    if (existing.status !== ListingStatus.PENDING) {
+    if (existing.availability !== ListingAvailability.AVAILABLE || existing.status !== ListingStatus.PENDING) {
       throw new BadRequestException('Listing has already been reviewed');
     }
-    // Concurrency safety: approve only a pending row.
+    if (existing.revision !== body.revision) throw new ConflictException('Listing changed; refresh and review again');
+    // Concurrency safety: approve only the exact version reviewed.
     const updated = await this.prisma.marketplaceListing.updateMany({
-      where: { id, status: ListingStatus.PENDING },
-      data: { status: body.status, rejectionReason: reason },
+      where: { id, status: ListingStatus.PENDING, availability: ListingAvailability.AVAILABLE, revision: body.revision },
+      data: { status: body.status, rejectionReason: body.status === ListingStatus.REJECTED ? reason : null, revision: { increment: 1 } },
     });
-    if (updated.count !== 1) throw new BadRequestException('Listing already reviewed');
+    if (updated.count !== 1) throw new ConflictException('Listing changed; refresh and review again');
     return this.prisma.marketplaceListing.findUnique({ where: { id } });
   }
 }
