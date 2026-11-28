@@ -12,8 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0});
 
+  final int catalogRevision;
   final String? displayName;
 
   final String initialSearch;
@@ -45,6 +46,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     _browse = _search.isNotEmpty;
     _searchController.text = _search;
     _future = _fetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant ComponentsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.catalogRevision != widget.catalogRevision) {
+      _pendingComponentId = _details?['catalog_id']?.toString() ?? _pendingComponentId;
+      _details = null;
+      _future = _fetch();
+    }
   }
 
   @override

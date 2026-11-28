@@ -7,10 +7,12 @@ import '../design_system/widgets/engi_home_ai_tools.dart';
 import 'ai_tools_screen.dart';
 import '../utils/latest_components.dart';
 import '../services/auth_session.dart';
+import '../services/home_products.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool});
+  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0});
 
+  final int catalogRevision;
   final ValueChanged<int> onNavigate;
   final ValueChanged<String> onProductDetails;
   final ValueChanged<AiToolsView> onAiTool;
@@ -35,28 +37,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<List<Map<String, dynamic>>> _loadCatalog() async {
-    final responses = await Future.wait([
-      _api.request('GET', '/catalog/components'),
-      _api.request('GET', '/catalog/categories'),
-    ]);
-    final rows = responses[0]['items'];
-    final categories = responses[1]['items'];
-    if (rows is! List || categories is! List) {
-      throw const FormatException('Invalid catalog');
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.catalogRevision != widget.catalogRevision) {
+      _catalog = _loadCatalog();
     }
-    final names = <String, String>{
-      for (final category in categories.whereType<Map>())
-        '${category['id']}': '${category['name']}',
-    };
-    return rows.whereType<Map>().map((row) => <String, dynamic>{
-      ...Map<String, dynamic>.from(row),
-      'categoryName': names['${row['categoryId']}'] ?? 'Other',
-    }).toList();
   }
 
+  Future<List<Map<String, dynamic>>> _loadCatalog() => loadHomeProducts(_api);
+
   Widget _image(Map<String, dynamic>? product, {double height = 140}) {
-    final url = _api.resolveCatalogImage(product?['imageUrl']);
+    final url = product?['resolvedImageUrl'] as String?;
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -159,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
     category: '${product['categoryName']}',
     supplier: product['supplierName']?.toString() ?? '',
     price: product['priceNis'],
-    imageUrl: _api.resolveCatalogImage(product['imageUrl']),
+    imageUrl: product['resolvedImageUrl'] as String?,
     reserveTitleSpace: true,
     horizontal: horizontal,
     onDetails: () => widget.onProductDetails('${product['id']}'),
@@ -181,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final preview = latestComponents(items);
                 final heroProduct = items.where((p) =>
                   '${p['name']}'.toLowerCase().contains('arduino') &&
-                  _api.resolveCatalogImage(p['imageUrl']) != null).firstOrNull
+                  p['resolvedImageUrl'] != null).firstOrNull
                   ?? preview.firstOrNull;
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -208,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       TextButton(onPressed: () => setState(() => _catalog = _loadCatalog()),
                         child: const Text('Catalog unavailable. Retry'))
                     else if (preview.isEmpty)
-                      const Text('No catalog components yet.')
+                      const Text('No marketplace products yet.')
                     else
                       LayoutBuilder(builder: (context, area) {
                         if (area.maxWidth < 600) {

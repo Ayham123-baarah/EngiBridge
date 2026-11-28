@@ -8,3 +8,5 @@
 - Flutter selection uses file_selector on supported platforms, with up to five photos, local preview, removal and cover ordering. Upload is multipart with JWT; no-photo submissions retain the old JSON endpoint. Public cover/gallery and protected seller/moderator thumbnails use separate routes. Native device testing and dependency lock verification are pending.
 
 The first CI run detected a high-severity advisory in sharp <=0.35.5-rc.1. Pin sharp 0.35.5 as recommended by the audit; do not bypass audits. Integration tests cover upload validation and pre/post-approval access. E2E explicitly requires an isolated local test database.
+
+Home now combines catalog components and approved student listings by creation date, using the same listing-prefixed IDs as Marketplace details. Returning from Administration triggers a catalog reload in the active Home or Marketplace screen, preserving the navigation and filter state. Other clients still fetch fresh data on navigation or manual refresh; no real-time push is implemented.

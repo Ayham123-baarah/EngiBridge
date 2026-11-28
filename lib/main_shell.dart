@@ -40,6 +40,7 @@ class _MainShellState extends State<MainShell> {
 
   int currentIndex = 0;
   int navigationVersion = 0;
+  int _catalogRevision = 0;
   String _catalogQuery = '';
   String? _catalogComponentId;
   AiToolsView _initialAiView = AiToolsView.list;
@@ -264,12 +265,14 @@ class _MainShellState extends State<MainShell> {
 
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
-      0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent, onAiTool: _openAiTool),
+      0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent,
+        onAiTool: _openAiTool, catalogRevision: _catalogRevision),
       1 => _legacyFeatureNotice('Engineering Projects'),
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
+          catalogRevision: _catalogRevision,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
       _ => AiToolsScreen(initialView: _initialAiView),
@@ -280,10 +283,13 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _openAdministration() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
+  Future<void> _openAdministration() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const NestAdministrationScreen(),
     ));
+    // Reviews and catalog changes may have happened while this route was open.
+    // Refresh the active catalog without resetting navigation or filters.
+    if (mounted) setState(() => _catalogRevision++);
   }
 
   Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
