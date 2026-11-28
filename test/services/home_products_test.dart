@@ -43,6 +43,8 @@ void main() {
     expect(latest.first['resolvedImageUrl'], 'http://localhost:3000$cover');
     expect(latest.first['priceNis'], '45.00');
     expect(latest.first['categoryName'], 'Electronics');
+    expect(latest.first['isStudentListing'], isTrue);
+    expect(latest[1]['isStudentListing'], isNot(true));
     expect(products.last['categoryName'], 'Student listing');
     expect(latest[1]['categoryName'], 'Electronics');
     expect(products.last['resolvedImageUrl'], isNull);

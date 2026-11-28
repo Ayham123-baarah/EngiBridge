@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_workspace_header.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../design_system/widgets/engi_product_details.dart';
@@ -171,6 +172,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  void _updateSearch(String value) {
+    setState(() {
+      _search = value;
+      if (value.trim().isNotEmpty) { _browse = true; }
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
   void _overview() {
     setState(() {
       _browse = false;
@@ -316,26 +325,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   }
 
   Widget _marketHeader(_Catalog data) {
-    final name = widget.displayName?.trim() ?? '';
-    final search = TextField(
-      controller: _searchController,
-      onChanged: (v) => setState(() {
-        _search = v;
-        if (v.trim().isNotEmpty) _browse = true;
-      }),
-      decoration: InputDecoration(
-        filled: true, fillColor: const Color(0xFFFFFBF3),
-        prefixIcon: const Icon(Icons.search),
-        hintText: 'Search components, suppliers, or categories...',
-        suffixIcon: _search.isEmpty ? null : IconButton(
-          tooltip: 'Clear search', icon: const Icon(Icons.close),
-          onPressed: () => setState(() {
-            _searchController.clear();
-            _search = '';
-          }),
-        ),
-      ),
-    );
     final actions = Wrap(spacing: 8, runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center, children: [
         OutlinedButton.icon(
@@ -352,19 +341,15 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary))),
-        if (name.isNotEmpty && MediaQuery.sizeOf(context).width >= 900)
-          Expanded(child: Text('Welcome, ${name.split(RegExp(r'\s+')).first}',
-            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-            style: Theme.of(context).textTheme.titleSmall)),
-      ]),
-      const SizedBox(height: 10),
-      LayoutBuilder(builder: (context, area) => area.maxWidth >= 800
-        ? Row(children: [Expanded(child: search), const SizedBox(width: 16), actions])
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [search, const SizedBox(height: 10), actions])),
+      LayoutBuilder(builder: (context, area) {
+        final title = Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary));
+        return area.maxWidth >= 800
+          ? Row(children: [Expanded(child: title), const SizedBox(width: 16), actions])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              title, const SizedBox(height: 10), actions,
+            ]);
+      }),
       const SizedBox(height: 12),
       if (_browse) ...[
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
@@ -543,7 +528,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               crossAxisCount: cols,
               mainAxisSpacing: 16,
               crossAxisSpacing: 16,
-              mainAxisExtent: cardWidth < 214 ? 320 : 300,
+              mainAxisExtent: EngiProductCard.previewHeight(context, cardWidth),
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -691,7 +676,20 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           );
         }
         final data = snapshot.data!;
-        if (_details == null) return _grid(data);
+        if (_details == null) return Column(children: [
+          EngiWorkspaceHeader(controller: _searchController,
+            displayName: widget.displayName,
+            onChanged: _updateSearch,
+            onSubmitted: (value) {
+              _updateSearch(value);
+              FocusScope.of(context).unfocus();
+            },
+            onClear: () {
+              _searchController.clear();
+              _updateSearch('');
+            }),
+          Expanded(child: _grid(data)),
+        ]);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(

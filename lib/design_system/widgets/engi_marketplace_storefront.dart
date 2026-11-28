@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import 'engi_product_card.dart';
 import '../../utils/marketplace_sort.dart';
 
 enum _PreviewMode { all, featured, newest }
@@ -225,8 +226,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         final horizontal = area.maxWidth < 620;
         final cols = area.maxWidth >= 900 ? 3 : horizontal ? 1 : 2;
         final width = (area.maxWidth - (cols - 1) * 16) / cols;
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final height = 286.0 + (scale > 1 ? (scale - 1) * 180 : 0);
+        final height = EngiProductCard.previewHeight(context, width);
         return Wrap(spacing: 16, runSpacing: 16, children: [
           for (final product in preview)
             SizedBox(

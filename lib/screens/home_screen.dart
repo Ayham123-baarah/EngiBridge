@@ -150,11 +150,14 @@ class _HomeScreenState extends State<HomeScreen> {
     key: ValueKey(product['id']),
     name: '${product['name']}',
     category: '${product['categoryName']}',
-    supplier: product['supplierName']?.toString() ?? '',
+    supplier: product['isStudentListing'] == true
+      ? ['Student', product['supplierName'], product['itemCondition']].whereType<Object>().join(' · ')
+      : product['supplierName']?.toString() ?? '',
     price: product['priceNis'],
     imageUrl: product['resolvedImageUrl'] as String?,
     reserveTitleSpace: true,
     horizontal: horizontal,
+    marketplace: true,
     onDetails: () => widget.onProductDetails('${product['id']}'),
   );
 
@@ -181,7 +184,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(children: [
                       Expanded(child: Text('Recently added',
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700))),
+                          fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700,
+                          color: EngiColors.primary))),
                       IconButton(
                         tooltip: 'Refresh recently added components',
                         onPressed: snapshot.connectionState == ConnectionState.done
@@ -202,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Text('No marketplace products yet.')
                     else
                       LayoutBuilder(builder: (context, area) {
-                        if (area.maxWidth < 600) {
+                        if (area.maxWidth < 620) {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -214,11 +218,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           );
                         }
-                        final cols = area.maxWidth >= 650 ? 3 : area.maxWidth >= 400 ? 2 : 1;
-                        final width = (area.maxWidth - (cols - 1) * 12) / cols;
-                        return Wrap(spacing: 12, runSpacing: 12, children: [
+                        final cols = area.maxWidth >= 900 ? 3 : 2;
+                        final width = (area.maxWidth - (cols - 1) * 16) / cols;
+                        return Wrap(spacing: 16, runSpacing: 16, children: [
                           for (final product in preview)
-                            SizedBox(width: width, height: width < 214 ? 360 : 324,
+                            SizedBox(width: width, height: EngiProductCard.previewHeight(context, width),
                               child: _product(product)),
                         ]);
                       }),

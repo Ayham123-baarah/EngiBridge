@@ -27,6 +27,11 @@ class EngiProductCard extends StatelessWidget {
   final bool horizontal;
   final bool marketplace;
 
+  static double previewHeight(BuildContext context, double width) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return (width < 214 ? 340.0 : 286.0) + (scale > 1 ? (scale - 1) * 180 : 0);
+  }
+
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
     if (amount == null || !amount.isFinite) return 'Price unavailable';

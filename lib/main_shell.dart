@@ -14,6 +14,7 @@ import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
+import 'design_system/widgets/engi_workspace_header.dart';
 import 'screens/nest_administration_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
@@ -162,76 +163,13 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
-  Widget _desktopHeader(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: EngiContent.desktopInset,
-        vertical: 12,
-      ),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: EngiColors.border)),
-      ),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-          child: Row(
-            children: [
-              Flexible(
-                flex: 3,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: TextField(
-                    controller: _headerSearch,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _searchCatalog,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'Search components...',
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: IconButton(
-                        tooltip: 'Search marketplace',
-                        onPressed: () => _searchCatalog(_headerSearch.text),
-                        icon: const Icon(Icons.arrow_forward, size: 18),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const Spacer(),
-              Expanded(
-                flex: 2,
-                child: FutureBuilder<UserProfile>(
-                  future: _profileFuture,
-                  builder: (context, snapshot) {
-                    final profile = _savedProfile ?? snapshot.data;
-                    final name = profile?.displayName.trim();
-                    final firstName = name == null || name.isEmpty
-                        ? null : name.split(RegExp(r'\s+')).first;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(firstName == null ? 'Welcome' : 'Welcome, $firstName',
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          )),
-                        Text('Engineering workspace',
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _desktopHeader(BuildContext context) => FutureBuilder<UserProfile>(
+    future: _profileFuture,
+    builder: (context, snapshot) => EngiWorkspaceHeader(
+      controller: _headerSearch, onSubmitted: _searchCatalog,
+      displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name,
+    ),
+  );
 
   void _changePassword() {
     showDialog<void>(
@@ -536,24 +474,8 @@ class _MainShellState extends State<MainShell> {
                 : Column(
                     children: [
                       if (currentIndex == 0)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: TextField(
-                            controller: _headerSearch,
-                            textInputAction: TextInputAction.search,
-                            onSubmitted: _searchCatalog,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              hintText: 'Search components...',
-                              prefixIcon: const Icon(Icons.search),
-                              suffixIcon: IconButton(
-                                tooltip: 'Search marketplace',
-                                onPressed: () => _searchCatalog(_headerSearch.text),
-                                icon: const Icon(Icons.arrow_forward),
-                              ),
-                            ),
-                          ),
-                        ),
+                        EngiWorkspaceHeader(controller: _headerSearch,
+                          onSubmitted: _searchCatalog, showWelcome: false),
                       Expanded(child: _activePage()),
                     ],
                   ),
