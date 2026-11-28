@@ -271,12 +271,14 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   Widget _categoryFields() {
     if (_loadingCategories) return const LinearProgressIndicator();
-    if (_categoryError != null) return Column(
-      crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_categoryError!),
-        TextButton(onPressed: _loadCategories, child: const Text('Retry categories')),
-      ],
-    );
+    if (_categoryError != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_categoryError!),
+          TextButton(onPressed: _loadCategories, child: const Text('Retry categories')),
+        ],
+      );
+    }
     final subs = _selectedCategory?.subcategories ?? [];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DropdownButtonFormField<int>(
@@ -394,7 +396,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   Future<void> _submit() async {
     if (_saving || _picking || _loadingCategories || _categoryError != null ||
-        !_formKey.currentState!.validate() || _selectedCategory == null) return;
+        !_formKey.currentState!.validate() || _selectedCategory == null) {
+      return;
+    }
     setState(() { _saving = true; _error = null; });
     try {
       final listing = await widget.repository.createListing(
