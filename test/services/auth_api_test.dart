@@ -6,6 +6,18 @@ import 'package:http/testing.dart';
 import 'package:engibridge/services/auth_session.dart';
 
 void main() {
+  test('listing image paths are restricted to API-owned public photos', () {
+    final api = AuthApi(baseUrl: 'http://localhost:3000');
+    const id = 'ada0e5be-a10e-4a51-9dc9-f6c1ce12a861';
+    const name = 'b5e8ef02-5fc7-4b9d-9808-833c9454cb81.webp';
+    const path = '/marketplace/$id/images/$name';
+    expect(api.resolveListingImage(path), 'http://localhost:3000$path');
+    expect(api.resolveListingImage('/marketplace/$id/private-images/$name'), isNull);
+    expect(api.resolveListingImage('https://example.com$path'), isNull);
+    expect(api.resolveListingImage('$path?token=secret'), isNull);
+    api.close();
+  });
+
   test('login sends credentials and parses a token', () async {
     final api = AuthApi(
       baseUrl: 'http://localhost:3000',
