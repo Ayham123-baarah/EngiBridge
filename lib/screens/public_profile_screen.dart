@@ -42,8 +42,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         throw const AuthApiException('Could not open WhatsApp.');
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(e is AuthApiException ? e.message : 'Contact unavailable.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e is AuthApiException ? e.message : 'Contact unavailable.')));
+      }
     } finally {
       if (mounted) setState(() => _contacting = false);
     }
@@ -56,8 +58,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       if (!authSession.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
       return FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (!snapshot.hasData) return Center(child: TextButton(onPressed: () => setState(() =>
-          _profile = const ProfileIdentityRepository().view(widget.userId)), child: const Text('Profile unavailable. Retry')));
+        if (!snapshot.hasData) {
+          return Center(child: TextButton(onPressed: () => setState(() =>
+            _profile = const ProfileIdentityRepository().view(widget.userId)), child: const Text('Profile unavailable. Retry')));
+        }
         final p = snapshot.data!;
         final api = AuthApi();
         final photos = {for (final item in p.listings) item['id']: api.resolveListingImage((item['imageUrls'] as List?)?.firstOrNull)};
