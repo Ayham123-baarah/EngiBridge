@@ -42,6 +42,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(
         openCreate: true, repository: repository)));
       expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull, reason: 'Initial seller form layout');
       final submit = find.widgetWithText(FilledButton, 'Submit for review');
       await tester.ensureVisible(submit);
       await tester.pumpAndSettle();
@@ -50,6 +51,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.calls, 0);
       expect(find.text('Use 5–120 characters'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Validation error layout');
       final fields = find.byType(TextFormField);
       await tester.ensureVisible(fields.at(0));
       await tester.enterText(fields.at(0), 'Arduino Uno R3');
@@ -67,6 +69,7 @@ void main() {
       await tester.ensureVisible(submit);
       await tester.pumpAndSettle();
       expect(submit.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Completed form layout');
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(repository.calls, 1);
@@ -76,7 +79,8 @@ void main() {
       expect(repository.submittedDescription, 'A working development board.');
       expect(repository.submittedCondition, 'used');
       expect(find.text('Your listings'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(find.text('Pending review'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Listings layout after submission');
     });
   }
 

@@ -73,7 +73,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, color: color, size: 16),
               const SizedBox(width: 6),
-              Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+              Flexible(child: Text(label,
+                style: TextStyle(color: color, fontWeight: FontWeight.w600))),
             ])),
         ),
       ]),
@@ -171,7 +172,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       ),
       body: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1000),
-        child: ListView(padding: const EdgeInsets.all(24), children: [
+        child: ListView(padding: EdgeInsets.all(
+          EngiContent.insetFor(MediaQuery.sizeOf(context).width)), children: [
           LayoutBuilder(builder: (context, area) {
             final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Your listings', style: _heading(context)),
@@ -396,7 +398,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ),
       body: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1080),
-        child: ListView(padding: const EdgeInsets.all(24), children: [
+        child: ListView(padding: EdgeInsets.all(
+          EngiContent.insetFor(MediaQuery.sizeOf(context).width)), children: [
           Text('Create a listing', style: _heading(context)),
           const SizedBox(height: 6),
           const Text('Share a component with the engineering community.'),
