@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
+
+import '../models/listing_photo.dart';
+import '../design_system/widgets/private_listing_photo.dart';
+import '../services/auth_session.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -79,6 +84,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ),
       ]),
       const SizedBox(height: 12),
+      if (listing.imageUrls.isNotEmpty) ...[
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final path in listing.imageUrls)
+            SizedBox(width: 92, height: 80, child: PrivateListingPhoto(path: path)),
+        ]),
+        const SizedBox(height: 12),
+      ],
       Text(listing.title, style: Theme.of(context).textTheme.titleLarge
         ?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 10),
@@ -218,7 +230,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final _quantity = TextEditingController(text: '1');
   String _condition = 'used';
   bool _saving = false;
+  bool _picking = false;
+  final List<ListingPhoto> _photos = [];
   String? _error;
+  String? _photoError;
 
   @override
   void dispose() {
@@ -229,17 +244,88 @@ class _CreateListingPageState extends State<CreateListingPage> {
     super.dispose();
   }
 
+  Future<void> _pickPhotos() async {
+    if (_picking || _saving || _photos.length >= ListingPhoto.maxCount) return;
+    setState(() { _picking = true; _photoError = null; });
+    try {
+      final files = await openFiles(acceptedTypeGroups: const [
+        XTypeGroup(label: 'Component photos',
+          extensions: ['jpg', 'jpeg', 'png', 'webp'],
+          mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+          uniformTypeIdentifiers: ['public.jpeg', 'public.png', 'org.webmproject.webp']),
+      ]);
+      if (files.length + _photos.length > ListingPhoto.maxCount) {
+        throw const FormatException('Choose no more than five photos in total.');
+      }
+      final picked = <ListingPhoto>[];
+      for (final file in files) {
+        if (await file.length() > ListingPhoto.maxBytes) {
+          throw const FormatException('Each photo must be at most 5 MiB.');
+        }
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty || bytes.length > ListingPhoto.maxBytes) {
+          throw const FormatException('Choose a nonempty photo of at most 5 MiB.');
+        }
+        picked.add(ListingPhoto(name: file.name, bytes: bytes));
+      }
+      if (mounted) setState(() => _photos.addAll(picked));
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _photoError = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _photoError = 'Could not select photos.');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Widget _photoPicker() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Component photos', style: _heading(context)),
+      const SizedBox(height: 8),
+      Text('${_photos.length}/5 · JPG, PNG or WebP · 5 MiB each'),
+      const SizedBox(height: 12),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        for (var i = 0; i < _photos.length; i++)
+          SizedBox(width: 118, child: Column(children: [
+            SizedBox(height: 90, width: 118, child: Image.memory(_photos[i].bytes,
+              fit: BoxFit.contain, errorBuilder: (_, _, _) =>
+                const Center(child: Icon(Icons.broken_image_outlined)))),
+            if (i == 0) const Text('Cover photo')
+            else TextButton(onPressed: _saving || _picking ? null : () => setState(() {
+              final selected = _photos.removeAt(i);
+              _photos.insert(0, selected);
+            }), child: const Text('Set as cover')),
+            IconButton(tooltip: 'Remove photo ${i + 1}',
+              onPressed: _saving || _picking ? null : () => setState(() => _photos.removeAt(i)),
+              icon: const Icon(Icons.delete_outline)),
+          ])),
+      ]),
+      OutlinedButton.icon(
+        onPressed: _saving || _picking || _photos.length >= ListingPhoto.maxCount
+          ? null : _pickPhotos,
+        icon: const Icon(Icons.add_photo_alternate_outlined),
+        label: Text(_picking ? 'Selecting…' : 'Add photos')),
+      if (_photoError != null)
+        Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      const SizedBox(height: 12),
+    ],
+  );
+
   Future<void> _submit() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving || _picking || !_formKey.currentState!.validate()) return;
     setState(() { _saving = true; _error = null; });
     try {
       final listing = await widget.repository.createListing(
         title: _title.text, description: _description.text, priceIls: _price.text,
         quantityAvailable: int.parse(_quantity.text.trim()), itemCondition: _condition,
+        photos: List.of(_photos),
       );
       if (!mounted) return;
       setState(() => _saving = false);
       widget.onSubmitted(listing);
+    } on AuthApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } on FormatException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -253,6 +339,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
     key: _formKey,
     onChanged: () => setState(() {}),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _photoPicker(),
+      const Divider(),
+      const SizedBox(height: 16),
       Text('Component information', style: _heading(context)),
       const SizedBox(height: 18),
       TextFormField(
@@ -327,7 +416,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 10, children: [
         TextButton(onPressed: _saving ? null : widget.onCancel, child: const Text('Cancel')),
         FilledButton.icon(
-          onPressed: _saving ? null : _submit,
+          onPressed: _saving || _picking ? null : _submit,
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
             foregroundColor: EngiColors.accentInk),
           icon: _saving ? const SizedBox(width: 18, height: 18,
@@ -349,7 +438,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
         const SizedBox(height: 16),
         Container(height: 108, decoration: BoxDecoration(
           color: EngiColors.surface, borderRadius: BorderRadius.circular(8)),
-          child: const Icon(Icons.memory_outlined, size: 46, color: EngiColors.muted)),
+          child: _photos.isEmpty
+            ? const Icon(Icons.memory_outlined, size: 46, color: EngiColors.muted)
+            : Image.memory(_photos.first.bytes, fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))),
         const SizedBox(height: 12),
         const Text('Student listing', style: TextStyle(color: EngiColors.muted, fontSize: 12)),
         const SizedBox(height: 6),
@@ -365,7 +457,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         Text('${_condition == 'new' ? 'New' : 'Used'} · Qty ${qty.isEmpty ? '—' : qty}',
           maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 10),
-        const Text('Photo uploads are not available yet.',
+        Text(_photos.isEmpty ? 'No photo selected.' : '${_photos.length} photo(s) selected.',
           style: TextStyle(color: EngiColors.muted, fontSize: 12)),
       ])),
       const SizedBox(height: 16),

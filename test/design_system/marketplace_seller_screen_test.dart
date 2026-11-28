@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_screen.dart';
 import 'package:engibridge/models/marketplace_listing.dart';
+import 'package:engibridge/models/listing_photo.dart';
 import 'package:engibridge/services/marketplace_repository.dart';
 
 class _Repository extends MarketplaceRepository {
@@ -21,6 +22,7 @@ class _Repository extends MarketplaceRepository {
   Future<MarketplaceListing> createListing({
     required String title, required String description, required String priceIls,
     required int quantityAvailable, required String itemCondition,
+    List<ListingPhoto> photos = const [],
   }) async {
     calls++;
     submittedDescription = description;

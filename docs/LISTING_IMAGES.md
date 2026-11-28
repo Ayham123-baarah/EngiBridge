@@ -5,6 +5,6 @@
 - New listings are pending. Public image routes require APPROVED; private routes require the seller or an active moderator. Existing records have empty image arrays.
 - Failed database insertion triggers cleanup. Crash recovery, quotas and upload rate limits are still needed before production.
 - Backend dependency lock was generated and audited by CI. Do not merge or migrate the normal database before full frontend and backend validation.
-- Flutter selection, preview, public gallery and private image display still need implementation.
+- Flutter selection uses file_selector on supported platforms, with up to five photos, local preview, removal and cover ordering. Upload is multipart with JWT; no-photo submissions retain the old JSON endpoint. Public cover/gallery and protected seller/moderator thumbnails use separate routes. Native device testing and dependency lock verification are pending.
 
 The first CI run detected a high-severity advisory in sharp <=0.35.5-rc.1. Pin sharp 0.35.5 as recommended by the audit; do not bypass audits. Integration tests cover upload validation and pre/post-approval access. E2E explicitly requires an isolated local test database.

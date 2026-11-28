@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_session.dart';
+import '../design_system/widgets/private_listing_photo.dart';
 
 /// NestJS-backed account and component management console.
 class NestAdministrationScreen extends StatefulWidget {
@@ -352,6 +353,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             children: [
               Text('${item['title']}', style: const TextStyle(fontWeight: FontWeight.bold)),
               Text('${item['description']}'),
+              if (item['imageUrls'] is List)
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final path in (item['imageUrls'] as List).whereType<String>())
+                    SizedBox(width: 132, height: 108, child: PrivateListingPhoto(path: path)),
+                ]),
               Text('₪${item['priceIls']} · Quantity: ${item['quantityAvailable']} · ${item['itemCondition']}'),
               const SizedBox(height: 10),
               Wrap(spacing: 8, children: [

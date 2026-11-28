@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../models/listing_photo.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -36,6 +38,51 @@ class AuthApi {
     return null;
   }
 
+
+  static bool isListingImagePath(Object? value, {required bool privateView}) {
+    if (value is! String) return false;
+    final segment = privateView ? 'private-images' : 'images';
+    final uuid = r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+    return RegExp('^/marketplace/$uuid/$segment/$uuid'+r'\.webp$').hasMatch(value);
+  }
+
+  String? resolveListingImage(Object? value) =>
+      isListingImagePath(value, privateView: false)
+          ? _base.resolve(value as String).toString() : null;
+
+  Future<Uint8List> privateListingImage(String path, String token) async {
+    if (!isListingImagePath(path, privateView: true)) {
+      throw const AuthApiException('Invalid image path.');
+    }
+    final request = http.Request('GET', _base.resolve(path))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token';
+    final streamed = await _client.send(request).timeout(const Duration(seconds: 15));
+    final response = await http.Response.fromStream(streamed)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw AuthApiException('Image unavailable.', statusCode: response.statusCode);
+    }
+    if (response.headers['content-type']?.split(';').first != 'image/webp') {
+      throw const AuthApiException('Invalid image response.');
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Map<String, dynamic>> uploadListing(
+    Map<String, dynamic> details, List<ListingPhoto> photos, String token,
+  ) {
+    final request = http.MultipartRequest('POST', _base.resolve('/marketplace/with-images'))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token'
+      ..headers['Accept'] = 'application/json'
+      ..fields['details'] = jsonEncode(details);
+    for (final photo in photos) {
+      request.files.add(http.MultipartFile.fromBytes('images', photo.bytes,
+        filename: photo.name));
+    }
+    return _sendJson(request, timeout: const Duration(seconds: 90));
+  }
 
   Future<Map<String, dynamic>> register({
     required String name,
@@ -74,10 +121,15 @@ class AuthApi {
     if (accessToken != null) {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
+    return _sendJson(request);
+  }
+
+  Future<Map<String, dynamic>> _sendJson(http.BaseRequest request, {
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
     try {
-      final streamed = await _client.send(request).timeout(
-          const Duration(seconds: 15));
-      final response = await http.Response.fromStream(streamed);
+      final streamed = await _client.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed).timeout(timeout);
       Object? decoded;
       try {
         decoded = jsonDecode(response.body);
@@ -281,6 +333,29 @@ class AuthSession extends ChangeNotifier {
       if (error.statusCode == 401) await invalidate();
       rethrow;
     }
+  }
+
+  Future<Map<String, dynamic>> uploadListing(
+    Map<String, dynamic> details, List<ListingPhoto> photos,
+  ) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.uploadListing(details, photos, token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> privateListingImage(String path) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    final bytes = await _api.privateListingImage(path, token);
+    if (generation != _generation) throw const AuthApiException('Session changed.');
+    return bytes;
   }
 
   /// Call when a protected request returns 401. A server-side expired token

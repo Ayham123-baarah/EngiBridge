@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../design_system/widgets/engi_product_details.dart';
+import '../design_system/widgets/listing_photo_gallery.dart';
 import '../design_system/widgets/engi_marketplace_storefront.dart';
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
@@ -93,13 +94,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       'created_at': p['createdAt'],
     }).toList();
     for (final p in results[3]) {
+      final images = (p['imageUrls'] is List ? p['imageUrls'] as List : const [])
+          .map(_api.resolveListingImage).whereType<String>().toList();
       products.add(<String, dynamic>{
         'catalog_id': 'listing:${p['id']}',
         'name': p['title'],
         'category_id': null,
         'subcategory_id': null,
         'price_nis': p['priceIls'],
-        'image_url': null,
+        'image_url': images.firstOrNull,
+        'listing_images': images,
         'description': p['description'],
         'supplier_name': 'Student seller',
         'supplier_product_url': null,
@@ -182,7 +186,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _productImage(Map<String, dynamic> product) {
     final url = product['image_url']?.toString();
     if (url != null && url.startsWith('http')) return _image(url);
-    // Student listing images are implemented in a later Storage phase.
     return Container(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       alignment: Alignment.center,
@@ -502,7 +505,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         price: _price(p['price_nis']),
         description: p['description']?.toString() ?? '',
         supplier: p['supplier_name']?.toString() ?? '',
-        image: _productImage(p),
+        image: p['listing_images'] is List<String> &&
+            (p['listing_images'] as List<String>).isNotEmpty
+          ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: p['listing_images'] as List<String>)
+          : _productImage(p),
         hasImage: p['image_url']?.toString().isNotEmpty == true,
         isStudentListing: student,
         condition: p['item_condition']?.toString(),
