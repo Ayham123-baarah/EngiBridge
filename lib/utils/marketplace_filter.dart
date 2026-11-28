@@ -1,0 +1,51 @@
+import 'marketplace_sort.dart';
+
+enum MarketplaceSource { all, students, suppliers }
+enum MarketplaceCondition { any, newItem, used }
+
+/// Filters the existing approved feed and catalog. Supplier condition is unknown,
+/// not implicitly new. Price bounds are inclusive; missing prices cannot match.
+List<Map<String, dynamic>> filterMarketplace(
+  Iterable<Map<String, dynamic>> products, {
+  String query = '',
+  MarketplaceSource source = MarketplaceSource.all,
+  MarketplaceCondition condition = MarketplaceCondition.any,
+  bool featuredOnly = false,
+  String? supplier,
+  int? categoryId,
+  int? subcategoryId,
+  double? minPrice,
+  double? maxPrice,
+  MarketplaceSort sort = MarketplaceSort.newest,
+  required String Function(int) categoryName,
+  required String Function(int) subcategoryName,
+}) {
+  int id(Object? value) => int.tryParse('$value') ?? -1;
+  final terms = query.trim().toLowerCase().split(RegExp(r'\s+')).where((s) => s.isNotEmpty);
+  final matches = products.where((p) {
+    final student = p['is_student_listing'] == true;
+    if (source == MarketplaceSource.students && !student) return false;
+    if (source == MarketplaceSource.suppliers && student) return false;
+    if (featuredOnly && p['featured'] != true) return false;
+    if (supplier != null && (student || p['supplier_name']?.toString().trim() != supplier)) return false;
+    if (categoryId != null && id(p['category_id']) != categoryId) return false;
+    if (subcategoryId != null && id(p['subcategory_id']) != subcategoryId) return false;
+    if (condition != MarketplaceCondition.any) {
+      if (!student) return false;
+      final expected = condition == MarketplaceCondition.newItem ? 'new' : 'used';
+      if (p['item_condition']?.toString().toLowerCase() != expected) return false;
+    }
+    if (minPrice != null || maxPrice != null) {
+      final price = double.tryParse('${p['price_nis']}');
+      if (price == null || !price.isFinite || price < 0) return false;
+      if (minPrice != null && price < minPrice) return false;
+      if (maxPrice != null && price > maxPrice) return false;
+    }
+    final haystack = [
+      p['name'], p['supplier_name'], p['description'],
+      categoryName(id(p['category_id'])), subcategoryName(id(p['subcategory_id'])),
+    ].whereType<Object>().join(' ').toLowerCase();
+    return terms.every(haystack.contains);
+  });
+  return sortMarketplace(matches, sort);
+}

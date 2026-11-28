@@ -217,10 +217,28 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     ]);
   }
 
+  Widget _previewGrid(List<Map<String, dynamic>> preview) => LayoutBuilder(builder: (context, area) {
+        final horizontal = area.maxWidth < 620;
+        final cols = area.maxWidth >= 900 ? 3 : horizontal ? 1 : 2;
+        final width = (area.maxWidth - (cols - 1) * 16) / cols;
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final height = 286.0 + (scale > 1 ? (scale - 1) * 180 : 0);
+        return Wrap(spacing: 16, runSpacing: 16, children: [
+          for (final product in preview)
+            SizedBox(
+              width: width,
+              height: horizontal ? null : height,
+              child: widget.productBuilder(product, horizontal),
+            ),
+        ]);
+      });
+
   @override
   Widget build(BuildContext context) {
-    final preview = sortMarketplace(_newest ? widget.products
-      : widget.products.where((p) => p['featured'] == true),
+    final catalog = widget.products.where((p) => p['is_student_listing'] != true);
+    final students = sortMarketplace(widget.products.where((p) => p['is_student_listing'] == true), MarketplaceSort.newest).take(3).toList();
+    final preview = sortMarketplace(_newest ? catalog
+      : catalog.where((p) => p['featured'] == true),
       MarketplaceSort.newest).take(3).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DecoratedBox(
@@ -241,24 +259,17 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         ),
       ),
       const SizedBox(height: 24),
+      _sectionHeader('Student marketplace', _link('Browse student listings', widget.onStudents)),
+      const SizedBox(height: 6),
+      const Text('Find components offered by fellow engineering students.'),
+      const SizedBox(height: 12),
+      if (students.isEmpty) const Text('No published student listings yet.')
+      else _previewGrid(students),
+      const SizedBox(height: 24),
       _productHeader(),
       const SizedBox(height: 12),
       if (preview.isEmpty) const Text('No products in this section yet.')
-      else LayoutBuilder(builder: (context, area) {
-        final horizontal = area.maxWidth < 620;
-        final cols = area.maxWidth >= 900 ? 3 : horizontal ? 1 : 2;
-        final width = (area.maxWidth - (cols - 1) * 16) / cols;
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final height = 286.0 + (scale > 1 ? (scale - 1) * 180 : 0);
-        return Wrap(spacing: 16, runSpacing: 16, children: [
-          for (final product in preview)
-            SizedBox(
-              width: width,
-              height: horizontal ? null : height,
-              child: widget.productBuilder(product, horizontal),
-            ),
-        ]);
-      }),
+      else _previewGrid(preview),
       const SizedBox(height: 24),
       _suppliers(),
       const SizedBox(height: 24),

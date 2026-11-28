@@ -8,6 +8,7 @@ import '../design_system/widgets/listing_photo_gallery.dart';
 import '../design_system/widgets/engi_marketplace_storefront.dart';
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
+import '../utils/marketplace_filter.dart';
 import '../utils/related_components.dart';
 import 'marketplace_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -33,6 +34,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   String _mode = 'all';
   bool _browse = false;
   String? _supplier;
+  MarketplaceCondition _condition = MarketplaceCondition.any;
+  final _minPrice = TextEditingController();
+  final _maxPrice = TextEditingController();
+  bool _showFilters = true;
   final _scroll = ScrollController();
   MarketplaceSort _sort = MarketplaceSort.newest;
   int? _categoryId;
@@ -64,6 +69,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   void dispose() {
     _api.close();
     _searchController.dispose();
+    _minPrice.dispose();
+    _maxPrice.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -154,6 +161,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     setState(() {
       _browse = true;
       _supplier = null;
+      _condition = MarketplaceCondition.any;
+      _minPrice.clear();
+      _maxPrice.clear();
       _mode = mode;
       _categoryId = category;
       _subcategoryId = subcategory;
@@ -170,6 +180,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _supplier = null;
       _search = '';
       _searchController.clear();
+      _condition = MarketplaceCondition.any;
+      _minPrice.clear();
+      _maxPrice.clear();
+      _sort = MarketplaceSort.newest;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -208,32 +222,59 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     );
   }
 
+  double? _priceBound(TextEditingController controller) {
+    final text = controller.text.trim();
+    final value = double.tryParse(text);
+    return value != null && value.isFinite && value >= 0 ? value : null;
+  }
+
+  String? get _priceError {
+    if ((_minPrice.text.trim().isNotEmpty && _priceBound(_minPrice) == null) ||
+        (_maxPrice.text.trim().isNotEmpty && _priceBound(_maxPrice) == null)) {
+      return 'Enter valid non-negative prices.';
+    }
+    final min = _priceBound(_minPrice);
+    final max = _priceBound(_maxPrice);
+    if (min != null && max != null && min > max) return 'Minimum price must not exceed maximum price.';
+    return null;
+  }
+
   List<Map<String, dynamic>> _filtered(_Catalog data) {
-    final query = _search.trim().toLowerCase();
-    final matches = data.products.where((p) {
-      if (_supplier != null && p['supplier_name']?.toString().trim() != _supplier) return false;
-      if (_mode == 'featured' && p['featured'] != true) return false;
-      if (_mode == 'student' && p['is_student_listing'] != true) return false;
-      if ((_categoryId != null && _id(p['category_id']) != _categoryId) ||
-          (_subcategoryId != null && _id(p['subcategory_id']) != _subcategoryId)) {
-        return false;
-      }
-      return query.isEmpty || [
-        p['name'], p['supplier_name'], p['description'],
-        data.category(_id(p['category_id'])),
-        data.subcategory(_id(p['subcategory_id'])),
-      ].join(' ').toLowerCase().contains(query);
+    if (_priceError != null) return [];
+    return filterMarketplace(data.products, query: _search,
+      source: _mode == 'student' ? MarketplaceSource.students
+        : _mode == 'supplier' ? MarketplaceSource.suppliers : MarketplaceSource.all,
+      condition: _condition, featuredOnly: _mode == 'featured',
+      supplier: _supplier, categoryId: _categoryId, subcategoryId: _subcategoryId,
+      minPrice: _priceBound(_minPrice), maxPrice: _priceBound(_maxPrice),
+      sort: _sort, categoryName: data.category, subcategoryName: data.subcategory);
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _mode = 'all';
+      _supplier = null;
+      _categoryId = null;
+      _subcategoryId = null;
+      _condition = MarketplaceCondition.any;
+      _sort = MarketplaceSort.newest;
+      _search = '';
+      _searchController.clear();
+      _minPrice.clear();
+      _maxPrice.clear();
     });
-    return sortMarketplace(matches, _sort);
   }
 
   String _heading(_Catalog data) {
     if (_supplier != null) return _supplier!;
-    if (_mode == 'featured') return 'Featured components';
-    if (_mode == 'student') return 'Student listings';
-    if (_mode == 'all') return 'All products';
     if (_subcategoryId != null) return data.subcategory(_subcategoryId!);
-    return data.category(_categoryId ?? -1);
+    if (_categoryId != null) return data.category(_categoryId!);
+    return switch (_mode) {
+      'featured' => 'Featured components',
+      'student' => 'Student listings',
+      'supplier' => 'Supplier catalog',
+      _ => 'All products',
+    };
   }
 
   Widget _card(Map<String, dynamic> product, _Catalog data, {bool horizontal = false}) => EngiProductCard(
@@ -242,7 +283,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     category: product['is_student_listing'] == true && product['category_id'] == null
         ? 'Student listing' : data.category(_id(product['category_id'])),
     supplier: product['is_student_listing'] == true
-        ? '${product['supplier_name']} · ${product['item_condition']}'
+        ? 'Student · ${product['supplier_name']} · ${product['item_condition']}'
         : product['supplier_name']?.toString() ?? '',
     price: product['price_nis'],
     imageUrl: product['image_url']?.toString(),
@@ -334,14 +375,97 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ('all', 'All products', data.products.length),
             ('featured', 'Featured', data.products.where((p) => p['featured'] == true).length),
             ('student', 'Student listings', data.products.where((p) => p['is_student_listing'] == true).length),
+            ('supplier', 'Supplier catalog', data.products.where((p) => p['is_student_listing'] != true).length),
           ])
             ChoiceChip(label: Text('${tab.$2}  ${tab.$3}'),
-              selected: _mode == tab.$1 && _supplier == null,
-              onSelected: (_) => _choose(tab.$1)),
+              selected: (_mode == tab.$1 || (_mode == 'category' && tab.$1 == 'all')) && _supplier == null,
+              onSelected: (_) => setState(() {
+                _mode = tab.$1;
+                if (_mode == 'student') { _supplier = null; }
+                if (_mode == 'supplier' || _mode == 'featured') { _condition = MarketplaceCondition.any; }
+              })),
         ]),
         const SizedBox(height: 16),
       ],
     ]);
+  }
+
+  Widget _filters(_Catalog data, int? category, int? subcategory, List<Map<String, dynamic>> subs) {
+    final suppliers = data.products.where((p) => p['is_student_listing'] != true)
+      .map((p) => p['supplier_name']?.toString().trim() ?? '')
+      .where((name) => name.isNotEmpty).toSet().toList()..sort();
+    final sourceAllowsSupplier = _mode != 'student';
+    final sourceAllowsCondition = _mode != 'supplier' && _mode != 'featured' && _supplier == null;
+    Widget priceField(TextEditingController controller, String label) => TextField(
+      controller: controller, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(labelText: label, prefixText: '₪ ', isDense: true,
+        filled: true, fillColor: const Color(0xFFFFFBF3),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
+    );
+    return Card(margin: EdgeInsets.zero, elevation: 0,
+      child: Padding(padding: const EdgeInsets.all(16), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.tune, size: 20),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Filters', style: TextStyle(fontWeight: FontWeight.w700))),
+            TextButton(onPressed: _clearFilters, child: const Text('Reset all')),
+            IconButton(tooltip: _showFilters ? 'Hide filters' : 'Show filters',
+              onPressed: () => setState(() => _showFilters = !_showFilters),
+              icon: Icon(_showFilters ? Icons.expand_less : Icons.expand_more)),
+          ]),
+          if (_showFilters) ...[
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, area) {
+              final cols = area.maxWidth >= 850 ? 4 : area.maxWidth >= 480 ? 2 : 1;
+              final width = (area.maxWidth - (cols - 1) * 12) / cols;
+              Widget field(Widget child) => SizedBox(width: width, child: child);
+              return Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                field(_filterField<int>(label: 'Category', value: category ?? -1, items: [
+                  const DropdownMenuItem(value: -1, child: Text('All categories')),
+                  for (final cat in data.categories) DropdownMenuItem(value: _id(cat['id']),
+                    child: Text(cat['name'].toString(), overflow: TextOverflow.ellipsis)),
+                ], onChanged: (value) => setState(() {
+                  _categoryId = value == -1 ? null : value;
+                  _subcategoryId = null;
+                }))),
+                if (category != null && subs.isNotEmpty)
+                  field(_filterField<int>(label: 'Subcategory', value: subcategory ?? -1, items: [
+                    const DropdownMenuItem(value: -1, child: Text('All subcategories')),
+                    for (final sub in subs) DropdownMenuItem(value: _id(sub['id']),
+                      child: Text(sub['name'].toString(), overflow: TextOverflow.ellipsis)),
+                  ], onChanged: (value) => setState(() => _subcategoryId = value == -1 ? null : value))),
+                if (sourceAllowsSupplier)
+                  field(_filterField<String>(label: 'Supplier', value: suppliers.contains(_supplier) ? _supplier! : '', items: [
+                    const DropdownMenuItem(value: '', child: Text('Any supplier')),
+                    for (final name in suppliers) DropdownMenuItem(value: name,
+                      child: Text(name, overflow: TextOverflow.ellipsis)),
+                  ], onChanged: (value) => setState(() {
+                    _supplier = value == '' ? null : value;
+                    if (_supplier != null) { _condition = MarketplaceCondition.any; }
+                  }))),
+                if (sourceAllowsCondition)
+                  field(_filterField<MarketplaceCondition>(label: 'Condition', value: _condition, items: const [
+                    DropdownMenuItem(value: MarketplaceCondition.any, child: Text('Any condition')),
+                    DropdownMenuItem(value: MarketplaceCondition.newItem, child: Text('New (student)')),
+                    DropdownMenuItem(value: MarketplaceCondition.used, child: Text('Used (student)')),
+                  ], onChanged: (value) => setState(() => _condition = value ?? MarketplaceCondition.any))),
+                field(priceField(_minPrice, 'Min price')),
+                field(priceField(_maxPrice, 'Max price')),
+                field(_filterField<MarketplaceSort>(label: 'Sort by', value: _sort, items: [
+                  for (final order in MarketplaceSort.values) DropdownMenuItem(value: order,
+                    child: Text(order.label, overflow: TextOverflow.ellipsis)),
+                ], onChanged: (value) {
+                  if (value != null) setState(() => _sort = value);
+                })),
+              ]);
+            }),
+          ],
+          if (_priceError != null) Padding(padding: const EdgeInsets.only(top: 8),
+            child: Text(_priceError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        ],
+      )));
   }
 
   Widget _grid(_Catalog data) {
@@ -373,7 +497,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             onStudents: () => _choose('student'),
             onCategory: (id) => _choose('category', category: _id(id)),
             onSupplier: (name) {
-              _choose('all');
+              _choose('supplier');
               setState(() => _supplier = name);
             },
             productBuilder: (product, horizontal) => _card(product, data, horizontal: horizontal),
@@ -382,76 +506,26 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         SliverToBoxAdapter(child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LayoutBuilder(builder: (context, area) {
-              final fieldWidth = area.maxWidth < 540
-                  ? area.maxWidth : (area.maxWidth - 24) / 3;
-              return Wrap(
-                spacing: 12, runSpacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(width: fieldWidth, child: _filterField<int>(
-                    label: 'Category',
-                    value: validCategory ?? -1,
-                    items: [
-                      const DropdownMenuItem(value: -1, child: Text('All categories')),
-                      for (final cat in data.categories)
-                        DropdownMenuItem(value: _id(cat['id']), child: Text(
-                          cat['name'].toString(), overflow: TextOverflow.ellipsis)),
-                    ],
-                    onChanged: (value) => _choose(
-                      _mode == 'student' || _mode == 'featured' ? _mode
-                        : value == null || value == -1 ? 'all' : 'category',
-                      category: value == -1 ? null : value),
-                  )),
-                  if (validCategory != null && subs.isNotEmpty)
-                    SizedBox(width: fieldWidth, child: _filterField<int>(
-                      label: 'Subcategory',
-                      value: validSub ?? -1,
-                      items: [
-                        const DropdownMenuItem(value: -1, child: Text('All subcategories')),
-                        for (final sub in subs)
-                          DropdownMenuItem(value: _id(sub['id']), child: Text(
-                            sub['name'].toString(), overflow: TextOverflow.ellipsis)),
-                      ],
-                      onChanged: (value) => _choose(_mode, category: validCategory,
-                        subcategory: value == -1 ? null : value),
-                    )),
-                  SizedBox(width: fieldWidth, child: _filterField<MarketplaceSort>(
-                    label: 'Sort by',
-                    value: _sort,
-                    items: [
-                      for (final order in MarketplaceSort.values)
-                        DropdownMenuItem(value: order, child: Text(
-                          order.label, overflow: TextOverflow.ellipsis)),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _sort = value);
-                    },
-                  )),
-                ],
-              );
-            }),
+            _filters(data, validCategory, validSub, subs),
             const SizedBox(height: 20),
             Row(children: [
               Expanded(child: Text(_heading(data),
                 style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
               Text('${items.length} items', style: textTheme.bodySmall),
-              if (_mode != 'all' || _search.isNotEmpty || _supplier != null)
-                TextButton(
-                  onPressed: () {
-                    _choose('all');
-                    setState(() { _search = ''; _searchController.clear(); });
-                  },
-                  child: const Text('Clear'),
-                ),
+
             ]),
             const SizedBox(height: 14),
           ],
         )),
         if (items.isEmpty)
-          const SliverToBoxAdapter(child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: Text('No matching components.'))))
+          SliverToBoxAdapter(child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: Column(children: [
+              const Icon(Icons.search_off, size: 40),
+              const SizedBox(height: 12),
+              Text(_priceError ?? 'No matching components.'),
+              TextButton(onPressed: _clearFilters, child: const Text('Reset search and filters')),
+            ]))))
         else if (mobile)
           SliverList(delegate: SliverChildBuilderDelegate(
             (context, index) => Padding(
