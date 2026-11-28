@@ -212,11 +212,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
 class CreateListingPage extends StatefulWidget {
   const CreateListingPage({super.key, required this.repository,
-    required this.onSubmitted, required this.onCancel});
+    required this.onSubmitted, required this.onCancel, this.pickFiles});
 
   final MarketplaceRepository repository;
   final ValueChanged<MarketplaceListing> onSubmitted;
   final VoidCallback onCancel;
+  final Future<List<XFile>> Function()? pickFiles;
 
   @override
   State<CreateListingPage> createState() => _CreateListingPageState();
@@ -248,12 +249,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
     if (_picking || _saving || _photos.length >= ListingPhoto.maxCount) return;
     setState(() { _picking = true; _photoError = null; });
     try {
-      final files = await openFiles(acceptedTypeGroups: const [
+      final files = await (widget.pickFiles?.call() ?? openFiles(acceptedTypeGroups: const [
         XTypeGroup(label: 'Component photos',
           extensions: ['jpg', 'jpeg', 'png', 'webp'],
           mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
           uniformTypeIdentifiers: ['public.jpeg', 'public.png', 'org.webmproject.webp']),
-      ]);
+      ]));
       if (files.length + _photos.length > ListingPhoto.maxCount) {
         throw const FormatException('Choose no more than five photos in total.');
       }

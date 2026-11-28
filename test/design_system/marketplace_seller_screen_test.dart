@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_screen.dart';
@@ -10,6 +12,7 @@ class _Repository extends MarketplaceRepository {
   MarketplaceListing? submitted;
   String? submittedDescription;
   String? submittedCondition;
+  List<String> submittedPhotos = [];
   @override
   Future<List<MarketplaceListing>> getMyListings() async => const [
     MarketplaceListing(id: 'a', title: 'Arduino Uno', priceIls: 40,
@@ -27,6 +30,7 @@ class _Repository extends MarketplaceRepository {
     calls++;
     submittedDescription = description;
     submittedCondition = itemCondition;
+    submittedPhotos = photos.map((photo) => photo.name).toList();
     return submitted = MarketplaceListing(id: 'new', title: title,
       priceIls: num.parse(priceIls), quantityAvailable: quantityAvailable,
       status: 'pending');
@@ -85,6 +89,44 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Listings layout after submission');
     });
   }
+
+  testWidgets('photo selection, cover ordering and removal reach the repository', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _Repository();
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=');
+    final files = ['first.png', 'second.png', 'third.png']
+      .map((name) => XFile.fromData(png, name: name, mimeType: 'image/png')).toList();
+    await tester.pumpWidget(MaterialApp(home: CreateListingPage(
+      repository: repository, onSubmitted: (_) {}, onCancel: () {},
+      pickFiles: () async => files,
+    )));
+    Future<void> tapVisible(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+    await tapVisible(find.text('Add photos'));
+    expect(find.text('3/5 · JPG, PNG or WebP · 5 MiB each'), findsOneWidget);
+    await tapVisible(find.text('Set as cover').first);
+    await tapVisible(find.byTooltip('Remove photo 3'));
+    expect(find.text('2/5 · JPG, PNG or WebP · 5 MiB each'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    for (final entry in [(0, 'Arduino Uno R3'), (1, 'Working development board'), (2, '45')]) {
+      await tester.ensureVisible(fields.at(entry.$1));
+      await tester.enterText(fields.at(entry.$1), entry.$2);
+      await tester.pumpAndSettle();
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tapVisible(find.widgetWithText(FilledButton, 'Submit for review'));
+    expect(repository.calls, 1);
+    expect(repository.submittedPhotos, ['second.png', 'first.png']);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('listing status filters use real results', (tester) async {
     await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(repository: _Repository())));

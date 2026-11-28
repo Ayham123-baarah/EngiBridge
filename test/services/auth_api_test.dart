@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:engibridge/models/listing_photo.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +17,29 @@ void main() {
     expect(api.resolveListingImage('/marketplace/$id/private-images/$name'), isNull);
     expect(api.resolveListingImage('https://example.com$path'), isNull);
     expect(api.resolveListingImage('$path?token=secret'), isNull);
+    api.close();
+  });
+
+  test('multipart upload preserves ordered photo names and uses bearer authorization', () async {
+    final api = AuthApi(
+      baseUrl: 'http://localhost:3000',
+      client: MockClient((request) async {
+        expect(request.url.path, '/marketplace/with-images');
+        expect(request.method, 'POST');
+        expect(request.headers['Authorization'], 'Bearer token123');
+        expect(request.headers['content-type'], startsWith('multipart/form-data;'));
+        expect(request.body, contains('name="details"'));
+        expect(request.body.indexOf('filename="cover.png"'), greaterThanOrEqualTo(0));
+        expect(request.body.indexOf('filename="other.png"'),
+          greaterThan(request.body.indexOf('filename="cover.png"')));
+        return http.Response('{"id":"listing"}', 201);
+      }),
+    );
+    final result = await api.uploadListing({'title': 'Test component'}, [
+      ListingPhoto(name: 'cover.png', bytes: Uint8List.fromList([65, 66])),
+      ListingPhoto(name: 'other.png', bytes: Uint8List.fromList([67, 68])),
+    ], 'token123');
+    expect(result['id'], 'listing');
     api.close();
   });
 

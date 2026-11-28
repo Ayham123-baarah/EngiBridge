@@ -43,7 +43,7 @@ class AuthApi {
     if (value is! String) return false;
     final segment = privateView ? 'private-images' : 'images';
     final uuid = r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
-    return RegExp('^/marketplace/$uuid/$segment/$uuid' r'\.webp).hasMatch(value);
+    return RegExp('^/marketplace/$uuid/$segment/$uuid' r'\.webp$').hasMatch(value);
   }
 
   String? resolveListingImage(Object? value) =>
