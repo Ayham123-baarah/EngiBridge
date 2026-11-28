@@ -22,7 +22,7 @@ void main() {
         displayName: 'Test member', email: 'member@example.com', role: 'USER',
         onEditName: () {}, onChangePassword: () {}, onSignOut: () {},
         repository: _Repository(),
-      )))));
+      ))));
       await tester.pumpAndSettle();
       expect(find.text('Test member'), findsOneWidget);
       expect(find.text('Published'), findsOneWidget);

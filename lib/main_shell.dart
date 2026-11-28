@@ -283,8 +283,6 @@ class _MainShellState extends State<MainShell> {
           onEditName: _editProfile,
           onChangePassword: _changePassword,
           onSignOut: _isSigningOut ? null : _signOut,
-          onAdministration: authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER'
-            ? _openAdministration : null,
         ),
       ),
       _ => AiToolsScreen(initialView: _initialAiView),

@@ -22,7 +22,7 @@ const _sections = [
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.displayName, required this.email,
     required this.role, required this.onEditName, required this.onChangePassword,
-    required this.onSignOut, this.onAdministration,
+    required this.onSignOut,
     this.repository = const MarketplaceRepository()});
 
   final String displayName;
@@ -31,7 +31,6 @@ class AccountScreen extends StatefulWidget {
   final VoidCallback onEditName;
   final VoidCallback onChangePassword;
   final VoidCallback? onSignOut;
-  final VoidCallback? onAdministration;
   final MarketplaceRepository repository;
 
   @override
@@ -125,10 +124,6 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         )),
       const Divider(),
-      if (widget.onAdministration != null)
-        ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-          leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Administration'),
-          onTap: widget.onAdministration),
       ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
         leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
         title: Text('Sign out', style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -154,11 +149,15 @@ class _AccountScreenState extends State<AccountScreen> {
     ]),
     const SizedBox(height: 10),
     FutureBuilder<List<MarketplaceListing>>(future: _listings, builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (snapshot.hasError) return _panel(Column(children: [
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return _panel(Column(children: [
         const Text('Could not load your listings.'),
         TextButton(onPressed: () => setState(() => _listings = widget.repository.getMyListings()), child: const Text('Retry')),
-      ]));
+        ]));
+      }
       final rows = snapshot.data ?? [];
       final stats = [
         ('All listings', rows.length, Icons.inventory_2_outlined),
@@ -223,11 +222,8 @@ class _AccountScreenState extends State<AccountScreen> {
       title: const Text('Change password'), subtitle: const Text('Update your password and sign in again on all devices.'),
       trailing: const Icon(Icons.chevron_right), onTap: widget.onChangePassword),
     const Divider(),
-    if (widget.onAdministration != null)
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined),
-        title: const Text('Administration'), onTap: widget.onAdministration),
     ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-      title: const Text('Sign out'), subtitle: const Text('End your current sign-in session.'),
+      title: const Text('Sign out'), subtitle: const Text('Sign out and revoke your active sessions.'),
       onTap: widget.onSignOut),
   ]));
 
