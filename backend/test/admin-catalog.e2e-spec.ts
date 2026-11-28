@@ -211,6 +211,35 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const hidden = await request(app.getHttpServer()).get(contactPath).set(ownerAuth).expect(200);
     expect(hidden.body.whatsappNumber).toBeNull();
 
+    // Profile identity is editable only by the authenticated account.
+    const profilePath = '/profiles/' + studentId;
+    const profileBody = { bio: 'Embedded systems enthusiast', university: 'Test university',
+      major: 'Computer Engineering', skills: ['C++', ' Arduino ', 'C++'], githubUsername: 'test-user' };
+    await request(app.getHttpServer()).get(profilePath).expect(401);
+    await request(app.getHttpServer()).patch('/profiles/me').set(studentAuth)
+      .send({ ...profileBody, role: 'OWNER' }).expect(400);
+    await request(app.getHttpServer()).patch('/profiles/me').set(studentAuth)
+      .send({ ...profileBody, githubUsername: 'https://evil.example' }).expect(400);
+    const updatedProfile = await request(app.getHttpServer()).patch('/profiles/me').set(studentAuth)
+      .send(profileBody).expect(200);
+    expect(updatedProfile.body.skills).toEqual(['C++', 'Arduino']);
+    const viewProfile = await request(app.getHttpServer()).get(profilePath).set(ownerAuth).expect(200);
+    expect(viewProfile.body.bio).toBe(profileBody.bio);
+    expect(viewProfile.body.listings.some((x: { id: string }) => x.id === listing.body.id)).toBe(true);
+    for (const field of ['email', 'passwordHash', 'role', 'whatsappNumber', 'tokenVersion']) {
+      expect(viewProfile.body).not.toHaveProperty(field);
+    }
+    const avatar = await sharp({ create: { width: 24, height: 24, channels: 3,
+      background: '#26a8a1' } }).png().toBuffer();
+    await request(app.getHttpServer()).post('/profiles/me/photos/avatar').set(studentAuth)
+      .attach('photo', Buffer.from('bad'), 'bad.png').expect(400);
+    const uploadedAvatar = await request(app.getHttpServer()).post('/profiles/me/photos/avatar').set(studentAuth)
+      .attach('photo', avatar, 'avatar.png').expect(201);
+    const avatarPath = uploadedAvatar.body.avatarUrl as string;
+    await request(app.getHttpServer()).get(avatarPath).expect('Content-Type', /image\/webp/).expect(200);
+    await request(app.getHttpServer()).delete('/profiles/me/photos/avatar').set(studentAuth).expect(200);
+    await request(app.getHttpServer()).get(avatarPath).expect(404);
+
     // Image-bearing listings must stay private until approval.
     const photo = await sharp({ create: { width: 24, height: 16, channels: 3,
       background: '#26a8a1' } }).png().toBuffer();
@@ -273,6 +302,8 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     await request(app.getHttpServer()).patch(listingPath + '/sold').set(studentAuth)
       .send({ revision: 3 }).expect(200);
     await request(app.getHttpServer()).get(contactPath).set(ownerAuth).expect(404);
+    const profileAfterSale = await request(app.getHttpServer()).get(profilePath).set(ownerAuth).expect(200);
+    expect(profileAfterSale.body.listings.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
     const soldFeed = await request(app.getHttpServer()).get('/marketplace/approved').expect(200);
     expect(soldFeed.body.items.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
     await request(app.getHttpServer()).patch(listingPath + '/archive').set(studentAuth)

@@ -1,0 +1,15 @@
+ALTER TABLE "User" ADD COLUMN "bio" VARCHAR(500) NOT NULL DEFAULT '',
+ADD COLUMN "university" VARCHAR(120) NOT NULL DEFAULT '',
+ADD COLUMN "major" VARCHAR(120) NOT NULL DEFAULT '',
+ADD COLUMN "skills" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "githubUsername" VARCHAR(39) NOT NULL DEFAULT '';
+
+CREATE TYPE "ProfilePhotoKind" AS ENUM ('AVATAR', 'COVER');
+CREATE TABLE "ProfilePhoto" (
+  "userId" UUID NOT NULL,
+  "kind" "ProfilePhotoKind" NOT NULL,
+  "version" UUID NOT NULL,
+  "bytes" BYTEA NOT NULL,
+  CONSTRAINT "ProfilePhoto_pkey" PRIMARY KEY ("userId", "kind"),
+  CONSTRAINT "ProfilePhoto_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);

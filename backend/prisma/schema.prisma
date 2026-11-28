@@ -32,10 +32,31 @@ model User {
   status       AccountStatus @default(ACTIVE)
   whatsappNumber String? @db.VarChar(16)
   shareWhatsapp Boolean @default(false)
+  bio          String @default("") @db.VarChar(500)
+  university   String @default("") @db.VarChar(120)
+  major        String @default("") @db.VarChar(120)
+  skills       String[] @default([])
+  githubUsername String @default("") @db.VarChar(39)
+  photos       ProfilePhoto[]
   tokenVersion Int           @default(0)
   listings     MarketplaceListing[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+enum ProfilePhotoKind {
+  AVATAR
+  COVER
+}
+
+model ProfilePhoto {
+  userId  String @db.Uuid
+  kind    ProfilePhotoKind
+  version String @default(uuid()) @db.Uuid
+  bytes   Bytes
+  user    User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind])
 }
 
 model CatalogCategory {
