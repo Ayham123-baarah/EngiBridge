@@ -25,9 +25,10 @@ Widget _panel(Widget child) => Card(
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
-    this.repository = const MarketplaceRepository()});
+    this.repository = const MarketplaceRepository(), this.embedded = false});
 
   final bool openCreate;
+  final bool embedded;
   final MarketplaceRepository repository;
 
   @override
@@ -242,7 +243,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(
+      appBar: widget.embedded ? null : AppBar(
         title: const Text('My listings'),
         backgroundColor: EngiColors.surface,
         actions: [IconButton(tooltip: 'Refresh listings',
@@ -269,6 +270,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   children: [copy, const SizedBox(height: 12), action]);
           }),
           const SizedBox(height: 24),
+          if (widget.embedded) Align(alignment: Alignment.centerRight, child: IconButton(
+            tooltip: 'Refresh listings', onPressed: () => setState(_reload), icon: const Icon(Icons.refresh))),
           _listings(context),
         ]),
       )),

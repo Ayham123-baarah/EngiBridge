@@ -3,8 +3,9 @@ import '../services/auth_session.dart';
 import '../design_system/design_tokens.dart';
 
 class SellerContactPage extends StatefulWidget {
-  const SellerContactPage({super.key, required this.displayName, this.loadContact, this.saveContact});
+  const SellerContactPage({super.key, required this.displayName, this.loadContact, this.saveContact, this.embedded = false});
   final String displayName;
+  final bool embedded;
   final Future<Map<String, dynamic>> Function()? loadContact;
   final Future<void> Function(Map<String, dynamic>)? saveContact;
 
@@ -15,6 +16,8 @@ class SellerContactPage extends StatefulWidget {
 class _SellerContactPageState extends State<SellerContactPage> {
   final _number = TextEditingController();
   bool _share = false;
+  bool _savedShare = false;
+  String _savedNumber = '';
   bool _loading = true;
   bool _saving = false;
   bool _loadFailed = false;
@@ -34,6 +37,8 @@ class _SellerContactPageState extends State<SellerContactPage> {
       setState(() {
         _number.text = data['whatsappNumber'] as String? ?? '';
         _share = data['shareWhatsapp'] == true;
+        _savedShare = _share;
+        _savedNumber = _number.text;
         _loading = false;
       });
     } catch (_) {
@@ -64,7 +69,13 @@ class _SellerContactPageState extends State<SellerContactPage> {
       } else {
         await authSession.authorizedRequest('PATCH', '/auth/me/contact', body: body);
       }
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      if (widget.embedded) {
+        setState(() { _saving = false; _savedShare = _share; _savedNumber = number; });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact settings saved.')));
+      } else {
+        Navigator.pop(context, true);
+      }
     } on AuthApiException catch (e) {
       if (mounted) setState(() { _saving = false; _error = e.message; });
     } catch (_) {
@@ -117,7 +128,13 @@ class _SellerContactPageState extends State<SellerContactPage> {
           const SizedBox(height: 12),
         ],
         Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
-          OutlinedButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+          OutlinedButton(onPressed: _saving ? null : () {
+            if (widget.embedded) {
+              setState(() { _number.text = _savedNumber; _share = _savedShare; _error = null; });
+            } else {
+              Navigator.pop(context);
+            }
+          }, child: Text(widget.embedded ? 'Discard changes' : 'Cancel')),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
@@ -137,7 +154,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
       const SizedBox(height: 12),
       Text('Contact visibility', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      Text(_share ? 'Shared when saved' : 'Private', style: TextStyle(
+      Text(_share ? (_savedShare ? 'Shared' : 'Shared when saved') : (_savedShare ? 'Private when saved' : 'Private'), style: TextStyle(
         fontWeight: FontWeight.w700, color: _share ? EngiColors.accentDark : Theme.of(context).colorScheme.onSurface)),
       const SizedBox(height: 10),
       Text(_share
@@ -153,9 +170,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Account settings')),
-      body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
+    final body = SafeArea(child: LayoutBuilder(builder: (context, viewport) {
         final wide = viewport.maxWidth >= 850;
         return SingleChildScrollView(
           padding: EdgeInsets.all(wide ? 32 : 16),
@@ -166,7 +181,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
               const SizedBox(height: 8),
               const Text('Choose how buyers can reach you on EngiBridge.'),
               const SizedBox(height: 24),
-              _panel(Row(children: [
+              if (!widget.embedded) _panel(Row(children: [
                 const CircleAvatar(radius: 23, backgroundColor: EngiColors.accent,
                   foregroundColor: EngiColors.accentInk, child: Icon(Icons.person_outline)),
                 const SizedBox(width: 14),
@@ -176,7 +191,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
                   const Text('Seller account'),
                 ])),
               ])),
-              const SizedBox(height: 20),
+              if (!widget.embedded) const SizedBox(height: 20),
               if (_loading) const Center(child: CircularProgressIndicator())
               else if (_loadFailed) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_error ?? 'Could not load contact settings.'),
@@ -195,7 +210,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
             ]),
           )),
         );
-      })),
-    );
+      }));
+    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Account settings')), body: body);
   }
 }

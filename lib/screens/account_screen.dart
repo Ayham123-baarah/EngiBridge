@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+
+import '../design_system/design_tokens.dart';
+import '../models/marketplace_listing.dart';
+import '../services/marketplace_repository.dart';
+import '../widgets/seller_contact_dialog.dart';
+import 'marketplace_screen.dart';
+
+enum _AccountSection { overview, listings, projects, posts, contact, security, preferences }
+
+const _sections = [
+  (_AccountSection.overview, Icons.dashboard_outlined, 'Overview'),
+  (_AccountSection.listings, Icons.inventory_2_outlined, 'My listings'),
+  (_AccountSection.projects, Icons.folder_open_outlined, 'My projects'),
+  (_AccountSection.posts, Icons.forum_outlined, 'My posts'),
+  (_AccountSection.contact, Icons.contact_phone_outlined, 'Contact & privacy'),
+  (_AccountSection.security, Icons.lock_outline, 'Security'),
+  (_AccountSection.preferences, Icons.settings_outlined, 'Preferences'),
+];
+
+/// Private workspace for the signed-in account. Not a public seller profile.
+class AccountScreen extends StatefulWidget {
+  const AccountScreen({super.key, required this.displayName, required this.email,
+    required this.role, required this.onEditName, required this.onChangePassword,
+    required this.onSignOut, this.onAdministration,
+    this.repository = const MarketplaceRepository()});
+
+  final String displayName;
+  final String email;
+  final String role;
+  final VoidCallback onEditName;
+  final VoidCallback onChangePassword;
+  final VoidCallback? onSignOut;
+  final VoidCallback? onAdministration;
+  final MarketplaceRepository repository;
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  _AccountSection _section = _AccountSection.overview;
+  late Future<List<MarketplaceListing>> _listings;
+
+  @override
+  void initState() {
+    super.initState();
+    _listings = widget.repository.getMyListings();
+  }
+
+  void _select(_AccountSection section) {
+    if (_section == section) return;
+    setState(() {
+      _section = section;
+      if (section == _AccountSection.overview) _listings = widget.repository.getMyListings();
+    });
+  }
+
+  String get _role => switch (widget.role) {
+    'OWNER' => 'Owner', 'ADMIN' => 'Administrator', _ => 'Member',
+  };
+
+  String get _initials {
+    final words = widget.displayName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    return words.isEmpty ? 'EB' : words.take(2).map((w) => String.fromCharCode(w.runes.first)).join().toUpperCase();
+  }
+
+  Widget _panel(Widget child) => Card(
+    elevation: 0, margin: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
+      side: BorderSide(color: Theme.of(context).dividerColor)),
+    child: Padding(padding: const EdgeInsets.all(20), child: child),
+  );
+
+  TextStyle? _heading(BuildContext context) => Theme.of(context).textTheme.headlineSmall?.copyWith(
+    fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary);
+
+  Widget _identity(BuildContext context) => _panel(Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(children: [
+        CircleAvatar(radius: 32, backgroundColor: EngiColors.accent,
+          foregroundColor: EngiColors.accentInk,
+          child: Text(_initials, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+        const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.displayName, style: _heading(context)),
+          const SizedBox(height: 4),
+          Text(_role, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 4),
+          const Text('Your private account', style: TextStyle(fontSize: 12)),
+        ])),
+      ]),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(onPressed: widget.onEditName, icon: const Icon(Icons.edit_outlined),
+        label: const Text('Edit profile')),
+    ],
+  ));
+
+  Widget _menu(BuildContext context, {required bool wide}) {
+    if (!wide) {
+      return SingleChildScrollView(scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Row(children: [
+          for (final item in _sections)
+            Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(
+              avatar: Icon(item.$2, size: 18),
+              label: Text(item.$3), selected: _section == item.$1,
+              onSelected: (_) => _select(item.$1))),
+        ]),
+      );
+    }
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Padding(padding: EdgeInsets.only(bottom: 12),
+        child: Text('MY WORKSPACE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .7))),
+      for (final item in _sections)
+        Padding(padding: const EdgeInsets.only(bottom: 4), child: Material(
+          color: _section == item.$1 ? EngiColors.accent.withValues(alpha: .15) : Colors.transparent,
+          borderRadius: BorderRadius.circular(EngiRadius.md),
+          child: ListTile(
+            dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            leading: Icon(item.$2, size: 20),
+            title: Text(item.$3, style: TextStyle(fontWeight: _section == item.$1 ? FontWeight.w700 : FontWeight.w500)),
+            onTap: () => _select(item.$1),
+          ),
+        )),
+      const Divider(),
+      if (widget.onAdministration != null)
+        ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          leading: const Icon(Icons.admin_panel_settings_outlined), title: const Text('Administration'),
+          onTap: widget.onAdministration),
+      ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+        leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
+        title: Text('Sign out', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        onTap: widget.onSignOut),
+    ]));
+  }
+
+  Widget _stat(BuildContext context, String label, int count, IconData icon) => _panel(Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: EngiColors.accentDark, size: 24),
+      const SizedBox(height: 10),
+      Text('$count', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  ));
+
+  Widget _overview(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _identity(context),
+    const SizedBox(height: 24),
+    Row(children: [
+      Expanded(child: Text('Marketplace activity', style: _heading(context))),
+      TextButton(onPressed: () => _select(_AccountSection.listings), child: const Text('Manage listings')),
+    ]),
+    const SizedBox(height: 10),
+    FutureBuilder<List<MarketplaceListing>>(future: _listings, builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return _panel(Column(children: [
+        const Text('Could not load your listings.'),
+        TextButton(onPressed: () => setState(() => _listings = widget.repository.getMyListings()), child: const Text('Retry')),
+      ]));
+      final rows = snapshot.data ?? [];
+      final stats = [
+        ('All listings', rows.length, Icons.inventory_2_outlined),
+        ('Published', rows.where((x) => x.displayStatus == 'approved').length, Icons.check_circle_outline),
+        ('Pending review', rows.where((x) => x.displayStatus == 'pending').length, Icons.schedule),
+        ('Sold', rows.where((x) => x.displayStatus == 'sold').length, Icons.sell_outlined),
+      ];
+      return LayoutBuilder(builder: (context, box) {
+        final columns = box.maxWidth >= 650 ? 4 : 2;
+        final width = (box.maxWidth - (columns - 1) * 12) / columns;
+        return Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final stat in stats) SizedBox(width: width, child: _stat(context, stat.$1, stat.$2, stat.$3)),
+        ]);
+      });
+    }),
+    const SizedBox(height: 24),
+    Text('Personal information', style: _heading(context)),
+    const SizedBox(height: 10),
+    _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Display name', style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(widget.displayName),
+      const Divider(height: 24),
+      const Text('Sign-in email', style: TextStyle(fontWeight: FontWeight.w600)),
+      SelectableText(widget.email.isEmpty ? 'Unavailable' : widget.email),
+      const SizedBox(height: 6),
+      const Text('Only visible in your private account.'),
+    ])),
+    const SizedBox(height: 24),
+    Text('Your workspace', style: _heading(context)),
+    const SizedBox(height: 10),
+    _panel(Column(children: [
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.inventory_2_outlined),
+        title: const Text('My listings'), subtitle: const Text('Manage the components you sell'),
+        trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.listings)),
+      const Divider(),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.folder_open_outlined),
+        title: const Text('My projects'), subtitle: const Text('Engineering project publishing — in development'),
+        trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.projects)),
+      const Divider(),
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
+        title: const Text('My posts'), subtitle: const Text('Community — in development'),
+        trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.posts)),
+    ])),
+  ]);
+
+  Widget _futureSection(BuildContext context, IconData icon, String title, String description) => _panel(
+    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 32, color: EngiColors.accentDark),
+      const SizedBox(height: 12),
+      Text(title, style: _heading(context)),
+      const SizedBox(height: 8),
+      Text(description),
+      const SizedBox(height: 12),
+      const Text('In development', style: TextStyle(fontWeight: FontWeight.w600)),
+    ]),
+  );
+
+  Widget _security(BuildContext context) => _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Text('Security & sign-in', style: _heading(context)),
+    const SizedBox(height: 12),
+    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline),
+      title: const Text('Change password'), subtitle: const Text('Update your password and sign in again on all devices.'),
+      trailing: const Icon(Icons.chevron_right), onTap: widget.onChangePassword),
+    const Divider(),
+    if (widget.onAdministration != null)
+      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined),
+        title: const Text('Administration'), onTap: widget.onAdministration),
+    ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
+      title: const Text('Sign out'), subtitle: const Text('End your current sign-in session.'),
+      onTap: widget.onSignOut),
+  ]));
+
+  Widget _content(BuildContext context) {
+    if (_section == _AccountSection.listings) {
+      return MarketplaceScreen(repository: widget.repository, embedded: true);
+    }
+    if (_section == _AccountSection.contact) {
+      return SellerContactPage(displayName: widget.displayName, embedded: true);
+    }
+    final body = switch (_section) {
+      _AccountSection.overview => _overview(context),
+      _AccountSection.projects => _futureSection(context, Icons.folder_open_outlined, 'My projects',
+        'Your published projects, drafts and submissions will appear here once project publishing is available.'),
+      _AccountSection.posts => _futureSection(context, Icons.forum_outlined, 'My posts',
+        'Your community questions and contributions will appear here once the community is available.'),
+      _AccountSection.security => _security(context),
+      _AccountSection.preferences => _futureSection(context, Icons.settings_outlined, 'Preferences',
+        'Language, appearance and notification preferences will be added when those features are implemented.'),
+      _ => const SizedBox.shrink(),
+    };
+    return SingleChildScrollView(padding: const EdgeInsets.all(16), child: body);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, viewport) {
+    final wide = viewport.maxWidth >= 900;
+    return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1250), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: EdgeInsets.fromLTRB(wide ? 24 : 16, 20, 16, 8),
+          child: Text('My profile', style: _heading(context))),
+        if (wide)
+          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 242, child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: _menu(context, wide: true))),
+            Expanded(child: _content(context)),
+          ]))
+        else ...[
+          _menu(context, wide: false),
+          Expanded(child: _content(context)),
+        ],
+      ],
+    )));
+  });
+}

@@ -6,7 +6,7 @@ import 'design_system/widgets/engi_brand.dart';
 import 'models/user_profile.dart';
 import 'services/profile_repository.dart';
 import 'widgets/edit_display_name_dialog.dart';
-import 'widgets/seller_contact_dialog.dart';
+import 'screens/account_screen.dart';
 import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
@@ -28,6 +28,7 @@ class _MainShellState extends State<MainShell> {
     'Projects',
     'Marketplace',
     'AI Tools',
+    'Profile',
   ];
 
   // Presentation order is independent of the stable page IDs used by Home.
@@ -37,6 +38,7 @@ class _MainShellState extends State<MainShell> {
     Icons.folder_open_outlined,
     Icons.storefront_outlined,
     Icons.build_outlined,
+    Icons.person_outline,
   ];
 
   int currentIndex = 0;
@@ -69,10 +71,6 @@ class _MainShellState extends State<MainShell> {
     _profileFuture = ProfileRepository(authSession).getCurrentProfile();
   }
 
-  void _retryProfile() {
-    setState(_loadProfile);
-  }
-
   Future<void> _editProfile() async {
     UserProfile profile;
     try {
@@ -97,22 +95,10 @@ class _MainShellState extends State<MainShell> {
     if (!mounted || updated == null) return;
     // The update API returned the saved row: put it directly in UI state.
     // FutureBuilder remains responsible for the initial network read.
-    setState(() => _savedProfile = updated);
+    setState(() { _savedProfile = updated; _catalogRevision++; });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Display name updated.')),
     );
-  }
-
-  Future<void> _editSellerContact() async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => SellerContactPage(
-        displayName: _savedProfile?.displayName ?? authSession.user?.name ?? '',
-      ),
-    ));
-    if (!mounted || saved != true) return;
-    setState(() => _catalogRevision++);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Contact settings saved.')));
   }
 
   void changePage(int index) {
@@ -288,6 +274,19 @@ class _MainShellState extends State<MainShell> {
           catalogRevision: _catalogRevision,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
+      4 => FutureBuilder<UserProfile>(
+        future: _profileFuture,
+        builder: (context, snapshot) => AccountScreen(
+          displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'My account',
+          email: authSession.user?.email ?? '',
+          role: authSession.user?.role ?? 'USER',
+          onEditName: _editProfile,
+          onChangePassword: _changePassword,
+          onSignOut: _isSigningOut ? null : _signOut,
+          onAdministration: authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER'
+            ? _openAdministration : null,
+        ),
+      ),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     return KeyedSubtree(
@@ -393,43 +392,13 @@ class _MainShellState extends State<MainShell> {
         final loading = profile == null &&
             snapshot.connectionState != ConnectionState.done;
         final name = profile?.displayName ?? 'Profile unavailable';
-        return PopupMenuButton<String>(
-          tooltip: 'Account menu',
-          enabled: !_isSigningOut,
-          color: const Color(0xFFFFFBF3),
-          surfaceTintColor: Colors.transparent,
-          elevation: 8,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
-          position: PopupMenuPosition.over,
-          onSelected: (action) {
-            switch (action) {
-              case 'edit':
-                _editProfile();
-                break;
-              case 'retry':
-                _retryProfile();
-                break;
-              case 'contact':
-                _editSellerContact();
-                break;
-              case 'password':
-                _changePassword();
-                break;
-              case 'logout':
-                _signOut();
-                break;
-            }
-          },
-          itemBuilder: (_) => [
-            if (profile != null)
-              const PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.person_outline, size: 20), SizedBox(width: 12), Text('Edit display name')])),
-            if (!loading && profile == null)
-              const PopupMenuItem(value: 'retry', child: Row(children: [Icon(Icons.refresh, size: 20), SizedBox(width: 12), Text('Retry profile')])),
-            const PopupMenuItem(value: 'contact', child: Row(children: [Icon(Icons.contact_phone_outlined, size: 20), SizedBox(width: 12), Text('Seller contact settings')])),
-            const PopupMenuItem(value: 'password', child: Row(children: [Icon(Icons.lock_outline, size: 20), SizedBox(width: 12), Text('Change password')])),
-            const PopupMenuDivider(),
-            const PopupMenuItem(value: 'logout', child: Row(children: [Icon(Icons.logout, size: 20), SizedBox(width: 12), Text('Sign out')])),
-          ],
+        return Material(
+          color: currentIndex == 4 ? EngiColors.accent.withValues(alpha: .20) : Colors.transparent,
+          borderRadius: BorderRadius.circular(EngiRadius.md),
+          child: InkWell(
+            onTap: _isSigningOut ? null : () => changePage(4),
+            borderRadius: BorderRadius.circular(EngiRadius.md),
+            child: Tooltip(message: 'My profile',
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
             child: Row(
@@ -455,14 +424,16 @@ class _MainShellState extends State<MainShell> {
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: EngiColors.canvas,
                           fontWeight: FontWeight.w600, fontSize: 13)),
-                      Text(profile != null ? 'My account' : 'Account options',
+                      Text('My profile',
                         style: const TextStyle(color: EngiColors.darkMuted,
                           fontSize: 11)),
                     ],
                   ),
                 ),
-                const Icon(Icons.expand_more, color: EngiColors.canvas, size: 18),
+                const Icon(Icons.chevron_right, color: EngiColors.canvas, size: 18),
               ],
+            ),
+          ),
             ),
           ),
         );
@@ -541,30 +512,9 @@ class _MainShellState extends State<MainShell> {
           appBar: desktop ? null : AppBar(
             title: const EngiBrand(compact: true),
             actions: [
-              PopupMenuButton<String>(
-                tooltip: 'Account menu',
-                enabled: !_isSigningOut,
-                icon: const Icon(Icons.account_circle_outlined),
-                onSelected: (action) {
-                  switch (action) {
-                    case 'contact': _editSellerContact(); break;
-                    case 'password': _changePassword(); break;
-                    case 'edit': _editProfile(); break;
-                    case 'admin': _openAdministration(); break;
-                    case 'logout': _signOut(); break;
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit display name')),
-                  const PopupMenuItem(value: 'contact', child: Text('Seller contact settings')),
-                  const PopupMenuItem(value: 'password', child: Text('Change password')),
-                  if (authSession.user?.role == 'ADMIN' ||
-                      authSession.user?.role == 'OWNER')
-                    const PopupMenuItem(value: 'admin', child: Text('Administration')),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(value: 'logout', child: Text('Sign out')),
-                ],
-              ),
+              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
+                IconButton(tooltip: 'Administration', onPressed: _openAdministration,
+                  icon: const Icon(Icons.admin_panel_settings_outlined)),
               const SizedBox(width: 8),
             ],
           ),
@@ -575,7 +525,7 @@ class _MainShellState extends State<MainShell> {
                       _desktopNavigation(context),
                       Expanded(child: Column(
                         children: [
-                          if (currentIndex != 2) _desktopHeader(context),
+                          if (currentIndex != 2 && currentIndex != 4) _desktopHeader(context),
                           Expanded(child: _activePage()),
                         ],
                       )),
@@ -609,11 +559,11 @@ class _MainShellState extends State<MainShell> {
           bottomNavigationBar: desktop
               ? null
               : NavigationBar(
-                  selectedIndex: _navigationOrder.indexOf(currentIndex),
-                  onDestinationSelected: (index) => changePage(_navigationOrder[index]),
+                  selectedIndex: currentIndex == 4 ? 4 : _navigationOrder.indexOf(currentIndex),
+                  onDestinationSelected: (index) => changePage(index == 4 ? 4 : _navigationOrder[index]),
                   height: 72,
                   destinations: [
-                    for (final i in _navigationOrder)
+                    for (final i in [..._navigationOrder, 4])
                       NavigationDestination(
                         icon: Icon(_icons[i]),
                         label: _titles[i],
