@@ -240,6 +240,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('embedded create and edit use an inline back action, not a second app bar', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Row(children: [
+      const SizedBox(width: 260),
+      Expanded(child: MarketplaceScreen(repository: _Repository(), embedded: true)),
+    ]))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create listing'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Create a listing'), findsOneWidget);
+    await tester.tap(find.text('Back to my listings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino Uno'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Edit your listing'), findsOneWidget);
+    await tester.tap(find.text('Back to my listings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your listings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('listing status filters use real results', (tester) async {
     await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(repository: _Repository())));
     await tester.pumpAndSettle();

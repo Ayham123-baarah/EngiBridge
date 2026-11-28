@@ -231,6 +231,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       return CreateListingPage(
         repository: widget.repository,
         existing: _editing,
+        embedded: widget.embedded,
         onSubmitted: _submitted,
         onEdited: _showListings,
         onCancel: () {
@@ -264,14 +265,17 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
                 foregroundColor: EngiColors.accentInk),
               icon: const Icon(Icons.add), label: const Text('Create listing'));
+            final actions = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (widget.embedded) IconButton(tooltip: 'Refresh listings',
+                onPressed: () => setState(_reload), icon: const Icon(Icons.refresh)),
+              action,
+            ]);
             return area.maxWidth >= 620
-              ? Row(children: [Expanded(child: copy), const SizedBox(width: 12), action])
+              ? Row(children: [Expanded(child: copy), const SizedBox(width: 12), actions])
               : Column(crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [copy, const SizedBox(height: 12), action]);
+                  children: [copy, const SizedBox(height: 12), actions]);
           }),
           const SizedBox(height: 24),
-          if (widget.embedded) Align(alignment: Alignment.centerRight, child: IconButton(
-            tooltip: 'Refresh listings', onPressed: () => setState(_reload), icon: const Icon(Icons.refresh))),
           _listings(context),
         ]),
       )),
@@ -282,7 +286,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 class CreateListingPage extends StatefulWidget {
   const CreateListingPage({super.key, required this.repository,
     required this.onSubmitted, required this.onCancel, this.pickFiles,
-    this.existing, this.onEdited});
+    this.existing, this.onEdited, this.embedded = false});
 
   final MarketplaceRepository repository;
   final ValueChanged<MarketplaceListing> onSubmitted;
@@ -290,6 +294,7 @@ class CreateListingPage extends StatefulWidget {
   final Future<List<XFile>> Function()? pickFiles;
   final MarketplaceListing? existing;
   final VoidCallback? onEdited;
+  final bool embedded;
 
   @override
   State<CreateListingPage> createState() => _CreateListingPageState();
@@ -674,38 +679,37 @@ class _CreateListingPageState extends State<CreateListingPage> {
         const SizedBox(height: 12),
         const Text('An administrator reviews your submission. Approved listings appear in the marketplace. You can track the decision in My listings.'),
         const SizedBox(height: 12),
-        const Text('Direct seller contact is not available yet.',
+        const Text('You can manage WhatsApp sharing in Profile > Contact & privacy.',
           style: TextStyle(color: EngiColors.muted)),
       ])),
     ]);
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        backgroundColor: EngiColors.surface,
-        leading: IconButton(tooltip: 'Back',
-          onPressed: _saving ? null : widget.onCancel,
-          icon: const Icon(Icons.arrow_back)),
-        title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing'),
-      ),
-      body: Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1080),
-        child: ListView(padding: EdgeInsets.all(
-          EngiContent.insetFor(MediaQuery.sizeOf(context).width)), children: [
-          Text(widget.existing == null ? 'Create a listing' : 'Edit your listing', style: _heading(context)),
+  Widget build(BuildContext context) {
+    final heading = widget.existing == null ? 'Create a listing' : 'Edit your listing';
+    final body = LayoutBuilder(builder: (context, viewport) => Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1080),
+      child: ListView(padding: EdgeInsets.all(widget.embedded ? 16 : EngiContent.insetFor(viewport.maxWidth)),
+        children: [
+          if (widget.embedded) ...[
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: _saving ? null : widget.onCancel,
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8)),
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: const Text('Back to my listings'))),
+            const SizedBox(height: 8),
+          ],
+          Text(heading, style: _heading(context)),
           const SizedBox(height: 6),
           Text(widget.existing == null ? 'Share a component with the engineering community.'
             : 'Saving changes sends this listing back for review and hides it from the marketplace until approved.'),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           LayoutBuilder(builder: (context, area) {
-            if (area.maxWidth >= 760) {
+            if (area.maxWidth >= (widget.embedded ? 820 : 760)) {
               return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 7, child: _form(context)),
-                const SizedBox(width: 20),
+                const SizedBox(width: 16),
                 Expanded(flex: 4, child: _preview(context)),
               ]);
             }
@@ -713,8 +717,22 @@ class _CreateListingPageState extends State<CreateListingPage> {
               _form(context), const SizedBox(height: 16), _preview(context),
             ]);
           }),
-        ]),
-      )),
-    ),
-  );
+        ],
+      ),
+    )));
+    return PopScope(
+      canPop: !_saving,
+      child: widget.embedded ? body : Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: EngiColors.surface,
+          leading: IconButton(tooltip: 'Back',
+            onPressed: _saving ? null : widget.onCancel,
+            icon: const Icon(Icons.arrow_back)),
+          title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing'),
+        ),
+        body: body,
+      ),
+    );
+  }
 }

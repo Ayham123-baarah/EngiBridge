@@ -24,7 +24,7 @@ void main() {
         repository: _Repository(),
       ))));
       await tester.pumpAndSettle();
-      expect(find.text('Test member'), findsOneWidget);
+      expect(find.text('Test member'), findsNWidgets(2));
       expect(find.text('Published'), findsOneWidget);
       await tester.ensureVisible(find.text('Manage listings'));
       await tester.tap(find.text('Manage listings'));
