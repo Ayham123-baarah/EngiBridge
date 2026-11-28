@@ -77,9 +77,12 @@ class AuthApi {
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json'
       ..fields['details'] = jsonEncode(details);
-    for (final photo in photos) {
+    for (var index = 0; index < photos.length; index++) {
+      final photo = photos[index];
+      // Multipart parsers can ignore parts whose filename is empty.
+      final name = photo.name.trim().isEmpty ? 'photo-${index + 1}.img' : photo.name;
       request.files.add(http.MultipartFile.fromBytes('images', photo.bytes,
-        filename: photo.name));
+        filename: name));
     }
     return _sendJson(request, timeout: const Duration(seconds: 90));
   }

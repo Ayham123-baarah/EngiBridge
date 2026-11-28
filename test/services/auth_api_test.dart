@@ -43,6 +43,19 @@ void main() {
     api.close();
   });
 
+  test('unnamed image still has a multipart filename', () async {
+    final api = AuthApi(
+      client: MockClient((request) async {
+        expect(request.body, contains('filename="photo-1.img"'));
+        return http.Response('{"id":"listing"}', 201);
+      }),
+    );
+    await api.uploadListing({'title': 'Test component'}, [
+      ListingPhoto(name: '', bytes: Uint8List.fromList([65])),
+    ], 'token123');
+    api.close();
+  });
+
   test('login sends credentials and parses a token', () async {
     final api = AuthApi(
       baseUrl: 'http://localhost:3000',

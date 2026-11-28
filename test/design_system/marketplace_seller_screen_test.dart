@@ -98,7 +98,9 @@ void main() {
     final repository = _Repository();
     final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=');
     final files = ['first.png', 'second.png', 'third.png']
-      .map((name) => XFile.fromData(png, name: name, mimeType: 'image/png')).toList();
+      .map((name) => XFile.fromData(png, path: name, name: name, mimeType: 'image/png')).toList();
+    // On dart:io, XFile.name is derived from path, not the name argument.
+    expect(files.map((file) => file.name), ['first.png', 'second.png', 'third.png']);
     await tester.pumpWidget(MaterialApp(home: CreateListingPage(
       repository: repository, onSubmitted: (_) {}, onCancel: () {},
       pickFiles: () async => files,
