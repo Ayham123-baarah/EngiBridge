@@ -1,0 +1,52 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:engibridge/screens/components_screen.dart';
+import 'package:engibridge/services/auth_session.dart';
+import 'package:engibridge/utils/marketplace_filter.dart';
+
+void main() {
+  testWidgets('browse fields stay in place when changing source or featured', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = AuthApi(baseUrl: 'http://localhost:3000', client: MockClient((request) async {
+      final List<Map<String, dynamic>> items = switch (request.url.path) {
+        '/catalog/categories' => [{'id': 1, 'name': 'Boards'}],
+        '/catalog/subcategories' => [{'id': 2, 'categoryId': 1, 'name': 'Arduino'}],
+        '/catalog/components' => [{'id': 1, 'name': 'Store Arduino', 'categoryId': 1,
+          'subcategoryId': 2, 'supplierName': 'Store A', 'priceNis': 30, 'featured': true}],
+        '/marketplace/approved' => [{'id': 'a', 'title': 'Student Arduino', 'categoryId': 1,
+          'subcategoryId': 2, 'priceIls': 20, 'itemCondition': 'used', 'seller': {'name': 'Member'}}],
+        _ => throw StateError('Unexpected route'),
+      };
+      return http.Response(jsonEncode({'items': items}), 200);
+    }));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(api: api, initialSearch: 'Arduino'))));
+    await tester.pumpAndSettle();
+    final condition = find.byType(DropdownButton<MarketplaceCondition>);
+    final subcategory = find.text('Subcategory');
+    final original = tester.getRect(condition);
+    final originalSub = tester.getRect(subcategory);
+    expect(find.text('Store Arduino'), findsOneWidget);
+    expect(find.text('Student Arduino'), findsOneWidget);
+    await tester.tap(find.text('Store products  1'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNull);
+    expect(tester.getRect(condition), original);
+    expect(tester.getRect(subcategory), originalSub);
+    expect(find.text('Student Arduino'), findsNothing);
+    await tester.tap(find.text('Featured only'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(condition), original);
+    expect(find.text('Store Arduino'), findsOneWidget);
+    await tester.tap(find.text('Reset all'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNotNull);
+    expect(find.text('Student Arduino'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

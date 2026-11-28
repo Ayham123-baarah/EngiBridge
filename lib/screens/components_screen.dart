@@ -16,7 +16,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api});
+
+  /// Optional API client for tests; the screen owns its lifetime.
+  final AuthApi? api;
 
   final int catalogRevision;
   final String? displayName;
@@ -33,6 +36,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   final _searchController = TextEditingController();
   String _search = '';
   String _mode = 'all';
+  bool _featuredOnly = false;
   bool _browse = false;
   String? _supplier;
   MarketplaceCondition _condition = MarketplaceCondition.any;
@@ -77,7 +81,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   }
 
   // Component data is served ONLY by NestJS/PostgreSQL.
-  final AuthApi _api = AuthApi();
+  late final AuthApi _api = widget.api ?? AuthApi();
 
   Future<List<Map<String, dynamic>>> _rows(String route) async {
     final payload = await _api.request('GET', route);
@@ -166,6 +170,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _minPrice.clear();
       _maxPrice.clear();
       _mode = mode;
+      _featuredOnly = false;
       _categoryId = category;
       _subcategoryId = subcategory;
     });
@@ -184,6 +189,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     setState(() {
       _browse = false;
       _mode = 'all';
+      _featuredOnly = false;
       _categoryId = null;
       _subcategoryId = null;
       _supplier = null;
@@ -253,7 +259,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     return filterMarketplace(data.products, query: _search,
       source: _mode == 'student' ? MarketplaceSource.students
         : _mode == 'supplier' ? MarketplaceSource.suppliers : MarketplaceSource.all,
-      condition: _condition, featuredOnly: _mode == 'featured',
+      condition: _condition, featuredOnly: _featuredOnly,
       supplier: _supplier, categoryId: _categoryId, subcategoryId: _subcategoryId,
       minPrice: _priceBound(_minPrice), maxPrice: _priceBound(_maxPrice),
       sort: _sort, categoryName: data.category, subcategoryName: data.subcategory);
@@ -262,6 +268,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   void _clearFilters() {
     setState(() {
       _mode = 'all';
+      _featuredOnly = false;
       _supplier = null;
       _categoryId = null;
       _subcategoryId = null;
@@ -279,10 +286,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (_subcategoryId != null) return data.subcategory(_subcategoryId!);
     if (_categoryId != null) return data.category(_categoryId!);
     return switch (_mode) {
-      'featured' => 'Featured components',
       'student' => 'Student listings',
-      'supplier' => 'Supplier catalog',
-      _ => 'All products',
+      'supplier' => 'Store products',
+      _ => _featuredOnly ? 'Featured components' : 'All products',
     };
   }
 
@@ -306,13 +312,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     required String label,
     required T value,
     required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
+    required ValueChanged<T?>? onChanged,
   }) {
     return InputDecorator(
-      decoration: InputDecoration(labelText: label, isDense: true,
+      decoration: InputDecoration(labelText: label, isDense: true, enabled: onChanged != null,
         floatingLabelBehavior: FloatingLabelBehavior.always,
         constraints: const BoxConstraints(minHeight: 48),
-        filled: true, fillColor: const Color(0xFFFFFBF3),
+        filled: true, fillColor: onChanged == null ? EngiColors.surface : const Color(0xFFFFFBF3),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
@@ -360,29 +366,30 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final tab in [
             ('all', 'All products', data.products.length),
-            ('featured', 'Featured', data.products.where((p) => p['featured'] == true).length),
             ('student', 'Student listings', data.products.where((p) => p['is_student_listing'] == true).length),
-            ('supplier', 'Supplier catalog', data.products.where((p) => p['is_student_listing'] != true).length),
+            ('supplier', 'Store products', data.products.where((p) => p['is_student_listing'] != true).length),
           ])
             ChoiceChip(label: Text('${tab.$2}  ${tab.$3}'),
-              selected: (_mode == tab.$1 || (_mode == 'category' && tab.$1 == 'all')) && _supplier == null,
+              selected: _mode == tab.$1 || (_mode == 'category' && tab.$1 == 'all'),
               onSelected: (_) => setState(() {
                 _mode = tab.$1;
-                if (_mode == 'student') { _supplier = null; }
-                if (_mode == 'supplier' || _mode == 'featured') { _condition = MarketplaceCondition.any; }
+                _supplier = null;
+                if (_mode == 'supplier') { _condition = MarketplaceCondition.any; }
               })),
         ]),
+        if (_supplier != null) Padding(padding: const EdgeInsets.only(top: 8),
+          child: Align(alignment: Alignment.centerLeft, child: InputChip(
+            label: Text('Store: $_supplier'),
+            onDeleted: () => setState(() => _supplier = null),
+            deleteButtonTooltipMessage: 'Clear store selection',
+          ))),
         const SizedBox(height: 16),
       ],
     ]);
   }
 
   Widget _filters(_Catalog data, int? category, int? subcategory, List<Map<String, dynamic>> subs) {
-    final suppliers = data.products.where((p) => p['is_student_listing'] != true)
-      .map((p) => p['supplier_name']?.toString().trim() ?? '')
-      .where((name) => name.isNotEmpty).toSet().toList()..sort();
-    final sourceAllowsSupplier = _mode != 'student';
-    final sourceAllowsCondition = _mode != 'supplier' && _mode != 'featured' && _supplier == null;
+    final sourceAllowsCondition = _mode != 'supplier';
     Widget priceField(TextEditingController controller, String label) => TextField(
       controller: controller, keyboardType: const TextInputType.numberWithOptions(decimal: true),
       onChanged: (_) => setState(() {}),
@@ -416,30 +423,21 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   _categoryId = value == -1 ? null : value;
                   _subcategoryId = null;
                 })),
-                if (category != null && subs.isNotEmpty)
-                  _filterField<int>(label: 'Subcategory', value: subcategory ?? -1, items: [
-                    const DropdownMenuItem(value: -1, child: Text('All subcategories')),
+                _filterField<int>(label: 'Subcategory', value: subcategory ?? -1, items: [
+                    DropdownMenuItem(value: -1, child: Text(category == null ? 'Select category first'
+                      : subs.isEmpty ? 'No subcategories' : 'All subcategories', overflow: TextOverflow.ellipsis)),
                     for (final sub in subs) DropdownMenuItem(value: _id(sub['id']),
                       child: Text(sub['name'].toString(), overflow: TextOverflow.ellipsis)),
-                  ], onChanged: (value) => setState(() => _subcategoryId = value == -1 ? null : value)),
-                if (sourceAllowsSupplier)
-                  _filterField<String>(label: 'Supplier', value: suppliers.contains(_supplier) ? _supplier! : '', items: [
-                    const DropdownMenuItem(value: '', child: Text('Any supplier')),
-                    for (final name in suppliers) DropdownMenuItem(value: name,
-                      child: Text(name, overflow: TextOverflow.ellipsis)),
-                  ], onChanged: (value) => setState(() {
-                    _supplier = value == '' ? null : value;
-                    if (_supplier != null) { _condition = MarketplaceCondition.any; }
-                  })),
-                if (sourceAllowsCondition)
-                  _filterField<MarketplaceCondition>(label: 'Condition', value: _condition, items: const [
+                  ], onChanged: category == null || subs.isEmpty ? null
+                    : (value) => setState(() => _subcategoryId = value == -1 ? null : value)),
+                _filterField<MarketplaceCondition>(label: 'Condition', value: _condition, items: const [
                     DropdownMenuItem(value: MarketplaceCondition.any, child: Text('Any condition')),
                     DropdownMenuItem(value: MarketplaceCondition.newItem, child: Text('New (student)')),
                     DropdownMenuItem(value: MarketplaceCondition.used, child: Text('Used (student)')),
-                  ], onChanged: (value) => setState(() => _condition = value ?? MarketplaceCondition.any)),
+                  ], onChanged: sourceAllowsCondition
+                    ? (value) => setState(() => _condition = value ?? MarketplaceCondition.any) : null),
               ];
-              final maxCols = area.maxWidth >= 850 ? 4 : area.maxWidth >= 480 ? 2 : 1;
-              final cols = taxonomyFields.length < maxCols ? taxonomyFields.length : maxCols;
+              final cols = area.maxWidth >= 620 ? 3 : 1;
               final width = (area.maxWidth - (cols - 1) * 12) / cols;
               final sort = _filterField<MarketplaceSort>(label: 'Sort by', value: _sort, items: [
                 for (final order in MarketplaceSort.values) DropdownMenuItem(value: order,
@@ -471,6 +469,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 ],
               ]);
             }),
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerLeft, child: FilterChip(
+              label: const Text('Featured only'), selected: _featuredOnly,
+              onSelected: (value) => setState(() => _featuredOnly = value),
+            )),
           ],
           if (_priceError != null) Padding(padding: const EdgeInsets.only(top: 8),
             child: Text(_priceError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
@@ -545,7 +548,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ))
         else
           SliverGrid(
-            key: ValueKey('grid-${_mode}_${_categoryId}_${_subcategoryId}_${_sort.name}_$_search'),
+            key: ValueKey('grid-${_mode}_${_featuredOnly}_${_categoryId}_${_subcategoryId}_${_sort.name}_$_search'),
             delegate: SliverChildBuilderDelegate(
               (context, index) => _card(items[index], data),
               childCount: items.length,

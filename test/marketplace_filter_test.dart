@@ -27,6 +27,12 @@ void main() {
     expect(ids(filterMarketplace(products, condition: MarketplaceCondition.newItem,
       categoryName: category, subcategoryName: subcategory)), ['b']);
   });
+  test('featured is independent of source and price filters', () {
+    expect(ids(filterMarketplace(products, source: MarketplaceSource.suppliers, featuredOnly: true,
+      maxPrice: 100, categoryName: category, subcategoryName: subcategory)), ['c']);
+    expect(ids(filterMarketplace(products, source: MarketplaceSource.students, featuredOnly: true,
+      categoryName: category, subcategoryName: subcategory)), isEmpty);
+  });
   test('sorts filtered matches and preserves original records', () {
     expect(ids(filterMarketplace(products, categoryId: 1, sort: MarketplaceSort.priceLow,
       categoryName: category, subcategoryName: subcategory)), ['b', 'a', 'c']);
