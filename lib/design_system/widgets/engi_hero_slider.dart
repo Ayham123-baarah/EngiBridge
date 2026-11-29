@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import '../design_tokens.dart';
@@ -26,13 +27,15 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
   bool _hovered = false;
   bool _focused = false;
   bool _paused = false;
+  double _dragDistance = 0;
+  bool _dragging = false;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (!mounted || _paused || _hovered || _focused ||
+      if (!mounted || _paused || _hovered || _focused || _dragging ||
           !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context)) {
         return;
       }
@@ -151,9 +154,29 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
           child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
             child: LayoutBuilder(builder: (context, area) {
               return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: (_) {
+                  _dragDistance = 0;
+                  _dragging = true;
+                },
+                onHorizontalDragUpdate: (details) {
+                  _dragDistance += details.primaryDelta ?? 0;
+                },
+                onHorizontalDragCancel: () {
+                  _dragDistance = 0;
+                  _dragging = false;
+                },
                 onHorizontalDragEnd: (details) {
+                  final distance = _dragDistance;
                   final velocity = details.primaryVelocity ?? 0;
-                  if (velocity.abs() > 100) _move(velocity < 0 ? 1 : -1);
+                  _dragDistance = 0;
+                  _dragging = false;
+                  if (distance.abs() >= 48) {
+                    _move(distance < 0 ? 1 : -1);
+                  } else if (distance.abs() >= 18 && velocity.abs() >= 450) {
+                    _move(distance < 0 ? 1 : -1);
+                  }
                 },
                 child: ClipRect(child: AnimatedSwitcher(
                   duration: reduced ? Duration.zero : const Duration(milliseconds: 380),

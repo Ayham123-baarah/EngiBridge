@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/widgets/engi_hero_slider.dart';
 
+Future<void> swipe(WidgetTester tester, {required bool forward}) async {
+  final banner = tester.getRect(find.byType(EngiHeroSlider));
+  // Start inside the picture, clear of interactive text and CTA buttons.
+  final start = Offset(banner.left + banner.width * (forward ? .84 : .55),
+    banner.bottom - 28);
+  await tester.timedDragFrom(start, Offset(forward ? -banner.width * .42 : banner.width * .35, 0),
+    const Duration(milliseconds: 450));
+}
+
 void main() {
   for (final width in [320.0, 800.0, 1180.0]) {
     testWidgets('hero slides navigate and fit $width', (tester) async {
@@ -16,16 +25,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore marketplace'));
       expect(selected, 2);
-      await tester.fling(find.byType(EngiHeroSlider), const Offset(-230, 0), 1000);
+      await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       expect(find.text('Browse projects'), findsOneWidget);
-      await tester.fling(find.byType(EngiHeroSlider), const Offset(-230, 0), 1000);
+      await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore AI tools'));
       expect(selected, 3);
-      await tester.fling(find.byType(EngiHeroSlider), const Offset(-230, 0), 1000);
+      await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       expect(find.text('Coming soon'), findsOneWidget);
+      await swipe(tester, forward: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Explore AI tools'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
