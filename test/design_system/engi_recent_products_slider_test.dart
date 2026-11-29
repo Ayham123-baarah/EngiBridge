@@ -19,7 +19,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Product 4'), findsOneWidget);
     expect(find.text('Product 5'), findsOneWidget);
-    expect(tester.widget<IconButton>(find.byTooltip('Next recent products')).onPressed, isNull);
+    expect(tester.widget<IconButton>(find.byWidgetPredicate((widget) =>
+      widget is IconButton && widget.tooltip == 'Next recent products')).onPressed, isNull);
     await tester.tap(find.byTooltip('Previous recent products'));
     await tester.pumpAndSettle();
     expect(find.text('Product 0'), findsOneWidget);

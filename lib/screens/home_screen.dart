@@ -63,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final condition = product['itemCondition']?.toString();
     final cover = product['resolvedImageUrl'] as String?;
     final images = product['resolvedImageUrls'] is List<String>
-      ? product['resolvedImageUrls'] as List<String> : [if (cover != null) cover];
+      ? product['resolvedImageUrls'] as List<String> : [?cover];
     void details() => widget.onProductDetails('${product['id']}');
     return EngiProductCard(
       key: ValueKey(product['id']), name: name, category: category,

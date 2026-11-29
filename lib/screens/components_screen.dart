@@ -305,7 +305,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final cover = product['image_url']?.toString();
     final condition = product['item_condition']?.toString();
     final images = product['listing_images'] is List<String>
-      ? product['listing_images'] as List<String> : [if (cover != null) cover];
+      ? product['listing_images'] as List<String> : [?cover];
     final seller = product['seller_id'];
     void details() {
       if (mounted) setState(() => _details = product);
