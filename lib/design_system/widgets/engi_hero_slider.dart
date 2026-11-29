@@ -155,7 +155,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                       children: [
                         for (final child in previousChildren)
                           IgnorePointer(child: ExcludeSemantics(child: child)),
-                        if (currentChild != null) currentChild,
+                        ?currentChild,
                       ],
                     ),
                     child: _slide(context, area.maxWidth),
