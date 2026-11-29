@@ -73,7 +73,7 @@ class MarketplaceRepository {
       'quantityAvailable': quantityAvailable, 'itemCondition': itemCondition,
       'categoryId': categoryId, 'subcategoryId': subcategoryId,
       'specifications': specifications,
-      if (photoOrder != null) 'photoOrder': photoOrder,
+      'photoOrder': ?photoOrder,
       'revision': listing.revision,
       'retainImageFiles': retainedImageUrls.map((path) => Uri.parse(path).pathSegments.last).toList(),
     };
