@@ -78,6 +78,8 @@ void main() {
     expect(banner.height, greaterThanOrEqualTo(300));
     expect(photo.top, closeTo(banner.top, 1));
     expect(photo.bottom, closeTo(banner.bottom, 1));
+    expect(photo.left, closeTo(banner.left + banner.width * .45, 1));
+    expect(photo.right, closeTo(banner.right, 1));
     expect(find.byType(IconButton), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });

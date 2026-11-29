@@ -107,19 +107,25 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     // desktop area without imposing a maximum height on translated/scaled text.
     return SizedBox(key: ValueKey(_index), width: width,
       child: wide ? Stack(children: [
+        // Extend the image behind the light copy area rather than fading
+        // into the right-hand subject. Keep text above the image.
+        Positioned(right: 0, top: 0, bottom: 0, width: width * .55,
+          child: IgnorePointer(
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Colors.transparent, Color(0x33FFFFFF), Colors.white, Colors.white],
+                stops: [0, .18, .32, 1],
+              ).createShader(bounds),
+              child: _visual(_index),
+            ),
+          )),
         SizedBox(width: width * .55,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 300),
             child: copy,
-          )),
-        Positioned(right: 0, top: 0, bottom: 0, width: width * .45,
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) => const LinearGradient(
-              colors: [Colors.transparent, Colors.white, Colors.white],
-              stops: [0, 0.13, 1],
-            ).createShader(bounds),
-            child: _visual(_index),
           )),
       ]) : Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
