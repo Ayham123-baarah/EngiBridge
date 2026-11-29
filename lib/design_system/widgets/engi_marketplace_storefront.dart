@@ -4,6 +4,7 @@ import '../design_tokens.dart';
 import 'engi_product_card.dart';
 import 'engi_hover.dart';
 import 'engi_category_art.dart';
+import 'engi_recent_products_slider.dart';
 import '../../utils/marketplace_sort.dart';
 
 enum _PreviewMode { all, students, stores, featured, newest }
@@ -96,7 +97,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         mouseCursor: SystemMouseCursors.click,
         onTap: () => widget.onCategory(cat['id']),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          AspectRatio(aspectRatio: 2.2,
+          AspectRatio(aspectRatio: 1.8,
             child: ClipRect(child: EngiCategoryArt(name: name))),
           Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
             child: Row(children: [
@@ -117,14 +118,33 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     );
   }
 
+  int _categoryColumns(double width) => width >= 1000 ? 5 : width >= 760 ? 4
+    : width >= 520 ? 3 : 2;
+
+  double _categoryHeight(BuildContext context, double width) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return width / 1.8 + 30 + 58 * scale;
+  }
+
   Widget _categories() => LayoutBuilder(builder: (context, area) {
-    final cols = area.maxWidth >= 1000 ? 6 : area.maxWidth >= 760 ? 4
-        : area.maxWidth >= 520 ? 3 : 2;
-    final width = (area.maxWidth - (cols - 1) * 12) / cols;
-    final shown = _expanded || area.maxWidth >= 1000
-        ? widget.categories : widget.categories.take(cols);
-    return Wrap(spacing: 12, runSpacing: 12, children: [
-      for (final cat in shown) SizedBox(width: width, child: EngiHover(scale: 1.025, lift: .015, shadow: true, child: _category(cat))),
+    final cols = _categoryColumns(area.maxWidth);
+    final all = _expanded || MediaQuery.disableAnimationsOf(context);
+    final cards = [
+      for (final cat in widget.categories)
+        EngiHover(key: ValueKey(cat['id']), scale: 1.015, lift: .01,
+          shadow: true, child: _category(cat)),
+    ];
+    if (!all && cards.length > cols) {
+      return EngiRecentProductsSlider(
+        header: const SizedBox.shrink(),
+        cards: cards,
+        columnsForWidth: _categoryColumns,
+        heightForWidth: _categoryHeight,
+      );
+    }
+    final width = (area.maxWidth - (cols - 1) * 16) / cols;
+    return Wrap(spacing: 16, runSpacing: 12, children: [
+      for (final card in cards) SizedBox(width: width, child: card),
     ]);
   });
 
@@ -190,7 +210,8 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             LayoutBuilder(builder: (context, area) {
-              if (area.maxWidth >= 1000 || widget.categories.length <= 2) {
+              if (MediaQuery.disableAnimationsOf(context) ||
+                  widget.categories.length <= _categoryColumns(area.maxWidth)) {
                 return Text('Browse by category', style: _heading);
               }
               return _sectionHeader('Browse by category',

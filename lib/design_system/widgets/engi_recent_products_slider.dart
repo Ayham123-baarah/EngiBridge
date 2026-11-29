@@ -5,27 +5,32 @@ import 'engi_product_card.dart';
 
 /// Responsive, circular recent-product row. Moves one card at a time.
 class EngiRecentProductsSlider extends StatelessWidget {
-  const EngiRecentProductsSlider({super.key, required this.cards, required this.header});
+  const EngiRecentProductsSlider({super.key, required this.cards, required this.header,
+    this.columnsForWidth, this.heightForWidth});
   final List<Widget> cards;
   final Widget header;
+  final int Function(double)? columnsForWidth;
+  final double Function(BuildContext, double)? heightForWidth;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
-    final columns = EngiProductCard.previewColumns(area.maxWidth);
+    final columns = columnsForWidth?.call(area.maxWidth) ?? EngiProductCard.previewColumns(area.maxWidth);
     return _ProductLoop(
       key: ValueKey('$columns-${cards.length}'),
       columns: columns, cards: cards, header: header, width: area.maxWidth,
+      heightForWidth: heightForWidth,
     );
   });
 }
 
 class _ProductLoop extends StatefulWidget {
   const _ProductLoop({super.key, required this.columns, required this.cards,
-    required this.header, required this.width});
+    required this.header, required this.width, this.heightForWidth});
   final int columns;
   final List<Widget> cards;
   final Widget header;
   final double width;
+  final double Function(BuildContext, double)? heightForWidth;
 
   @override
   State<_ProductLoop> createState() => _ProductLoopState();
@@ -85,7 +90,8 @@ class _ProductLoopState extends State<_ProductLoop>
     final columns = widget.columns;
     final cardWidth = (widget.width - (columns - 1) * _gap) / columns;
     final step = cardWidth + _gap;
-    final height = EngiProductCard.previewHeight(context, cardWidth);
+    final height = widget.heightForWidth?.call(context, cardWidth) ??
+      EngiProductCard.previewHeight(context, cardWidth);
     final slots = columns + (_moving ? 1 : 0);
     final count = widget.cards.length;
 
