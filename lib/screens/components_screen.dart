@@ -384,8 +384,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
-        final title = Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary));
+        final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+          const SizedBox(height: 4),
+          Text('Find, buy, and share engineering components.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ]);
         return area.maxWidth >= 800
           ? Row(children: [Expanded(child: title), const SizedBox(width: 16), actions])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -576,10 +582,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             onBrowse: () => _choose('all'),
             onBrowseFeatured: () => _choose('all', featured: true),
             onCategory: (id) => _choose('category', category: _id(id)),
-            onSupplier: (name) {
-              _choose('supplier');
-              setState(() => _supplier = name);
-            },
+            onBrowseStudents: () => _choose('student'),
+            onBrowseStores: () => _choose('supplier'),
             productBuilder: (product, horizontal) => _card(product, data, horizontal: horizontal),
           ))
         else ...[
