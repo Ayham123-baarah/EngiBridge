@@ -10,6 +10,8 @@ export function audited<T extends { id: string | number } | null>(
     if (result === null) throw new Error('Administrative mutation returned no target');
     await tx.adminAuditEvent.create({ data: {
       actorId: actor.sub, actorRole: actor.role, action, targetId: String(result.id), detail,
+      targetName: 'title' in result && typeof result.title === 'string' ? result.title :
+        'name' in result && typeof result.name === 'string' ? result.name : null,
     } });
     return result;
   });

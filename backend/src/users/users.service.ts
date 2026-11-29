@@ -22,10 +22,14 @@ export class UsersService {
   } as const;
 
   async getUsers() {
-    return this.prisma.user.findMany({
-      select: this.safeFields,
+    const rows = await this.prisma.user.findMany({
+      select: { ...this.safeFields, photos: { where: { kind: 'AVATAR' }, select: { version: true } } },
       orderBy: { createdAt: 'desc' },
     });
+    return rows.map(({ photos, ...user }) => ({ ...user,
+      avatarUrl: user.status === AccountStatus.ACTIVE && photos[0]
+        ? `/profiles/${user.id}/photos/avatar/${photos[0].version}` : null,
+    }));
   }
 
   async changeRole(actor: { sub: string; role: string }, id: string, role: Role) {

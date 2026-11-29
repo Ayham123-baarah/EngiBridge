@@ -22,6 +22,7 @@ describe('UsersService', () => {
     expect(findMany).toHaveBeenCalledWith({
       select: {
         id: true, name: true, email: true, role: true, status: true, createdAt: true,
+        photos: { where: { kind: 'AVATAR' }, select: { version: true } },
       },
       orderBy: { createdAt: 'desc' },
     });

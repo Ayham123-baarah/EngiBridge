@@ -358,6 +358,14 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     expect(decisions).toHaveLength(2);
     expect(decisions.every((x: { actorId: string; action: string }) =>
       x.actorId === ownerId && x.action === 'listing.approved')).toBe(true);
+    expect(decisions.every((x: { targetName: string }) => x.targetName.length > 0)).toBe(true);
+    const filtered = await request(app.getHttpServer()).get('/administration/audit')
+      .query({ action: 'listing.approved', actor: ownerId, q: listing.body.id }).set(ownerAuth).expect(200);
+    expect(filtered.body.items).toHaveLength(2);
+    await request(app.getHttpServer()).get('/administration/audit').query({ from: 'invalid' }).set(ownerAuth).expect(400);
+    await request(app.getHttpServer()).get('/administration/taxonomy-counts').set(otherAuth).expect(403);
+    const counts = await request(app.getHttpServer()).get('/administration/taxonomy-counts').set(ownerAuth).expect(200);
+    expect(counts.body.categories.find((x: { id: number }) => x.id === category.body.id)._count.listings).toBeGreaterThan(0);
     const audit = await request(app.getHttpServer()).get('/administration/audit').set(ownerAuth).expect(200);
     expect(audit.body.items.some((x: { action: string; targetId: string }) =>
       x.action === 'user.role' && x.targetId === studentId)).toBe(true);

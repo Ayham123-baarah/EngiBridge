@@ -175,6 +175,7 @@ model AdminAuditEvent {
   actorRole String
   action String
   targetId String
+  targetName String?
   detail String @default("")
   createdAt DateTime @default(now())
   @@index([createdAt])
