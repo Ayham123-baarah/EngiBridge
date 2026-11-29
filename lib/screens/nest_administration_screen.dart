@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../design_system/design_tokens.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_product_card.dart';
+import 'public_profile_screen.dart';
 
 import '../services/auth_session.dart';
 import '../design_system/widgets/private_listing_photo.dart';
@@ -16,6 +20,20 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   String? _error;
   int _tab = 0;
   String _search = '';
+  String _role = 'All roles', _status = 'All statuses';
+  int? _category;
+  int _page = 0, _auditPage = 0;
+  bool _busy = false, _reviewHistory = false, _hasMore = false;
+  List<Map<String, dynamic>> _audit = [];
+  final _searchController = TextEditingController();
+  final _imageApi = AuthApi();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _imageApi.close();
+    super.dispose();
+  }
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _components = [];
   List<Map<String, dynamic>> _categories = [];
@@ -31,10 +49,15 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   }
 
   Future<void> _reload() async {
+    if (_loading) return;
     setState(() { _loading = true; _error = null; });
     try {
-      final users = await authSession.authorizedRequest('GET', '/users');
-      final pending = await authSession.authorizedRequest('GET', '/marketplace/pending');
+      final secured = await Future.wait([
+        authSession.authorizedRequest('GET', '/users'),
+        authSession.authorizedRequest('GET', '/marketplace/pending'),
+        authSession.authorizedRequest('GET', '/administration/audit?page=$_auditPage${_reviewHistory ? '&kind=review' : ''}'),
+      ]);
+      final users = secured[0], pending = secured[1];
       final catalogApi = AuthApi();
       try {
         final catalog = await Future.wait([
@@ -44,6 +67,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]);
         if (!mounted) return;
         setState(() {
+          _audit = _parseList(secured[2]);
+          _hasMore = secured[2]['hasMore'] == true;
           _users = _parseList(users);
           _pendingListings = _parseList(pending);
           _categories = _parseList(catalog[0]);
@@ -69,6 +94,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   }
 
   Future<void> _act(String method, String url, Map<String, dynamic> body) async {
+    if (_busy || _loading) return;
+    setState(() => _busy = true);
     try {
       await authSession.authorizedRequest(method, url, body: body);
       if (!mounted) return;
@@ -81,12 +108,20 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString())),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _changeRole(Map<String, dynamic> user, String role) async {
     if (!_owner || user['role'] == 'OWNER' || user['id'] == authSession.user?.id) return;
-    await _act('PATCH', '/users/${user['id']}/role', {'role': role});
+    if (role == user['role']) return;
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Change account role?'), content: Text('${user['name']} → $role'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm'))],
+    ));
+    if (ok == true && mounted) await _act('PATCH', '/users/${user['id']}/role', {'role': role});
   }
 
   Future<void> _changeStatus(Map<String, dynamic> user) async {
@@ -239,57 +274,109 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
+  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log'];
+  static const _icons = [Icons.dashboard_outlined, Icons.people_outline, Icons.memory,
+    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history];
+
+  void _navigate(int index) {
+    if (_busy || _loading) return;
+    setState(() {
+      _tab = index; _search = ''; _searchController.clear(); _category = null; _page = 0;
+      _role = 'All roles'; _status = 'All statuses'; _auditPage = 0; _reviewHistory = false;
+    });
+    if (index == 6 || index == 5) _reload();
+  }
+
+  Widget _panel(Widget child) => Card(
+    margin: EdgeInsets.zero, elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: EngiColors.border)),
+    child: Padding(padding: const EdgeInsets.all(16), child: child),
+  );
+
+  Widget _searchBox(String hint) => TextField(controller: _searchController,
+    decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint,
+      suffixIcon: IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close),
+        onPressed: () { _searchController.clear(); setState(() { _search = ''; _page = 0; }); })),
+    onChanged: (s) => setState(() { _search = s; _page = 0; }));
+
+  bool _matches(Iterable<Object?> fields) =>
+    fields.join(' ').toLowerCase().contains(_search.trim().toLowerCase());
+
+  String _categoryName(Object? id) => _categories.where((c) => c['id'] == id)
+    .map((c) => '${c['name']}').firstOrNull ?? 'Uncategorized';
+
+  String _date(Object? value) {
+    final date = DateTime.tryParse('$value')?.toLocal();
+    if (date == null) return '—';
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
+
+  Widget _filter(String label, String value, List<String> options, ValueChanged<String> change) =>
+    DropdownButton<String>(value: value, items: options.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+      onChanged: (s) { if (s != null) setState(() { change(s); _page = 0; }); });
+
+  Widget _categoryFilter() => DropdownButton<int>(value: _category,
+    hint: const Text('All categories'), items: [
+      const DropdownMenuItem<int>(value: null, child: Text('All categories')),
+      for (final c in _categories) DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['name']}')),
+    ], onChanged: (v) => setState(() { _category = v; _page = 0; }));
+
+  Widget _table(List<String> headers, List<DataRow> rows) => _panel(
+    LayoutBuilder(builder: (context, area) => SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(constraints: BoxConstraints(minWidth: area.maxWidth),
+        child: DataTable(columnSpacing: 20, headingRowColor: WidgetStatePropertyAll(EngiColors.surface.withValues(alpha: .6)),
+          columns: headers.map((s) => DataColumn(label: Text(s, style: const TextStyle(fontWeight: FontWeight.bold)))).toList(),
+          rows: rows)))));
+
+  List<Map<String, dynamic>> _slice(List<Map<String, dynamic>> rows) =>
+    rows.skip(_page * 15).take(15).toList();
+
+  Widget _pagination(int total) => Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+    Text('$total results'),
+    IconButton(tooltip: 'Previous page', onPressed: _page > 0 ? () => setState(() => _page--) : null, icon: const Icon(Icons.chevron_left)),
+    Text('Page ${_page + 1}'),
+    IconButton(tooltip: 'Next page', onPressed: (_page + 1) * 15 < total ? () => setState(() => _page++) : null, icon: const Icon(Icons.chevron_right)),
+  ]);
+
   Widget _usersView() {
-    final matches = _users.where((u) =>
-      '${u['name']} ${u['email']}'.toLowerCase().contains(_search.toLowerCase())).toList();
-    return Column(
-      children: [
-        TextField(
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search), hintText: 'Search users by name or email',
-          ),
-          onChanged: (s) => setState(() => _search = s),
-        ),
-        const SizedBox(height: 12),
-        for (final user in matches)
-          Card(child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Wrap(spacing: 14, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(width: 290, child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${user['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    SelectableText('${user['email']}'),
-                    Text('${user['status']}', style: const TextStyle(fontSize: 12)),
-                  ],
-                )),
-                if (_owner && user['role'] != 'OWNER' && user['id'] != authSession.user?.id)
-                  DropdownButton<String>(
-                    value: user['role'] as String,
-                    items: const [
-                      DropdownMenuItem(value: 'USER', child: Text('USER')),
-                      DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
-                    ],
-                    onChanged: (role) {
-                      if (role != null) _changeRole(user, role);
-                    },
-                  )
-                else
-                  Text('Role: ${user['role']}'),
-                if (user['role'] != 'OWNER' && user['id'] != authSession.user?.id &&
-                    (_owner || user['role'] == 'USER'))
-                  OutlinedButton.icon(
-                    onPressed: () => _changeStatus(user),
-                    icon: Icon(user['status'] == 'ACTIVE'
-                        ? Icons.person_off_outlined : Icons.check_circle_outline),
-                    label: Text(user['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'),
-                  ),
-              ],
-            ),
-          )),
-      ],
-    );
+    final matches = _users.where((u) => _matches([u['name'], u['email']]) &&
+      (_role == 'All roles' || u['role'] == _role) &&
+      (_status == 'All statuses' || u['status'] == _status)).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _searchBox('Search users by name or email'),
+      Wrap(spacing: 24, children: [
+        _filter('Role', _role, ['All roles', 'USER', 'ADMIN', 'OWNER'], (v) => _role = v),
+        _filter('Status', _status, ['All statuses', 'ACTIVE', 'SUSPENDED'], (v) => _status = v),
+      ]),
+      const SizedBox(height: 10),
+      _table(['User', 'Role', 'Status', 'Joined', 'Actions'], [
+        for (final u in _slice(matches)) DataRow(cells: [
+          DataCell(Row(children: [
+            const CircleAvatar(child: Icon(Icons.person_outline)),
+            const SizedBox(width: 10),
+            Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('${u['email']}', style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ])),
+          DataCell(Text('${u['role']}')),
+          DataCell(Text('${u['status']}', style: TextStyle(color: u['status'] == 'ACTIVE' ? EngiColors.accentDark : Theme.of(context).colorScheme.error))),
+          DataCell(Text(_date(u['createdAt']))),
+          DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
+              PopupMenuButton<String>(tooltip: 'Change role', onSelected: (v) => _changeRole(u, v),
+                itemBuilder: (_) => const [PopupMenuItem(value: 'USER', child: Text('User')), PopupMenuItem(value: 'ADMIN', child: Text('Admin'))]),
+            if (u['role'] != 'OWNER' && u['id'] != authSession.user?.id && (_owner || u['role'] == 'USER'))
+              OutlinedButton(onPressed: () => _changeStatus(u), child: Text(u['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'))
+            else const Icon(Icons.lock_outline, size: 18),
+          ])),
+        ]),
+      ]),
+      _pagination(matches.length),
+      if (matches.isEmpty) const Center(child: Text('No matching users.')),
+    ]);
   }
 
   Future<void> _reviewListing(Map<String, dynamic> item, bool approve) async {
@@ -338,153 +425,241 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     });
   }
 
-  Widget _reviewView() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text('Pending listings: ${_pendingListings.length}',
-        style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 12),
-      if (_pendingListings.isEmpty)
-        const Text('No pending listings.'),
-      for (final item in _pendingListings)
-        Card(child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${item['title']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('${item['description']}'),
-              if (item['categoryId'] != null)
-                Text([
-                  ..._categories.where((c) => c['id'] == item['categoryId']).map((c) => c['name']),
-                  ..._subcategories.where((s) => s['id'] == item['subcategoryId']).map((s) => s['name']),
-                ].join(' / ')),
-              if (item['imageUrls'] is List)
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final path in (item['imageUrls'] as List).whereType<String>())
-                    SizedBox(width: 132, height: 108, child: PrivateListingPhoto(path: path)),
-                ]),
-              Text('₪${item['priceIls']} · Quantity: ${item['quantityAvailable']} · ${item['itemCondition']}'),
-              for (final spec in (item['specifications'] as List? ?? const []).whereType<String>()) Text(spec),
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, children: [
-                FilledButton(onPressed: () => _reviewListing(item, true),
-                  child: const Text('Approve')),
-                OutlinedButton(onPressed: () => _reviewListing(item, false),
-                  child: const Text('Reject')),
-              ]),
-            ],
-          ),
-        )),
-    ],
-  );
-
-  Widget _catalogView() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(
-          onPressed: () => _createCategory(),
-          icon: const Icon(Icons.create_new_folder_outlined),
-          label: const Text('Add category'),
-        ),
-        OutlinedButton.icon(
-          onPressed: _categories.isEmpty ? null : () => _createCategory(sub: true),
-          icon: const Icon(Icons.folder_open),
-          label: const Text('Add subcategory'),
-        ),
-        FilledButton.icon(
-          onPressed: () => _editComponent(),
-          icon: const Icon(Icons.add), label: const Text('Add component'),
-        ),
+  Widget _reviewView() {
+    final matches = _pendingListings.where((item) => _matches([item['title'], item['description'],
+      _categoryName(item['categoryId']), (item['seller'] as Map?)?['name']])).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Wrap(spacing: 12, children: [
+        ChoiceChip(label: Text('Pending (${_pendingListings.length})'), selected: !_reviewHistory,
+          onSelected: (_) => setState(() => _reviewHistory = false)),
+        ChoiceChip(label: const Text('Decision history'), selected: _reviewHistory,
+          onSelected: (_) { setState(() { _reviewHistory = true; _auditPage = 0; }); _reload(); }),
       ]),
       const SizedBox(height: 14),
-      Text('Categories: ${_categories.length} · Subcategories: ${_subcategories.length} · Components: ${_components.length}'),
+      if (_reviewHistory) _auditView() else ...[
+        _searchBox('Search pending listings'),
+        const SizedBox(height: 14),
+        if (matches.isEmpty) _panel(const Text('No matching pending listings.')),
+        for (final item in _slice(matches)) Padding(padding: const EdgeInsets.only(bottom: 14), child: _reviewCard(item)),
+        _pagination(matches.length),
+      ],
+    ]);
+  }
+
+  Widget _reviewCard(Map<String, dynamic> item) {
+    final photos = (item['imageUrls'] as List? ?? const []).whereType<String>().toList();
+    final seller = item['seller'] as Map?;
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${item['title']}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+      const SizedBox(height: 6),
+      Text(_categoryName(item['categoryId'])),
+      Text('₪${item['priceIls']} · Qty ${item['quantityAvailable']} · ${item['itemCondition']}'),
+      const SizedBox(height: 8),
+      Text('Seller: ${seller?['name'] ?? 'Unknown'} · Submitted ${_date(item['updatedAt'] ?? item['createdAt'])}'),
+      if (item['sellerId'] != null) TextButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(userId: '${item['sellerId']}'))),
+        icon: const Icon(Icons.person_outline), label: const Text('View seller profile')),
+      Text('${item['description'] ?? ''}', maxLines: 4, overflow: TextOverflow.ellipsis),
+    ]);
+    final cover = SizedBox(width: 180, height: 144, child: photos.isEmpty
+      ? const ColoredBox(color: EngiColors.surface, child: Icon(Icons.image_not_supported_outlined))
+      : InkWell(onTap: () => _reviewDetails(item), child: PrivateListingPhoto(path: photos.first)));
+    return _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutBuilder(builder: (_, area) => area.maxWidth < 480
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [cover, const SizedBox(height: 12), info])
+        : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [cover, const SizedBox(width: 18), Expanded(child: info)])),
+      const Divider(height: 24),
+      Wrap(spacing: 10, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: () => _reviewDetails(item), icon: const Icon(Icons.visibility_outlined), label: const Text('Full details')),
+        OutlinedButton.icon(onPressed: () => _reviewListing(item, false), icon: const Icon(Icons.close), label: const Text('Reject')),
+        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark),
+          onPressed: () => _reviewListing(item, true), icon: const Icon(Icons.check), label: const Text('Approve')),
+      ]),
+    ]));
+  }
+
+  Future<void> _reviewDetails(Map<String, dynamic> item) => showDialog<void>(context: context, builder: (context) => AlertDialog(
+    title: Text('${item['title']}'),
+    content: SizedBox(width: 680, child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${item['description'] ?? ''}'),
+      const SizedBox(height: 12),
+      for (final path in (item['imageUrls'] as List? ?? const []).whereType<String>())
+        SizedBox(height: 260, width: double.infinity, child: InteractiveViewer(child: PrivateListingPhoto(path: path))),
+      const SizedBox(height: 12),
+      const Text('Technical specifications', style: TextStyle(fontWeight: FontWeight.bold)),
+      for (final spec in (item['specifications'] as List? ?? const []).whereType<String>()) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(spec)),
+      Text('Revision: ${item['revision']}'),
+    ]))),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+  ));
+
+  Widget _catalogView() {
+    final matches = _components.where((p) => _matches([p['name'], p['id'], p['supplierName']]) &&
+      (_category == null || p['categoryId'] == _category)).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _searchBox('Search components, IDs or suppliers'),
+      Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        _categoryFilter(),
+        FilledButton.icon(onPressed: () => _editComponent(), icon: const Icon(Icons.add), label: const Text('Add component')),
+      ]),
+      const SizedBox(height: 12),
+      _table(['Component', 'Category', 'Supplier', 'Price', 'Actions'], [
+        for (final item in _slice(matches)) DataRow(cells: [
+          DataCell(Row(children: [
+            SizedBox(width: 48, height: 40, child: _catalogImage(item)),
+            const SizedBox(width: 10),
+            SizedBox(width: 200, child: Text('${item['name']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+          ])),
+          DataCell(Text(_categoryName(item['categoryId']))),
+          DataCell(Text('${item['supplierName'] ?? '—'}')),
+          DataCell(Text('₪${item['priceNis'] ?? '—'}')),
+          DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Edit component', onPressed: () => _editComponent(item), icon: const Icon(Icons.edit_outlined)),
+            IconButton(tooltip: 'Delete component', onPressed: () => _deleteComponent(item), icon: const Icon(Icons.delete_outline)),
+          ])),
+        ]),
+      ]),
+      _pagination(matches.length),
+      if (matches.isEmpty) const Center(child: Text('No matching components.')),
+    ]);
+  }
+
+  Widget _catalogImage(Map<String, dynamic> item) {
+    final url = _imageApi.resolveCatalogImage(item['imageUrl']);
+    return url == null ? const Icon(Icons.memory) : Image.network(url, fit: BoxFit.contain,
+      webHtmlElementStrategy: EngiProductCard.imageStrategy(url),
+      errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined));
+  }
+
+  Widget _groupsView(bool sub) {
+    final rows = (sub ? _subcategories : _categories).where((item) =>
+      _matches([item['name'], if (sub) _categoryName(item['categoryId'])]) &&
+      (!sub || _category == null || item['categoryId'] == _category)).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _searchBox(sub ? 'Search subcategories' : 'Search categories'),
+      Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (sub) _categoryFilter(),
+        FilledButton.icon(onPressed: sub && _categories.isEmpty ? null : () => _createCategory(sub: sub),
+          icon: const Icon(Icons.add), label: Text(sub ? 'Add subcategory' : 'Add category')),
+      ]),
+      const SizedBox(height: 12),
+      _table(['Name', if (sub) 'Parent category', 'Catalog components', if (!sub) 'Subcategories', 'Actions'], [
+        for (final item in _slice(rows)) DataRow(cells: [
+          DataCell(Text('${item['name']}')),
+          if (sub) DataCell(Text(_categoryName(item['categoryId']))),
+          DataCell(Text('${_components.where((p) => p[sub ? 'subcategoryId' : 'categoryId'] == item['id']).length}')),
+          if (!sub) DataCell(Text('${_subcategories.where((p) => p['categoryId'] == item['id']).length}')),
+          DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Rename', onPressed: () => _renameGroup(item, sub: sub), icon: const Icon(Icons.edit_outlined)),
+            IconButton(tooltip: 'Delete', onPressed: () => _deleteGroup(item, sub: sub), icon: const Icon(Icons.delete_outline)),
+          ])),
+        ]),
+      ]),
+      _pagination(rows.length),
+    ]);
+  }
+
+  Widget _auditView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (_audit.isEmpty) _panel(const Text('No recorded administrative actions yet.'))
+    else _table(['Date', 'Action', 'Administrator', 'Target ID', 'Detail'], [
+      for (final row in _audit) DataRow(cells: [
+        DataCell(Text(_date(row['createdAt']))),
+        DataCell(Text('${row['action']}')),
+        DataCell(Text('${row['actorName']} · ${row['actorRole']}')),
+        DataCell(SelectableText('${row['targetId']}')),
+        DataCell(SizedBox(width: 180, child: Text('${row['detail']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+          onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
+            title: Text('${row['action']}'), content: SelectableText('${row['createdAt']}\n${row['targetId']}\n${row['detail']}'),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]))),
+      ]),
+    ]),
+    Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      IconButton(tooltip: 'Previous audit page', onPressed: _auditPage > 0 ? () { setState(() => _auditPage--); _reload(); } : null, icon: const Icon(Icons.chevron_left)),
+      Text('Page ${_auditPage + 1}'),
+      IconButton(tooltip: 'Next audit page', onPressed: _hasMore ? () { setState(() => _auditPage++); _reload(); } : null, icon: const Icon(Icons.chevron_right)),
+    ]),
+  ]);
+
+  Widget _overview() {
+    final stats = [('Total users', _users.length, 1), ('Catalog components', _components.length, 2),
+      ('Categories', _categories.length, 3), ('Pending reviews', _pendingListings.length, 5)];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutBuilder(builder: (context, area) {
+        final columns = area.maxWidth >= 850 ? 4 : area.maxWidth >= 380 ? 2 : 1;
+        final width = (area.maxWidth - (columns - 1) * 12) / columns;
+        return Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final stat in stats) SizedBox(width: width, child: _panel(InkWell(onTap: () => _navigate(stat.$3),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(_icons[stat.$3], color: EngiColors.accentDark),
+              const SizedBox(height: 14),
+              Text('${stat.$2}', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(stat.$1),
+            ])))),
+        ]);
+      }),
+      const SizedBox(height: 20),
+      _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Quick actions', style: Theme.of(context).textTheme.titleLarge),
+        for (final action in [('Review pending listings', 5), ('Manage users', 1), ('Manage categories', 3)])
+          ListTile(leading: Icon(_icons[action.$2]), title: Text(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
+        ListTile(leading: const Icon(Icons.add), title: const Text('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
+      ])),
+      const SizedBox(height: 20),
+      Text('Recent administrative activity', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
-      for (final category in _categories)
-        ExpansionTile(
-          title: Text('${category['name']}'),
-          trailing: Wrap(children: [
-            IconButton(tooltip: 'Rename category',
-              onPressed: () => _renameGroup(category, sub: false),
-              icon: const Icon(Icons.edit_outlined)),
-            IconButton(tooltip: 'Delete category',
-              onPressed: () => _deleteGroup(category, sub: false),
-              icon: const Icon(Icons.delete_outline)),
-          ]),
-          children: [
-            for (final subcategory in _subcategories.where((s) =>
-                s['categoryId'] == category['id']))
-              ListTile(
-                title: Text('${subcategory['name']}'),
-                leading: const Icon(Icons.subdirectory_arrow_right),
-                trailing: Wrap(children: [
-                  IconButton(tooltip: 'Rename subcategory',
-                    onPressed: () => _renameGroup(subcategory, sub: true),
-                    icon: const Icon(Icons.edit_outlined)),
-                  IconButton(tooltip: 'Delete subcategory',
-                    onPressed: () => _deleteGroup(subcategory, sub: true),
-                    icon: const Icon(Icons.delete_outline)),
-                ]),
-              ),
-          ],
-        ),
-      const Divider(),
-      for (final item in _components)
-        Card(child: ListTile(
-          title: Text('${item['name']}'),
-          subtitle: Text('ID: ${item['id']} · ${item['supplierName'] ?? ''} · ₪${item['priceNis'] ?? '—'}'),
-          trailing: Wrap(children: [
-            IconButton(
-              tooltip: 'Edit component',
-              onPressed: () => _editComponent(item),
-              icon: const Icon(Icons.edit_outlined),
-            ),
-            IconButton(
-              tooltip: 'Delete component',
-              onPressed: () => _deleteComponent(item),
-              icon: const Icon(Icons.delete_outline),
-            ),
-          ]),
-        )),
+      _panel(Column(children: [
+        if (_audit.isEmpty) const Text('No recorded actions yet.'),
+        for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: Text('${row['action']}'),
+          subtitle: Text('${row['actorName']} · ${_date(row['createdAt'])}')),
+        TextButton(onPressed: () => _navigate(6), child: const Text('View audit log')),
+      ])),
+    ]);
+  }
+
+  Widget _navigation() => ColoredBox(color: EngiColors.primary, child: ListView(
+    padding: const EdgeInsets.all(14), children: [
+      const Padding(padding: EdgeInsets.all(12), child: Text('EngiBridge Admin', style: TextStyle(color: EngiColors.surface, fontSize: 20, fontWeight: FontWeight.bold))),
+      for (var i = 0; i < _titles.length; i++) Padding(padding: const EdgeInsets.only(bottom: 4), child: ListTile(
+        selected: _tab == i, selectedTileColor: EngiColors.accent, selectedColor: EngiColors.accentInk,
+        textColor: EngiColors.surface, iconColor: EngiColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        leading: Icon(_icons[i]), title: Text(_titles[i]),
+        onTap: () => _navigate(i),
+      )),
     ],
-  );
+  ));
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('EngiBridge Administration')),
-      body: RefreshIndicator(
-        onRefresh: _reload,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Users'), icon: Icon(Icons.people_outline)),
-                ButtonSegment(value: 1, label: Text('Components'), icon: Icon(Icons.memory)),
-                ButtonSegment(value: 2, label: Text('Review'), icon: Icon(Icons.fact_check_outlined)),
-              ],
-              selected: {_tab},
-              onSelectionChanged: (choice) => setState(() => _tab = choice.first),
-            ),
-            if (_loading) const LinearProgressIndicator(),
-            if (_error != null) Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
-            const SizedBox(height: 16),
-            if (!_loading) switch (_tab) {
-              0 => _usersView(),
-              1 => _catalogView(),
-              _ => _reviewView(),
-            },
-            if (_error != null) TextButton(onPressed: _reload, child: const Text('Retry')),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('EngiBridge Administration'),
+      actions: [IconButton(tooltip: 'Refresh administration', onPressed: _loading || _busy ? null : _reload, icon: const Icon(Icons.refresh))]),
+    body: LayoutBuilder(builder: (context, area) {
+      final wide = area.maxWidth >= 900;
+      final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!wide) DropdownButton<int>(value: _tab, isExpanded: true,
+          items: [for (var i = 0; i < _titles.length; i++) DropdownMenuItem(value: i, child: Text(_titles[i]))],
+          onChanged: _loading || _busy ? null : (v) { if (v != null) _navigate(v); }),
+        Text(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          fontFamily: 'EngiSerif', color: EngiColors.primary, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('Manage your engineering platform.'),
+        const SizedBox(height: 20),
+        if (_loading || _busy) const LinearProgressIndicator(),
+        if (_error != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          TextButton(onPressed: _reload, child: const Text('Retry')),
+        ])) else if (!_loading) AbsorbPointer(absorbing: _busy, child: switch (_tab) {
+          0 => _overview(), 1 => _usersView(), 2 => _catalogView(), 3 => _groupsView(false),
+          4 => _groupsView(true), 5 => _reviewView(), _ => _auditView(),
+        }),
+      ]);
+      return Row(children: [
+        if (wide) SizedBox(width: 230, child: _navigation()),
+        Expanded(child: EngiPageScroll(key: ValueKey(_tab), maxWidth: 1400, showBackToTop: true,
+          padding: const EdgeInsets.all(24), child: content)),
+      ]);
+    }),
+  );
 }
 
 class _ComponentEditor extends StatefulWidget {
