@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_back_to_top.dart';
+import '../design_system/widgets/engi_loading_cards.dart';
+import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -563,7 +566,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ];
-      return ScrollConfiguration(
+      return EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: Scrollbar(
           controller: _scroll,
@@ -581,7 +584,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ],
           ),
         ),
-      );
+      ));
     });
   }
 
@@ -591,8 +594,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       if (!mounted) return;
       final number = contact['whatsappNumber'];
       if (number is! String || !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(number)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('The seller has not shared a WhatsApp number.')));
+        EngiNotice.show(context, 'The seller has not shared a WhatsApp number.');
         return;
       }
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
@@ -608,8 +610,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final latest = await authSession.authorizedRequest('GET', '/marketplace/$id/contact');
       if (!mounted) return;
       if (latest['whatsappNumber'] != number) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Contact settings changed. Please try again.')));
+        EngiNotice.show(context, 'Contact settings changed. Please try again.');
         return;
       }
       if (!await launchUrl(Uri.https('wa.me', '/${number.substring(1)}'), mode: LaunchMode.externalApplication)) {
@@ -617,12 +618,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       }
     } on AuthApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        EngiNotice.show(context, e.message, kind: EngiNoticeKind.error);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open WhatsApp.')));
+        EngiNotice.show(context, 'Could not open WhatsApp.', kind: EngiNoticeKind.error);
       }
     }
   }
@@ -676,8 +676,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             if (!opened) throw StateError('Could not open link');
           } catch (_) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Could not open supplier link.')));
+              EngiNotice.show(context, 'Could not open supplier link.', kind: EngiNoticeKind.error);
             }
           }
         } : null,
@@ -690,7 +689,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     return FutureBuilder<_Catalog>(future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(body: EngiPageScroll(child: EngiLoadingCards()));
         }
         if (snapshot.hasError) {
           return Scaffold(

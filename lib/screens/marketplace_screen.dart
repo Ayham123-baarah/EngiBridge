@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_notice.dart';
+import '../design_system/widgets/engi_skeleton_rows.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import 'package:file_selector/file_selector.dart';
 
@@ -63,9 +65,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   void _submitted(MarketplaceListing listing) {
     _showListings();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Listing submitted for admin review.')),
-    );
+    EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
   }
 
   void _edit(MarketplaceListing listing) => setState(() {
@@ -89,6 +89,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     if (!mounted || confirmed != true || _mutating) return;
     setState(() => _mutating = true);
     String message;
+    var kind = EngiNoticeKind.success;
     try {
       if (sold) {
         await widget.repository.markSold(listing);
@@ -97,13 +98,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       }
       message = sold ? 'Listing marked as sold.' : 'Listing removed.';
     } on AuthApiException catch (e) {
+      kind = EngiNoticeKind.error;
       message = e.message;
     } catch (_) {
+      kind = EngiNoticeKind.error;
       message = 'Could not update the listing. Try again.';
     }
     if (!mounted) return;
     setState(() { _mutating = false; _reload(); });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    EngiNotice.show(context, message, kind: kind);
   }
 
   Widget _listing(MarketplaceListing listing) {
@@ -180,8 +183,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     future: _myListings,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: Padding(padding: EdgeInsets.all(32),
-          child: CircularProgressIndicator()));
+        return const EngiSkeletonRows();
       }
       if (snapshot.hasError) {
         return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -251,7 +253,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         actions: [IconButton(tooltip: 'Refresh listings',
           onPressed: () => setState(_reload), icon: const Icon(Icons.refresh))],
       ),
-      body: EngiPageScroll(maxWidth: 1000, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      body: EngiPageScroll(maxWidth: 1000, showBackToTop: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           LayoutBuilder(builder: (context, area) {
             final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Your listings', style: _heading(context)),
@@ -514,8 +516,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           categoryId: _categoryId!, subcategoryId: _subcategoryId);
         if (!mounted) return;
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Changes submitted for admin review.')));
+        EngiNotice.show(context, 'Changes submitted for admin review.', kind: EngiNoticeKind.success);
         widget.onEdited?.call();
         return;
       }
@@ -686,7 +687,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   Widget build(BuildContext context) {
     final heading = widget.existing == null ? 'Create a listing' : 'Edit your listing';
-    final body = EngiPageScroll(maxWidth: 1080,
+    final body = EngiPageScroll(maxWidth: 1080, showBackToTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.embedded) ...[
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(

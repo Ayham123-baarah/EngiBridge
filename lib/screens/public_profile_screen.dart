@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_notice.dart';
+import '../design_system/widgets/engi_skeleton_rows.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
@@ -43,8 +45,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e is AuthApiException ? e.message : 'Contact unavailable.')));
+        EngiNotice.show(context, e is AuthApiException ? e.message : 'Contact unavailable.', kind: EngiNoticeKind.error);
       }
     } finally {
       if (mounted) setState(() => _contacting = false);
@@ -57,7 +58,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     body: ListenableBuilder(listenable: authSession, builder: (context, _) {
       if (!authSession.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
       return FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (snapshot.connectionState != ConnectionState.done) return const EngiPageScroll(child: EngiSkeletonRows());
         if (!snapshot.hasData) {
           return Center(child: TextButton(onPressed: () => setState(() =>
             _profile = const ProfileIdentityRepository().view(widget.userId)), child: const Text('Profile unavailable. Retry')));
@@ -66,7 +67,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         final api = AuthApi();
         final photos = {for (final item in p.listings) item['id']: api.resolveListingImage((item['imageUrls'] as List?)?.firstOrNull)};
         api.close();
-        return EngiPageScroll(maxWidth: 1050, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        return EngiPageScroll(maxWidth: 1050, showBackToTop: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ProfileIdentityHeader(name: p.name, identity: p, actions: [
             if (p.githubUsername.isNotEmpty) OutlinedButton.icon(icon: const Icon(Icons.code),
               label: const Text('GitHub'), onPressed: () async {

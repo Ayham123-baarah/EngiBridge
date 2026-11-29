@@ -45,6 +45,15 @@ class EngiProductCard extends StatelessWidget {
     child: Icon(Icons.memory_outlined, color: EngiColors.muted, size: 40),
   );
 
+  Widget _photo() {
+    if (imageUrl == null || imageUrl!.isEmpty) return _placeholder();
+    return ClipRect(child: EngiHover(scale: 1.07, child: Image.network(
+      imageUrl!, fit: BoxFit.contain,
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      errorBuilder: (_, _, _) => _placeholder(),
+    )));
+  }
+
   Widget _titleAndSupplier(BuildContext context) {
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall!
@@ -109,11 +118,7 @@ class EngiProductCard extends StatelessWidget {
                   height: imageWidth,
                   child: Padding(
                     padding: const EdgeInsets.all(4),
-                    child: imageUrl == null || imageUrl!.isEmpty
-                        ? _placeholder()
-                        : Image.network(imageUrl!, fit: BoxFit.contain,
-                            webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                            errorBuilder: (_, _, _) => _placeholder()),
+                    child: _photo(),
                   ),
                 ),
                 Expanded(
@@ -208,10 +213,7 @@ class EngiProductCard extends StatelessWidget {
             SizedBox(width: photoWidth, child: ColoredBox(
               color: Colors.white,
               child: Padding(padding: const EdgeInsets.all(5),
-                child: imageUrl == null || imageUrl!.isEmpty ? _placeholder()
-                  : Image.network(imageUrl!, fit: BoxFit.contain,
-                      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                      errorBuilder: (_, _, _) => _placeholder())))),
+                child: _photo()))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -264,14 +266,7 @@ class EngiProductCard extends StatelessWidget {
               color: Colors.white,
               child: Padding(
                 padding: EdgeInsets.all(marketplace ? 10 : reserveTitleSpace ? 2 : 12),
-                child: imageUrl == null || imageUrl!.isEmpty
-                    ? _placeholder()
-                    : Image.network(
-                        imageUrl!,
-                        fit: BoxFit.contain,
-                        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                        errorBuilder: (_, _, _) => _placeholder(),
-                      ),
+                child: _photo(),
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
+import '../design_system/widgets/engi_reveal.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -128,9 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ]);
                       }),
                     const SizedBox(height: 28),
-                    EngiLatestProject(onBrowse: () => widget.onNavigate(1)),
+                    EngiReveal(child: EngiLatestProject(onBrowse: () => widget.onNavigate(1))),
                     const SizedBox(height: 28),
-                    EngiHomeAiTools(onOpen: widget.onAiTool),
+                    EngiReveal(child: EngiHomeAiTools(onOpen: widget.onAiTool)),
                   ],
                 );
               },

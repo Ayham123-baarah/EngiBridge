@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'engi_back_to_top.dart';
 
 /// The page owns the viewport; width limits and padding belong INSIDE it.
 /// Use one primary vertical scrollbar per page, at the outer right edge.
@@ -16,28 +17,6 @@ class EngiPageScroll extends StatefulWidget {
 }
 class _EngiPageScrollState extends State<EngiPageScroll> {
   final _controller = ScrollController();
-  bool _canReturn = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_trackOffset);
-  }
-
-  void _trackOffset() {
-    if (!widget.showBackToTop || !_controller.hasClients) return;
-    final visible = _controller.offset > 280;
-    if (visible != _canReturn) setState(() => _canReturn = visible);
-  }
-
-  void _goTop() {
-    if (!_controller.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpTo(0);
-    } else {
-      _controller.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
-    }
-  }
   @override
   void dispose() {
     _controller.dispose();
@@ -63,20 +42,6 @@ class _EngiPageScrollState extends State<EngiPageScroll> {
         ),
       ),
     );
-    if (!widget.showBackToTop) return scroll;
-    return Stack(fit: StackFit.expand, children: [
-      scroll,
-      Positioned(right: 20, bottom: 20, child: IgnorePointer(
-        ignoring: !_canReturn, child: ExcludeSemantics(excluding: !_canReturn,
-          child: AnimatedOpacity(opacity: _canReturn ? 1 : 0,
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
-            child: _canReturn ? FloatingActionButton.small(
-              heroTag: null, tooltip: 'Back to top', onPressed: _goTop,
-              child: const Icon(Icons.keyboard_arrow_up),
-            ) : const SizedBox.shrink(),
-          ),
-        ),
-      )),
-    ]);
+    return widget.showBackToTop ? EngiBackToTop(controller: _controller, child: scroll) : scroll;
   });
 }

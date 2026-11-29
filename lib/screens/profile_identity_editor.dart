@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import '../design_system/widgets/engi_notice.dart';
 import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
 import '../services/auth_session.dart';
@@ -44,7 +45,7 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
       if (!mounted || updated == null) return;
       setState(() => _profile = updated);
       widget.onChanged(updated);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated.')));
+      EngiNotice.show(context, 'Profile updated.', kind: EngiNoticeKind.success);
     } on AuthApiException catch (e) {
       if (mounted) setState(() { if (photo) { _photoError = e.message; } else { _error = e.message; } });
     } catch (_) {
@@ -77,7 +78,7 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()), validator: validator));
 
   @override
-  Widget build(BuildContext context) => EngiPageScroll(maxWidth: 900, child: Column(
+  Widget build(BuildContext context) => EngiPageScroll(maxWidth: 900, showBackToTop: true, child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _busy ? null : widget.onBack,
         icon: const Icon(Icons.arrow_back), label: const Text('Back to overview'))),

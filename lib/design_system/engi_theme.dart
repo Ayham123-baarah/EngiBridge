@@ -131,8 +131,11 @@ abstract final class EngiTheme {
         backgroundColor: EngiColors.primary,
         contentTextStyle: const TextStyle(color: EngiColors.canvas),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(EngiRadius.sm),
+          borderRadius: BorderRadius.circular(EngiRadius.md),
         ),
+        elevation: 4,
+        showCloseIcon: true,
+        closeIconColor: EngiColors.canvas,
       ),
     );
   }

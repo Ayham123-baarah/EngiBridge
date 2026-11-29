@@ -8,6 +8,8 @@ import 'marketplace_screen.dart';
 import '../models/profile_identity.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_animated_count.dart';
+import '../design_system/widgets/engi_skeleton_rows.dart';
 import 'profile_identity_editor.dart';
 import 'public_profile_screen.dart';
 
@@ -132,7 +134,7 @@ class _AccountScreenState extends State<AccountScreen> {
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(icon, color: EngiColors.accentDark, size: 24),
       const SizedBox(height: 10),
-      Text('$count', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+      EngiAnimatedCount(value: count, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
       Text(label, style: Theme.of(context).textTheme.bodySmall),
     ],
   ));
@@ -147,7 +149,7 @@ class _AccountScreenState extends State<AccountScreen> {
     const SizedBox(height: 10),
     FutureBuilder<List<MarketplaceListing>>(future: _listings, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
+        return const EngiSkeletonRows(stats: true);
       }
       if (snapshot.hasError) {
         return _panel(Column(children: [
@@ -246,7 +248,7 @@ class _AccountScreenState extends State<AccountScreen> {
         'Language, appearance and notification preferences will be added when those features are implemented.'),
       _ => const SizedBox.shrink(),
     };
-    return EngiPageScroll(maxWidth: 1180, child: body);
+    return EngiPageScroll(maxWidth: 1180, showBackToTop: true, child: body);
   }
 
   @override

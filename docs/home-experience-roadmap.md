@@ -7,3 +7,5 @@ Phase 4: live latest projects after implementing projects. Final branding, dark 
 Validate every phase before moving to the next. No parallax.
 
 Phase 2A implementation: replace generic hero icons with original local engineering vector artwork (photographic assets deferred), four accessible AI preview cards, static Home loading skeleton, optional shared Back to top enabled on Home, and short reduced-motion-aware shell navigation fade. No parallax. Phase 2B remaining: scroll reveal, animated real counters, shared toast treatment, extend loading/back-to-top to additional screens where appropriate. Validate Phase 2A before proceeding.
+
+Phase 2B: viewport-triggered one-time Home section reveal, real account counters, reusable notifications for listing/profile/contact actions, static list/account/catalog loading placeholders, shared back-to-top overlay on Home, Marketplace browse, listings, editor and profiles; image-only hover zoom. No new dependencies, no database changes, no parallax. Favorites and comparison still require separate functional work. Keep profile toggle and final branding deferred.
