@@ -3,6 +3,14 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MarketplaceService } from './marketplace.service.js';
 import { ListingAvailability, ListingStatus } from '../generated/prisma/client.js';
 
+vi.mock('./listing-images.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./listing-images.js')>();
+  return { ...actual, storeImages: vi.fn().mockResolvedValue(['stored.webp']),
+    appendImages: vi.fn().mockImplementation(async (_id, files) => files.map(() => 'new.webp')),
+    removeImageFiles: vi.fn().mockResolvedValue(undefined) };
+});
+
+const photo = { buffer: Buffer.from('fixture') };
 const userId = 'ada0e5be-a10e-4a51-9dc9-f6c1ce12a861';
 const listingId = 'b5e8ef02-5fc7-4b9d-9808-833c9454cb81';
 
@@ -43,7 +51,8 @@ describe('MarketplaceService', () => {
       priceIls: 150,
       quantityAvailable: 1,
       itemCondition: 'used', categoryId: 1, subcategoryId: 2,
-    });
+      specifications: ['Voltage: 5 V'],
+    }, [photo]);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         sellerId: userId, categoryId: 1, subcategoryId: 2,
@@ -66,7 +75,8 @@ describe('MarketplaceService', () => {
     expect(create).not.toHaveBeenCalled();
     subCount.mockResolvedValue(0);
     create.mockResolvedValue({ id: listingId });
-    await service.create(userId, body);
+    await expect(service.create(userId, body)).rejects.toThrow('Choose 1 to 5 images');
+    await service.create(userId, body, [photo]);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ categoryId: 1, subcategoryId: null }),
     }));
@@ -76,7 +86,7 @@ describe('MarketplaceService', () => {
     priceIls: 20, quantityAvailable: 1, itemCondition: 'used', categoryId: 1,
     subcategoryId: 2, revision: 0 };
   const owned = { id: listingId, sellerId: userId, status: ListingStatus.APPROVED,
-    availability: ListingAvailability.AVAILABLE, revision: 0, imageFiles: [] };
+    availability: ListingAvailability.AVAILABLE, revision: 0, imageFiles: ['existing.webp'] };
 
   it('blocks edits and removal by non-owners', async () => {
     const { service, findUnique, updateMany } = fixture();
@@ -101,6 +111,16 @@ describe('MarketplaceService', () => {
       .rejects.toThrow('Listing changed');
     updateMany.mockResolvedValue({ count: 0 });
     await expect(service.edit(listingId, userId, details)).rejects.toThrow('Listing changed');
+  });
+
+  it('requires at least one photo on edit and permits a new cover', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue(owned);
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(service.edit(listingId, userId, { ...details, retainImageFiles: [] })).rejects.toThrow('At least one photo');
+    await expect(service.edit(listingId, userId, { ...details, photoOrder: [1, 1] }, [photo])).rejects.toThrow('Invalid photo order');
+    await service.edit(listingId, userId, { ...details, photoOrder: [1, 0] }, [photo]);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ imageFiles: ['new.webp', 'existing.webp'] }) }));
   });
 
   it('does not allow retaining photos from other listings', async () => {

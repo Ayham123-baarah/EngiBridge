@@ -16,4 +16,9 @@ export class EditListingDto extends CreateListingDto {
   @IsArray() @ArrayMaxSize(MAX_IMAGES) @ArrayUnique()
   @Matches(IMAGE_NAME, { each: true })
   retainImageFiles?: string[];
+
+  // Permutation of retained photos followed by newly uploaded photos.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray() @ArrayMaxSize(MAX_IMAGES) @ArrayUnique() @IsInt({ each: true }) @Min(0, { each: true })
+  photoOrder?: number[];
 }

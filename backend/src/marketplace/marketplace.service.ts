@@ -27,7 +27,7 @@ export class MarketplaceService {
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, description: true, priceIls: true,
-        quantityAvailable: true, itemCondition: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        quantityAvailable: true, itemCondition: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
         seller: { select: { id: true, name: true } },
       },
     });
@@ -52,7 +52,7 @@ export class MarketplaceService {
       select: {
         id: true, title: true, description: true, priceIls: true, quantityAvailable: true,
         itemCondition: true, status: true, availability: true, revision: true,
-        createdAt: true, updatedAt: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        createdAt: true, updatedAt: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
       },
     });
     return rows.map(row => withImageUrls(row, true));
@@ -87,18 +87,20 @@ export class MarketplaceService {
 
   async create(userId: string, body: CreateListingDto, files: ListingImageUpload[] = []) {
     const details = await this.validatedDetails(body);
+    if (!files.length || files.length > MAX_IMAGES) throw new BadRequestException('Choose 1 to 5 images');
     const id = randomUUID();
     const imageFiles = files.length ? await storeImages(id, files) : [];
     try {
       const row = await this.prisma.marketplaceListing.create({
       data: {
         id, imageFiles, sellerId: userId, ...details,
+        specifications: (body.specifications ?? []).map(s => s.trim()),
         status: ListingStatus.PENDING,
       },
       select: {
         id: true, title: true, description: true, priceIls: true, quantityAvailable: true,
         itemCondition: true, status: true, availability: true, revision: true,
-        createdAt: true, updatedAt: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        createdAt: true, updatedAt: true, rejectionReason: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
       },
       });
       return withImageUrls(row, true);
@@ -131,12 +133,22 @@ export class MarketplaceService {
         new Set(retained).size !== retained.length || retained.length + files.length > MAX_IMAGES) {
       throw new BadRequestException('Invalid retained photos or too many images');
     }
+    const count = retained.length + files.length;
+    if (count < 1) throw new BadRequestException('At least one photo is required');
+    const order = body.photoOrder ?? Array.from({ length: count }, (_, i) => i);
+    if (order.length !== count || new Set(order).size !== count ||
+        order.some(i => !Number.isInteger(i) || i < 0 || i >= count)) {
+      throw new BadRequestException('Invalid photo order');
+    }
     const added = await appendImages(id, files);
+    const combined = [...retained, ...added];
     let result;
     try {
       result = await this.prisma.marketplaceListing.updateMany({
         where: { id, sellerId: userId, revision: body.revision, availability: ListingAvailability.AVAILABLE },
-        data: { ...details, imageFiles: [...retained, ...added], status: ListingStatus.PENDING,
+        data: { ...details, imageFiles: order.map(i => combined[i]),
+          ...(Array.isArray(body.specifications) && { specifications: body.specifications.map(s => s.trim()) }),
+          status: ListingStatus.PENDING,
           rejectionReason: null, revision: { increment: 1 } },
       });
     } catch (error) {
@@ -206,7 +218,7 @@ export class MarketplaceService {
       select: {
         id: true, title: true, description: true,
         priceIls: true, quantityAvailable: true, itemCondition: true,
-        sellerId: true, createdAt: true, revision: true, imageFiles: true, categoryId: true, subcategoryId: true,
+        sellerId: true, createdAt: true, revision: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
       },
     });
     return rows.map(row => withImageUrls(row, true));

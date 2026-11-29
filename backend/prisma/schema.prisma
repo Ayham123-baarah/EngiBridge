@@ -130,6 +130,7 @@ model MarketplaceListing {
   availability      ListingAvailability @default(AVAILABLE)
   revision          Int @default(0)
   imageFiles        String[]      @default([])
+  specifications    String[]      @default([])
   categoryId        Int?
   subcategoryId     Int?
   category          CatalogCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)

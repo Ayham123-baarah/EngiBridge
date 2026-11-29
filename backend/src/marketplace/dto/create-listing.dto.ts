@@ -1,6 +1,6 @@
 import {
   IsIn, IsInt, IsNumber, IsOptional, IsString,
-  Max, MaxLength, Min, MinLength,
+  Max, MaxLength, Min, MinLength, IsArray, ArrayMaxSize, Matches,
 } from 'class-validator';
 
 export class CreateListingDto {
@@ -18,4 +18,8 @@ export class CreateListingDto {
   categoryId!: number;
   @IsOptional() @IsInt() @Min(1)
   subcategoryId?: number | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(30)
+  @IsString({ each: true }) @MaxLength(250, { each: true })
+  @Matches(/^\s*[^:\s][^:\r\n]*:\s*\S[^\r\n]*$/, { each: true })
+  specifications?: string[];
 }

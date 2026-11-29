@@ -193,14 +193,19 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
         sellerId: ownerId,
       }).expect(400);
     expect(rejectedFields.body.statusCode).toBe(400);
-    const listing = await request(app.getHttpServer()).post('/marketplace')
-      .set(studentAuth).send({
+    const listingDetails = {
         title: 'Stepper for sale',
         description: 'Used but working stepper motor',
         priceIls: 120,
         quantityAvailable: 1,
         itemCondition: 'used', categoryId: category.body.id, subcategoryId: subcategory.body.id,
-      }).expect(201);
+        specifications: ['Current: 2 A'],
+    };
+    await request(app.getHttpServer()).post('/marketplace').set(studentAuth).send(listingDetails).expect(400);
+    const firstPhoto = await sharp({ create: { width: 24, height: 16, channels: 3, background: '#26a8a1' } }).png().toBuffer();
+    const listing = await request(app.getHttpServer()).post('/marketplace/with-images').set(studentAuth)
+      .field('details', JSON.stringify(listingDetails)).attach('images', firstPhoto, 'motor.png').expect(201);
+    expect(listing.body.specifications).toEqual(['Current: 2 A']);
     expect(listing.body.status).toBe('PENDING');
     expect(listing.body.categoryId).toBe(category.body.id);
     expect(listing.body.subcategoryId).toBe(subcategory.body.id);
