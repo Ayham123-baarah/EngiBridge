@@ -22,11 +22,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
   final FavoritesStore? favorites;
+  final VoidCallback? onOpenFavorites;
 
   final int catalogRevision;
   final String? displayName;
@@ -199,9 +200,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       key: ValueKey(url),
       fit: BoxFit.contain,
       gaplessPlayback: false,
-      // TechnoLab does not send CORS headers; use an HTML image element
-      // directly instead of first attempting a blocked byte request.
-      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      webHtmlElementStrategy: EngiProductCard.imageStrategy(url),
       loadingBuilder: (context, child, progress) => progress == null
           ? child : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
       errorBuilder: (_, _, _) => const Center(
@@ -344,6 +343,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _marketHeader() {
     final actions = Wrap(spacing: 8, runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (widget.onOpenFavorites != null)
+          EngiHover(child: OutlinedButton.icon(
+            onPressed: widget.onOpenFavorites,
+            icon: const Icon(Icons.favorite_border, size: 18),
+            label: const Text('Favorites'))),
         EngiHover(child: OutlinedButton.icon(
           onPressed: () => _manageMyListings(),
           icon: const Icon(Icons.inventory_2_outlined, size: 18),
@@ -367,7 +371,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]);
-        return area.maxWidth >= 800
+        return area.maxWidth >= 1000
           ? Row(children: [Expanded(child: title), const SizedBox(width: 16), actions])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               title, const SizedBox(height: 10), actions,
@@ -428,11 +432,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         filled: true, fillColor: const Color(0xFFFFFBF3),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
     );
-    return Card(margin: EdgeInsets.zero, elevation: 0,
-      child: Padding(padding: const EdgeInsets.all(10), child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            
+            const Icon(Icons.tune, size: 18),
+            const SizedBox(width: 6),
             const Expanded(child: Text('Filters', style: TextStyle(fontWeight: FontWeight.w700))),
             TextButton(onPressed: _clearFilters,
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
@@ -443,20 +446,33 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ]),
           if (_showFilters) ...[
             const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final tab in [
-            ('all', 'All products', data.products.length),
-            ('student', 'Student listings', data.products.where((p) => p['is_student_listing'] == true).length),
-            ('supplier', 'Store products', data.products.where((p) => p['is_student_listing'] != true).length),
-          ])
-            ChoiceChip(label: Text('${tab.$2}  ${tab.$3}'),
-              selected: _mode == tab.$1,
-              onSelected: (_) => setState(() {
-                _mode = tab.$1;
-                _supplier = null;
-                if (_mode == 'supplier') { _condition = MarketplaceCondition.any; }
-              })),
-        ]),
+            Text('Product source', style: Theme.of(context).textTheme.labelMedium),
+            RadioGroup<String>(
+              groupValue: _mode,
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() {
+                  _mode = value;
+                  _supplier = null;
+                  if (_mode == 'supplier') {
+                    _condition = MarketplaceCondition.any;
+                  }
+                });
+              },
+              child: Column(children: [
+                for (final tab in [
+                  ('all', 'All products', data.products.length),
+                  ('student', 'Student listings', data.products.where((p) => p['is_student_listing'] == true).length),
+                  ('supplier', 'Store products', data.products.where((p) => p['is_student_listing'] != true).length),
+                ])
+                  RadioListTile<String>(
+                    value: tab.$1, dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    title: Text('${tab.$2}  ${tab.$3}', style: const TextStyle(fontSize: 13)),
+                  ),
+              ]),
+            ),
             const SizedBox(height: 12),
             LayoutBuilder(builder: (context, area) {
               final taxonomyFields = <Widget>[
@@ -505,8 +521,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ],
           if (_priceError != null) Padding(padding: const EdgeInsets.only(top: 8),
             child: Text(_priceError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        ],
-      )));
+        ]);
   }
 
   IconData _categoryIcon(String name) {
@@ -529,42 +544,49 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final selected = category == id;
       return Padding(
         padding: const EdgeInsets.only(bottom: 3),
-        child: Semantics(selected: selected, button: true, child: Material(
-          color: selected ? EngiColors.accent.withValues(alpha: .18) : Colors.transparent,
-          borderRadius: BorderRadius.circular(EngiRadius.sm),
-          child: InkWell(
+        child: Semantics(selected: selected, button: true, child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+          decoration: BoxDecoration(color: selected ? EngiColors.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(EngiRadius.sm)),
+          child: Material(type: MaterialType.transparency, child: InkWell(
             borderRadius: BorderRadius.circular(EngiRadius.sm),
             onTap: () => _selectCategory(id),
             child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               child: Row(children: [
-                Icon(icon, size: 18, color: selected ? EngiColors.accentDark : theme.colorScheme.onSurfaceVariant),
+                Icon(icon, size: 19, color: selected ? EngiColors.accentInk : theme.colorScheme.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(child: Text(name, style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13, color: selected ? EngiColors.accentInk : theme.colorScheme.onSurface,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
                 const SizedBox(width: 5),
-                Text('$count', style: theme.textTheme.labelSmall),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  constraints: const BoxConstraints(minWidth: 23),
+                  decoration: BoxDecoration(color: selected ? Colors.white.withValues(alpha: .35)
+                    : theme.colorScheme.onSurface.withValues(alpha: .06),
+                    borderRadius: BorderRadius.circular(20)),
+                  child: Text('$count', textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(color: selected ? EngiColors.accentInk : null))),
               ])),
           ),
-        )),
+        ))),
       );
     }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Card(elevation: 0, margin: EdgeInsets.zero, child: Padding(
+    return Card(elevation: 0, margin: EdgeInsets.zero, child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Categories', style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [Expanded(child: Text('Categories', style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
+            Icon(Icons.grid_view, size: 18, color: theme.colorScheme.onSurfaceVariant)]),
           const SizedBox(height: 10),
           categoryTile('All components', null, Icons.grid_view, data.products.length),
           for (final cat in data.categories)
             categoryTile(cat['name'].toString(), _id(cat['id']),
               _categoryIcon(cat['name'].toString()),
               data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
+          const Divider(height: 24),
+          _filters(data, category, subcategory, subs),
         ]),
-      )),
-      const SizedBox(height: 12),
-      _filters(data, category, subcategory, subs),
-    ]);
+      ));
   }
 
   Widget _grid(_Catalog data) {
@@ -609,14 +631,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
                 Text('${items.length} items', style: textTheme.bodySmall),
               ]),
-              DropdownButton<MarketplaceSort>(
-                value: _sort, isDense: true,
+              SizedBox(width: 176, child: _filterField<MarketplaceSort>(
+                label: 'Sort by', value: _sort,
                 items: [for (final order in MarketplaceSort.values)
-                  DropdownMenuItem(value: order, child: Text(order.label))],
+                  DropdownMenuItem(value: order, child: Text(order.label, overflow: TextOverflow.ellipsis))],
                 onChanged: (value) {
                   if (value != null) setState(() => _sort = value);
                 },
-              ),
+              )),
             ]),
           _activeFilters(data),
           const SizedBox(height: 14),
@@ -639,10 +661,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ))
         else
           SliverGrid(
-            key: ValueKey('grid-${_mode}_${_featuredOnly}_${_categoryId}_${_subcategoryId}_${_sort.name}_$_search'),
             delegate: SliverChildBuilderDelegate(
               (context, index) => _card(items[index], data),
               childCount: items.length,
+              findChildIndexCallback: (key) {
+                if (key is! ValueKey) return null;
+                final index = items.indexWhere((item) => item['catalog_id'] == key.value);
+                return index < 0 ? null : index;
+              },
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: cols, mainAxisSpacing: 16, crossAxisSpacing: 16,
@@ -652,13 +678,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ];
       return Padding(
-        padding: EdgeInsets.fromLTRB(horizontalInset, inset, horizontalInset, 0),
+        padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _marketHeader(),
+          Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (desktop) ...[
-              SizedBox(width: sidebarWidth, child: Scrollbar(
-                controller: _sidebarScroll,
+              SizedBox(width: sidebarWidth, child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: SingleChildScrollView(controller: _sidebarScroll,
                   primary: false, padding: const EdgeInsets.only(bottom: 20, right: 6),
                   child: _sidebar(data, validCategory, validSub, subs)),
@@ -667,8 +693,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ],
             Expanded(child: EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: Scrollbar(controller: _scroll, child: CustomScrollView(
-                controller: _scroll, slivers: slivers,
+              child: Scrollbar(controller: _scroll, scrollbarOrientation: ScrollbarOrientation.right,
+                thumbVisibility: desktop, child: CustomScrollView(
+                controller: _scroll, primary: false,
+                slivers: [for (final sliver in slivers)
+                  SliverPadding(padding: EdgeInsets.only(right: horizontalInset), sliver: sliver)],
               )),
             ))),
           ])),
@@ -793,8 +822,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           );
         }
         final data = snapshot.data!;
-        if (_details == null) {
-          return Column(children: [
+        return Stack(fit: StackFit.expand, children: [
+          Visibility(visible: _details == null, maintainState: true, child: Column(children: [
             EngiWorkspaceHeader(controller: _searchController,
               displayName: widget.displayName,
               onChanged: _updateSearch,
@@ -807,14 +836,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 _updateSearch('');
               }),
             Expanded(child: _grid(data)),
-          ]);
-        }
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ])),
+          if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
             child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(
               onPressed: () => setState(() => _details = null),
               icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')))),
           Expanded(child: _productDetails(data)),
+        ]),
         ]);
       },
     );

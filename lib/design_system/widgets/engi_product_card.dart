@@ -60,11 +60,27 @@ class EngiProductCard extends StatelessWidget {
     child: Icon(Icons.memory_outlined, color: EngiColors.muted, size: 40),
   );
 
+  /// API-owned photos support CORS and Flutter image caching. Keep HTML for
+  /// external suppliers whose servers do not provide CORS headers.
+  static WebHtmlElementStrategy imageStrategy(String url) {
+    final uri = Uri.tryParse(url);
+    final api = Uri.tryParse(const String.fromEnvironment('API_BASE_URL',
+      defaultValue: 'http://localhost:3000'));
+    if (uri != null && api != null && uri.hasAuthority && api.hasAuthority &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        (api.scheme == 'http' || api.scheme == 'https') && uri.origin == api.origin &&
+        (uri.path.startsWith('/media/catalog/') ||
+          (uri.path.startsWith('/marketplace/') && uri.path.contains('/images/')))) {
+      return WebHtmlElementStrategy.fallback;
+    }
+    return WebHtmlElementStrategy.prefer;
+  }
+
   Widget _photo() {
     if (imageUrl == null || imageUrl!.isEmpty) return _placeholder();
-    return ClipRect(child: EngiHover(scale: 1.07, child: Image.network(
+    return ClipRect(child: EngiHover(scale: 1.07, scrollAware: true, child: Image.network(
       imageUrl!, fit: BoxFit.contain,
-      webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+      webHtmlElementStrategy: imageStrategy(imageUrl!),
       errorBuilder: (_, _, _) => _placeholder(),
     )));
   }
@@ -213,7 +229,7 @@ class EngiProductCard extends StatelessWidget {
                           return Row(children: [
                             Expanded(child: amount),
                             const SizedBox(width: 8),
-                            EngiHover(scale: 1.04, child: button),
+                            EngiHover(scale: 1.04, scrollAware: true, child: button),
                           ]);
                         }),
                       ],
@@ -281,7 +297,7 @@ class EngiProductCard extends StatelessWidget {
                 const Spacer(),
                 if (inline)
                   Row(children: [Expanded(child: amount),
-                    const SizedBox(width: 6), EngiHover(scale: 1.04, child: button)])
+                    const SizedBox(width: 6), EngiHover(scale: 1.04, scrollAware: true, child: button)])
                 else ...[
                   amount,
                   const SizedBox(height: 4),
@@ -296,7 +312,7 @@ class EngiProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EngiHover(
-    scale: 1.015, lift: .012, shadow: true,
+    scale: 1.015, lift: .012, shadow: true, scrollAware: true,
     child: Material(type: MaterialType.transparency,
       child: InkWell(onTap: onDetails, borderRadius: BorderRadius.circular(10),
         mouseCursor: SystemMouseCursors.click, child: _buildCard(context))),
@@ -373,13 +389,13 @@ class EngiProductCard extends StatelessWidget {
                   if (size.maxWidth < 200 || MediaQuery.textScalerOf(context).scale(14) > 20) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [amount, const SizedBox(height: 4), EngiHover(scale: 1.04, child: button)],
+                      children: [amount, const SizedBox(height: 4), EngiHover(scale: 1.04, scrollAware: true, child: button)],
                     );
                   }
                   return Row(children: [
                     Expanded(child: amount),
                     const SizedBox(width: 8),
-                    EngiHover(scale: 1.04, child: button),
+                    EngiHover(scale: 1.04, scrollAware: true, child: button),
                   ]);
                 }),
               ],

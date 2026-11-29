@@ -4,6 +4,14 @@ import 'package:engibridge/design_system/engi_theme.dart';
 import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 
 void main() {
+  test('API photos prefer Flutter rendering with HTML fallback; external photos keep HTML', () {
+    expect(EngiProductCard.imageStrategy('http://localhost:3000/media/catalog/photo.webp'),
+      WebHtmlElementStrategy.fallback);
+    expect(EngiProductCard.imageStrategy('http://localhost:3000/marketplace/id/images/photo.webp'),
+      WebHtmlElementStrategy.fallback);
+    expect(EngiProductCard.imageStrategy('https://technolab.ps/photo.jpg'),
+      WebHtmlElementStrategy.prefer);
+  });
   test('formats actual and missing prices', () {
     expect(EngiProductCard.formatPrice('40.00'), '₪40');
     expect(EngiProductCard.formatPrice('12.50'), '₪12.50');

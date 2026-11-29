@@ -27,6 +27,10 @@ void main() {
     }));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(api: api, initialSearch: 'Arduino'))));
     await tester.pumpAndSettle();
+    final scrollbar = find.byWidgetPredicate((w) => w is Scrollbar &&
+      w.scrollbarOrientation == ScrollbarOrientation.right);
+    expect(scrollbar, findsOneWidget);
+    expect(tester.getRect(scrollbar).right, 1440);
     final condition = find.byType(DropdownButton<MarketplaceCondition>);
     final subcategory = find.text('Subcategory');
     final original = tester.getRect(condition);
@@ -64,6 +68,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Store Arduino'), findsOneWidget);
     expect(find.text('Marketplace overview'), findsNothing);
+    await tester.tap(find.text('Store Arduino'));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to marketplace'), findsOneWidget);
+    await tester.tap(find.text('Back to marketplace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.text('Store Arduino'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

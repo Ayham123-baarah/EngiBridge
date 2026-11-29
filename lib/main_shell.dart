@@ -52,6 +52,7 @@ class _MainShellState extends State<MainShell> {
   int _catalogRevision = 0;
   String _catalogQuery = '';
   String? _catalogComponentId;
+  bool _initialFavorites = false;
   AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
   final _favorites = FavoritesStore(authSession);
@@ -127,6 +128,7 @@ class _MainShellState extends State<MainShell> {
     if (index == currentIndex && index != 3) return;
     setState(() {
       currentIndex = index;
+      _initialFavorites = false;
       _initialAiView = AiToolsView.list;
       _catalogQuery = '';
       _catalogComponentId = null;
@@ -142,6 +144,17 @@ class _MainShellState extends State<MainShell> {
       _catalogComponentId = null;
       _headerSearch.clear();
       currentIndex = 3;
+      navigationVersion++;
+    });
+  }
+
+  void _openFavorites() {
+    setState(() {
+      _initialFavorites = true;
+      _catalogQuery = '';
+      _catalogComponentId = null;
+      _headerSearch.clear();
+      currentIndex = 4;
       navigationVersion++;
     });
   }
@@ -229,7 +242,7 @@ class _MainShellState extends State<MainShell> {
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(
-          favorites: _favorites,
+          favorites: _favorites, onOpenFavorites: _openFavorites,
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
           catalogRevision: _catalogRevision,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
@@ -241,6 +254,7 @@ class _MainShellState extends State<MainShell> {
           email: authSession.user?.email ?? '',
           role: authSession.user?.role ?? 'USER',
           favorites: _favorites, onProductDetails: _openCatalogComponent,
+          initialFavorites: _initialFavorites,
           onEditName: _editProfile,
           identity: _identity, identityLoading: _identityLoading,
           onRetryIdentity: _loadIdentity,

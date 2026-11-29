@@ -34,9 +34,10 @@ class AccountScreen extends StatefulWidget {
     required this.role, required this.onEditName, required this.onChangePassword,
     required this.onSignOut,
     this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
-    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails});
+    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false});
 
   final FavoritesStore? favorites;
+  final bool initialFavorites;
   final ValueChanged<String>? onProductDetails;
   final String displayName;
   final String email;
@@ -61,6 +62,9 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialFavorites && widget.favorites != null) {
+      _section = _AccountSection.favorites;
+    }
     _listings = widget.repository.getMyListings();
   }
 

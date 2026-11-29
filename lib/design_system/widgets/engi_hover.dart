@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 /// Paint-only motion, shared across cards, navigation and calls to action.
 class EngiHover extends StatefulWidget {
   const EngiHover({super.key, required this.child, this.scale = 1.025,
-    this.lift = 0, this.shadow = false});
+    this.lift = 0, this.shadow = false, this.scrollAware = false});
   final Widget child;
   final double scale;
   final double lift;
   final bool shadow;
+  final bool scrollAware;
 
   @override
   State<EngiHover> createState() => _EngiHoverState();
@@ -21,8 +22,15 @@ class _EngiHoverState extends State<EngiHover> {
     final active = _hovered && !reduced;
     final duration = reduced ? Duration.zero : const Duration(milliseconds: 180);
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) {
+        if (_hovered || reduced) return;
+        if (widget.scrollAware &&
+            Scrollable.maybeOf(context)?.position.isScrollingNotifier.value == true) return;
+        setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
       child: AnimatedSlide(
         offset: Offset(0, active ? -widget.lift : 0),
         duration: duration, curve: Curves.easeOut,
