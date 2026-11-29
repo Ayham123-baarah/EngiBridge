@@ -25,7 +25,7 @@ void main() {
           '/catalog/categories' => [{'id': 1, 'name': 'Electronics'}],
           '/marketplace/approved' => [
             {'id': id, 'title': 'Student Arduino', 'priceIls': '45.00',
-              'createdAt': '2026-11-28T00:00:00Z', 'categoryId': 1, 'imageUrls': [cover, other]},
+              'createdAt': '2026-11-28T00:00:00Z', 'categoryId': 1, 'seller': {'id': 'seller-1', 'name': 'Student A'}, 'imageUrls': [cover, other]},
             {'id': 'older', 'title': 'Old listing', 'priceIls': 20,
               'createdAt': '2026-11-20T00:00:00Z', 'imageUrls': []},
           ],
@@ -42,6 +42,8 @@ void main() {
     expect(latest.map((p) => p['id']), ['listing:$id', 11, 10, 'listing:older']);
     expect(latest.first['resolvedImageUrl'], 'http://localhost:3000$cover');
     expect(latest.first['priceNis'], '45.00');
+    expect(latest.first['sellerId'], 'seller-1');
+    expect(latest.first['resolvedImageUrls'], ['http://localhost:3000$cover', 'http://localhost:3000$other']);
     expect(latest.first['categoryName'], 'Electronics');
     expect(latest.first['isStudentListing'], isTrue);
     expect(latest[1]['isStudentListing'], isNot(true));

@@ -5,6 +5,9 @@ import '../design_system/widgets/engi_reveal.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
+import '../design_system/widgets/engi_recent_products_slider.dart';
+import '../design_system/widgets/engi_quick_view.dart';
+import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_hero_slider.dart';
 import '../design_system/widgets/engi_latest_project.dart';
 import '../design_system/widgets/engi_home_ai_tools.dart';
@@ -51,20 +54,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<List<Map<String, dynamic>>> _loadCatalog() => loadHomeProducts(_api);
 
-  Widget _product(Map<String, dynamic> product, {bool horizontal = false}) => EngiProductCard(
-    key: ValueKey(product['id']),
-    name: '${product['name']}',
-    category: '${product['categoryName']}',
-    supplier: product['isStudentListing'] == true
-      ? ['Student', product['supplierName'], product['itemCondition']].whereType<Object>().join(' · ')
-      : product['supplierName']?.toString() ?? '',
-    price: product['priceNis'],
-    imageUrl: product['resolvedImageUrl'] as String?,
-    reserveTitleSpace: true,
-    horizontal: horizontal,
-    marketplace: true,
-    onDetails: () => widget.onProductDetails('${product['id']}'),
-  );
+  Widget _product(Map<String, dynamic> product) {
+    final student = product['isStudentListing'] == true;
+    final seller = product['sellerId'];
+    final name = '${product['name']}';
+    final category = '${product['categoryName']}';
+    final supplier = product['supplierName']?.toString() ?? '';
+    final condition = product['itemCondition']?.toString();
+    final cover = product['resolvedImageUrl'] as String?;
+    final images = product['resolvedImageUrls'] is List<String>
+      ? product['resolvedImageUrls'] as List<String> : [if (cover != null) cover];
+    void details() => widget.onProductDetails('${product['id']}');
+    return EngiProductCard(
+      key: ValueKey(product['id']), name: name, category: category,
+      supplier: supplier, price: product['priceNis'], imageUrl: cover,
+      reserveTitleSpace: true, marketplace: true,
+      isStudentListing: student, condition: condition,
+      onSeller: student && seller is String ? () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
+          userId: seller, onListing: (id) {
+            if (mounted) widget.onProductDetails('listing:$id');
+          },
+        ))) : null,
+      onQuickView: () => showEngiQuickView(context, name: name,
+        category: category, supplier: supplier, price: product['priceNis'],
+        images: images, description: product['description']?.toString() ?? '',
+        condition: condition, onDetails: details),
+      onDetails: details,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,12 +96,8 @@ class _HomeScreenState extends State<HomeScreen> {
               future: _catalog,
               builder: (context, snapshot) {
                 final items = snapshot.data ?? [];
-                final preview = latestComponents(items);
-                return Column(crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    EngiHeroSlider(onNavigate: widget.onNavigate),
-                    const SizedBox(height: 24),
-                    Row(children: [
+                final preview = latestComponents(items, limit: 12);
+                final header = Row(children: [
                       Expanded(child: Text('Recently added',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700,
@@ -97,8 +111,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       TextButton(onPressed: () => widget.onNavigate(2),
                         child: const Text('View marketplace')),
-                    ]),
-                    const SizedBox(height: 12),
+                    ]);
+                return Column(crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    EngiHeroSlider(onNavigate: widget.onNavigate),
+                    const SizedBox(height: 24),
+                    if (snapshot.connectionState != ConnectionState.done || snapshot.hasError || preview.isEmpty)
+                      header,
+                    if (snapshot.connectionState != ConnectionState.done || snapshot.hasError || preview.isEmpty)
+                      const SizedBox(height: 12),
                     if (snapshot.connectionState != ConnectionState.done)
                       const EngiLoadingCards()
                     else if (snapshot.hasError)
@@ -107,27 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     else if (preview.isEmpty)
                       const Text('No marketplace products yet.')
                     else
-                      LayoutBuilder(builder: (context, area) {
-                        if (area.maxWidth < 620) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final product in preview)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: _product(product, horizontal: true),
-                                ),
-                            ],
-                          );
-                        }
-                        final cols = EngiProductCard.previewColumns(area.maxWidth);
-                        final width = (area.maxWidth - (cols - 1) * 16) / cols;
-                        return Wrap(spacing: 16, runSpacing: 16, children: [
-                          for (final product in preview)
-                            SizedBox(width: width, height: EngiProductCard.previewHeight(context, width),
-                              child: _product(product)),
-                        ]);
-                      }),
+                      EngiRecentProductsSlider(header: header,
+                        cards: [for (final product in preview) _product(product)]),
                     const SizedBox(height: 28),
                     EngiReveal(child: EngiLatestProject(onBrowse: () => widget.onNavigate(1))),
                     const SizedBox(height: 28),

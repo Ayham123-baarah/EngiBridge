@@ -7,6 +7,7 @@ import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
+import '../design_system/widgets/engi_quick_view.dart';
 import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/listing_photo_gallery.dart';
 import '../design_system/widgets/engi_marketplace_storefront.dart';
@@ -295,21 +296,45 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     };
   }
 
-  Widget _card(Map<String, dynamic> product, _Catalog data, {bool horizontal = false}) => EngiProductCard(
-    key: ValueKey(product['catalog_id']),
-    name: '${product['name']}',
-    category: product['is_student_listing'] == true && product['category_id'] == null
-        ? 'Student listing' : data.category(_id(product['category_id'])),
-    supplier: product['is_student_listing'] == true
-        ? 'Student · ${product['supplier_name']} · ${product['item_condition']}'
-        : product['supplier_name']?.toString() ?? '',
-    price: product['price_nis'],
-    imageUrl: product['image_url']?.toString(),
-    reserveTitleSpace: true,
-    horizontal: horizontal,
-    marketplace: true,
-    onDetails: () => setState(() => _details = product),
-  );
+  Widget _card(Map<String, dynamic> product, _Catalog data, {bool horizontal = false}) {
+    final student = product['is_student_listing'] == true;
+    final category = student && product['category_id'] == null
+      ? 'Student listing' : data.category(_id(product['category_id']));
+    final name = '${product['name']}';
+    final supplier = product['supplier_name']?.toString() ?? '';
+    final cover = product['image_url']?.toString();
+    final condition = product['item_condition']?.toString();
+    final images = product['listing_images'] is List<String>
+      ? product['listing_images'] as List<String> : [if (cover != null) cover];
+    final seller = product['seller_id'];
+    void details() {
+      if (mounted) setState(() => _details = product);
+    }
+    return EngiProductCard(
+      key: ValueKey(product['catalog_id']),
+      name: name, category: category, supplier: supplier,
+      price: product['price_nis'], imageUrl: cover,
+      reserveTitleSpace: true, horizontal: horizontal, marketplace: true,
+      isStudentListing: student, condition: condition,
+      onSeller: student && seller is String ? () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
+          userId: seller, onListing: (id) {
+            if (!mounted) return;
+            final match = data.products.where((p) => p['listing_id'] == id).firstOrNull;
+            if (match != null) {
+              setState(() => _details = match);
+            } else {
+              _refresh();
+            }
+          },
+        ))) : null,
+      onQuickView: () => showEngiQuickView(context, name: name,
+        category: category, supplier: supplier, price: product['price_nis'],
+        images: images, description: product['description']?.toString() ?? '',
+        condition: condition, onDetails: details),
+      onDetails: details,
+    );
+  }
 
   Widget _filterField<T>({
     required String label,

@@ -1,7 +1,8 @@
 /// Most recently created catalog records, independent of API display order.
 List<Map<String, dynamic>> latestComponents(
-  Iterable<Map<String, dynamic>> components,
-) {
+  Iterable<Map<String, dynamic>> components, {
+  int limit = 4,
+}) {
   DateTime? created(Map<String, dynamic> row) =>
       DateTime.tryParse(row['createdAt']?.toString() ?? '');
 
@@ -17,5 +18,5 @@ List<Map<String, dynamic>> latestComponents(
       }
       return '${a['id']}'.compareTo('${b['id']}');
     });
-  return sorted.take(4).toList();
+  return sorted.take(limit).toList();
 }

@@ -16,6 +16,10 @@ class EngiProductCard extends StatelessWidget {
     this.reserveTitleSpace = false,
     this.horizontal = false,
     this.marketplace = false,
+    this.isStudentListing,
+    this.condition,
+    this.onSeller,
+    this.onQuickView,
   });
 
   final String name;
@@ -27,6 +31,10 @@ class EngiProductCard extends StatelessWidget {
   final bool reserveTitleSpace;
   final bool horizontal;
   final bool marketplace;
+  final bool? isStudentListing;
+  final String? condition;
+  final VoidCallback? onSeller;
+  final VoidCallback? onQuickView;
 
   static int previewColumns(double width) => width >= 1050 ? 4 : width >= 900 ? 3 : width >= 620 ? 2 : 1;
 
@@ -54,6 +62,40 @@ class EngiProductCard extends StatelessWidget {
     )));
   }
 
+  Widget _sourceLabel(BuildContext context) {
+    final student = isStudentListing == true;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: student ? const Color(0xFFDDEEE8) : EngiColors.surface,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        child: Text(student ? 'Student listing' : 'Store product',
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: student ? EngiColors.accentDark : EngiColors.primary,
+            fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  Widget _seller(BuildContext context, TextStyle? style) {
+    final name = supplier.isEmpty ? 'Supplier not listed' : supplier;
+    final label = condition?.trim();
+    final text = Text(
+      label == null || label.isEmpty ? name : '$name · $label',
+      maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: onSeller == null ? style : style?.copyWith(
+        color: EngiColors.accentDark, decoration: TextDecoration.underline),
+    );
+    if (onSeller == null) return text;
+    return InkWell(
+      onTap: onSeller, mouseCursor: SystemMouseCursors.click,
+      child: Semantics(link: true, child: text),
+    );
+  }
+
   Widget _titleAndSupplier(BuildContext context) {
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall!
@@ -62,8 +104,7 @@ class EngiProductCard extends StatelessWidget {
         .copyWith(color: theme.colorScheme.onSurfaceVariant);
     final title = Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
       style: titleStyle);
-    final seller = Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
-      maxLines: 1, overflow: TextOverflow.ellipsis, style: supplierStyle);
+    final seller = _seller(context, supplierStyle);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -134,9 +175,7 @@ class EngiProductCard extends StatelessWidget {
                         Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700)),
-                        Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall),
+                        _seller(context, theme.textTheme.bodySmall),
                         const SizedBox(height: 6),
                         LayoutBuilder(builder: (context, area) {
                           final amount = Text(formatPrice(price),
@@ -216,15 +255,15 @@ class EngiProductCard extends StatelessWidget {
                 child: _photo()))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text(isStudentListing == null ? category :
+                  '${isStudentListing == true ? 'Student listing' : 'Store product'} · $category',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(color: EngiColors.muted)),
                 const SizedBox(height: 5),
                 Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
-                Text(supplier.isEmpty ? 'Supplier not listed' : supplier,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall),
+                _seller(context, theme.textTheme.bodySmall),
                 const Spacer(),
                 if (inline)
                   Row(children: [Expanded(child: amount),
@@ -264,14 +303,30 @@ class EngiProductCard extends StatelessWidget {
           Expanded(
             child: ColoredBox(
               color: Colors.white,
-              child: Padding(
-                padding: EdgeInsets.all(marketplace ? 10 : reserveTitleSpace ? 2 : 12),
-                child: _photo(),
-              ),
+              child: Stack(fit: StackFit.expand, children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(5, isStudentListing == null ? 5 : 28, 5, 5),
+                  child: _photo(),
+                ),
+                if (isStudentListing != null)
+                  Positioned(left: 8, top: 7, right: onQuickView == null ? 8 : 46,
+                    child: Align(alignment: Alignment.centerLeft,
+                      child: _sourceLabel(context))),
+                if (onQuickView != null)
+                  Positioned(right: 3, top: 2, child: IconButton(
+                    tooltip: 'Quick view', onPressed: onQuickView,
+                    icon: const Icon(Icons.visibility_outlined, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: EngiColors.surface,
+                      foregroundColor: EngiColors.primary,
+                      minimumSize: const Size(36, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  )),
+              ]),
             ),
           ),
           Padding(
-            padding: EdgeInsets.all(marketplace ? 12 : reserveTitleSpace ? 9 : 12),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -279,12 +334,9 @@ class EngiProductCard extends StatelessWidget {
                 Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant)),
-                const SizedBox(height: 5),
+                const SizedBox(height: 3),
                 _titleAndSupplier(context),
-                if (marketplace)
-                  const SizedBox(height: 4)
-                else
-                  Divider(height: reserveTitleSpace ? 12 : 18),
+                const SizedBox(height: 5),
                 LayoutBuilder(builder: (context, size) {
                   final amount = Text(formatPrice(price),
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -295,12 +347,12 @@ class EngiProductCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: EngiColors.accent,
                       foregroundColor: EngiColors.accentInk,
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
                     child: const Text('Details'),
                   );
-                  if (size.maxWidth < 190) {
+                  if (size.maxWidth < 160 || MediaQuery.textScalerOf(context).scale(14) > 20) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [amount, const SizedBox(height: 4), EngiHover(scale: 1.04, child: button)],

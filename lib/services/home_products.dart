@@ -30,6 +30,9 @@ Future<List<Map<String, dynamic>>> loadHomeProducts(AuthApi api) async {
         'name': listing['title'],
         'categoryName': names['${listing['categoryId']}'] ?? 'Student listing',
         'supplierName': (listing['seller'] as Map?)?['name'] ?? 'Student seller',
+        'sellerId': (listing['seller'] as Map?)?['id'],
+        'description': listing['description'],
+        'quantityAvailable': listing['quantityAvailable'],
         'isStudentListing': true,
         'itemCondition': listing['itemCondition'],
         'priceNis': listing['priceIls'],
@@ -37,6 +40,9 @@ Future<List<Map<String, dynamic>>> loadHomeProducts(AuthApi api) async {
         'resolvedImageUrl': (listing['imageUrls'] is List
           ? listing['imageUrls'] as List : const [])
           .map(api.resolveListingImage).whereType<String>().firstOrNull,
+        'resolvedImageUrls': (listing['imageUrls'] is List
+          ? listing['imageUrls'] as List : const [])
+          .map(api.resolveListingImage).whereType<String>().toList(),
       },
   ];
 }

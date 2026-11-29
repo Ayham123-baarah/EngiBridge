@@ -14,6 +14,12 @@ void main() {
     expect(rows.first['id'], 'a');
   });
 
+  test('allows a larger recent carousel without changing default limit', () {
+    final rows = List.generate(15, (i) => <String, dynamic>{'id': i});
+    expect(latestComponents(rows).length, 4);
+    expect(latestComponents(rows, limit: 12).length, 12);
+  });
+
   test('handles missing dates and uses stable IDs for equal dates', () {
     final rows = <Map<String, dynamic>>[
       {'id': 'z'},
