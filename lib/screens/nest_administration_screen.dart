@@ -3,6 +3,8 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import 'public_profile_screen.dart';
+import '../models/profile_identity.dart';
+import '../design_system/widgets/profile_identity_header.dart';
 
 import '../services/auth_session.dart';
 import '../design_system/widgets/private_listing_photo.dart';
@@ -26,11 +28,47 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _busy = false, _reviewHistory = false, _hasMore = false;
   List<Map<String, dynamic>> _audit = [];
   final _searchController = TextEditingController();
+  final _auditSearch = TextEditingController();
+  String _auditAction = '', _auditActor = '';
+  DateTimeRange? _auditRange;
+  Map<int, int> _categoryCounts = {}, _subcategoryCounts = {};
+  static const _actionNames = {
+    'listing.approved': 'Listing approved', 'listing.rejected': 'Listing rejected',
+    'user.role': 'User role changed', 'user.status': 'Account status changed',
+    'category.created': 'Category created', 'category.updated': 'Category updated',
+    'category.deleted': 'Category deleted', 'subcategory.created': 'Subcategory created',
+    'subcategory.updated': 'Subcategory updated', 'subcategory.deleted': 'Subcategory deleted',
+    'component.created': 'Component created', 'component.updated': 'Component updated',
+    'component.deleted': 'Component deleted',
+  };
+  String _actionName(Object? value) => _actionNames[value] ?? '$value';
+  String _auditPath() {
+    final range = _auditRange;
+    final params = <String, String>{
+      'page': '$_auditPage',
+      if (_reviewHistory) 'kind': 'review',
+      if (_auditSearch.text.trim().isNotEmpty) 'q': _auditSearch.text.trim(),
+      if (_auditAction.isNotEmpty) 'action': _auditAction,
+      if (_auditActor.isNotEmpty) 'actor': _auditActor,
+      if (range != null) 'from': range.start.toUtc().toIso8601String(),
+      if (range != null) 'to': DateTime(range.end.year, range.end.month, range.end.day + 1).toUtc().toIso8601String(),
+    };
+    return Uri(path: '/administration/audit', queryParameters: params).toString();
+  }
+  void _resetAudit() {
+    _auditSearch.clear(); _auditAction = ''; _auditActor = ''; _auditRange = null; _auditPage = 0;
+  }
+  Map<int, int> _counts(Object? value) => {
+    for (final row in (value as List? ?? const []))
+      row['id'] as int: row['_count']['listings'] as int,
+  };
+
   final _imageApi = AuthApi();
 
   @override
   void dispose() {
     _searchController.dispose();
+    _auditSearch.dispose();
     _imageApi.close();
     super.dispose();
   }
@@ -55,7 +93,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       final secured = await Future.wait([
         authSession.authorizedRequest('GET', '/users'),
         authSession.authorizedRequest('GET', '/marketplace/pending'),
-        authSession.authorizedRequest('GET', '/administration/audit?page=$_auditPage${_reviewHistory ? '&kind=review' : ''}'),
+        authSession.authorizedRequest('GET', _auditPath()),
+        authSession.authorizedRequest('GET', '/administration/taxonomy-counts'),
       ]);
       final users = secured[0], pending = secured[1];
       final catalogApi = AuthApi();
@@ -68,6 +107,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         if (!mounted) return;
         setState(() {
           _audit = _parseList(secured[2]);
+          _categoryCounts = _counts(secured[3]['categories']);
+          _subcategoryCounts = _counts(secured[3]['subcategories']);
           _hasMore = secured[2]['hasMore'] == true;
           _users = _parseList(users);
           _pendingListings = _parseList(pending);
@@ -282,9 +323,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (_busy || _loading) return;
     setState(() {
       _tab = index; _search = ''; _searchController.clear(); _category = null; _page = 0;
-      _role = 'All roles'; _status = 'All statuses'; _auditPage = 0; _reviewHistory = false;
+      _role = 'All roles'; _status = 'All statuses'; _resetAudit(); _reviewHistory = false;
     });
-    if (index == 6 || index == 5) _reload();
+    if (index == 0 || index == 6 || index == 5) _reload();
   }
 
   Widget _panel(Widget child) => Card(
@@ -311,6 +352,18 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (date == null) return '—';
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
+
+  String _dateTime(Object? value) {
+    final date = DateTime.tryParse('$value')?.toLocal();
+    if (date == null) return '—';
+    return '${_date(value)} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _statusTag(String label, Color color) => DecoratedBox(
+    decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(6)),
+    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
+  );
 
   Widget _filter(String label, String value, List<String> options, ValueChanged<String> change) =>
     DropdownButton<String>(value: value, items: options.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
@@ -354,15 +407,15 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       _table(['User', 'Role', 'Status', 'Joined', 'Actions'], [
         for (final u in _slice(matches)) DataRow(cells: [
           DataCell(Row(children: [
-            const CircleAvatar(child: Icon(Icons.person_outline)),
+            ProfileAvatar(name: '${u['name']}', url: ProfileIdentity.mediaUrl(u['avatarUrl']), radius: 20),
             const SizedBox(width: 10),
             Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
               Text('${u['email']}', style: Theme.of(context).textTheme.bodySmall),
             ]),
           ])),
-          DataCell(Text('${u['role']}')),
-          DataCell(Text('${u['status']}', style: TextStyle(color: u['status'] == 'ACTIVE' ? EngiColors.accentDark : Theme.of(context).colorScheme.error))),
+          DataCell(_statusTag('${u['role']}', u['role'] == 'USER' ? EngiColors.muted : EngiColors.primary)),
+          DataCell(_statusTag('${u['status']}', u['status'] == 'ACTIVE' ? EngiColors.accentDark : Theme.of(context).colorScheme.error)),
           DataCell(Text(_date(u['createdAt']))),
           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
             if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
@@ -431,9 +484,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 12, children: [
         ChoiceChip(label: Text('Pending (${_pendingListings.length})'), selected: !_reviewHistory,
-          onSelected: (_) => setState(() => _reviewHistory = false)),
+          onSelected: (_) => setState(() { _reviewHistory = false; _resetAudit(); })),
         ChoiceChip(label: const Text('Decision history'), selected: _reviewHistory,
-          onSelected: (_) { setState(() { _reviewHistory = true; _auditPage = 0; }); _reload(); }),
+          onSelected: (_) { setState(() { _reviewHistory = true; _resetAudit(); }); _reload(); }),
       ]),
       const SizedBox(height: 14),
       if (_reviewHistory) _auditView() else ...[
@@ -452,16 +505,16 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${item['title']}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
       const SizedBox(height: 6),
-      Text(_categoryName(item['categoryId'])),
+      Text([_categoryName(item['categoryId']), ..._subcategories.where((c) => c['id'] == item['subcategoryId']).map((c) => '${c['name']}')].join(' / ')),
       Text('₪${item['priceIls']} · Qty ${item['quantityAvailable']} · ${item['itemCondition']}'),
       const SizedBox(height: 8),
-      Text('Seller: ${seller?['name'] ?? 'Unknown'} · Submitted ${_date(item['updatedAt'] ?? item['createdAt'])}'),
+      Text('Seller: ${seller?['name'] ?? 'Unknown'} · Submitted ${_dateTime(item['updatedAt'] ?? item['createdAt'])}'),
       if (item['sellerId'] != null) TextButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(userId: '${item['sellerId']}'))),
         icon: const Icon(Icons.person_outline), label: const Text('View seller profile')),
-      Text('${item['description'] ?? ''}', maxLines: 4, overflow: TextOverflow.ellipsis),
+      Text('${item['description'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
     ]);
-    final cover = SizedBox(width: 180, height: 144, child: photos.isEmpty
+    final cover = SizedBox(width: 150, height: 120, child: photos.isEmpty
       ? const ColoredBox(color: EngiColors.surface, child: Icon(Icons.image_not_supported_outlined))
       : InkWell(onTap: () => _reviewDetails(item), child: PrivateListingPhoto(path: photos.first)));
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -498,6 +551,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       (_category == null || p['categoryId'] == _category)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _searchBox('Search components, IDs or suppliers'),
+      const SizedBox(height: 12),
       Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
         _categoryFilter(),
         FilledButton.icon(onPressed: () => _editComponent(), icon: const Icon(Icons.add), label: const Text('Add component')),
@@ -537,17 +591,19 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       (!sub || _category == null || item['categoryId'] == _category)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _searchBox(sub ? 'Search subcategories' : 'Search categories'),
+      const SizedBox(height: 12),
       Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (sub) _categoryFilter(),
         FilledButton.icon(onPressed: sub && _categories.isEmpty ? null : () => _createCategory(sub: sub),
           icon: const Icon(Icons.add), label: Text(sub ? 'Add subcategory' : 'Add category')),
       ]),
       const SizedBox(height: 12),
-      _table(['Name', if (sub) 'Parent category', 'Catalog components', if (!sub) 'Subcategories', 'Actions'], [
+      _table(['Name', if (sub) 'Parent category', 'Catalog components', 'Student listings', if (!sub) 'Subcategories', 'Actions'], [
         for (final item in _slice(rows)) DataRow(cells: [
           DataCell(Text('${item['name']}')),
           if (sub) DataCell(Text(_categoryName(item['categoryId']))),
           DataCell(Text('${_components.where((p) => p[sub ? 'subcategoryId' : 'categoryId'] == item['id']).length}')),
+          DataCell(Text('${(sub ? _subcategoryCounts : _categoryCounts)[item['id']] ?? 0}')),
           if (!sub) DataCell(Text('${_subcategories.where((p) => p['categoryId'] == item['id']).length}')),
           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(tooltip: 'Rename', onPressed: () => _renameGroup(item, sub: sub), icon: const Icon(Icons.edit_outlined)),
@@ -559,17 +615,54 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     ]);
   }
 
+  void _applyAudit() {
+    setState(() => _auditPage = 0);
+    _reload();
+  }
+
   Widget _auditView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    if (_audit.isEmpty) _panel(const Text('No recorded administrative actions yet.'))
-    else _table(['Date', 'Action', 'Administrator', 'Target ID', 'Detail'], [
+    TextField(controller: _auditSearch, maxLength: 200,
+      onSubmitted: (_) => _applyAudit(),
+      decoration: InputDecoration(hintText: 'Search actions, targets, or reasons',
+        prefixIcon: const Icon(Icons.search), counterText: '',
+        suffixIcon: IconButton(tooltip: 'Search audit log', onPressed: _applyAudit, icon: const Icon(Icons.arrow_forward)))),
+    const SizedBox(height: 12),
+    Wrap(spacing: 16, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      DropdownButton<String>(value: _auditAction, items: [
+        const DropdownMenuItem(value: '', child: Text('All actions')),
+        for (final entry in _actionNames.entries)
+          if (!_reviewHistory || entry.key.startsWith('listing.'))
+            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+      ], onChanged: (value) { if (value != null) { setState(() => _auditAction = value); _applyAudit(); } }),
+      DropdownButton<String>(value: _auditActor, items: [
+        const DropdownMenuItem(value: '', child: Text('All administrators')),
+        for (final user in _users)
+          DropdownMenuItem(value: '${user['id']}', child: Text('${user['name']}')),
+      ], onChanged: (value) { if (value != null) { setState(() => _auditActor = value); _applyAudit(); } }),
+      OutlinedButton.icon(icon: const Icon(Icons.date_range), label: Text(_auditRange == null ? 'All dates'
+        : '${_date(_auditRange!.start)} – ${_date(_auditRange!.end)}'), onPressed: () async {
+          final now = DateTime.now();
+          final range = await showDateRangePicker(context: context, firstDate: DateTime(2020),
+            lastDate: DateTime(now.year + 1), initialDateRange: _auditRange);
+          if (mounted && range != null) { setState(() => _auditRange = range); _applyAudit(); }
+        }),
+      TextButton(onPressed: () { setState(_resetAudit); _reload(); }, child: const Text('Reset filters')),
+    ]),
+    const SizedBox(height: 16),
+    if (_audit.isEmpty) _panel(const Text('No matching administrative actions.'))
+    else _table(['Date and time', 'Action', 'Administrator', 'Target', 'Detail'], [
       for (final row in _audit) DataRow(cells: [
-        DataCell(Text(_date(row['createdAt']))),
-        DataCell(Text('${row['action']}')),
+        DataCell(Text(_dateTime(row['createdAt']))),
+        DataCell(_statusTag(_actionName(row['action']), row['action'] == 'listing.rejected'
+          ? Theme.of(context).colorScheme.error : row['action'] == 'listing.approved' ? EngiColors.accentDark : EngiColors.muted)),
         DataCell(Text('${row['actorName']} · ${row['actorRole']}')),
-        DataCell(SelectableText('${row['targetId']}')),
+        DataCell(SizedBox(width: 180, child: Text('${row['targetName'] ?? row['targetId']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+          onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
+            title: Text('${row['targetName'] ?? 'Target identifier'}'), content: SelectableText('${row['targetId']}'),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]))),
         DataCell(SizedBox(width: 180, child: Text('${row['detail']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
           onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
-            title: Text('${row['action']}'), content: SelectableText('${row['createdAt']}\n${row['targetId']}\n${row['detail']}'),
+            title: Text(_actionName(row['action'])), content: SelectableText('${row['createdAt']}\n${row['targetId']}\n${row['detail']}'),
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]))),
       ]),
     ]),
@@ -582,10 +675,12 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
 
   Widget _overview() {
     final stats = [('Total users', _users.length, 1), ('Catalog components', _components.length, 2),
-      ('Categories', _categories.length, 3), ('Pending reviews', _pendingListings.length, 5)];
+      ('Categories', _categories.length, 3), ('Pending reviews', _pendingListings.length, 5),
+      ('Active accounts', _users.where((u) => u['status'] == 'ACTIVE').length, 1),
+      ('Suspended accounts', _users.where((u) => u['status'] == 'SUSPENDED').length, 1)];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
-        final columns = area.maxWidth >= 850 ? 4 : area.maxWidth >= 380 ? 2 : 1;
+        final columns = area.maxWidth >= 850 ? 3 : area.maxWidth >= 380 ? 2 : 1;
         final width = (area.maxWidth - (columns - 1) * 12) / columns;
         return Wrap(spacing: 12, runSpacing: 12, children: [
           for (final stat in stats) SizedBox(width: width, child: _panel(InkWell(onTap: () => _navigate(stat.$3),
@@ -609,8 +704,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height: 10),
       _panel(Column(children: [
         if (_audit.isEmpty) const Text('No recorded actions yet.'),
-        for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: Text('${row['action']}'),
-          subtitle: Text('${row['actorName']} · ${_date(row['createdAt'])}')),
+        for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: Text(_actionName(row['action'])),
+          subtitle: Text('${row['actorName']} · ${_dateTime(row['createdAt'])}')),
         TextButton(onPressed: () => _navigate(6), child: const Text('View audit log')),
       ])),
     ]);
@@ -619,13 +714,25 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _navigation() => ColoredBox(color: EngiColors.primary, child: ListView(
     padding: const EdgeInsets.all(14), children: [
       const Padding(padding: EdgeInsets.all(12), child: Text('EngiBridge Admin', style: TextStyle(color: EngiColors.surface, fontSize: 20, fontWeight: FontWeight.bold))),
-      for (var i = 0; i < _titles.length; i++) Padding(padding: const EdgeInsets.only(bottom: 4), child: ListTile(
-        selected: _tab == i, selectedTileColor: EngiColors.accent, selectedColor: EngiColors.accentInk,
-        textColor: EngiColors.surface, iconColor: EngiColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        leading: Icon(_icons[i]), title: Text(_titles[i]),
-        onTap: () => _navigate(i),
-      )),
+      const Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Text('Management workspace', style: TextStyle(color: EngiColors.surface))),
+      const Divider(color: EngiColors.strongBorder),
+      for (var i = 0; i < _titles.length; i++) Padding(padding: const EdgeInsets.only(bottom: 4),
+        child: Material(color: _tab == i ? EngiColors.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(8), clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            selected: _tab == i, selectedColor: EngiColors.accentInk,
+            textColor: EngiColors.surface, iconColor: EngiColors.surface,
+            leading: Icon(_icons[i], color: _tab == i ? EngiColors.accentInk : EngiColors.surface),
+            title: Text(_titles[i], style: TextStyle(color: _tab == i ? EngiColors.accentInk : EngiColors.surface)),
+            trailing: i == 5 && _pendingListings.isNotEmpty ? _statusTag('${_pendingListings.length}',
+              _tab == i ? EngiColors.accentInk : EngiColors.surface) : null,
+            onTap: () => _navigate(i),
+          ))),
+      const Divider(color: EngiColors.strongBorder),
+      ListTile(leading: const Icon(Icons.arrow_back, color: EngiColors.surface),
+        title: const Text('Back to EngiBridge', style: TextStyle(color: EngiColors.surface)),
+        onTap: () => Navigator.maybePop(context)),
     ],
   ));
 
