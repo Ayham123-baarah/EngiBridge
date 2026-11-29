@@ -39,7 +39,7 @@ void main() {
       '/catalog/components', '/catalog/categories', '/marketplace/approved',
     ]));
     final latest = latestComponents(products);
-    expect(latest.map((p) => p['id']), ['listing:$id', 11, 10]);
+    expect(latest.map((p) => p['id']), ['listing:$id', 11, 10, 'listing:older']);
     expect(latest.first['resolvedImageUrl'], 'http://localhost:3000$cover');
     expect(latest.first['priceNis'], '45.00');
     expect(latest.first['categoryName'], 'Electronics');

@@ -30,7 +30,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (!mounted || _paused || _hovered || _focused ||
-          !TickerMode.of(context) || MediaQuery.disableAnimationsOf(context)) {
+          !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context)) {
         return;
       }
       _move(1);
@@ -80,7 +80,8 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     })),
   ));
 
-  Widget _slide(BuildContext context, bool wide, double scale) {
+  Widget _slide(BuildContext context, double width) {
+    final wide = width >= 720;
     final item = _slides[_index];
     final theme = Theme.of(context);
     final copy = Padding(
@@ -108,37 +109,40 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
             Text(item.$4, style: theme.textTheme.labelLarge?.copyWith(color: EngiColors.muted)),
         ]),
     );
-    return KeyedSubtree(key: ValueKey(_index),
-      child: wide ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(flex: 11, child: copy),
-        Expanded(flex: 9, child: _visual(_index)),
-      ]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: copy),
-        SizedBox(height: 112 + (scale > 1 ? 10 : 0), child: _visual(_index)),
+    // Let text determine the required height. The visual fills the remaining
+    // desktop area without imposing a maximum height on translated/scaled text.
+    return SizedBox(key: ValueKey(_index), width: width,
+      child: wide ? Stack(children: [
+        SizedBox(width: width * .55,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 258),
+            child: copy,
+          )),
+        Positioned(right: 0, top: 0, bottom: 0, width: width * .45,
+          child: _visual(_index)),
+      ]) : Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        copy,
+        SizedBox(height: 112, child: _visual(_index)),
       ]));
   }
 
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final scale = MediaQuery.textScalerOf(context).scale(1);
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Focus(onFocusChange: (value) => setState(() => _focused = value),
         child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
           child: LayoutBuilder(builder: (context, area) {
-            final wide = area.maxWidth >= 720;
-            final height = (wide ? 258.0 : area.maxWidth < 340 ? 405.0 : 368.0)
-                + (scale > 1 ? (scale - 1) * 280 : 0);
-            return Column(children: [
+            return Column(mainAxisSize: MainAxisSize.min, children: [
               GestureDetector(
                 onHorizontalDragEnd: (details) {
                   final velocity = details.primaryVelocity ?? 0;
                   if (velocity.abs() > 100) _move(velocity < 0 ? 1 : -1);
                 },
-                child: ClipRect(child: SizedBox(height: height,
-                  child: AnimatedSwitcher(
+                child: ClipRect(child: AnimatedSwitcher(
                     duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
                     transitionBuilder: (child, animation) => FadeTransition(
                       opacity: animation,
@@ -146,8 +150,16 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                         position: Tween<Offset>(begin: Offset(reduced ? 0 : .055 * _direction, 0),
                           end: Offset.zero).animate(animation),
                         child: child)),
-                    child: _slide(context, wide, scale),
-                  ))),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [
+                        for (final child in previousChildren)
+                          IgnorePointer(child: ExcludeSemantics(child: child)),
+                        if (currentChild != null) currentChild,
+                      ],
+                    ),
+                    child: _slide(context, area.maxWidth),
+                  )),
               ),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Wrap(alignment: WrapAlignment.center,

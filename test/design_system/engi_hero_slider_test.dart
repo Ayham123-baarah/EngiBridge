@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/widgets/engi_hero_slider.dart';
 
 void main() {
-  for (final width in [320.0, 1180.0]) {
+  for (final width in [320.0, 800.0, 1180.0]) {
     testWidgets('hero slides navigate and fit $width', (tester) async {
       tester.view.physicalSize = Size(width, 850);
       tester.view.devicePixelRatio = 1;
@@ -32,13 +32,16 @@ void main() {
   }
 
   testWidgets('autoplay can pause and resume', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: EngiHeroSlider(onNavigate: (_) {}))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: EngiHeroSlider(onNavigate: (_) {}),
+    ))));
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.text('Browse projects'), findsOneWidget);
     await tester.tap(find.byTooltip('Pause autoplay'));
     await tester.pump(const Duration(seconds: 12));
     expect(find.text('Browse projects'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 }
