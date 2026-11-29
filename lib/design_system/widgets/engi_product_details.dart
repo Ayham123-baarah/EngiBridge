@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import 'engi_product_card.dart';
 
 /// Displays catalog data without inventing specifications or seller services.
 class EngiProductDetails extends StatefulWidget {
@@ -190,6 +191,21 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
     ),
   ));
 
+  // Vertical product cards contain Expanded and require a finite height.
+  // Both sections share the same sizing contract as the marketplace grid.
+  Widget _productCards(List<Widget> cards) => LayoutBuilder(
+    builder: (context, space) {
+      final columns = space.maxWidth >= 1000 ? 3
+          : space.maxWidth >= 680 ? 2 : 1;
+      final width = (space.maxWidth - (columns - 1) * 14) / columns;
+      final height = EngiProductCard.previewHeight(context, width);
+      return Wrap(spacing: 14, runSpacing: 14, children: [
+        for (final card in cards)
+          SizedBox(width: width, height: height, child: card),
+      ]);
+    },
+  );
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, area) {
@@ -246,27 +262,13 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
             const SizedBox(height: 24),
             Text('Related components', style: _heading(context)),
             const SizedBox(height: 12),
-            LayoutBuilder(builder: (context, space) {
-              final columns = space.maxWidth >= 1000 ? 3
-                  : space.maxWidth >= 680 ? 2 : 1;
-              final width = (space.maxWidth - (columns - 1) * 14) / columns;
-              return Wrap(spacing: 14, runSpacing: 14, children: [
-                for (final card in widget.relatedCards)
-                  SizedBox(width: width, child: card),
-              ]);
-            }),
+            _productCards(widget.relatedCards),
           ],
           if (widget.recentCards.isNotEmpty) ...[
             const SizedBox(height: 24),
             Text('Recently viewed', style: _heading(context)),
             const SizedBox(height: 12),
-            LayoutBuilder(builder: (context, space) {
-              final columns = space.maxWidth >= 1000 ? 3 : space.maxWidth >= 680 ? 2 : 1;
-              final width = (space.maxWidth - (columns - 1) * 14) / columns;
-              return Wrap(spacing: 14, runSpacing: 14, children: [
-                for (final card in widget.recentCards) SizedBox(width: width, child: card),
-              ]);
-            }),
+            _productCards(widget.recentCards),
           ],
         ],
       );

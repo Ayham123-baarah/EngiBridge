@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/widgets/engi_product_details.dart';
+import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 
 void main() {
   for (final width in [320.0, 1050.0]) {
@@ -21,8 +22,14 @@ void main() {
             hasImage: true, isStudentListing: false,
             onSupplierLink: () => opened = true,
             specifications: const ['Voltage: 5 V'],
-            relatedCards: [TextButton(onPressed: () => relatedOpened = true,
-              child: const Text('Related sensor'))],
+            relatedCards: [EngiProductCard(name: 'Related sensor',
+              category: 'Sensors', supplier: 'TechnoLab', price: 20,
+              imageUrl: null, marketplace: true, isStudentListing: false,
+              reserveTitleSpace: true, onDetails: () => relatedOpened = true)],
+            recentCards: [EngiProductCard(name: 'Recently viewed motor',
+              category: 'Motors', supplier: 'Student', price: 15,
+              imageUrl: null, marketplace: true, isStudentListing: true,
+              reserveTitleSpace: true, onDetails: () {})],
           ),
         )),
       )));
@@ -43,8 +50,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('5 V'), findsOneWidget);
       await tester.ensureVisible(find.text('Related sensor'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Related sensor'));
       expect(relatedOpened, isTrue);
+      await tester.ensureVisible(find.text('Recently viewed motor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recently viewed'), findsOneWidget);
+      expect(tester.getSize(find.byType(EngiProductCard).last).height.isFinite, isTrue);
       expect(tester.takeException(), isNull);
     });
   }
