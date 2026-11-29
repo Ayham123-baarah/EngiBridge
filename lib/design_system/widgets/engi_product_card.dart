@@ -1,7 +1,5 @@
 import '../../services/favorites_store.dart';
 import 'favorite_button.dart';
-import 'engi_comparison.dart';
-import '../../services/comparison_store.dart';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
@@ -49,21 +47,13 @@ class EngiProductCard extends StatelessWidget {
 
   static double previewHeight(BuildContext context, double width) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    return (width < 214 ? 370.0 : 310.0) + (scale > 1 ? (scale - 1) * 180 : 0);
+    return (width < 214 ? 340.0 : 286.0) + (scale > 1 ? (scale - 1) * 180 : 0);
   }
 
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
     if (amount == null || !amount.isFinite) return 'Price unavailable';
     return '₪${amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2)}';
-  }
-
-  Widget? _compare(BuildContext context, {bool compact = false}) {
-    final store = ComparisonScope.maybeOf(context);
-    final key = favoriteKey;
-    if (store == null || key == null) return null;
-    return CompareProductButton(store: store, compact: compact,
-      item: ComparisonSelection(key: key, name: name, imageUrl: imageUrl));
   }
 
   Widget _placeholder() => const Center(
@@ -240,7 +230,6 @@ class EngiProductCard extends StatelessWidget {
 
   Widget _marketplaceHorizontal(BuildContext context) {
     final theme = Theme.of(context);
-    final compare = _compare(context, compact: true);
     return Card(
       margin: EdgeInsets.zero,
       color: const Color(0xFFFFF6E5),
@@ -272,7 +261,6 @@ class EngiProductCard extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Padding(padding: const EdgeInsets.all(5), child: _photo()),
                 if (_hasFavorite) Positioned(top: 2, right: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
-                if (compare != null) Positioned(bottom: 2, right: 2, child: compare),
                 if (onQuickView != null) Positioned(top: 2, left: 2, child: IconButton(
                   tooltip: 'Quick view', onPressed: onQuickView,
                   icon: const Icon(Icons.visibility_outlined, size: 18),
@@ -319,7 +307,6 @@ class EngiProductCard extends StatelessWidget {
     if (horizontal) return _horizontalCard(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final compare = _compare(context);
     return Card(
       color: marketplace ? const Color(0xFFFFFBF3) : null,
       margin: marketplace ? EdgeInsets.zero : null,
@@ -365,7 +352,7 @@ class EngiProductCard extends StatelessWidget {
                     color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 3),
                 _titleAndSupplier(context),
-                if (compare != null) compare else const SizedBox(height: 5),
+                const SizedBox(height: 5),
                 LayoutBuilder(builder: (context, size) {
                   final amount = Text(formatPrice(price),
                     style: theme.textTheme.titleLarge?.copyWith(
