@@ -44,12 +44,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   String _search = '';
   String _mode = 'all';
   bool _featuredOnly = false;
-  bool _browse = false;
   String? _supplier;
   MarketplaceCondition _condition = MarketplaceCondition.any;
   final _minPrice = TextEditingController();
   final _maxPrice = TextEditingController();
-  bool _showFilters = true;
+  bool _showFilters = false;
   final _scroll = ScrollController();
   MarketplaceSort _sort = MarketplaceSort.newest;
   int? _categoryId;
@@ -62,7 +61,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     super.initState();
     _pendingComponentId = widget.initialComponentId;
     _search = widget.initialSearch.trim();
-    _browse = _search.isNotEmpty;
     _searchController.text = _search;
     _future = _fetch();
   }
@@ -169,44 +167,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (mounted) _refresh();
   }
 
-  void _choose(String mode, {int? category, int? subcategory, bool featured = false}) {
+  void _selectCategory(Object? id) {
     setState(() {
-      _browse = true;
-      _supplier = null;
-      _condition = MarketplaceCondition.any;
-      _minPrice.clear();
-      _maxPrice.clear();
-      _mode = mode;
-      _featuredOnly = featured;
-      _sort = MarketplaceSort.newest;
-      _categoryId = category;
-      _subcategoryId = subcategory;
+      _categoryId = id == null ? null : _id(id);
+      _subcategoryId = null;
     });
-    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _updateSearch(String value) {
     setState(() {
       _search = value;
-      if (value.trim().isNotEmpty) { _browse = true; }
-    });
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-  }
-
-  void _overview() {
-    setState(() {
-      _browse = false;
-      _mode = 'all';
-      _featuredOnly = false;
-      _categoryId = null;
-      _subcategoryId = null;
-      _supplier = null;
-      _search = '';
-      _searchController.clear();
-      _condition = MarketplaceCondition.any;
-      _minPrice.clear();
-      _maxPrice.clear();
-      _sort = MarketplaceSort.newest;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -366,7 +336,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     );
   }
 
-  Widget _marketHeader(_Catalog data) {
+  Widget _marketHeader() {
     final actions = Wrap(spacing: 8, runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center, children: [
         EngiHover(child: OutlinedButton.icon(
@@ -399,26 +369,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ]);
       }),
       const SizedBox(height: 12),
-      if (_browse) ...[
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: _overview, icon: const Icon(Icons.arrow_back),
-          label: const Text('Marketplace overview'))),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final tab in [
-            ('all', 'All products', data.products.length),
-            ('student', 'Student listings', data.products.where((p) => p['is_student_listing'] == true).length),
-            ('supplier', 'Store products', data.products.where((p) => p['is_student_listing'] != true).length),
-          ])
-            ChoiceChip(label: Text('${tab.$2}  ${tab.$3}'),
-              selected: _mode == tab.$1 || (_mode == 'category' && tab.$1 == 'all'),
-              onSelected: (_) => setState(() {
-                _mode = tab.$1;
-                _supplier = null;
-                if (_mode == 'supplier') { _condition = MarketplaceCondition.any; }
-              })),
-        ]),
-        const SizedBox(height: 16),
-      ],
+
     ]);
   }
 
@@ -485,6 +436,21 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               icon: Icon(_showFilters ? Icons.expand_less : Icons.expand_more)),
           ]),
           if (_showFilters) ...[
+            const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final tab in [
+            ('all', 'All products', data.products.length),
+            ('student', 'Student listings', data.products.where((p) => p['is_student_listing'] == true).length),
+            ('supplier', 'Store products', data.products.where((p) => p['is_student_listing'] != true).length),
+          ])
+            ChoiceChip(label: Text('${tab.$2}  ${tab.$3}'),
+              selected: _mode == tab.$1,
+              onSelected: (_) => setState(() {
+                _mode = tab.$1;
+                _supplier = null;
+                if (_mode == 'supplier') { _condition = MarketplaceCondition.any; }
+              })),
+        ]),
             const SizedBox(height: 12),
             LayoutBuilder(builder: (context, area) {
               final taxonomyFields = <Widget>[
@@ -575,15 +541,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final cardWidth = (contentWidth - (cols - 1) * 16) / cols;
       final textTheme = Theme.of(context).textTheme;
       final slivers = <Widget>[
-        SliverToBoxAdapter(child: _marketHeader(data)),
-        if (!_browse)
-          SliverToBoxAdapter(child: EngiMarketplaceStorefront(
-            categories: data.categories, products: data.products,
-            onBrowse: () => _choose('all'),
-            onCategory: (id) => _choose('category', category: _id(id)),
-            productBuilder: (product, horizontal) => _card(product, data, horizontal: horizontal),
-          ))
-        else ...[
+        SliverToBoxAdapter(child: _marketHeader()),
+        SliverToBoxAdapter(child: EngiMarketplaceStorefront(
+          categories: data.categories, products: data.products,
+          selectedCategory: validCategory, onCategory: _selectCategory,
+        )),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
         SliverToBoxAdapter(child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -631,7 +594,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
       ];
       return EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),

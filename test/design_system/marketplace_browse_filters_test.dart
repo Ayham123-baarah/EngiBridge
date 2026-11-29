@@ -9,13 +9,13 @@ import 'package:engibridge/utils/marketplace_filter.dart';
 
 void main() {
   testWidgets('browse fields stay in place when changing source or featured', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.physicalSize = const Size(1440, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final api = AuthApi(baseUrl: 'http://localhost:3000', client: MockClient((request) async {
       final List<Map<String, dynamic>> items = switch (request.url.path) {
-        '/catalog/categories' => [{'id': 1, 'name': 'Boards'}],
+        '/catalog/categories' => [{'id': 1, 'name': 'Boards'}, {'id': 3, 'name': 'Sensors'}],
         '/catalog/subcategories' => [{'id': 2, 'categoryId': 1, 'name': 'Arduino'}],
         '/catalog/components' => [{'id': 1, 'name': 'Store Arduino', 'categoryId': 1,
           'subcategoryId': 2, 'supplierName': 'Store A', 'priceNis': 30, 'featured': true}],
@@ -26,6 +26,8 @@ void main() {
       return http.Response(jsonEncode({'items': items}), 200);
     }));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(api: api, initialSearch: 'Arduino'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show filters'));
     await tester.pumpAndSettle();
     final condition = find.byType(DropdownButton<MarketplaceCondition>);
     final subcategory = find.text('Subcategory');
@@ -53,6 +55,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNotNull);
     expect(find.text('Student Arduino'), findsOneWidget);
+    await tester.ensureVisible(find.text('Sensors').first);
+    await tester.tap(find.text('Sensors').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No matching components.'), findsOneWidget);
+    expect(find.text('Store Arduino'), findsNothing);
+    await tester.ensureVisible(find.text('All components'));
+    await tester.tap(find.text('All components'));
+    await tester.pumpAndSettle();
+    expect(find.text('Store Arduino'), findsOneWidget);
+    expect(find.text('Marketplace overview'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

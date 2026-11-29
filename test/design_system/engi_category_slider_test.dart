@@ -11,8 +11,7 @@ Future<void> mount(WidgetTester tester, {bool reduced = false}) async {
     data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: reduced),
     child: Scaffold(body: SingleChildScrollView(child: EngiMarketplaceStorefront(
       categories: List.generate(10, (i) => {'id': i, 'name': 'Category $i'}),
-      products: const [], onBrowse: () {}, onCategory: (_) {},
-      productBuilder: (_, _) => const SizedBox(),
+      products: const [], onCategory: (_) {},
     ))),
   )));
 }
