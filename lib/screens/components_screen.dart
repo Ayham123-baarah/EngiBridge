@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_back_to_top.dart';
+import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
@@ -168,7 +169,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (mounted) _refresh();
   }
 
-  void _choose(String mode, {int? category, int? subcategory}) {
+  void _choose(String mode, {int? category, int? subcategory, bool featured = false}) {
     setState(() {
       _browse = true;
       _supplier = null;
@@ -176,7 +177,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _minPrice.clear();
       _maxPrice.clear();
       _mode = mode;
-      _featuredOnly = false;
+      _featuredOnly = featured;
+      _sort = MarketplaceSort.newest;
       _categoryId = category;
       _subcategoryId = subcategory;
     });
@@ -367,16 +369,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _marketHeader(_Catalog data) {
     final actions = Wrap(spacing: 8, runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center, children: [
-        OutlinedButton.icon(
+        EngiHover(child: OutlinedButton.icon(
           onPressed: () => _manageMyListings(),
           icon: const Icon(Icons.inventory_2_outlined, size: 18),
-          label: const Text('My listings')),
-        FilledButton.icon(
+          label: const Text('My listings'))),
+        EngiHover(child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
             foregroundColor: EngiColors.accentInk),
           onPressed: () => _manageMyListings(create: true),
           icon: const Icon(Icons.add, size: 18),
-          label: const Text('Sell a component')),
+          label: const Text('Sell a component'))),
         IconButton(tooltip: 'Refresh marketplace',
           onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ]);
@@ -409,15 +411,48 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 if (_mode == 'supplier') { _condition = MarketplaceCondition.any; }
               })),
         ]),
-        if (_supplier != null) Padding(padding: const EdgeInsets.only(top: 8),
-          child: Align(alignment: Alignment.centerLeft, child: InputChip(
-            label: Text('Store: $_supplier'),
-            onDeleted: () => setState(() => _supplier = null),
-            deleteButtonTooltipMessage: 'Clear store selection',
-          ))),
         const SizedBox(height: 16),
       ],
     ]);
+  }
+
+  Widget _activeFilters(_Catalog data) {
+    final entries = <(String, VoidCallback)>[
+      if (_search.trim().isNotEmpty)
+        ('Search: ${_search.trim()}', () => _updateSearch('')),
+      if (_supplier != null)
+        ('Store: $_supplier', () => setState(() => _supplier = null)),
+      if (_categoryId != null)
+        (data.category(_categoryId!), () => setState(() {
+          _categoryId = null;
+          _subcategoryId = null;
+        })),
+      if (_subcategoryId != null)
+        (data.subcategory(_subcategoryId!), () => setState(() => _subcategoryId = null)),
+      if (_condition != MarketplaceCondition.any)
+        (_condition == MarketplaceCondition.newItem ? 'Condition: New' : 'Condition: Used',
+          () => setState(() => _condition = MarketplaceCondition.any)),
+      if (_minPrice.text.trim().isNotEmpty)
+        ('Min: ₪${_minPrice.text.trim()}', () => setState(() => _minPrice.clear())),
+      if (_maxPrice.text.trim().isNotEmpty)
+        ('Max: ₪${_maxPrice.text.trim()}', () => setState(() => _maxPrice.clear())),
+      if (_featuredOnly)
+        ('Featured', () => setState(() => _featuredOnly = false)),
+    ];
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(top: 12),
+      child: Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final entry in entries)
+          InputChip(
+            label: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(entry.$1, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            onDeleted: () {
+              entry.$2();
+              if (_search.isEmpty) _searchController.clear();
+            },
+            deleteButtonTooltipMessage: 'Remove ${entry.$1} filter',
+          ),
+      ]));
   }
 
   Widget _filters(_Catalog data, int? category, int? subcategory, List<Map<String, dynamic>> subs) {
@@ -539,6 +574,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           SliverToBoxAdapter(child: EngiMarketplaceStorefront(
             categories: data.categories, products: data.products,
             onBrowse: () => _choose('all'),
+            onBrowseFeatured: () => _choose('all', featured: true),
             onCategory: (id) => _choose('category', category: _id(id)),
             onSupplier: (name) {
               _choose('supplier');
@@ -551,6 +587,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _filters(data, validCategory, validSub, subs),
+            _activeFilters(data),
             const SizedBox(height: 20),
             Row(children: [
               Expanded(child: Text(_heading(data),

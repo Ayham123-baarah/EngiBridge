@@ -39,10 +39,16 @@ void main() {
     expect(tester.getRect(condition), original);
     expect(tester.getRect(subcategory), originalSub);
     expect(find.text('Student Arduino'), findsNothing);
+    expect(find.text('Search: Arduino'), findsOneWidget);
     await tester.tap(find.text('Featured only'));
     await tester.pumpAndSettle();
     expect(tester.getRect(condition), original);
     expect(find.text('Store Arduino'), findsOneWidget);
+    expect(find.text('Featured'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Featured filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Featured'), findsNothing);
+    expect(find.text('Search: Arduino'), findsOneWidget);
     await tester.tap(find.text('Reset all'));
     await tester.pumpAndSettle();
     expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNotNull);

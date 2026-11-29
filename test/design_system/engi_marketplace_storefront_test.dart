@@ -13,6 +13,7 @@ void main() {
       Object? category;
       String? supplier;
       var browsed = false;
+      var featuredBrowsed = false;
       var details = false;
       await tester.pumpWidget(MaterialApp(home: Scaffold(
         body: SingleChildScrollView(child: EngiMarketplaceStorefront(
@@ -29,6 +30,7 @@ void main() {
               'created_at': '2026-11-03'},
           ],
           onBrowse: () => browsed = true,
+          onBrowseFeatured: () => featuredBrowsed = true,
           onCategory: (id) => category = id,
           onSupplier: (name) => supplier = name,
           productBuilder: (product, horizontal) => EngiProductCard(
@@ -50,6 +52,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sensor A'), findsOneWidget);
       expect(find.text('Student sensor'), findsNothing);
+      await tester.ensureVisible(find.text('View featured products'));
+      await tester.tap(find.text('View featured products'));
+      expect(featuredBrowsed, isTrue);
+      expect(browsed, isFalse);
       expect(find.text('Sensor B'), findsNothing);
       expect(find.text('Find, source, and sell engineering components.'), findsNothing);
       final categoryTile = find.text('Sensors').first;

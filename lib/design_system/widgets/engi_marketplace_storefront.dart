@@ -14,6 +14,7 @@ class EngiMarketplaceStorefront extends StatefulWidget {
     required this.categories,
     required this.products,
     required this.onBrowse,
+    this.onBrowseFeatured,
     required this.onCategory,
     required this.onSupplier,
     required this.productBuilder,
@@ -22,6 +23,7 @@ class EngiMarketplaceStorefront extends StatefulWidget {
   final List<Map<String, dynamic>> categories;
   final List<Map<String, dynamic>> products;
   final VoidCallback onBrowse;
+  final VoidCallback? onBrowseFeatured;
   final ValueChanged<Object?> onCategory;
   final ValueChanged<String> onSupplier;
   final Widget Function(Map<String, dynamic>, bool horizontal) productBuilder;
@@ -52,7 +54,9 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
       _PreviewMode.featured => 'Featured products',
       _PreviewMode.newest => 'New arrivals',
     }, style: _heading);
-    final action = _link('View all products', widget.onBrowse);
+    final featured = _mode == _PreviewMode.featured && widget.onBrowseFeatured != null;
+    final action = _link(featured ? 'View featured products' : 'View all products',
+      featured ? widget.onBrowseFeatured! : widget.onBrowse);
     if (area.maxWidth >= 1050 &&
         MediaQuery.textScalerOf(context).scale(14) <= 16) {
       return Row(children: [
@@ -69,13 +73,13 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     ]);
   });
 
-  Widget _link(String label, VoidCallback onTap) => TextButton.icon(
+  Widget _link(String label, VoidCallback onTap) => EngiHover(child: TextButton.icon(
     onPressed: onTap,
     style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark),
     iconAlignment: IconAlignment.end,
     icon: const Icon(Icons.arrow_forward, size: 17),
     label: Text(label),
-  );
+  ));
 
   IconData _categoryIcon(String name) {
     final n = name.toLowerCase();
@@ -152,7 +156,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     final width = (area.maxWidth - (cols - 1) * 12) / cols;
     final shown = _expanded ? widget.categories : widget.categories.take(cols);
     return Wrap(spacing: 12, runSpacing: 12, children: [
-      for (final cat in shown) SizedBox(width: width, child: EngiHover(scale: 1.035, child: _category(cat))),
+      for (final cat in shown) SizedBox(width: width, child: EngiHover(scale: 1.025, lift: .015, shadow: true, child: _category(cat))),
     ]);
   });
 
@@ -162,13 +166,13 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
       ('Featured', _PreviewMode.featured),
       ('New arrivals', _PreviewMode.newest),
     ])
-      ChoiceChip(
+      EngiHover(scale: 1.02, child: ChoiceChip(
         label: Text(tab.$1), selected: _mode == tab.$2,
         showCheckmark: false, selectedColor: EngiColors.accent,
         backgroundColor: const Color(0xFFFFFBF3),
         labelStyle: TextStyle(color: _mode == tab.$2
           ? EngiColors.accentInk : EngiColors.primary, fontWeight: FontWeight.w600),
-        onSelected: (_) => setState(() => _mode = tab.$2)),
+        onSelected: (_) => setState(() => _mode = tab.$2))),
   ]);
 
   Widget _supplierCard(String name, int count) => Card(
