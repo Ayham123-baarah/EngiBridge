@@ -157,6 +157,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         'image_url': images.firstOrNull,
         'listing_images': images,
         'description': p['description'],
+        'specifications': p['specifications'],
         'supplier_name': (p['seller'] as Map?)?['name'] ?? 'Student seller',
         'seller_id': (p['seller'] as Map?)?['id'],
         'listing_id': p['id'],

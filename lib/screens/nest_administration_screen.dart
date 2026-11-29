@@ -365,6 +365,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
                     SizedBox(width: 132, height: 108, child: PrivateListingPhoto(path: path)),
                 ]),
               Text('₪${item['priceIls']} · Quantity: ${item['quantityAvailable']} · ${item['itemCondition']}'),
+              for (final spec in (item['specifications'] as List? ?? const []).whereType<String>()) Text(spec),
               const SizedBox(height: 10),
               Wrap(spacing: 8, children: [
                 FilledButton(onPressed: () => _reviewListing(item, true),

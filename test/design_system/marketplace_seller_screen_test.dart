@@ -30,7 +30,8 @@ class _Repository extends MarketplaceRepository {
     if (!removed) MarketplaceListing(id: 'a', title: 'Arduino Uno', priceIls: 40,
       quantityAvailable: sold ? 0 : 2, status: editCalls == 0 && calls == 0 ? 'approved' : 'pending',
       availability: sold ? 'sold' : 'available', revision: 1,
-      description: 'Working development board', categoryId: 1, subcategoryId: 11),
+      description: 'Working development board', categoryId: 1, subcategoryId: 11,
+      imageUrls: const ['/marketplace/a/private-images/photo.webp']),
     MarketplaceListing(id: 'b', title: 'Rejected motor', priceIls: 20,
       quantityAvailable: 1, status: 'rejected', rejectionReason: 'Needs more detail'),
   ];
@@ -41,6 +42,8 @@ class _Repository extends MarketplaceRepository {
     required int quantityAvailable, required String itemCondition, required int categoryId,
     int? subcategoryId, required List<String> retainedImageUrls,
     List<ListingPhoto> photos = const [],
+    List<String> specifications = const [],
+    List<int>? photoOrder,
   }) async {
     editCalls++;
     submittedDescription = description;
@@ -59,6 +62,8 @@ class _Repository extends MarketplaceRepository {
     required int quantityAvailable, required String itemCondition,
     required int categoryId, int? subcategoryId,
     List<ListingPhoto> photos = const [],
+    List<String> specifications = const [],
+    List<int>? photoOrder,
   }) async {
     calls++;
     submittedCategory = categoryId;
@@ -100,8 +105,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final repository = _Repository();
-      await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(
-        openCreate: true, repository: repository)));
+      final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2QAAAAASUVORK5CYII=');
+      await tester.pumpWidget(MaterialApp(home: CreateListingPage(repository: repository,
+        onCancel: () {}, onSubmitted: (_) {}, pickFiles: () async => [XFile.fromData(png, path: 'test.png')])));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(tester.takeException(), isNull, reason: 'Initial seller form layout');
@@ -135,6 +141,14 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'Completed form layout');
       await tester.tap(submit);
       await tester.pumpAndSettle();
+      expect(repository.calls, 0);
+      expect(find.text('Add at least one photo.'), findsWidgets);
+      await tester.ensureVisible(find.text('Add photos'));
+      await tester.tap(find.text('Add photos'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
       expect(repository.calls, 1);
       expect(repository.submitted?.title, 'Arduino Uno R3');
       expect(repository.submitted?.priceIls, 45);
@@ -143,8 +157,7 @@ void main() {
       expect(repository.submittedCondition, 'used');
       expect(repository.submittedCategory, 2);
       expect(repository.submittedSubcategory, 21);
-      expect(find.text('Your listings'), findsOneWidget);
-      expect(find.text('Pending review'), findsOneWidget);
+      expect(repository.submittedPhotos, ['test.png']);
       expect(tester.takeException(), isNull, reason: 'Listings layout after submission');
     });
   }

@@ -244,6 +244,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
                 const Divider(height: 24),
                 if (_showSpecs) ...[
                   Text('Technical specifications', style: _heading(context)),
+                  if (widget.isStudentListing) const Text('Specifications provided by the seller.'),
                   const SizedBox(height: 12),
                   if (widget.specifications.isEmpty) const Text('No verified technical specifications available.'),
                   for (final row in widget.specifications)

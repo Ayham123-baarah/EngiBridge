@@ -13,6 +13,7 @@ class MarketplaceListing {
     this.revision = 0,
     this.createdAt,
     this.imageUrls = const [],
+    this.specifications = const [],
     this.categoryId,
     this.subcategoryId,
   });
@@ -31,6 +32,7 @@ class MarketplaceListing {
 
   String get displayStatus => availability == 'sold' ? 'sold' : status;
   final List<String> imageUrls;
+  final List<String> specifications;
   final int? categoryId;
   final int? subcategoryId;
 
@@ -60,6 +62,7 @@ class MarketplaceListing {
       availability: json['availability'] as String? ?? 'available',
       revision: json['revision'] as int? ?? 0,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+      specifications: List<String>.unmodifiable((json['specifications'] as List? ?? const []).whereType<String>()),
       categoryId: json['category_id'] as int?,
       subcategoryId: json['subcategory_id'] as int?,
       imageUrls: List<String>.unmodifiable((json['image_urls'] is List

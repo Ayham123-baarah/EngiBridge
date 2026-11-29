@@ -42,6 +42,7 @@ class MarketplaceRepository {
       'availability': (data['availability'] ?? 'AVAILABLE').toString().toLowerCase(),
       'revision': data['revision'], 'created_at': data['createdAt'],
       'image_urls': data['imageUrls'],
+      'specifications': data['specifications'],
       'category_id': data['categoryId'],
       'subcategory_id': data['subcategoryId'],
       });
@@ -55,12 +56,14 @@ class MarketplaceRepository {
     required int categoryId, int? subcategoryId,
     required List<String> retainedImageUrls,
     List<ListingPhoto> photos = const [],
+    List<String> specifications = const [],
+    List<int>? photoOrder,
   }) async {
     final amount = num.tryParse(priceIls.trim());
     if (amount == null || !amount.isFinite || amount <= 0 || amount > 9999999999.99) {
       throw const FormatException('Invalid shekel price');
     }
-    if (retainedImageUrls.length + photos.length > ListingPhoto.maxCount ||
+    if (retainedImageUrls.length + photos.length < 1 || retainedImageUrls.length + photos.length > ListingPhoto.maxCount ||
         photos.any((p) => p.bytes.isEmpty || p.bytes.length > ListingPhoto.maxBytes) ||
         retainedImageUrls.any((p) => !listing.imageUrls.contains(p))) {
       throw const FormatException('Invalid listing photos');
@@ -69,6 +72,8 @@ class MarketplaceRepository {
       'title': title.trim(), 'description': description.trim(), 'priceIls': amount,
       'quantityAvailable': quantityAvailable, 'itemCondition': itemCondition,
       'categoryId': categoryId, 'subcategoryId': subcategoryId,
+      'specifications': specifications,
+      if (photoOrder != null) 'photoOrder': photoOrder,
       'revision': listing.revision,
       'retainImageFiles': retainedImageUrls.map((path) => Uri.parse(path).pathSegments.last).toList(),
     };
@@ -99,6 +104,8 @@ class MarketplaceRepository {
     required int categoryId,
     int? subcategoryId,
     List<ListingPhoto> photos = const [],
+    List<String> specifications = const [],
+    List<int>? photoOrder,
   }) async {
     final amount = num.tryParse(priceIls.trim());
     if (amount == null || amount <= 0 || amount > 9999999999.99) {
@@ -112,14 +119,13 @@ class MarketplaceRepository {
         'itemCondition': itemCondition,
         'categoryId': categoryId,
         'subcategoryId': subcategoryId,
+        'specifications': specifications,
     };
-    if (photos.length > ListingPhoto.maxCount || photos.any((p) =>
+    if (photos.isEmpty || photos.length > ListingPhoto.maxCount || photos.any((p) =>
         p.bytes.isEmpty || p.bytes.length > ListingPhoto.maxBytes)) {
       throw const FormatException('Choose up to 5 photos, at most 5 MiB each.');
     }
-    final data = photos.isEmpty
-      ? await authSession.authorizedRequest('POST', '/marketplace', body: details)
-      : await authSession.uploadListing(details, photos);
+    final data = await authSession.uploadListing(details, photos);
     return MarketplaceListing.fromJson({
       'id': data['id'], 'title': data['title'],
       'price_ils': data['priceIls'],
@@ -130,6 +136,7 @@ class MarketplaceRepository {
       'availability': (data['availability'] ?? 'AVAILABLE').toString().toLowerCase(),
       'revision': data['revision'], 'created_at': data['createdAt'],
       'image_urls': data['imageUrls'],
+      'specifications': data['specifications'],
       'category_id': data['categoryId'],
       'subcategory_id': data['subcategoryId'],
     });
