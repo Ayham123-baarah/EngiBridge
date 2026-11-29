@@ -16,6 +16,8 @@ import '../design_system/widgets/listing_photo_gallery.dart';
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
 import '../utils/marketplace_filter.dart';
+import '../utils/marketplace_search.dart';
+import '../design_system/widgets/engi_animated_count.dart';
 import '../utils/related_components.dart';
 import 'marketplace_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -43,6 +45,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   late Future<_Catalog> _future;
   final _searchController = TextEditingController();
   String _search = '';
+  final _recentSearches = <String>[];
   String _mode = 'all';
   bool _featuredOnly = false;
   String? _supplier;
@@ -185,6 +188,21 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _search = value;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _submitSearch(String value) {
+    final query = value.trim();
+    setState(() {
+      _recentSearches.removeWhere((item) => item.toLowerCase() == query.toLowerCase());
+      if (query.isNotEmpty) {
+        _recentSearches.insert(0, query);
+        if (_recentSearches.length > 6) _recentSearches.removeLast();
+      }
+      _search = query;
+      _searchController.text = query;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    FocusScope.of(context).unfocus();
   }
 
   static int _id(dynamic value) =>
@@ -543,7 +561,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     Widget categoryTile(String name, int? id, IconData icon, int count) {
       final selected = category == id;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 3),
+        padding: const EdgeInsets.only(bottom: 1),
         child: Semantics(selected: selected, button: true, child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
           decoration: BoxDecoration(color: selected ? EngiColors.accent : Colors.transparent,
@@ -551,7 +569,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           child: Material(type: MaterialType.transparency, child: InkWell(
             borderRadius: BorderRadius.circular(EngiRadius.sm),
             onTap: () => _selectCategory(id),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(children: [
                 Icon(icon, size: 19, color: selected ? EngiColors.accentInk : theme.colorScheme.onSurfaceVariant),
                 const SizedBox(width: 8),
@@ -583,7 +601,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             categoryTile(cat['name'].toString(), _id(cat['id']),
               _categoryIcon(cat['name'].toString()),
               data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
-          const Divider(height: 24),
+          const Divider(height: 16),
           _filters(data, category, subcategory, subs),
         ]),
       ));
@@ -622,14 +640,18 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ],
             const SizedBox(height: 12),
           ])),
-        SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
             children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(_heading(data), style: textTheme.titleLarge?.copyWith(
                   fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
-                Text('${items.length} items', style: textTheme.bodySmall),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
+                  Text(' items', style: textTheme.bodySmall),
+                ]),
               ]),
               SizedBox(width: 176, child: _filterField<MarketplaceSort>(
                 label: 'Sort by', value: _sort,
@@ -642,7 +664,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ]),
           _activeFilters(data),
           const SizedBox(height: 14),
-        ])),
+        ]))),
         if (items.isEmpty)
           SliverToBoxAdapter(child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
@@ -827,10 +849,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             EngiWorkspaceHeader(controller: _searchController,
               displayName: widget.displayName,
               onChanged: _updateSearch,
-              onSubmitted: (value) {
-                _updateSearch(value);
-                FocusScope.of(context).unfocus();
-              },
+              suggestions: (query) => marketplaceSuggestions(
+                data.products.map((p) => p['name']?.toString() ?? ''), query),
+              recentSearches: _recentSearches,
+              onSubmitted: _submitSearch,
               onClear: () {
                 _searchController.clear();
                 _updateSearch('');

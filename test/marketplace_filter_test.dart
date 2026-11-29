@@ -33,6 +33,12 @@ void main() {
     expect(ids(filterMarketplace(products, source: MarketplaceSource.students, featuredOnly: true,
       categoryName: category, subcategoryName: subcategory)), isEmpty);
   });
+  test('matches transposed letters and preserves model number distinctions', () {
+    expect(ids(filterMarketplace(products, query: 'ardunio uno',
+      categoryName: category, subcategoryName: subcategory)), ['b']);
+    expect(ids(filterMarketplace(products, query: 'Arduino 2560',
+      categoryName: category, subcategoryName: subcategory)), isEmpty);
+  });
   test('sorts filtered matches and preserves original records', () {
     expect(ids(filterMarketplace(products, categoryId: 1, sort: MarketplaceSort.priceLow,
       categoryName: category, subcategoryName: subcategory)), ['b', 'a', 'c']);

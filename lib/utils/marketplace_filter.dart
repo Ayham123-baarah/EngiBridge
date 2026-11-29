@@ -1,4 +1,5 @@
 import 'marketplace_sort.dart';
+import 'marketplace_search.dart';
 
 enum MarketplaceSource { all, students, suppliers }
 enum MarketplaceCondition { any, newItem, used }
@@ -21,7 +22,7 @@ List<Map<String, dynamic>> filterMarketplace(
   required String Function(int) subcategoryName,
 }) {
   int id(Object? value) => int.tryParse('$value') ?? -1;
-  final terms = query.trim().toLowerCase().split(RegExp(r'\s+')).where((s) => s.isNotEmpty);
+  final terms = marketplaceSearchWords(query);
   final matches = products.where((p) {
     final student = p['is_student_listing'] == true;
     if (source == MarketplaceSource.students && !student) return false;
@@ -45,7 +46,7 @@ List<Map<String, dynamic>> filterMarketplace(
       p['name'], p['supplier_name'], p['description'],
       categoryName(id(p['category_id'])), subcategoryName(id(p['subcategory_id'])),
     ].whereType<Object>().join(' ').toLowerCase();
-    return terms.every(haystack.contains);
+    return marketplaceSearchMatches(haystack, terms);
   });
   return sortMarketplace(matches, sort);
 }
