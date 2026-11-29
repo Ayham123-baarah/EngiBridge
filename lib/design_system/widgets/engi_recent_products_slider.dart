@@ -66,7 +66,7 @@ class _ProductLoopState extends State<_ProductLoop>
   void _advance() {
     if (!mounted || !_canLoop || _moving || _hovered || _focused ||
         _pointers.isNotEmpty || MediaQuery.disableAnimationsOf(context) ||
-        !TickerMode.of(context) || ModalRoute.of(context)?.isCurrent == false) {
+        !TickerMode.valuesOf(context).enabled || ModalRoute.of(context)?.isCurrent == false) {
       return;
     }
     setState(() => _moving = true);

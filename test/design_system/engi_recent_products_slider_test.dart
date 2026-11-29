@@ -18,8 +18,11 @@ Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false}) 
 }
 
 Future<void> advance(WidgetTester tester, {bool first = false}) async {
-  await tester.pump(Duration(milliseconds: first ? 4000 : 3500));
-  await tester.pump(const Duration(milliseconds: 500));
+  // Stay on the four-second timer boundaries while allowing the animation
+  // to pass (not merely reach) its 500 ms completion threshold.
+  await tester.pump(Duration(milliseconds: first ? 4000 : 3350));
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 550));
   await tester.pump();
 }
 
