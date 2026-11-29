@@ -16,14 +16,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore marketplace'));
       expect(selected, 2);
-      await tester.tap(find.byTooltip('Next slide'));
+      await tester.fling(find.byType(EngiHeroSlider), const Offset(-230, 0), 1000);
       await tester.pumpAndSettle();
       expect(find.text('Browse projects'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next slide'));
+      await tester.fling(find.byType(EngiHeroSlider), const Offset(-230, 0), 1000);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore AI tools'));
       expect(selected, 3);
-      await tester.tap(find.byTooltip('Next slide'));
+      await tester.fling(find.byType(EngiHeroSlider), const Offset(-230, 0), 1000);
       await tester.pumpAndSettle();
       expect(find.text('Coming soon'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -31,17 +31,34 @@ void main() {
     });
   }
 
-  testWidgets('autoplay can pause and resume', (tester) async {
+  testWidgets('autoplay advances without visible navigation controls', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: EngiHeroSlider(onNavigate: (_) {}),
     ))));
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.text('Browse projects'), findsOneWidget);
-    await tester.tap(find.byTooltip('Pause autoplay'));
-    await tester.pump(const Duration(seconds: 12));
-    expect(find.text('Browse projects'), findsOneWidget);
+    expect(find.byType(IconButton), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('Explore AI tools'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('desktop image fills the full banner height', (tester) async {
+    tester.view.physicalSize = const Size(1180, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: EngiHeroSlider(onNavigate: (_) {}),
+    ))));
+    final banner = tester.getRect(find.byType(Card));
+    final photo = tester.getRect(find.byType(Image));
+    expect(banner.height, greaterThanOrEqualTo(300));
+    expect(photo.top, closeTo(banner.top, 1));
+    expect(photo.bottom, closeTo(banner.bottom, 1));
+    expect(find.byType(IconButton), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

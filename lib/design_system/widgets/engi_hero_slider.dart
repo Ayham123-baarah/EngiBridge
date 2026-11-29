@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
 import 'engi_hero_art.dart';
@@ -54,14 +55,18 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     });
   }
 
-  Widget _visual(int index) {
-    if (index == 0) {
-      return Image.asset('assets/brand/workbench.webp', fit: BoxFit.cover,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => _illustration(index));
-    }
-    return _illustration(index);
-  }
+  static const _images = [
+    'assets/brand/workbench.webp',
+    'assets/brand/hero-projects.webp',
+    'assets/brand/hero-ai.webp',
+    'assets/brand/hero-community.webp',
+  ];
+
+  Widget _visual(int index) => Image.asset(
+    _images[index], fit: BoxFit.cover, alignment: Alignment.center,
+    excludeFromSemantics: true, gaplessPlayback: true,
+    errorBuilder: (_, _, _) => _illustration(index),
+  );
 
   Widget _illustration(int index) => EngiHeroArt(scene: index);
 
@@ -100,7 +105,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
       child: wide ? Stack(children: [
         SizedBox(width: width * .55,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 258),
+            constraints: const BoxConstraints(minHeight: 300),
             child: copy,
           )),
         Positioned(right: 0, top: 0, bottom: 0, width: width * .45,
@@ -108,7 +113,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
       ]) : Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         copy,
-        SizedBox(height: 112, child: _visual(_index)),
+        AspectRatio(aspectRatio: 2, child: _visual(_index)),
       ]));
   }
 
@@ -118,58 +123,59 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Focus(onFocusChange: (value) => setState(() => _focused = value),
-        child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
-          child: LayoutBuilder(builder: (context, area) {
-            return Column(mainAxisSize: MainAxisSize.min, children: [
-              GestureDetector(
+      child: Focus(
+        onFocusChange: (value) => setState(() => _focused = value),
+        onKeyEvent: (_, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            _move(-1);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+            _move(1);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Semantics(
+          container: true,
+          label: 'Featured sections, slide ${_index + 1} of ${_slides.length}',
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: 'Previous slide'): () => _move(-1),
+            const CustomSemanticsAction(label: 'Next slide'): () => _move(1),
+            if (!reduced)
+              CustomSemanticsAction(label: _paused ? 'Resume autoplay' : 'Pause autoplay'):
+                () => setState(() => _paused = !_paused),
+          },
+          child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(builder: (context, area) {
+              return GestureDetector(
                 onHorizontalDragEnd: (details) {
                   final velocity = details.primaryVelocity ?? 0;
                   if (velocity.abs() > 100) _move(velocity < 0 ? 1 : -1);
                 },
                 child: ClipRect(child: AnimatedSwitcher(
-                    duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-                      child: SlideTransition(
-                        position: Tween<Offset>(begin: Offset(reduced ? 0 : .075 * _direction, 0),
-                          end: Offset.zero).animate(animation),
-                        child: child)),
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      alignment: Alignment.topCenter,
-                      children: [
-                        for (final child in previousChildren)
-                          IgnorePointer(child: ExcludeSemantics(child: child)),
-                        ?currentChild,
-                      ],
-                    ),
-                    child: _slide(context, area.maxWidth),
-                  )),
-              ),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Wrap(alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    IconButton(tooltip: 'Previous slide', onPressed: () => _move(-1),
-                      icon: const Icon(Icons.chevron_left)),
-                    for (var i = 0; i < _slides.length; i++)
-                      Semantics(selected: i == _index, button: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => _select(i, i > _index ? 1 : -1),
-                          child: Padding(padding: const EdgeInsets.all(9),
-                            child: Tooltip(message: 'Slide ${i + 1}',
-                              child: AnimatedContainer(duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-                                width: i == _index ? 21 : 7, height: 7,
-                                decoration: BoxDecoration(color: i == _index ? EngiColors.accentDark : EngiColors.border,
-                                  borderRadius: BorderRadius.circular(10))))))),
-                    IconButton(tooltip: 'Next slide', onPressed: () => _move(1),
-                      icon: const Icon(Icons.chevron_right)),
-                    IconButton(tooltip: _paused || reduced ? 'Resume autoplay' : 'Pause autoplay',
-                      onPressed: reduced ? null : () => setState(() => _paused = !_paused),
-                      icon: Icon(_paused || reduced ? Icons.play_arrow : Icons.pause, size: 18)),
-                  ])),
-            ]);
-          }),
+                  duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: Offset(reduced ? 0 : .075 * _direction, 0),
+                        end: Offset.zero).animate(animation),
+                      child: child)),
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [
+                      for (final child in previousChildren)
+                        IgnorePointer(child: ExcludeSemantics(child: child)),
+                      ?currentChild,
+                    ],
+                  ),
+                  child: _slide(context, area.maxWidth),
+                )),
+              );
+            }),
+          ),
         ),
       ),
     );
