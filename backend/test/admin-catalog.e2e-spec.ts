@@ -352,6 +352,16 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const mineAfterArchive = await request(app.getHttpServer()).get('/marketplace/mine').set(studentAuth).expect(200);
     expect(mineAfterArchive.body.items.some((x: { id: string }) => x.id === listing.body.id)).toBe(false);
 
+    await request(app.getHttpServer()).get('/administration/audit').set(otherAuth).expect(403);
+    const history = await request(app.getHttpServer()).get('/administration/audit?kind=review').set(ownerAuth).expect(200);
+    const decisions = history.body.items.filter((x: { targetId: string }) => x.targetId === listing.body.id);
+    expect(decisions).toHaveLength(2);
+    expect(decisions.every((x: { actorId: string; action: string }) =>
+      x.actorId === ownerId && x.action === 'listing.approved')).toBe(true);
+    const audit = await request(app.getHttpServer()).get('/administration/audit').set(ownerAuth).expect(200);
+    expect(audit.body.items.some((x: { action: string; targetId: string }) =>
+      x.action === 'user.role' && x.targetId === studentId)).toBe(true);
+
     // Immediate account suspension prevents existing JWT and password login.
     await request(app.getHttpServer()).patch('/users/' + studentId + '/status')
       .set(ownerAuth).send({ status: 'SUSPENDED' }).expect(200);

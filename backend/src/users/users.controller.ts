@@ -1,3 +1,5 @@
+import { PrismaService } from '../prisma/prisma.service.js';
+import { audited } from '../admin/admin-audit.js';
 import {
   Body,
   Controller,
@@ -23,7 +25,7 @@ type AuthenticatedRequest = Request & {
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService, private readonly prisma: PrismaService) {}
 
   @Get()
   async getUsers(@Req() request: AuthenticatedRequest) {
@@ -39,7 +41,7 @@ export class UsersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: ChangeRoleDto,
   ) {
-    return this.usersService.changeRole(request.user, id, body.role);
+    return audited(this.prisma, request.user, 'user.role', tx => new UsersService(tx).changeRole(request.user, id, body.role), body.role);
   }
 
   @Patch(':id/status')
@@ -48,6 +50,6 @@ export class UsersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: ChangeStatusDto,
   ) {
-    return this.usersService.changeStatus(request.user, id, body.status);
+    return audited(this.prisma, request.user, 'user.status', tx => new UsersService(tx).changeStatus(request.user, id, body.status), body.status);
   }
 }

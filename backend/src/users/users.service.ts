@@ -1,15 +1,16 @@
 import {
   BadRequestException,
   ForbiddenException,
-  Injectable,
+  Inject, Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { AccountStatus, Role } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: Prisma.TransactionClient) {}
 
   private readonly safeFields = {
     id: true,

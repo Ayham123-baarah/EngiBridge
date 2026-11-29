@@ -1,7 +1,8 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
 import { ListingAvailability, ListingStatus, Role } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateListingDto } from './dto/create-listing.dto.js';
 import { EditListingDto } from './dto/edit-listing.dto.js';
@@ -19,7 +20,7 @@ function withImageUrls<T extends { id: string; imageFiles?: string[] }>(row: T, 
 @Injectable()
 export class MarketplaceService {
   private readonly logger = new Logger(MarketplaceService.name);
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: Prisma.TransactionClient) {}
 
   async approved() {
     const rows = await this.prisma.marketplaceListing.findMany({
@@ -218,7 +219,8 @@ export class MarketplaceService {
       select: {
         id: true, title: true, description: true,
         priceIls: true, quantityAvailable: true, itemCondition: true,
-        sellerId: true, createdAt: true, revision: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
+        sellerId: true, createdAt: true, updatedAt: true, revision: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
+        seller: { select: { id: true, name: true } },
       },
     });
     return rows.map(row => withImageUrls(row, true));

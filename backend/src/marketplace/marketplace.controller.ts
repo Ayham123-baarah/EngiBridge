@@ -1,3 +1,5 @@
+import { PrismaService } from '../prisma/prisma.service.js';
+import { audited } from '../admin/admin-audit.js';
 import {
   BadRequestException, Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch,
   Post, Req, StreamableFile, UploadedFiles, UseGuards, UseInterceptors, ValidationPipe,
@@ -15,7 +17,7 @@ type AuthRequest = Request & { user: { sub: string; role: string } };
 
 @Controller('marketplace')
 export class MarketplaceController {
-  constructor(private readonly marketplace: MarketplaceService) {}
+  constructor(private readonly marketplace: MarketplaceService, private readonly prisma: PrismaService) {}
 
   @Get('approved')
   async approved() { return { items: await this.marketplace.approved() }; }
@@ -140,6 +142,7 @@ export class MarketplaceController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: ReviewListingDto) {
     this.marketplace.requireModerator(req.user.role);
-    return this.marketplace.review(id, body);
+    return audited(this.prisma, req.user, body.status === 'APPROVED' ? 'listing.approved' : 'listing.rejected',
+      tx => new MarketplaceService(tx).review(id, body), body.status === 'REJECTED' ? body.rejectionReason?.trim() ?? '' : '');
   }
 }

@@ -168,3 +168,15 @@ model ListingFavorite {
   @@id([userId, listingId])
   @@index([listingId])
 }
+
+model AdminAuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String @db.Uuid
+  actorRole String
+  action String
+  targetId String
+  detail String @default("")
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+  @@index([action, createdAt])
+}

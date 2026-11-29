@@ -2,16 +2,17 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  Injectable,
+  Inject, Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Role } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateComponentDto, UpdateComponentDto } from './dto/component.dto.js';
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: Prisma.TransactionClient) {}
 
   async categories() {
     return this.prisma.catalogCategory.findMany({
