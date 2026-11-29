@@ -18,9 +18,9 @@ class EngiHeroSlider extends StatefulWidget {
 class _EngiHeroSliderState extends State<EngiHeroSlider> {
   static const _slides = [
     ('MARKETPLACE', 'Build something extraordinary.', 'Find components for your next engineering project.', 'Explore marketplace', Icons.memory, 2),
-    ('PROJECTS', 'Great ideas start here.', 'Discover the engineering projects workspace. Project sharing is under development.', 'Browse projects', Icons.account_tree_outlined, 1),
-    ('AI TOOLS', 'Engineer smarter.', 'Explore four engineering AI tool previews. Full functionality is under development.', 'Explore AI tools', Icons.auto_awesome, 3),
-    ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Coming soon', Icons.groups_outlined, -1),
+    ('PROJECTS', 'Great ideas start here.', 'Discover engineering ideas and find inspiration for your next project.', 'Browse projects', Icons.account_tree_outlined, 1),
+    ('AI TOOLS', 'Engineer smarter.', 'Explore engineering tools for planning, design and problem-solving.', 'Explore AI tools', Icons.auto_awesome, 3),
+    ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Explore community', Icons.groups_outlined, -1),
   ];
   int _index = 0;
   int _direction = 1;
@@ -78,30 +78,75 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     final wide = width >= 720;
     final item = _slides[_index];
     final theme = Theme.of(context);
+    final inset = wide ? 28.0 : 18.0;
+    final copyWidth = (wide ? width * .55 : width) - inset * 2;
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      letterSpacing: 2, fontWeight: FontWeight.w700,
+      color: EngiColors.accentDark);
+    final titleStyle = theme.textTheme.headlineLarge?.copyWith(
+      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
+      color: EngiColors.primary, height: 1.19, letterSpacing: .35);
+    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
+      height: 1.5, letterSpacing: .25);
+
+    // Reserve the same text slots for every slide, including wrapped text
+    // on smaller screens or with accessibility text scaling.
+    double slotHeight(Iterable<String> values, TextStyle? style) {
+      var height = 0.0;
+      final defaults = DefaultTextStyle.of(context);
+      for (final value in values) {
+        final painter = TextPainter(
+          text: TextSpan(text: value, style: defaults.style.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+          textHeightBehavior: defaults.textHeightBehavior,
+        )..layout(maxWidth: copyWidth.clamp(1.0, double.infinity).toDouble());
+        if (painter.height > height) {
+          height = painter.height;
+        }
+        painter.dispose();
+      }
+      return height.ceilToDouble() + 1;
+    }
+
+    Widget textSlot(String value, Iterable<String> values, TextStyle? style) =>
+        SizedBox(
+          height: slotHeight(values, style),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: Text(value, style: style),
+          ),
+        );
+
+    final action = FilledButton.icon(
+      onPressed: item.$6 >= 0 ? () => widget.onNavigate(item.$6) : null,
+      style: FilledButton.styleFrom(
+        backgroundColor: EngiColors.accent,
+        foregroundColor: EngiColors.accentInk,
+      ),
+      icon: const Icon(Icons.arrow_forward, size: 18),
+      label: Text(item.$4),
+    );
     final copy = Padding(
-      padding: EdgeInsets.all(wide ? 28 : 18),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min,
+      padding: EdgeInsets.all(inset),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(item.$1, style: theme.textTheme.labelMedium?.copyWith(
-            letterSpacing: 1.8, fontWeight: FontWeight.w700, color: EngiColors.accentDark)),
-          const SizedBox(height: 9),
-          Text(item.$2, style: theme.textTheme.headlineLarge?.copyWith(
-            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
-            color: EngiColors.primary, height: 1.13)),
-          const SizedBox(height: 10),
-          Text(item.$3, style: theme.textTheme.bodyMedium?.copyWith(height: 1.4)),
+          textSlot(item.$1, _slides.map((slide) => slide.$1), labelStyle),
+          const SizedBox(height: 13),
+          textSlot(item.$2, _slides.map((slide) => slide.$2), titleStyle),
           const SizedBox(height: 14),
+          textSlot(item.$3, _slides.map((slide) => slide.$3), bodyStyle),
+          const SizedBox(height: 19),
           if (item.$6 >= 0)
-            EngiHover(scale: 1.04, child: FilledButton.icon(
-              onPressed: () => widget.onNavigate(item.$6),
-              style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
-                foregroundColor: EngiColors.accentInk),
-              icon: const Icon(Icons.arrow_forward, size: 18),
-              label: Text(item.$4)))
+            EngiHover(scale: 1.04, child: action)
           else
-            Text(item.$4, style: theme.textTheme.labelLarge?.copyWith(color: EngiColors.muted)),
-        ]),
+            action,
+        ],
+      ),
     );
     // Let text determine the required height. The visual fills the remaining
     // desktop area without imposing a maximum height on translated/scaled text.

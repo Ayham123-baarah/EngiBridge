@@ -23,6 +23,16 @@ void main() {
         child: EngiHeroSlider(onNavigate: (i) => selected = i),
       ))));
       await tester.pumpAndSettle();
+      final initialFrame = tester.getRect(find.byType(Card));
+      final initialLabel = tester.getTopLeft(find.text('MARKETPLACE'));
+      final initialTitle = tester.getTopLeft(find.text('Build something extraordinary.'));
+      final initialAction = tester.getTopLeft(find.byType(FilledButton));
+      void checkLayout(String label, String title) {
+        expect(tester.getRect(find.byType(Card)), initialFrame);
+        expect(tester.getTopLeft(find.text(label)), initialLabel);
+        expect(tester.getTopLeft(find.text(title)), initialTitle);
+        expect(tester.getTopLeft(find.byType(FilledButton)), initialAction);
+      }
       await tester.tap(find.text('Explore marketplace'));
       expect(selected, 2);
       expect(find.descendant(of: find.byType(EngiHeroSlider),
@@ -30,17 +40,21 @@ void main() {
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       expect(find.text('Browse projects'), findsOneWidget);
+      checkLayout('PROJECTS', 'Great ideas start here.');
       expect(find.descendant(of: find.byType(EngiHeroSlider),
         matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
+      checkLayout('AI TOOLS', 'Engineer smarter.');
       await tester.tap(find.text('Explore AI tools'));
       expect(selected, 3);
       expect(find.descendant(of: find.byType(EngiHeroSlider),
         matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
-      expect(find.text('Coming soon'), findsOneWidget);
+      expect(find.text('Explore community'), findsOneWidget);
+      checkLayout('COMMUNITY', 'Connect. Create. Collaborate.');
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
       expect(find.descendant(of: find.byType(EngiHeroSlider),
         matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: false);
