@@ -185,10 +185,10 @@ void main() {
     }
     await tester.pumpAndSettle();
     await tapVisible(find.text('Add photos'));
-    expect(find.text('3/5 · JPG, PNG or WebP · 5 MiB each'), findsOneWidget);
+    expect(find.text('3/5 · Photos up to 25 MiB each'), findsOneWidget);
     await tapVisible(find.text('Set as cover').first);
     await tapVisible(find.byTooltip('Remove photo 3'));
-    expect(find.text('2/5 · JPG, PNG or WebP · 5 MiB each'), findsOneWidget);
+    expect(find.text('2/5 · Photos up to 25 MiB each'), findsOneWidget);
     await chooseCategory(tester);
     final fields = find.byType(TextFormField);
     for (final entry in [(0, 'Arduino Uno R3'), (1, 'Working development board'), (2, '45')]) {

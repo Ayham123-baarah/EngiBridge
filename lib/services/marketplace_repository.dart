@@ -123,7 +123,7 @@ class MarketplaceRepository {
     };
     if (photos.isEmpty || photos.length > ListingPhoto.maxCount || photos.any((p) =>
         p.bytes.isEmpty || p.bytes.length > ListingPhoto.maxBytes)) {
-      throw const FormatException('Choose up to 5 photos, at most 5 MiB each.');
+      throw const FormatException('Choose 1 to 5 photos, at most 25 MiB each.');
     }
     final data = await authSession.uploadListing(details, photos);
     return MarketplaceListing.fromJson({

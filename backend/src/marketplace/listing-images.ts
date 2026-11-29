@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 import sharp from 'sharp';
 
 export const MAX_IMAGES = 5;
-export const MAX_BYTES = 5 * 1024 * 1024;
-const MAX_PIXELS = 16_000_000;
+export const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_PIXELS = 64_000_000;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export const IMAGE_NAME = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.webp$/;
 export interface ListingImageUpload { buffer: Buffer }
@@ -21,19 +21,26 @@ function directory(id: string) {
 
 export async function normalizeImage(file: ListingImageUpload): Promise<Buffer> {
   if (!Buffer.isBuffer(file?.buffer) || !file.buffer.length || file.buffer.length > MAX_BYTES) {
-    throw new BadRequestException('Each image must be at most 5 MiB');
+    throw new BadRequestException('Choose a nonempty photo of at most 25 MiB');
   }
   try {
-    const image = sharp(file.buffer, { limitInputPixels: MAX_PIXELS, failOn: 'warning' });
+    const image = sharp(file.buffer, { limitInputPixels: MAX_PIXELS, failOn: 'error' });
     const meta = await image.metadata();
-    if (!['jpeg', 'png', 'webp'].includes(meta.format ?? '') ||
-        (meta.pages ?? 1) !== 1 || !meta.width || !meta.height ||
-        meta.width * meta.height > MAX_PIXELS) throw new Error('Unsupported image');
+    if (!['jpeg', 'png', 'webp', 'heif', 'tiff', 'gif'].includes(meta.format ?? '')) {
+      throw new BadRequestException('Unsupported photo format');
+    }
+    if ((meta.pages ?? 1) !== 1) {
+      throw new BadRequestException('Choose a still photo, not an animation or multipage document');
+    }
+    if (!meta.width || !meta.height || meta.width * meta.height > MAX_PIXELS) {
+      throw new BadRequestException('Photo resolution must be at most 64 megapixels');
+    }
     return await image.rotate().resize(1600, 1600, {
       fit: 'inside', withoutEnlargement: true,
     }).webp({ quality: 82 }).toBuffer();
-  } catch {
-    throw new BadRequestException('Use a valid still JPG, PNG or WebP image (up to 16 MP)');
+  } catch (error) {
+    if (error instanceof BadRequestException) throw error;
+    throw new BadRequestException('Could not read this photo. It may be damaged, exceed 64 MP, or use an unsupported codec (such as some HEIC photos).');
   }
 }
 
@@ -44,8 +51,15 @@ export async function storeImages(id: string, files: ListingImageUpload[]): Prom
   await mkdir(dir, { mode: 0o700 });
   try {
     const names: string[] = [];
-    for (const file of files) {
-      const bytes = await normalizeImage(file);
+    for (const [index, file] of files.entries()) {
+      let bytes: Buffer;
+      try { bytes = await normalizeImage(file); }
+      catch (error) {
+        if (error instanceof BadRequestException) {
+          throw new BadRequestException(`Uploaded photo ${index + 1}: ${error.message}`);
+        }
+        throw error;
+      }
       const name = randomUUID() + '.webp';
       await writeFile(resolve(dir, name), bytes, { flag: 'wx', mode: 0o600 });
       names.push(name);
@@ -65,8 +79,15 @@ export async function appendImages(id: string, files: ListingImageUpload[]): Pro
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const names: string[] = [];
   try {
-    for (const file of files) {
-      const bytes = await normalizeImage(file);
+    for (const [index, file] of files.entries()) {
+      let bytes: Buffer;
+      try { bytes = await normalizeImage(file); }
+      catch (error) {
+        if (error instanceof BadRequestException) {
+          throw new BadRequestException(`Uploaded photo ${index + 1}: ${error.message}`);
+        }
+        throw error;
+      }
       const name = randomUUID() + '.webp';
       await writeFile(resolve(dir, name), bytes, { flag: 'wx', mode: 0o600 });
       names.push(name);

@@ -6,5 +6,5 @@ class ListingPhoto {
   final String name;
   final Uint8List bytes;
   static const maxCount = 5;
-  static const maxBytes = 5 * 1024 * 1024;
+  static const maxBytes = 25 * 1024 * 1024;
 }

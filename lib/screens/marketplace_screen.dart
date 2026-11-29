@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_skeleton_rows.dart';
@@ -432,9 +433,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
     try {
       final files = await (widget.pickFiles?.call() ?? openFiles(acceptedTypeGroups: const [
         XTypeGroup(label: 'Component photos',
-          extensions: ['jpg', 'jpeg', 'png', 'webp'],
-          mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-          uniformTypeIdentifiers: ['public.jpeg', 'public.png', 'org.webmproject.webp']),
+          extensions: ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'avif', 'tif', 'tiff', 'gif', 'bmp'],
+          mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
+            'image/avif', 'image/tiff', 'image/gif', 'image/bmp'],
+          uniformTypeIdentifiers: ['public.image']),
       ]));
       if (files.length + _photoCount > ListingPhoto.maxCount) {
         throw const FormatException('Choose no more than five photos in total.');
@@ -442,21 +444,57 @@ class _CreateListingPageState extends State<CreateListingPage> {
       final picked = <ListingPhoto>[];
       for (final file in files) {
         if (await file.length() > ListingPhoto.maxBytes) {
-          throw const FormatException('Each photo must be at most 5 MiB.');
+          throw FormatException('${file.name}: each photo must be at most 25 MiB.');
         }
         final bytes = await file.readAsBytes();
         if (bytes.isEmpty || bytes.length > ListingPhoto.maxBytes) {
-          throw const FormatException('Choose a nonempty photo of at most 5 MiB.');
+          throw FormatException('${file.name}: choose a nonempty photo of at most 25 MiB.');
         }
-        picked.add(ListingPhoto(name: file.name, bytes: bytes));
+        picked.add(await _preparePhoto(ListingPhoto(name: file.name, bytes: bytes)));
       }
-      if (mounted && picked.isNotEmpty) setState(() { _photos.addAll(picked); _ordered.addAll(picked); _dirty = true; });
+      if (mounted && picked.isNotEmpty) setState(() { _photos.addAll(picked); _ordered.addAll(picked); _dirty = true; _error = null; });
     } on FormatException catch (e) {
       if (mounted) setState(() => _photoError = e.message);
     } catch (_) {
       if (mounted) setState(() => _photoError = 'Could not select photos.');
     } finally {
       if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  // Native/browser codecs can sometimes open formats the server cannot.
+  // Keep original bytes if the platform cannot decode a still photo.
+  Future<ListingPhoto> _preparePhoto(ListingPhoto photo) async {
+    final extension = photo.name.toLowerCase().split('.').last;
+    if (!['heic', 'heif', 'bmp'].contains(extension)) return photo;
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    ui.Image? image;
+    try {
+      buffer = await ui.ImmutableBuffer.fromUint8List(photo.bytes);
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final width = descriptor.width;
+      final height = descriptor.height;
+      if (width * height > 64000000) return photo;
+      final longest = width > height ? width : height;
+      final ratio = longest > 1600 ? 1600 / longest : 1.0;
+      codec = await descriptor.instantiateCodec(
+        targetWidth: (width * ratio).round().clamp(1, 1600),
+        targetHeight: (height * ratio).round().clamp(1, 1600));
+      if (codec.frameCount != 1) return photo;
+      image = (await codec.getNextFrame()).image;
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (png == null || png.lengthInBytes > ListingPhoto.maxBytes) return photo;
+      return ListingPhoto(name: '${photo.name}.png',
+        bytes: png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+    } catch (_) {
+      return photo;
+    } finally {
+      image?.dispose();
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer?.dispose();
     }
   }
 
@@ -473,6 +511,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
       final item = _ordered.removeAt(index);
       if (item is String) { _retained.remove(item); } else { _photos.remove(item); }
       _dirty = true;
+      _error = null;
+      _photoError = null;
     });
   }
 
@@ -496,7 +536,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
   Widget _photoPicker() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Text('Component photos', style: _heading(context)),
     const SizedBox(height: 8),
-    Text('$_photoCount/5 · JPG, PNG or WebP · 5 MiB each'),
+    Text('$_photoCount/5 · Photos up to 25 MiB each'),
+    const Text('Photos are resized automatically. HEIC support depends on the device or server decoder.'),
     const SizedBox(height: 6),
     const Text('Add at least one clear photo. The first photo is your cover.'),
     const SizedBox(height: 12),
