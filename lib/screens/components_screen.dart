@@ -434,8 +434,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           Row(children: [
             
             const Expanded(child: Text('Filters', style: TextStyle(fontWeight: FontWeight.w700))),
-            TextButton(onPressed: _clearFilters, child: const Text('Reset all'),
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4))),
+            TextButton(onPressed: _clearFilters,
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              child: const Text('Reset all')),
             IconButton(tooltip: _showFilters ? 'Hide filters' : 'Show filters',
               onPressed: () => setState(() => _showFilters = !_showFilters),
               icon: Icon(_showFilters ? Icons.expand_less : Icons.expand_more)),
