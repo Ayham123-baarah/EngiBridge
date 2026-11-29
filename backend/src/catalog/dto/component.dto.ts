@@ -1,6 +1,7 @@
 import {
   IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional,
   IsString, IsUrl, Max, MaxLength, Min, ValidateBy, isURL,
+  IsArray, ArrayMaxSize, Matches,
 } from 'class-validator';
 
 function IsCatalogImage() {
@@ -30,6 +31,13 @@ export class CreateComponentDto {
   @IsOptional() @IsString() @MaxLength(200) supplierName?: string;
   @IsOptional() @IsUrl({ require_protocol: true, protocols: ['https'] })
   supplierProductUrl?: string | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(30)
+  @IsString({ each: true }) @MaxLength(250, { each: true })
+  @Matches(/^\s*[^:\s][^:\r\n]*:\s*\S[^\r\n]*$/, { each: true })
+  specifications?: string[];
+  @IsOptional() @MaxLength(2048)
+  @IsUrl({ require_protocol: true, protocols: ['https'], disallow_auth: true })
+  datasheetUrl?: string | null;
   @IsOptional() @IsBoolean() featured?: boolean;
 }
 export class UpdateComponentDto {
@@ -44,5 +52,12 @@ export class UpdateComponentDto {
   @IsOptional() @IsString() @MaxLength(200) supplierName?: string;
   @IsOptional() @IsUrl({ require_protocol: true, protocols: ['https'] })
   supplierProductUrl?: string | null;
+  @IsOptional() @IsArray() @ArrayMaxSize(30)
+  @IsString({ each: true }) @MaxLength(250, { each: true })
+  @Matches(/^\s*[^:\s][^:\r\n]*:\s*\S[^\r\n]*$/, { each: true })
+  specifications?: string[];
+  @IsOptional() @MaxLength(2048)
+  @IsUrl({ require_protocol: true, protocols: ['https'], disallow_auth: true })
+  datasheetUrl?: string | null;
   @IsOptional() @IsBoolean() featured?: boolean;
 }

@@ -91,6 +91,8 @@ model CatalogComponent {
   description        String              @default("")
   supplierName       String              @default("")
   supplierProductUrl String?
+  specifications     String[]            @default([])
+  datasheetUrl       String?
   featured           Boolean             @default(false)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt

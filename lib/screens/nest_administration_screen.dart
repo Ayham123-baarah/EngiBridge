@@ -509,6 +509,8 @@ class _ComponentEditorState extends State<_ComponentEditor> {
   late final TextEditingController imageUrl;
   late final TextEditingController supplierName;
   late final TextEditingController supplierProductUrl;
+  late final TextEditingController specifications;
+  late final TextEditingController datasheetUrl;
   int? categoryId;
   int? subcategoryId;
   bool featured = false;
@@ -524,6 +526,8 @@ class _ComponentEditorState extends State<_ComponentEditor> {
     imageUrl = TextEditingController(text: '${v['imageUrl'] ?? ''}');
     supplierName = TextEditingController(text: '${v['supplierName'] ?? ''}');
     supplierProductUrl = TextEditingController(text: '${v['supplierProductUrl'] ?? ''}');
+    specifications = TextEditingController(text: (v['specifications'] as List?)?.join('\n') ?? '');
+    datasheetUrl = TextEditingController(text: '${v['datasheetUrl'] ?? ''}');
     categoryId = v['categoryId'] as int?;
     subcategoryId = v['subcategoryId'] as int?;
     featured = v['featured'] == true;
@@ -531,7 +535,7 @@ class _ComponentEditorState extends State<_ComponentEditor> {
 
   @override
   void dispose() {
-    for (final controller in [id, name, description, price, imageUrl, supplierName, supplierProductUrl]) {
+    for (final controller in [id, name, description, price, imageUrl, supplierName, supplierProductUrl, specifications, datasheetUrl]) {
       controller.dispose();
     }
     super.dispose();
@@ -548,6 +552,8 @@ class _ComponentEditorState extends State<_ComponentEditor> {
         'imageUrl': imageUrl.text.trim().isEmpty ? null : imageUrl.text.trim(),
       'supplierName': supplierName.text.trim(),
       'supplierProductUrl': supplierProductUrl.text.trim().isEmpty ? null : supplierProductUrl.text.trim(),
+      'specifications': specifications.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
+      'datasheetUrl': datasheetUrl.text.trim().isEmpty ? null : datasheetUrl.text.trim(),
       'categoryId': categoryId,
       'subcategoryId': subcategoryId,
       'featured': featured,
@@ -602,6 +608,20 @@ class _ComponentEditorState extends State<_ComponentEditor> {
               decoration: const InputDecoration(labelText: 'Supplier name')),
             TextFormField(controller: supplierProductUrl,
               decoration: const InputDecoration(labelText: 'Supplier HTTPS URL'),
+              validator: _validHttps),
+            TextFormField(controller: specifications, minLines: 2, maxLines: 5,
+              decoration: const InputDecoration(labelText: 'Technical specifications',
+                helperText: 'One verified Name: Value per line'),
+              validator: (text) {
+                final rows = (text ?? '').split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty);
+                if (rows.length > 30 || rows.any((s) => s.length > 250 ||
+                    s.indexOf(':') <= 0 || s.substring(s.indexOf(':') + 1).trim().isEmpty)) {
+                  return 'Use up to 30 valid Name: Value lines';
+                }
+                return null;
+              }),
+            TextFormField(controller: datasheetUrl,
+              decoration: const InputDecoration(labelText: 'Datasheet HTTPS URL (optional)'),
               validator: _validHttps),
             DropdownButtonFormField<int>(
               initialValue: categoryId,

@@ -143,6 +143,8 @@ export class CatalogService {
         description: body.description ?? '',
         supplierName: body.supplierName ?? '',
         supplierProductUrl: body.supplierProductUrl ?? null,
+        specifications: (body.specifications ?? []).map((s) => s.trim()),
+        datasheetUrl: body.datasheetUrl ?? null,
         featured: body.featured ?? false,
       },
     });
@@ -163,6 +165,8 @@ export class CatalogService {
         ...(body.description !== undefined && { description: body.description }),
         ...(body.supplierName !== undefined && { supplierName: body.supplierName }),
         ...(body.supplierProductUrl !== undefined && { supplierProductUrl: body.supplierProductUrl }),
+        ...(Array.isArray(body.specifications) && { specifications: body.specifications.map((s) => s.trim()) }),
+        ...(body.datasheetUrl !== undefined && { datasheetUrl: body.datasheetUrl }),
         ...(body.featured !== undefined && { featured: body.featured }),
       },
     });

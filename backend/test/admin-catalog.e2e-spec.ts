@@ -117,6 +117,8 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
         priceNis: 150,
         supplierName: 'Tech supplier',
         description: 'Stepper motor for robotics',
+        specifications: ['Frame: NEMA 23'],
+        datasheetUrl: 'https://example.com/motor.pdf',
         featured: true,
       }).expect(201);
     const imagePath = '/media/catalog/' + 'a'.repeat(64) + '.webp';
@@ -125,6 +127,14 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const imageRecord = await request(app.getHttpServer())
       .get('/catalog/components/' + componentId).expect(200);
     expect(imageRecord.body.imageUrl).toBe(imagePath);
+    expect(imageRecord.body.specifications).toEqual(['Frame: NEMA 23']);
+    expect(imageRecord.body.datasheetUrl).toBe('https://example.com/motor.pdf');
+    await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
+      .set(ownerAuth).send({ specifications: ['invalid'] }).expect(400);
+    await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
+      .set(ownerAuth).send({ datasheetUrl: 'http://example.com/file.pdf' }).expect(400);
+    await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
+      .set(ownerAuth).send({ specifications: [], datasheetUrl: null }).expect(200);
     await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
       .set(ownerAuth).send({ imageUrl: '/media/catalog/../secret' }).expect(400);
 
