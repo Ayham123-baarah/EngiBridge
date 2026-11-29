@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import 'engi_product_card.dart';
+import 'engi_hover.dart';
 import '../../utils/marketplace_sort.dart';
 
 enum _PreviewMode { all, featured, newest }
@@ -151,7 +152,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     final width = (area.maxWidth - (cols - 1) * 12) / cols;
     final shown = _expanded ? widget.categories : widget.categories.take(cols);
     return Wrap(spacing: 12, runSpacing: 12, children: [
-      for (final cat in shown) SizedBox(width: width, child: _category(cat)),
+      for (final cat in shown) SizedBox(width: width, child: EngiHover(scale: 1.035, child: _category(cat))),
     ]);
   });
 
@@ -216,7 +217,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         final width = (area.maxWidth - (cols - 1) * 12) / cols;
         return Wrap(spacing: 12, runSpacing: 12, children: [
           for (final entry in entries)
-            SizedBox(width: width, child: _supplierCard(entry.key, entry.value)),
+            SizedBox(width: width, child: EngiHover(child: _supplierCard(entry.key, entry.value))),
         ]);
       }),
     ]);
@@ -224,7 +225,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
 
   Widget _previewGrid(List<Map<String, dynamic>> preview) => LayoutBuilder(builder: (context, area) {
         final horizontal = area.maxWidth < 620;
-        final cols = area.maxWidth >= 900 ? 3 : horizontal ? 1 : 2;
+        final cols = EngiProductCard.previewColumns(area.maxWidth);
         final width = (area.maxWidth - (cols - 1) * 16) / cols;
         final height = EngiProductCard.previewHeight(context, width);
         return Wrap(spacing: 16, runSpacing: 16, children: [
@@ -245,15 +246,15 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     final students = newest.where((p) => p['is_student_listing'] == true).toList();
     final suppliers = newest.where((p) => p['is_student_listing'] != true).toList();
     final mixed = <Map<String, dynamic>>[
-      for (var i = 0; i < 3; i++) ...[
+      for (var i = 0; i < 4; i++) ...[
         if (i < students.length) students[i],
         if (i < suppliers.length) suppliers[i],
       ],
     ];
     final preview = switch (_mode) {
-      _PreviewMode.all => mixed.take(3).toList(),
-      _PreviewMode.featured => newest.where((p) => p['featured'] == true).take(3).toList(),
-      _PreviewMode.newest => newest.take(3).toList(),
+      _PreviewMode.all => mixed.take(4).toList(),
+      _PreviewMode.featured => newest.where((p) => p['featured'] == true).take(4).toList(),
+      _PreviewMode.newest => newest.take(4).toList(),
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DecoratedBox(

@@ -1,0 +1,7 @@
+# Approved Home experience roadmap
+Phase 1: four-slide Hero (manual navigation, swipe, six-second autoplay, hover/focus/manual pause, reduced-motion support), shared hover wrapper for navigation, product cards, product actions and category/store tiles; unified four-item previews at wide desktop; full-card navigation.
+The marketplace slide uses the existing local workbench image. Other slides use local vector/icon illustrations until dedicated artwork is approved. Projects and AI are previews; Community is explicitly coming soon. No external image dependency, parallax, new packages or database changes.
+Phase 2: AI tools cards, page transitions, scroll reveal, skeleton loading, animated real counters, shared toasts and back-to-top. Preserve outer right scrollbars and accessibility.
+Phase 3: actual persisted favorites and component comparison, integrated with profiles and catalog, no decorative/inactive controls.
+Phase 4: live latest projects after implementing projects. Final branding, dark mode, profile toggle/crop, mobile and performance review remain deferred.
+Validate every phase before moving to the next. No parallax.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design_system/widgets/engi_hover.dart';
 import 'services/auth_session.dart';
 
 import 'design_system/design_tokens.dart';
@@ -267,7 +268,7 @@ class _MainShellState extends State<MainShell> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: EngiSpace.sm),
-      child: Material(
+      child: EngiHover(scale: 1.015, child: Material(
         color: selected ? scheme.primaryContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(EngiRadius.sm),
         child: InkWell(
@@ -301,7 +302,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 

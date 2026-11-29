@@ -17,5 +17,5 @@ List<Map<String, dynamic>> latestComponents(
       }
       return '${a['id']}'.compareTo('${b['id']}');
     });
-  return sorted.take(3).toList();
+  return sorted.take(4).toList();
 }
