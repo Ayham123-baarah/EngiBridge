@@ -22,9 +22,9 @@ void main() {
     expect(relatedComponents(current, products).map((p) => p['catalog_id']),
       ['same', 'newer', 'older']);
   });
-  test('uncategorized or student listings have no artificial suggestions', () {
+  test('uncategorized listings have no suggestions; categorized students do', () {
     expect(relatedComponents({'catalog_id': 'x'}, products), isEmpty);
-    expect(relatedComponents({...current, 'is_student_listing': true}, products), isEmpty);
+    expect(relatedComponents({...current, 'is_student_listing': true}, products).map((p) => p['catalog_id']), ['same', 'newer', 'older']);
     expect(relatedComponents(current, [current]), isEmpty);
   });
 }

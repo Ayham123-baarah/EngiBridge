@@ -12,6 +12,7 @@ import '../services/favorites_store.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/listing_photo_gallery.dart';
+import '../design_system/widgets/favorite_button.dart';
 
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
@@ -63,6 +64,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   int? _subcategoryId;
   Map<String, dynamic>? _details;
   String? _pendingComponentId;
+  final _recentViews = <String>[];
+  void _remember(Map<String, dynamic> product) {
+    final id = product['catalog_id'].toString();
+    _recentViews.remove(id);
+    _recentViews.insert(0, id);
+    if (_recentViews.length > 8) _recentViews.removeLast();
+  }
+  void _openDetails(Map<String, dynamic> product) {
+    setState(() { _remember(product); _details = product; });
+  }
 
   @override
   void initState() {
@@ -127,6 +138,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       'price_nis': p['priceNis'],
       'image_url': _api.resolveCatalogImage(p['imageUrl']),
       'description': p['description'],
+      'specifications': p['specifications'],
+      'datasheet_url': p['datasheetUrl'],
       'supplier_name': p['supplierName'],
       'supplier_product_url': p['supplierProductUrl'],
       'featured': p['featured'],
@@ -159,6 +172,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final requestedId = _pendingComponentId;
     if (mounted && requestedId != null) {
       _details = products.where((p) => p['catalog_id']?.toString() == requestedId).firstOrNull;
+      if (_details != null) _remember(_details!);
       _pendingComponentId = null;
     }
     return _Catalog(cats, subs, products);
@@ -306,7 +320,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       ? product['listing_images'] as List<String> : [?cover];
     final seller = product['seller_id'];
     void details() {
-      if (mounted) setState(() => _details = product);
+      if (mounted) _openDetails(product);
     }
     return EngiProductCard(
       key: ValueKey(product['catalog_id']),
@@ -322,7 +336,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             if (!mounted) return;
             final match = data.products.where((p) => p['listing_id'] == id).firstOrNull;
             if (match != null) {
-              setState(() => _details = match);
+              _openDetails(match);
             } else {
               _refresh();
             }
@@ -777,12 +791,30 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         url.host.isNotEmpty && url.userInfo.isEmpty;
 
     final related = relatedComponents(p, data.products);
+    final recent = [for (final id in _recentViews) if (id != p['catalog_id'].toString())
+      ...data.products.where((item) => item['catalog_id'].toString() == id)].take(3);
+    final photos = p['listing_images'] is List<String> ? p['listing_images'] as List<String>
+      : [if (p['image_url'] is String && (p['image_url'] as String).isNotEmpty) p['image_url'] as String];
+    final datasheet = Uri.tryParse(p['datasheet_url']?.toString() ?? '');
+    final validDatasheet = datasheet != null && datasheet.scheme == 'https' && datasheet.host.isNotEmpty && datasheet.userInfo.isEmpty;
     return EngiPageScroll(
       key: ValueKey('details-${p['catalog_id']}'),
+      showBackToTop: true,
       child: EngiProductDetails(
         relatedCards: [
-          for (final product in related) _card(product, data, horizontal: true),
+          for (final product in related) _card(product, data),
         ],
+        recentCards: [for (final product in recent) _card(product, data)],
+        favorite: widget.favorites == null ? null : FavoriteButton(store: widget.favorites!,
+          productKey: student ? '${p['catalog_id']}' : 'catalog:${p['catalog_id']}'),
+        specifications: (p['specifications'] as List?)?.whereType<String>().toList() ?? const [],
+        onDatasheet: validDatasheet ? () async {
+          try {
+            if (!await launchUrl(datasheet, mode: LaunchMode.externalApplication)) throw StateError('Could not open datasheet');
+          } catch (_) {
+            if (mounted) EngiNotice.show(context, 'Could not open datasheet.', kind: EngiNoticeKind.error);
+          }
+        } : null,
         name: p['name']?.toString() ?? 'Component',
         category: student && p['category_id'] == null ? 'Student listing'
             : p['subcategory_id'] == null ? data.category(_id(p['category_id']))
@@ -791,11 +823,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         price: _price(p['price_nis']),
         description: p['description']?.toString() ?? '',
         supplier: p['supplier_name']?.toString() ?? '',
-        image: p['listing_images'] is List<String> &&
-            (p['listing_images'] as List<String>).isNotEmpty
-          ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: p['listing_images'] as List<String>)
-          : _productImage(p),
-        hasImage: p['image_url']?.toString().isNotEmpty == true,
+        image: photos.isNotEmpty ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: photos) : _productImage(p),
+        hasImage: photos.isNotEmpty,
         isStudentListing: student,
         isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
         onManageListing: () => _manageMyListings(),
@@ -804,7 +833,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             if (!mounted) return;
             final match = data.products.where((item) => item['listing_id'] == id).firstOrNull;
             if (match != null) {
-              setState(() => _details = match);
+              _openDetails(match);
             } else {
               _refresh();
             }
@@ -859,7 +888,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 final product = data.products.where((p) => '${p['catalog_id']}' == option.id).firstOrNull;
                 if (product == null) return;
                 _submitSearch(option.name);
-                setState(() => _details = product);
+                _openDetails(product);
               },
               recentSearches: _recentSearches,
               onSubmitted: _submitSearch,
@@ -871,9 +900,24 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ])),
           if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-              onPressed: () => setState(() => _details = null),
-              icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')))),
+            child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              TextButton.icon(onPressed: () => setState(() => _details = null),
+                icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')),
+              if (_details!['category_id'] != null) ...[
+                const Icon(Icons.chevron_right, size: 16),
+                TextButton(onPressed: () {
+                  final id = _id(_details!['category_id']);
+                  _clearFilters(); _selectCategory(id); setState(() => _details = null);
+                }, child: Text(data.category(_id(_details!['category_id'])))),
+              ],
+              if (_details!['subcategory_id'] != null) ...[
+                const Icon(Icons.chevron_right, size: 16),
+                TextButton(onPressed: () {
+                  final id = _id(_details!['category_id']); final sub = _id(_details!['subcategory_id']);
+                  _clearFilters(); _selectCategory(id); setState(() { _subcategoryId = sub; _details = null; });
+                }, child: Text(data.subcategory(_id(_details!['subcategory_id'])))),
+              ],
+            ])),
           Expanded(child: _productDetails(data)),
         ]),
         ]);

@@ -20,6 +20,7 @@ void main() {
             supplier: 'TechnoLab', image: const Icon(Icons.memory),
             hasImage: true, isStudentListing: false,
             onSupplierLink: () => opened = true,
+            specifications: const ['Voltage: 5 V'],
             relatedCards: [TextButton(onPressed: () => relatedOpened = true,
               child: const Text('Related sensor'))],
           ),
@@ -37,6 +38,10 @@ void main() {
         expect(tester.getSize(panels.at(0)).height,
           closeTo(tester.getSize(panels.at(1)).height, 0.1));
       }
+      await tester.ensureVisible(find.text('Specifications'));
+      await tester.tap(find.text('Specifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('5 V'), findsOneWidget);
       await tester.ensureVisible(find.text('Related sensor'));
       await tester.tap(find.text('Related sensor'));
       expect(relatedOpened, isTrue);

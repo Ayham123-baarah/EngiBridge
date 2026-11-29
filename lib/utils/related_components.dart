@@ -9,13 +9,11 @@ List<Map<String, dynamic>> relatedComponents(
   final category = current['category_id']?.toString();
   final subcategory = current['subcategory_id']?.toString();
   final id = current['catalog_id']?.toString();
-  if (category == null || category.isEmpty || id == null ||
-      current['is_student_listing'] == true) {
+  if (category == null || category.isEmpty || id == null) {
     return [];
   }
   final candidates = sortMarketplace(
     products.where((p) => p['catalog_id']?.toString() != id &&
-      p['is_student_listing'] != true &&
       p['category_id']?.toString() == category),
     MarketplaceSort.newest,
   );

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 
 /// Displays catalog data without inventing specifications or seller services.
-class EngiProductDetails extends StatelessWidget {
+class EngiProductDetails extends StatefulWidget {
   const EngiProductDetails({
     super.key,
     required this.name,
@@ -22,6 +22,10 @@ class EngiProductDetails extends StatelessWidget {
     this.quantity,
     this.onSupplierLink,
     this.relatedCards = const [],
+    this.recentCards = const [],
+    this.favorite,
+    this.specifications = const [],
+    this.onDatasheet,
   });
 
   final String name;
@@ -39,7 +43,17 @@ class EngiProductDetails extends StatelessWidget {
   final String? condition;
   final String? quantity;
   final VoidCallback? onSupplierLink;
-  final List<Widget> relatedCards;
+  final List<Widget> relatedCards, recentCards;
+  final Widget? favorite;
+  final List<String> specifications;
+  final VoidCallback? onDatasheet;
+
+  @override
+  State<EngiProductDetails> createState() => _EngiProductDetailsState();
+}
+
+class _EngiProductDetailsState extends State<EngiProductDetails> {
+  bool _showSpecs = false;
 
   Widget _panel(Widget child) => Card(
     margin: EdgeInsets.zero,
@@ -62,14 +76,14 @@ class EngiProductDetails extends StatelessWidget {
       height: height,
       child: ColoredBox(
         color: Colors.white,
-        child: Padding(padding: const EdgeInsets.all(18), child: image),
+        child: Padding(padding: const EdgeInsets.all(18), child: widget.image),
       ),
     );
     return _panel(Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (stretch) Expanded(child: picture) else picture,
-        if (!hasImage)
+        if (!widget.hasImage)
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text('No product photo available', textAlign: TextAlign.center),
@@ -98,12 +112,19 @@ class EngiProductDetails extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(category, style: Theme.of(context).textTheme.bodySmall
+        Row(children: [
+          Text(widget.isStudentListing ? 'Student listing' : 'Store product',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: EngiColors.accentDark)),
+          const Spacer(),
+          ?widget.favorite,
+        ]),
+        const SizedBox(height: 12),
+        Text(widget.category, style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: EngiColors.muted)),
         const SizedBox(height: 10),
-        Text(name, style: _heading(context, large: true)),
+        Text(widget.name, style: _heading(context, large: true)),
         const SizedBox(height: 16),
-        Text(price, style: Theme.of(context).textTheme.headlineMedium
+        Text(widget.price, style: Theme.of(context).textTheme.headlineMedium
           ?.copyWith(color: EngiColors.primary, fontWeight: FontWeight.w700)),
         const SizedBox(height: 20),
         const Divider(height: 1, color: EngiColors.border),
@@ -112,40 +133,40 @@ class EngiProductDetails extends StatelessWidget {
           CircleAvatar(
             backgroundColor: EngiColors.surface,
             foregroundColor: EngiColors.primary,
-            child: Icon(isStudentListing ? Icons.person_outline : Icons.storefront_outlined),
+            child: Icon(widget.isStudentListing ? Icons.person_outline : Icons.storefront_outlined),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(isStudentListing ? 'Seller' : 'Supplier',
+              Text(widget.isStudentListing ? 'Seller' : 'Supplier',
                 style: Theme.of(context).textTheme.bodySmall),
-              if (onSellerProfile != null)
-                InkWell(onTap: onSellerProfile, child: Text(supplier, style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              if (widget.onSellerProfile != null)
+                InkWell(onTap: widget.onSellerProfile, child: Text(widget.supplier, style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: EngiColors.accentDark, decoration: TextDecoration.underline, fontWeight: FontWeight.w700)))
-              else Text(supplier.trim().isEmpty ? 'Not listed' : supplier,
+              else Text(widget.supplier.trim().isEmpty ? 'Not listed' : widget.supplier,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             ],
           )),
         ]),
         const SizedBox(height: 16),
-        if (isStudentListing) ...[
-          _fact(context, 'Condition', condition ?? 'Not specified'),
-          _fact(context, 'Available quantity', quantity ?? 'Not specified'),
+        if (widget.isStudentListing) ...[
+          _fact(context, 'Condition', widget.condition ?? 'Not specified'),
+          _fact(context, 'Available quantity', widget.quantity ?? 'Not specified'),
           const SizedBox(height: 12),
-          if (isOwnListing) ...[
+          if (widget.isOwnListing) ...[
             const Text('Your listing'),
-            OutlinedButton(onPressed: onManageListing, child: const Text('Manage my listings')),
-          ] else if (onContactSeller != null) ...[
-            OutlinedButton.icon(onPressed: onContactSeller, icon: const Icon(Icons.chat_outlined),
+            OutlinedButton(onPressed: widget.onManageListing, child: const Text('Manage my listings')),
+          ] else if (widget.onContactSeller != null) ...[
+            OutlinedButton.icon(onPressed: widget.onContactSeller, icon: const Icon(Icons.chat_outlined),
               label: const Text('Contact via WhatsApp')),
             const Text('Available only if the seller chooses to share their number.'),
           ] else
             const Text('Direct contact with student sellers is not available yet.'),
         ] else ...[
-          if (onSupplierLink != null)
-            Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
-              onPressed: onSupplierLink,
+          if (widget.onSupplierLink != null)
+            FilledButton.icon(
+              onPressed: widget.onSupplierLink,
               style: FilledButton.styleFrom(
                 backgroundColor: EngiColors.accent,
                 foregroundColor: EngiColors.accentInk,
@@ -153,12 +174,17 @@ class EngiProductDetails extends StatelessWidget {
               ),
               icon: const Icon(Icons.open_in_new, size: 18),
               label: const Text('View supplier product'),
-            ))
+            )
           else
             const Text('Supplier product link unavailable.'),
           const SizedBox(height: 10),
           Text('Purchase directly from the supplier. EngiBridge lists this product for reference.',
             style: Theme.of(context).textTheme.bodySmall),
+        ],
+        if (widget.onDatasheet != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(onPressed: widget.onDatasheet,
+            icon: const Icon(Icons.description_outlined), label: const Text('Open datasheet')),
         ],
       ],
     ),
@@ -193,20 +219,30 @@ class EngiProductDetails extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Wrap(spacing: 8, children: [
+                  ChoiceChip(label: const Text('Overview'), selected: !_showSpecs,
+                    onSelected: (_) => setState(() => _showSpecs = false)),
+                  ChoiceChip(label: const Text('Specifications'), selected: _showSpecs,
+                    onSelected: (_) => setState(() => _showSpecs = true)),
+                ]),
+                const Divider(height: 24),
+                if (_showSpecs) ...[
+                  Text('Technical specifications', style: _heading(context)),
+                  const SizedBox(height: 12),
+                  if (widget.specifications.isEmpty) const Text('No verified technical specifications available.'),
+                  for (final row in widget.specifications)
+                    if (row.indexOf(':') > 0) _fact(context, row.substring(0, row.indexOf(':')).trim(), row.substring(row.indexOf(':') + 1).trim()),
+                ] else ...[
                 Text('Product description', style: _heading(context)),
                 const SizedBox(height: 12),
-                Text(description.trim().isEmpty
-                  ? 'Description not available yet.' : description,
+                Text(widget.description.trim().isEmpty
+                  ? 'Description not available yet.' : widget.description,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
-                if (!isStudentListing) ...[
-                  const SizedBox(height: 16),
-                  Text('Engineering specifications are pending verification.',
-                    style: Theme.of(context).textTheme.bodySmall),
                 ],
               ],
             ),
           )),
-          if (relatedCards.isNotEmpty) ...[
+          if (widget.relatedCards.isNotEmpty) ...[
             const SizedBox(height: 24),
             Text('Related components', style: _heading(context)),
             const SizedBox(height: 12),
@@ -215,8 +251,20 @@ class EngiProductDetails extends StatelessWidget {
                   : space.maxWidth >= 680 ? 2 : 1;
               final width = (space.maxWidth - (columns - 1) * 14) / columns;
               return Wrap(spacing: 14, runSpacing: 14, children: [
-                for (final card in relatedCards)
+                for (final card in widget.relatedCards)
                   SizedBox(width: width, child: card),
+              ]);
+            }),
+          ],
+          if (widget.recentCards.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text('Recently viewed', style: _heading(context)),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, space) {
+              final columns = space.maxWidth >= 1000 ? 3 : space.maxWidth >= 680 ? 2 : 1;
+              final width = (space.maxWidth - (columns - 1) * 14) / columns;
+              return Wrap(spacing: 14, runSpacing: 14, children: [
+                for (final card in widget.recentCards) SizedBox(width: width, child: card),
               ]);
             }),
           ],
