@@ -17,6 +17,7 @@ class _Repository extends MarketplaceRepository {
   String? submittedDescription;
   String? submittedCondition;
   List<String> submittedPhotos = [];
+  List<String> submittedSpecifications = [];
   int? submittedCategory;
   int? submittedSubcategory;
   @override
@@ -31,7 +32,8 @@ class _Repository extends MarketplaceRepository {
       quantityAvailable: sold ? 0 : 2, status: editCalls == 0 && calls == 0 ? 'approved' : 'pending',
       availability: sold ? 'sold' : 'available', revision: 1,
       description: 'Working development board', categoryId: 1, subcategoryId: 11,
-      imageUrls: const ['/marketplace/a/private-images/photo.webp']),
+      imageUrls: const ['/marketplace/a/private-images/photo.webp'],
+      specifications: const ['Voltage: 5 V', 'Model: Uno']),
     MarketplaceListing(id: 'b', title: 'Rejected motor', priceIls: 20,
       quantityAvailable: 1, status: 'rejected', rejectionReason: 'Needs more detail'),
   ];
@@ -46,6 +48,7 @@ class _Repository extends MarketplaceRepository {
     List<int>? photoOrder,
   }) async {
     editCalls++;
+    submittedSpecifications = List.of(specifications);
     submittedDescription = description;
     submittedCategory = categoryId;
   }
@@ -66,6 +69,7 @@ class _Repository extends MarketplaceRepository {
     List<int>? photoOrder,
   }) async {
     calls++;
+    submittedSpecifications = List.of(specifications);
     submittedCategory = categoryId;
     submittedSubcategory = subcategoryId;
     submittedDescription = description;
@@ -201,6 +205,7 @@ void main() {
     await tapVisible(find.widgetWithText(FilledButton, 'Submit for review'));
     expect(repository.calls, 1);
     expect(repository.submittedPhotos, ['second.png', 'first.png']);
+    expect(repository.submittedSpecifications, isEmpty);
     expect(repository.submittedCategory, 1);
     expect(repository.submittedSubcategory, 11);
     expect(tester.takeException(), isNull);
@@ -218,12 +223,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit your listing'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Arduino Uno'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Voltage'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '5 V'), findsOneWidget);
+    final add = find.widgetWithText(OutlinedButton, 'Add specification');
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final names = find.widgetWithText(TextFormField, 'Specification');
+    final values = find.widgetWithText(TextFormField, 'Value');
+    await tester.ensureVisible(names.last);
+    await tester.enterText(names.last, 'Current');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(values.last);
+    await tester.enterText(values.last, '2 A');
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     final submit = find.widgetWithText(FilledButton, 'Save and submit for review');
     await tester.ensureVisible(submit);
     await tester.pumpAndSettle();
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(repository.editCalls, 1);
+    expect(repository.submittedSpecifications, ['Voltage: 5 V', 'Model: Uno', 'Current: 2 A']);
     expect(repository.submittedCategory, 1);
     expect(find.text('Pending review'), findsOneWidget);
     expect(tester.takeException(), isNull);

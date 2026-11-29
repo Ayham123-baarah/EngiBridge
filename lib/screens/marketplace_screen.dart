@@ -301,17 +301,35 @@ class CreateListingPage extends StatefulWidget {
   State<CreateListingPage> createState() => _CreateListingPageState();
 }
 
+class _SpecificationEntry {
+  _SpecificationEntry({this.name = '', this.value = ''});
+  String name;
+  String value;
+
+  factory _SpecificationEntry.fromStored(String text) {
+    final separator = text.indexOf(':');
+    return separator < 0
+      ? _SpecificationEntry(name: text)
+      : _SpecificationEntry(name: text.substring(0, separator).trim(),
+          value: text.substring(separator + 1).trim());
+  }
+
+  bool get empty => name.trim().isEmpty && value.trim().isEmpty;
+  String get serialized => '${name.trim()}: ${value.trim()}';
+}
+
 class _CreateListingPageState extends State<CreateListingPage> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _price = TextEditingController();
   final _quantity = TextEditingController(text: '1');
-  final _specs = TextEditingController();
+  final _specRows = <_SpecificationEntry>[];
   final List<Object> _ordered = [];
   bool _dirty = false;
   bool _leaving = false;
-  List<String> get _specifications => _specs.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+  List<String> get _specifications => _specRows.where((row) => !row.empty)
+    .map((row) => row.serialized).toList();
   List<int> get _photoOrder => _ordered.map((item) => item is String ? _retained.indexOf(item) : _retained.length + _photos.indexOf(item as ListingPhoto)).toList();
   String _condition = 'used';
   bool _saving = false;
@@ -344,8 +362,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
       _subcategoryId = existing.subcategoryId;
       _retained.addAll(existing.imageUrls);
       _ordered.addAll(existing.imageUrls);
-      _specs.text = existing.specifications.join('\n');
+      _specRows.addAll(existing.specifications.map(_SpecificationEntry.fromStored));
     }
+    if (_specRows.isEmpty) _specRows.add(_SpecificationEntry());
     _loadCategories();
   }
 
@@ -423,7 +442,6 @@ class _CreateListingPageState extends State<CreateListingPage> {
     _description.dispose();
     _price.dispose();
     _quantity.dispose();
-    _specs.dispose();
     super.dispose();
   }
 
@@ -537,7 +555,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     Text('Component photos', style: _heading(context)),
     const SizedBox(height: 8),
     Text('$_photoCount/5 · Photos up to 25 MiB each'),
-    const Text('Photos are resized automatically. HEIC support depends on the device or server decoder.'),
+    const Text('Photos are resized automatically.'),
     const SizedBox(height: 6),
     const Text('Add at least one clear photo. The first photo is your cover.'),
     const SizedBox(height: 12),
@@ -618,6 +636,81 @@ class _CreateListingPageState extends State<CreateListingPage> {
     }
   }
 
+  Widget _specificationRow(_SpecificationEntry entry, int index) {
+    final name = TextFormField(
+      key: ObjectKey(entry),
+      initialValue: entry.name, enabled: !_saving,
+      decoration: const InputDecoration(labelText: 'Specification',
+        hintText: 'e.g. Voltage'),
+      onChanged: (value) => entry.name = value,
+      validator: (_) {
+        if (entry.empty) return null;
+        if (entry.name.trim().isEmpty) return 'Enter a name';
+        if (entry.name.contains(':')) return 'Do not use a colon';
+        return null;
+      },
+    );
+    final value = TextFormField(
+      initialValue: entry.value, enabled: !_saving,
+      decoration: const InputDecoration(labelText: 'Value', hintText: 'e.g. 5 V'),
+      onChanged: (value) => entry.value = value,
+      validator: (_) {
+        if (entry.empty) return null;
+        if (entry.value.trim().isEmpty) return 'Enter a value';
+        if (entry.serialized.length > 250) return 'Maximum 250 characters per specification';
+        return null;
+      },
+    );
+    final remove = IconButton(
+      tooltip: 'Remove specification ${index + 1}',
+      onPressed: _saving ? null : () => setState(() {
+        _specRows.remove(entry);
+        _dirty = true;
+      }),
+      icon: const Icon(Icons.delete_outline),
+    );
+    return Padding(
+      key: ObjectKey(entry),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LayoutBuilder(builder: (context, area) {
+        if (area.maxWidth < 400) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [Expanded(child: name), remove]),
+            const SizedBox(height: 8),
+            value,
+          ]);
+        }
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: name),
+          const SizedBox(width: 10),
+          Expanded(child: value),
+          remove,
+        ]);
+      }),
+    );
+  }
+
+  Widget _specificationEditor() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Technical specifications', style: _heading(context)),
+      const SizedBox(height: 8),
+      const Text('Optional — add specifications you know about your component.'),
+      const SizedBox(height: 14),
+      for (final (index, entry) in _specRows.indexed)
+        _specificationRow(entry, index),
+      Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+        onPressed: _saving || _specRows.length >= 30 ? null : () => setState(() {
+          _specRows.add(_SpecificationEntry());
+          _dirty = true;
+        }),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Add specification'),
+      )),
+      if (_specRows.length >= 30) const Text('Maximum 30 specifications.'),
+    ],
+  );
+
   Widget _form(BuildContext context) => _panel(Form(
     key: _formKey,
     onChanged: () => setState(() => _dirty = true),
@@ -694,13 +787,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
             onSelected: _saving ? null : (_) => setState(() { _condition = condition.$1; _dirty = true; })),
       ]),
       const SizedBox(height: 20),
-      Text('Technical specifications', style: _heading(context)),
-      const SizedBox(height: 8),
-      TextFormField(controller: _specs, enabled: !_saving, minLines: 2, maxLines: 5,
-        decoration: const InputDecoration(labelText: 'Specifications (optional)',
-          hintText: 'Voltage: 5 V', helperText: 'One Name: Value per line'),
-        validator: (_) => _specifications.length > 30 || _specifications.any((s) => s.length > 250 || s.indexOf(':') <= 0 || s.substring(s.indexOf(':') + 1).trim().isEmpty)
-          ? 'Enter up to 30 valid Name: Value lines' : null),
+      _specificationEditor(),
       if (_saving) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const Text('Submitting listing and photos…')],
       if (_error != null) ...[
         const SizedBox(height: 16),
