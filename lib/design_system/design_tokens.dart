@@ -55,3 +55,9 @@ abstract final class EngiContent {
   static double insetFor(double width) =>
       width < 600 ? mobileInset : desktopInset;
 }
+
+/// Shared desktop sidebar measurements for the main and admin workspaces.
+abstract final class EngiSidebar {
+  static const double width = 220;
+  static const EdgeInsets padding = EdgeInsets.fromLTRB(14, 22, 14, 8);
+}

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'design_system/widgets/engi_hover.dart';
+import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
 
@@ -286,49 +286,10 @@ class _MainShellState extends State<MainShell> {
 
   Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
 
-  Widget _navItem(BuildContext context, int index) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = currentIndex == index;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: EngiSpace.sm),
-      child: EngiHover(scale: 1.015, child: Material(
-        color: selected ? scheme.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(EngiRadius.sm),
-        child: InkWell(
-          onTap: () => changePage(index),
-          borderRadius: BorderRadius.circular(EngiRadius.sm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: EngiSpace.md,
-              vertical: 12,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  _icons[index],
-                  size: 21,
-                  color: selected ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _titles[index],
-                    style: TextStyle(
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? scheme.onPrimaryContainer
-                          : scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      )),
-    );
-  }
+  Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
+    label: _titles[index], icon: _icons[index],
+    selected: currentIndex == index, onTap: () => changePage(index),
+  );
 
   Widget _desktopNavigation(BuildContext context) {
     final base = Theme.of(context);
@@ -408,11 +369,11 @@ class _MainShellState extends State<MainShell> {
   Widget _sidebar(BuildContext context) {
     final rule = EngiColors.canvas.withValues(alpha: 0.22);
     return SizedBox(
-      width: 220,
+      width: EngiSidebar.width,
       child: Material(
         color: EngiColors.primary,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 22, 14, 8),
+          padding: EngiSidebar.padding,
           child: LayoutBuilder(
             builder: (context, area) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

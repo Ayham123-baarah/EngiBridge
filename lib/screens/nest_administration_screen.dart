@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_brand.dart';
+import '../design_system/widgets/engi_sidebar_item.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import 'public_profile_screen.dart';
 import '../models/profile_identity.dart';
@@ -711,35 +713,49 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     ]);
   }
 
-  Widget _navigation() => ColoredBox(color: EngiColors.primary, child: ListView(
-    padding: const EdgeInsets.all(14), children: [
-      const Padding(padding: EdgeInsets.all(12), child: Text('EngiBridge Admin', style: TextStyle(color: EngiColors.surface, fontSize: 20, fontWeight: FontWeight.bold))),
-      const Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Text('Management workspace', style: TextStyle(color: EngiColors.surface))),
-      const Divider(color: EngiColors.strongBorder),
-      for (var i = 0; i < _titles.length; i++) Padding(padding: const EdgeInsets.only(bottom: 4),
-        child: Material(color: _tab == i ? EngiColors.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(8), clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            selected: _tab == i, selectedColor: EngiColors.accentInk,
-            textColor: EngiColors.surface, iconColor: EngiColors.surface,
-            leading: Icon(_icons[i], color: _tab == i ? EngiColors.accentInk : EngiColors.surface),
-            title: Text(_titles[i], style: TextStyle(color: _tab == i ? EngiColors.accentInk : EngiColors.surface)),
-            trailing: i == 5 && _pendingListings.isNotEmpty ? _statusTag('${_pendingListings.length}',
-              _tab == i ? EngiColors.accentInk : EngiColors.surface) : null,
-            onTap: () => _navigate(i),
-          ))),
-      const Divider(color: EngiColors.strongBorder),
-      ListTile(leading: const Icon(Icons.arrow_back, color: EngiColors.surface),
-        title: const Text('Back to EngiBridge', style: TextStyle(color: EngiColors.surface)),
-        onTap: () => Navigator.maybePop(context)),
-    ],
-  ));
+  Widget _navigation() {
+    final rule = EngiColors.canvas.withValues(alpha: .22);
+    return SizedBox(
+      width: EngiSidebar.width,
+      child: Material(
+        color: EngiColors.primary,
+        child: Padding(
+          padding: EngiSidebar.padding,
+          child: LayoutBuilder(builder: (context, area) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const EngiBrand(onBrown: true),
+              const SizedBox(height: 18),
+              Divider(color: rule, height: 1),
+              const SizedBox(height: 14),
+              Expanded(child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: ListView(primary: false, padding: EdgeInsets.zero, children: [
+                  for (var i = 0; i < _titles.length; i++)
+                    EngiSidebarItem(
+                      label: _titles[i], icon: _icons[i], selected: _tab == i,
+                      count: i == 5 ? _pendingListings.length : null,
+                      onTap: () => _navigate(i),
+                    ),
+                ]),
+              )),
+              if (area.maxHeight >= 480)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 12),
+                  child: EngiBridgeDecoration()),
+              Divider(color: rule, height: 1),
+              EngiSidebarItem(label: 'Back to EngiBridge', icon: Icons.arrow_back,
+                onTap: () => Navigator.maybePop(context)),
+            ],
+          )),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: LayoutBuilder(builder: (context, area) {
-      final wide = area.maxWidth >= 900;
+      final wide = area.maxWidth >= EngiBreakpoints.desktop;
       final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!wide) DropdownButton<int>(value: _tab, isExpanded: true,
           items: [for (var i = 0; i < _titles.length; i++) DropdownMenuItem(value: i, child: Text(_titles[i]))],
@@ -769,9 +785,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         }),
       ]);
       return Row(children: [
-        if (wide) SizedBox(width: 230, child: _navigation()),
-        Expanded(child: EngiPageScroll(key: ValueKey(_tab), maxWidth: 1400, showBackToTop: true,
-          padding: const EdgeInsets.all(24), child: content)),
+        if (wide) _navigation(),
+        Expanded(child: EngiPageScroll(key: ValueKey(_tab), maxWidth: EngiContent.maxWidth, showBackToTop: true,
+          padding: EdgeInsets.all(EngiContent.insetFor(wide ? area.maxWidth - EngiSidebar.width : area.maxWidth)), child: content)),
       ]);
     })),
   );
