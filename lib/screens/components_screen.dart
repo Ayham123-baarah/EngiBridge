@@ -56,7 +56,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   bool _showMobileSidebar = false;
   final _sidebarScroll = ScrollController();
   final _scroll = ScrollController();
-  MarketplaceSort _sort = MarketplaceSort.newest;
+  MarketplaceSort? _sort;
+  MarketplaceSort get _effectiveSort => _sort ?? (marketplaceSearchWords(_search).isEmpty
+    ? MarketplaceSort.newest : MarketplaceSort.bestMatch);
   int? _categoryId;
   int? _subcategoryId;
   Map<String, dynamic>? _details;
@@ -262,7 +264,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       condition: _condition, featuredOnly: _featuredOnly,
       supplier: _supplier, categoryId: _categoryId, subcategoryId: _subcategoryId,
       minPrice: _priceBound(_minPrice), maxPrice: _priceBound(_maxPrice),
-      sort: _sort, categoryName: data.category, subcategoryName: data.subcategory);
+      sort: _effectiveSort, categoryName: data.category, subcategoryName: data.subcategory);
   }
 
   void _clearFilters() {
@@ -273,7 +275,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _categoryId = null;
       _subcategoryId = null;
       _condition = MarketplaceCondition.any;
-      _sort = MarketplaceSort.newest;
+      _sort = null;
       _search = '';
       _searchController.clear();
       _minPrice.clear();
@@ -654,7 +656,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 ]),
               ]),
               SizedBox(width: 176, child: _filterField<MarketplaceSort>(
-                label: 'Sort by', value: _sort,
+                label: 'Sort by', value: _effectiveSort,
                 items: [for (final order in MarketplaceSort.values)
                   DropdownMenuItem(value: order, child: Text(order.label, overflow: TextOverflow.ellipsis))],
                 onChanged: (value) {
@@ -849,8 +851,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             EngiWorkspaceHeader(controller: _searchController,
               displayName: widget.displayName,
               onChanged: _updateSearch,
-              suggestions: (query) => marketplaceSuggestions(
-                data.products.map((p) => p['name']?.toString() ?? ''), query),
+              suggestions: (query) => marketplaceProductSuggestions(data.products, query)
+                .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
+                  price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
+                  supplier: p['supplier_name']?.toString() ?? '')).toList(),
+              onSuggestionSelected: (option) {
+                final product = data.products.where((p) => '${p['catalog_id']}' == option.id).firstOrNull;
+                if (product == null) return;
+                _submitSearch(option.name);
+                setState(() => _details = product);
+              },
               recentSearches: _recentSearches,
               onSubmitted: _submitSearch,
               onClear: () {

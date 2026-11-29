@@ -1,12 +1,29 @@
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
+import '../../utils/marketplace_search.dart';
+import 'engi_product_card.dart';
+
+class EngiSearchSuggestion {
+  const EngiSearchSuggestion({required this.id, required this.name,
+    required this.price, this.imageUrl, this.supplier = ''});
+  final String id;
+  final String name;
+  final String price;
+  final String? imageUrl;
+  final String supplier;
+
+  @override
+  bool operator ==(Object other) => other is EngiSearchSuggestion && other.id == id;
+  @override
+  int get hashCode => id.hashCode;
+}
 
 /// Shared search and identity header. It sits outside the page scroll viewport.
 class EngiWorkspaceHeader extends StatefulWidget {
   const EngiWorkspaceHeader({super.key, required this.controller,
     required this.onSubmitted, this.onChanged, this.onClear, this.displayName,
     this.hint = 'Search components...', this.showWelcome = true,
-    this.suggestions, this.recentSearches = const []});
+    this.suggestions, this.onSuggestionSelected, this.recentSearches = const []});
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
@@ -15,7 +32,8 @@ class EngiWorkspaceHeader extends StatefulWidget {
   final String? displayName;
   final String hint;
   final bool showWelcome;
-  final List<String> Function(String)? suggestions;
+  final List<EngiSearchSuggestion> Function(String)? suggestions;
+  final ValueChanged<EngiSearchSuggestion>? onSuggestionSelected;
   final List<String> recentSearches;
 
   @override
@@ -31,6 +49,30 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
     super.dispose();
   }
 
+  Widget _highlight(String name, String query) {
+    final terms = marketplaceSearchWords(query);
+    if (terms.isEmpty) return Text(name, maxLines: 2, overflow: TextOverflow.ellipsis);
+    final pattern = RegExp(terms.map(RegExp.escape).join('|'), caseSensitive: false);
+    final spans = <TextSpan>[];
+    var offset = 0;
+    for (final match in pattern.allMatches(name)) {
+      if (match.start > offset) spans.add(TextSpan(text: name.substring(offset, match.start)));
+      spans.add(TextSpan(text: match.group(0), style: const TextStyle(fontWeight: FontWeight.w800)));
+      offset = match.end;
+    }
+    if (offset < name.length) spans.add(TextSpan(text: name.substring(offset)));
+    return Text.rich(TextSpan(children: spans), maxLines: 2, overflow: TextOverflow.ellipsis);
+  }
+
+  Widget _thumbnail(EngiSearchSuggestion option) {
+    const placeholder = Center(child: Icon(Icons.memory, size: 20));
+    final url = option.imageUrl;
+    return Container(width: 36, height: 36, color: Colors.white,
+      child: url == null || url.isEmpty ? placeholder : Image.network(url,
+        fit: BoxFit.contain, webHtmlElementStrategy: EngiProductCard.imageStrategy(url),
+        errorBuilder: (_, _, _) => placeholder));
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
     final theme = Theme.of(context);
@@ -44,6 +86,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       textInputAction: TextInputAction.search,
       onChanged: widget.onChanged,
       onSubmitted: (_) => submit(),
+      onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
         isDense: true, hintText: widget.hint,
         prefixIcon: const Icon(Icons.search, size: 20),
@@ -74,36 +117,49 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
     );
     final search = widget.suggestions == null
       ? field(() => widget.onSubmitted(widget.controller.text))
-      : LayoutBuilder(builder: (context, fieldArea) => RawAutocomplete<String>(
+      : LayoutBuilder(builder: (context, fieldArea) => RawAutocomplete<EngiSearchSuggestion>(
         textEditingController: widget.controller,
         focusNode: _focus,
+        displayStringForOption: (option) => option.name,
         optionsBuilder: (value) => widget.suggestions!(value.text),
-        onSelected: widget.onSubmitted,
-        fieldViewBuilder: (context, controller, focus, submit) => field(() {
-          final hasOptions = widget.suggestions!(controller.text).isNotEmpty;
-          if (hasOptions) {
-            submit();
+        onSelected: (option) {
+          _focus.unfocus();
+          if (widget.onSuggestionSelected != null) {
+            widget.onSuggestionSelected!(option);
           } else {
-            widget.onSubmitted(controller.text);
+            widget.onSubmitted(option.name);
           }
-        }),
+        },
+        // Enter submits the typed query, never the highlighted suggestion.
+        fieldViewBuilder: (context, controller, focus, submit) =>
+          field(() {
+            widget.onSubmitted(controller.text);
+            _focus.unfocus();
+          }),
         optionsViewBuilder: (context, select, options) => Align(
           alignment: Alignment.topLeft,
-          child: Material(
+          child: TextFieldTapRegion(child: Material(
             elevation: 4, color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(10), clipBehavior: Clip.antiAlias,
-            child: SizedBox(width: fieldArea.maxWidth,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 280),
+            child: SizedBox(width: fieldArea.maxWidth.clamp(0.0, 460.0).toDouble(),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 256),
                 child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 4), children: [
                   for (final (index, option) in options.indexed)
                     Builder(builder: (context) => ListTile(
-                      dense: true, selected: AutocompleteHighlightedOption.of(context) == index,
-                      leading: const Icon(Icons.search, size: 18),
-                      title: Text(option, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      key: ValueKey('search-suggestion-${option.id}'),
+                      dense: true, visualDensity: VisualDensity.compact,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      selected: AutocompleteHighlightedOption.of(context) == index,
+                      leading: _thumbnail(option),
+                      title: _highlight(option.name, widget.controller.text),
+                      subtitle: option.supplier.isEmpty ? null :
+                        Text(option.supplier, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: Text(option.price, style: theme.textTheme.labelMedium?.copyWith(
+                        color: EngiColors.primary, fontWeight: FontWeight.w700)),
                       onTap: () => select(option),
                     )),
                 ]))),
-          ),
+          )),
         ),
       ));
     return Container(

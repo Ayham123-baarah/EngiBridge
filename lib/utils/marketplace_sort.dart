@@ -1,5 +1,6 @@
 enum MarketplaceSort {
   newest('Newest first'),
+  bestMatch('Best match'),
   priceLow('Price: low to high'),
   priceHigh('Price: high to low'),
   name('Name: A–Z');
@@ -27,7 +28,7 @@ List<Map<String, dynamic>> sortMarketplace(
     // DateTime and double have wider Comparable interfaces, so compare
     // their normalized numeric keys instead.
     final comparison = switch (order) {
-      MarketplaceSort.newest => compareNullable<num>(
+      MarketplaceSort.newest || MarketplaceSort.bestMatch => compareNullable<num>(
         created(a)?.microsecondsSinceEpoch, created(b)?.microsecondsSinceEpoch, true),
       MarketplaceSort.priceLow => compareNullable<num>(price(a), price(b), false),
       MarketplaceSort.priceHigh => compareNullable<num>(price(a), price(b), true),

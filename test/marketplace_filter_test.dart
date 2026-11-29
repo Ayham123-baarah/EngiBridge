@@ -39,6 +39,17 @@ void main() {
     expect(ids(filterMarketplace(products, query: 'Arduino 2560',
       categoryName: category, subcategoryName: subcategory)), isEmpty);
   });
+  test('best match prioritizes name prefix over substring and metadata', () {
+    final rows = [
+      {'catalog_id': 'bread', 'name': 'Breadboard', 'created_at': '2026-11-29'},
+      {'catalog_id': 'pico', 'name': 'Pico', 'description': 'Arduino board'},
+      {'catalog_id': 'uno', 'name': 'Arduino Uno', 'created_at': '2026-11-01'},
+    ];
+    expect(ids(filterMarketplace(rows, query: 'ard', sort: MarketplaceSort.bestMatch,
+      categoryName: category, subcategoryName: subcategory)), ['uno', 'bread', 'pico']);
+    expect(ids(filterMarketplace(rows, query: 'ard', sort: MarketplaceSort.newest,
+      categoryName: category, subcategoryName: subcategory)), ['bread', 'uno', 'pico']);
+  });
   test('sorts filtered matches and preserves original records', () {
     expect(ids(filterMarketplace(products, categoryId: 1, sort: MarketplaceSort.priceLow,
       categoryName: category, subcategoryName: subcategory)), ['b', 'a', 'c']);

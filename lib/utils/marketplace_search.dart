@@ -57,3 +57,39 @@ List<String> marketplaceSuggestions(Iterable<String> names, String query, {int l
   });
   return ranked.take(limit).map((entry) => entry.$1).toList();
 }
+
+/// Lower scores are stronger name matches; null means the name does not match.
+int? marketplaceNameScore(String name, String query) {
+  final key = normalizeMarketplaceSearch(name);
+  final normalized = normalizeMarketplaceSearch(query);
+  final terms = marketplaceSearchWords(normalized);
+  if (terms.isEmpty || key.isEmpty) return null;
+  if (key == normalized) return 0;
+  if (key.startsWith(normalized)) return 1;
+  final words = marketplaceSearchWords(key);
+  if (terms.every((term) => words.any((word) => word.startsWith(term)))) return 2;
+  if (marketplaceSearchMatches(key, terms, fuzzy: false)) return 3;
+  if (marketplaceSearchMatches(key, terms)) return 4;
+  return null;
+}
+
+/// Keep duplicate names from distinct listings: selecting an option must open
+/// the exact product rather than guessing by title.
+List<Map<String, dynamic>> marketplaceProductSuggestions(
+    Iterable<Map<String, dynamic>> products, String query, {int limit = 5}) {
+  final ranked = <(Map<String, dynamic>, int)>[];
+  final seen = <Object>{};
+  for (final product in products) {
+    final id = product['catalog_id'];
+    if (id == null || !seen.add(id)) continue;
+    final score = marketplaceNameScore(product['name']?.toString() ?? '', query);
+    if (score != null) ranked.add((product, score));
+  }
+  ranked.sort((a, b) {
+    final score = a.$2.compareTo(b.$2);
+    if (score != 0) return score;
+    final name = '${a.$1['name']}'.toLowerCase().compareTo('${b.$1['name']}'.toLowerCase());
+    return name != 0 ? name : '${a.$1['catalog_id']}'.compareTo('${b.$1['catalog_id']}');
+  });
+  return ranked.take(limit).map((entry) => entry.$1).toList();
+}

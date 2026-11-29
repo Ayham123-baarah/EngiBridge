@@ -48,5 +48,23 @@ List<Map<String, dynamic>> filterMarketplace(
     ].whereType<Object>().join(' ').toLowerCase();
     return marketplaceSearchMatches(haystack, terms);
   });
-  return sortMarketplace(matches, sort);
+  if (sort != MarketplaceSort.bestMatch || terms.isEmpty) {
+    return sortMarketplace(matches, sort);
+  }
+  final byDate = sortMarketplace(matches, MarketplaceSort.newest);
+  final ranked = byDate.indexed.map((entry) {
+    final product = entry.$2;
+    final nameScore = marketplaceNameScore(product['name']?.toString() ?? '', query);
+    final metadata = [
+      product['name'], product['supplier_name'], product['description'],
+      categoryName(id(product['category_id'])), subcategoryName(id(product['subcategory_id'])),
+    ].whereType<Object>().join(' ');
+    final score = nameScore ?? (marketplaceSearchMatches(metadata, terms, fuzzy: false) ? 5 : 6);
+    return (product, score, entry.$1);
+  }).toList();
+  ranked.sort((a, b) {
+    final score = a.$2.compareTo(b.$2);
+    return score == 0 ? a.$3.compareTo(b.$3) : score;
+  });
+  return ranked.map((entry) => entry.$1).toList();
 }
