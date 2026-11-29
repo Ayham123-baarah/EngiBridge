@@ -68,7 +68,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     };
     final action = _link(label, callback);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [Expanded(child: title), Flexible(child: action)]),
+      Row(children: [Expanded(child: title), Flexible(child: Align(alignment: Alignment.centerRight, child: action))]),
       const SizedBox(height: 6),
       _previewTabs(),
     ]);
@@ -90,28 +90,29 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     final theme = Theme.of(context);
     return Material(
       color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(EngiRadius.md),
-        side: BorderSide(color: theme.colorScheme.outlineVariant)),
+      borderRadius: BorderRadius.circular(EngiRadius.md),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         onTap: () => widget.onCategory(cat['id']),
-        child: Padding(padding: const EdgeInsets.all(8),
-          child: Column(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(EngiRadius.sm),
-              child: SizedBox(height: 94, width: double.infinity,
-                child: EngiCategoryArt(name: name))),
-            const SizedBox(height: 8),
-            SizedBox(height: 38 * MediaQuery.textScalerOf(context).scale(1),
-              child: Center(child: Text(name, textAlign: TextAlign.center,
-                maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)))),
-            const SizedBox(height: 4),
-            Text('$count ${count == 1 ? 'item' : 'items'}',
-              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 4),
-          ])),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AspectRatio(aspectRatio: 2.2,
+            child: ClipRect(child: EngiCategoryArt(name: name))),
+          Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(height: 34 * MediaQuery.textScalerOf(context).scale(1),
+                  child: Align(alignment: Alignment.centerLeft, child: Text(name,
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)))),
+                const SizedBox(height: 3),
+                Text('$count ${count == 1 ? 'item' : 'items'}',
+                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ])),
+              const SizedBox(width: 4),
+              const Icon(Icons.arrow_forward, color: EngiColors.accentDark, size: 16),
+            ])),
+        ]),
       ),
     );
   }
@@ -120,7 +121,8 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     final cols = area.maxWidth >= 1000 ? 6 : area.maxWidth >= 760 ? 4
         : area.maxWidth >= 520 ? 3 : 2;
     final width = (area.maxWidth - (cols - 1) * 12) / cols;
-    final shown = _expanded ? widget.categories : widget.categories.take(cols);
+    final shown = _expanded || area.maxWidth >= 1000
+        ? widget.categories : widget.categories.take(cols);
     return Wrap(spacing: 12, runSpacing: 12, children: [
       for (final cat in shown) SizedBox(width: width, child: EngiHover(scale: 1.025, lift: .015, shadow: true, child: _category(cat))),
     ]);
@@ -187,9 +189,14 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _sectionHeader('Browse by category',
-              _link(_expanded ? 'Show less' : 'View all categories',
-                () => setState(() => _expanded = !_expanded))),
+            LayoutBuilder(builder: (context, area) {
+              if (area.maxWidth >= 1000 || widget.categories.length <= 2) {
+                return Text('Browse by category', style: _heading);
+              }
+              return _sectionHeader('Browse by category',
+                _link(_expanded ? 'Show less' : 'View all categories',
+                  () => setState(() => _expanded = !_expanded)));
+            }),
             const SizedBox(height: 12),
             if (widget.categories.isEmpty) const Text('No categories available.')
             else _categories(),
