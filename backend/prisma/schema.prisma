@@ -40,6 +40,8 @@ model User {
   photos       ProfilePhoto[]
   tokenVersion Int           @default(0)
   listings     MarketplaceListing[]
+  catalogFavorites CatalogFavorite[]
+  listingFavorites ListingFavorite[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -95,6 +97,8 @@ model CatalogComponent {
   category           CatalogCategory?    @relation(fields: [categoryId], references: [id])
   subcategory        CatalogSubcategory? @relation(fields: [subcategoryId], references: [id])
 
+  favorites CatalogFavorite[]
+
   @@index([categoryId])
   @@index([subcategoryId])
 }
@@ -132,8 +136,32 @@ model MarketplaceListing {
   updatedAt         DateTime      @updatedAt
   seller            User          @relation(fields: [sellerId], references: [id])
 
+  favorites ListingFavorite[]
+
   @@index([sellerId, createdAt])
   @@index([status, availability, createdAt])
   @@index([categoryId])
   @@index([subcategoryId])
+}
+
+model CatalogFavorite {
+  userId String @db.Uuid
+  componentId String
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  component CatalogComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, componentId])
+  @@index([componentId])
+}
+
+model ListingFavorite {
+  userId String @db.Uuid
+  listingId String @db.Uuid
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([listingId])
 }

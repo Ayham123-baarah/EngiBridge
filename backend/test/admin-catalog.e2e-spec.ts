@@ -128,6 +128,32 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     await request(app.getHttpServer()).patch('/catalog/components/' + componentId)
       .set(ownerAuth).send({ imageUrl: '/media/catalog/../secret' }).expect(400);
 
+    // Favorites are private, idempotent and tied to a real product.
+    const favorite = { kind: 'catalog', id: componentId, saved: true };
+    await request(app.getHttpServer()).get('/favorites').expect(401);
+    await request(app.getHttpServer()).put('/favorites').send(favorite).expect(401);
+    await request(app.getHttpServer()).put('/favorites').set(studentAuth)
+      .send({ ...favorite, userId: ownerId }).expect(400);
+    await request(app.getHttpServer()).put('/favorites').set(studentAuth)
+      .send({ ...favorite, id: 'missing-' + suffix }).expect(404);
+    await request(app.getHttpServer()).put('/favorites').set(studentAuth)
+      .send({ kind: 'listing', id: randomUUID(), saved: true }).expect(404);
+    for (let i = 0; i < 2; i++) {
+      await request(app.getHttpServer()).put('/favorites').set(studentAuth)
+        .send(favorite).expect(200);
+    }
+    const saved = await request(app.getHttpServer()).get('/favorites').set(studentAuth).expect(200);
+    expect(saved.body.items).toHaveLength(1);
+    expect(saved.body.items[0]).toMatchObject({ kind: 'catalog', id: componentId });
+    const privateList = await request(app.getHttpServer()).get('/favorites').set(ownerAuth).expect(200);
+    expect(privateList.body.items).toEqual([]);
+    await request(app.getHttpServer()).put('/favorites').set(ownerAuth)
+      .send({ ...favorite, saved: false }).expect(200);
+    expect(await prisma.catalogFavorite.count({ where: { userId: studentId, componentId } })).toBe(1);
+    await request(app.getHttpServer()).put('/favorites').set(studentAuth)
+      .send({ ...favorite, saved: false }).expect(200);
+    expect(await prisma.catalogFavorite.count({ where: { userId: studentId, componentId } })).toBe(0);
+
     // Linked categories cannot be deleted while still in use.
     await request(app.getHttpServer()).delete('/catalog/categories/' + category.body.id)
       .set(ownerAuth).expect(409);

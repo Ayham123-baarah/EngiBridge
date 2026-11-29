@@ -4,9 +4,12 @@ import { AuthModule } from '../auth/auth.module.js';
 import { MarketplaceController } from './marketplace.controller.js';
 import { MarketplaceService } from './marketplace.service.js';
 
+import { FavoritesController } from './favorites.controller.js';
+import { FavoritesService } from './favorites.service.js';
+
 @Module({
   imports: [PrismaModule, AuthModule],
-  providers: [MarketplaceService],
-  controllers: [MarketplaceController],
+  providers: [MarketplaceService, FavoritesService],
+  controllers: [MarketplaceController, FavoritesController],
 })
 export class MarketplaceModule {}
