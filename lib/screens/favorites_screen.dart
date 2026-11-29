@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'public_profile_screen.dart';
 import '../services/auth_session.dart';
 import '../services/favorites_store.dart';
 import '../services/home_products.dart';
@@ -24,6 +25,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     widget.store.load();
   }
 
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
+
   void _refresh() {
     setState(() => _products = loadHomeProducts(_api));
     widget.store.load();
@@ -39,7 +46,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           p['isStudentListing'] == true ? '${p['id']}' : 'catalog:${p['id']}': p};
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text('My favorites', style: Theme.of(context).textTheme.headlineSmall)),
+            Expanded(child: Text('My favorites (${store.keys.length})', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
             IconButton(onPressed: _refresh, tooltip: 'Refresh favorites', icon: const Icon(Icons.refresh)),
           ]),
           const SizedBox(height: 12),
@@ -81,6 +89,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       marketplace: true, reserveTitleSpace: true,
       isStudentListing: product['isStudentListing'] == true, condition: condition,
       favorites: widget.store, favoriteKey: key,
+      onSeller: product['isStudentListing'] == true && product['sellerId'] is String
+        ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
+            userId: product['sellerId'] as String, onListing: (id) => widget.onDetails?.call('listing:$id'))))
+        : null,
       onQuickView: () => showEngiQuickView(context, name: name, category: category,
         supplier: supplier, price: product['priceNis'],
         images: product['resolvedImageUrls'] is List<String>

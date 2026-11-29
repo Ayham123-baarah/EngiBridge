@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'design_system/widgets/engi_hover.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
+import 'services/comparison_store.dart';
+import 'design_system/widgets/engi_comparison.dart';
 
 import 'design_system/design_tokens.dart';
 import 'design_system/widgets/engi_brand.dart';
@@ -55,6 +57,7 @@ class _MainShellState extends State<MainShell> {
   AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
   final _favorites = FavoritesStore(authSession);
+  final _comparison = ComparisonStore();
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
@@ -73,6 +76,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _comparison.dispose();
     _favorites.dispose();
     _headerSearch.dispose();
     super.dispose();
@@ -257,7 +261,7 @@ class _MainShellState extends State<MainShell> {
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOut,
       builder: (context, value, child) => Opacity(opacity: value, child: child),
-      child: page,
+      child: ComparisonScope(store: _comparison, child: page),
     );
   }
 
@@ -478,6 +482,8 @@ class _MainShellState extends State<MainShell> {
                         children: [
                           if (currentIndex != 2 && currentIndex != 4) _desktopHeader(context),
                           Expanded(child: _activePage()),
+                          if (currentIndex == 0 || currentIndex == 2 || currentIndex == 4)
+                            EngiComparisonBar(store: _comparison),
                         ],
                       )),
                     ],
@@ -488,6 +494,8 @@ class _MainShellState extends State<MainShell> {
                         EngiWorkspaceHeader(controller: _headerSearch,
                           onSubmitted: _searchCatalog, showWelcome: false),
                       Expanded(child: _activePage()),
+                          if (currentIndex == 0 || currentIndex == 2 || currentIndex == 4)
+                            EngiComparisonBar(store: _comparison),
                     ],
                   ),
           ),

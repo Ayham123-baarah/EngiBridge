@@ -1,5 +1,7 @@
 import '../../services/favorites_store.dart';
 import 'favorite_button.dart';
+import 'engi_comparison.dart';
+import '../../services/comparison_store.dart';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
@@ -47,13 +49,21 @@ class EngiProductCard extends StatelessWidget {
 
   static double previewHeight(BuildContext context, double width) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    return (width < 214 ? 340.0 : 286.0) + (scale > 1 ? (scale - 1) * 180 : 0);
+    return (width < 214 ? 370.0 : 310.0) + (scale > 1 ? (scale - 1) * 180 : 0);
   }
 
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
     if (amount == null || !amount.isFinite) return 'Price unavailable';
     return '₪${amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2)}';
+  }
+
+  Widget? _compare(BuildContext context, {bool compact = false}) {
+    final store = ComparisonScope.maybeOf(context);
+    final key = favoriteKey;
+    if (store == null || key == null) return null;
+    return CompareProductButton(store: store, compact: compact,
+      item: ComparisonSelection(key: key, name: name, imageUrl: imageUrl));
   }
 
   Widget _placeholder() => const Center(
@@ -77,7 +87,7 @@ class EngiProductCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         child: Text(student ? 'Student listing' : 'Store product',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -230,6 +240,7 @@ class EngiProductCard extends StatelessWidget {
 
   Widget _marketplaceHorizontal(BuildContext context) {
     final theme = Theme.of(context);
+    final compare = _compare(context, compact: true);
     return Card(
       margin: EdgeInsets.zero,
       color: const Color(0xFFFFF6E5),
@@ -261,6 +272,12 @@ class EngiProductCard extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Padding(padding: const EdgeInsets.all(5), child: _photo()),
                 if (_hasFavorite) Positioned(top: 2, right: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
+                if (compare != null) Positioned(bottom: 2, right: 2, child: compare),
+                if (onQuickView != null) Positioned(top: 2, left: 2, child: IconButton(
+                  tooltip: 'Quick view', onPressed: onQuickView,
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
+                    minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
               ]))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -302,6 +319,7 @@ class EngiProductCard extends StatelessWidget {
     if (horizontal) return _horizontalCard(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final compare = _compare(context);
     return Card(
       color: marketplace ? const Color(0xFFFFFBF3) : null,
       margin: marketplace ? EdgeInsets.zero : null,
@@ -314,7 +332,7 @@ class EngiProductCard extends StatelessWidget {
               color: Colors.white,
               child: Stack(fit: StackFit.expand, children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(5, isStudentListing == null ? 5 : 28, 5, 5),
+                  padding: EdgeInsets.fromLTRB(3, isStudentListing == null ? 3 : 24, 3, 3),
                   child: _photo(),
                 ),
                 if (isStudentListing != null)
@@ -326,7 +344,7 @@ class EngiProductCard extends StatelessWidget {
                 if (onQuickView != null)
                   Positioned(right: _hasFavorite ? 47 : 3, top: 2, child: IconButton(
                     tooltip: 'Quick view', onPressed: onQuickView,
-                    icon: const Icon(Icons.visibility_outlined, size: 20),
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
                     style: IconButton.styleFrom(
                       backgroundColor: EngiColors.surface,
                       foregroundColor: EngiColors.primary,
@@ -347,10 +365,10 @@ class EngiProductCard extends StatelessWidget {
                     color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 3),
                 _titleAndSupplier(context),
-                const SizedBox(height: 5),
+                if (compare != null) compare else const SizedBox(height: 5),
                 LayoutBuilder(builder: (context, size) {
                   final amount = Text(formatPrice(price),
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleLarge?.copyWith(
                       color: scheme.primary, fontWeight: FontWeight.w700),
                     maxLines: 2, overflow: TextOverflow.ellipsis);
                   final button = FilledButton(
@@ -361,9 +379,11 @@ class EngiProductCard extends StatelessWidget {
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: const Text('Details'),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text('Details'), SizedBox(width: 3), Icon(Icons.arrow_outward, size: 15),
+                    ]),
                   );
-                  if (size.maxWidth < 160 || MediaQuery.textScalerOf(context).scale(14) > 20) {
+                  if (size.maxWidth < 200 || MediaQuery.textScalerOf(context).scale(14) > 20) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [amount, const SizedBox(height: 4), EngiHover(scale: 1.04, child: button)],

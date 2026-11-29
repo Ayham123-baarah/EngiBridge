@@ -33,7 +33,7 @@ class FavoriteButton extends StatelessWidget {
         style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
           foregroundColor: saved ? Colors.red.shade700 : EngiColors.primary,
           minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-        icon: Icon(saved ? Icons.favorite : Icons.favorite_border, size: 20),
+        icon: Icon(saved ? Icons.favorite : Icons.favorite_border, size: 18),
       );
     },
   );
