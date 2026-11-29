@@ -11,10 +11,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       Object? category;
-      var studentBrowsed = false;
-      var storeBrowsed = false;
       var browsed = false;
-      var featuredBrowsed = false;
       var details = false;
       await tester.pumpWidget(MaterialApp(home: Scaffold(
         body: SingleChildScrollView(child: EngiMarketplaceStorefront(
@@ -31,10 +28,7 @@ void main() {
               'created_at': '2026-11-03'},
           ],
           onBrowse: () => browsed = true,
-          onBrowseFeatured: () => featuredBrowsed = true,
           onCategory: (id) => category = id,
-          onBrowseStudents: () => studentBrowsed = true,
-          onBrowseStores: () => storeBrowsed = true,
           productBuilder: (product, horizontal) => EngiProductCard(
             name: product['name'].toString(), category: 'Sensors',
             supplier: 'Real supplier', price: product['price_nis'],
@@ -49,48 +43,20 @@ void main() {
       expect(find.text('Student sensor'), findsOneWidget);
       expect(find.text('Student marketplace'), findsNothing);
       expect(find.text('Browse components'), findsOneWidget);
-      await tester.ensureVisible(find.text('Featured'));
-      await tester.tap(find.text('Featured'));
-      await tester.pumpAndSettle();
-      expect(find.text('Sensor A'), findsOneWidget);
-      expect(find.text('Student sensor'), findsNothing);
-      await tester.ensureVisible(find.text('View featured products'));
-      await tester.tap(find.text('View featured products'));
-      expect(featuredBrowsed, isTrue);
-      expect(browsed, isFalse);
-      expect(find.text('Sensor B'), findsNothing);
-      expect(find.text('Find, source, and sell engineering components.'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      for (final label in ['All products', 'Student listings', 'Store products', 'Featured', 'New arrivals']) {
+        expect(find.text(label), findsNothing);
+      }
       final categoryTile = find.text('Sensors').first;
       await tester.ensureVisible(categoryTile);
       await tester.tap(categoryTile);
       expect(category, 1);
-      await tester.ensureVisible(find.text('New arrivals'));
-      await tester.tap(find.text('New arrivals'));
-      await tester.pumpAndSettle();
-      expect(find.text('Sensor B'), findsOneWidget);
-      expect(find.text('Student sensor'), findsOneWidget);
       await tester.ensureVisible(find.text('Details').first);
       await tester.tap(find.text('Details').first);
       expect(details, isTrue);
       await tester.ensureVisible(find.text('View all products'));
       await tester.tap(find.text('View all products'));
       expect(browsed, isTrue);
-      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Student listings'));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Student listings'));
-      await tester.pumpAndSettle();
-      expect(find.text('Student sensor'), findsOneWidget);
-      expect(find.text('Sensor A'), findsNothing);
-      await tester.ensureVisible(find.text('View student listings'));
-      await tester.tap(find.text('View student listings'));
-      expect(studentBrowsed, isTrue);
-      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Store products'));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Store products'));
-      await tester.pumpAndSettle();
-      expect(find.text('Student sensor'), findsNothing);
-      expect(find.text('Sensor A'), findsOneWidget);
-      await tester.ensureVisible(find.text('View store products'));
-      await tester.tap(find.text('View store products'));
-      expect(storeBrowsed, isTrue);
       expect(find.text('Suppliers'), findsNothing);
       expect(find.text('Browse by category'), findsOneWidget);
       expect(tester.takeException(), isNull);

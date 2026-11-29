@@ -12,7 +12,6 @@ Future<void> mount(WidgetTester tester, {bool reduced = false}) async {
     child: Scaffold(body: SingleChildScrollView(child: EngiMarketplaceStorefront(
       categories: List.generate(10, (i) => {'id': i, 'name': 'Category $i'}),
       products: const [], onBrowse: () {}, onCategory: (_) {},
-      onBrowseStudents: () {}, onBrowseStores: () {},
       productBuilder: (_, _) => const SizedBox(),
     ))),
   )));

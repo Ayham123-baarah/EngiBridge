@@ -7,8 +7,6 @@ import 'engi_category_art.dart';
 import 'engi_recent_products_slider.dart';
 import '../../utils/marketplace_sort.dart';
 
-enum _PreviewMode { all, students, stores, featured, newest }
-
 /// Storefront previews use only the records already loaded by the catalog.
 class EngiMarketplaceStorefront extends StatefulWidget {
   const EngiMarketplaceStorefront({
@@ -16,20 +14,14 @@ class EngiMarketplaceStorefront extends StatefulWidget {
     required this.categories,
     required this.products,
     required this.onBrowse,
-    this.onBrowseFeatured,
     required this.onCategory,
-    required this.onBrowseStudents,
-    required this.onBrowseStores,
     required this.productBuilder,
   });
 
   final List<Map<String, dynamic>> categories;
   final List<Map<String, dynamic>> products;
   final VoidCallback onBrowse;
-  final VoidCallback? onBrowseFeatured;
   final ValueChanged<Object?> onCategory;
-  final VoidCallback onBrowseStudents;
-  final VoidCallback onBrowseStores;
   final Widget Function(Map<String, dynamic>, bool horizontal) productBuilder;
 
   @override
@@ -39,7 +31,6 @@ class EngiMarketplaceStorefront extends StatefulWidget {
 
 class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
   bool _expanded = false;
-  _PreviewMode _mode = _PreviewMode.all;
 
   TextStyle? get _heading => Theme.of(context).textTheme.headlineSmall?.copyWith(
     fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
@@ -52,28 +43,9 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         Flexible(child: Align(alignment: Alignment.centerRight, child: action)),
       ]);
 
-  Widget _productHeader() {
-    final title = Text(switch (_mode) {
-      _PreviewMode.all => 'Browse components',
-      _PreviewMode.students => 'Student listings',
-      _PreviewMode.stores => 'Store products',
-      _PreviewMode.featured => 'Featured products',
-      _PreviewMode.newest => 'New arrivals',
-    }, style: _heading);
-    final (label, callback) = switch (_mode) {
-      _PreviewMode.students => ('View student listings', widget.onBrowseStudents),
-      _PreviewMode.stores => ('View store products', widget.onBrowseStores),
-      _PreviewMode.featured when widget.onBrowseFeatured != null =>
-        ('View featured products', widget.onBrowseFeatured!),
-      _ => ('View all products', widget.onBrowse),
-    };
-    final action = _link(label, callback);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [Expanded(child: title), Flexible(child: Align(alignment: Alignment.centerRight, child: action))]),
-      const SizedBox(height: 6),
-      _previewTabs(),
-    ]);
-  }
+  Widget _productHeader() => _sectionHeader(
+    'Browse components', _link('View all products', widget.onBrowse),
+  );
 
   Widget _link(String label, VoidCallback onTap) => EngiHover(child: TextButton.icon(
     onPressed: onTap,
@@ -148,23 +120,6 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
     ]);
   });
 
-  Widget _previewTabs() => Wrap(spacing: 6, runSpacing: 6, children: [
-    for (final tab in [
-      ('All products', _PreviewMode.all),
-      ('Student listings', _PreviewMode.students),
-      ('Store products', _PreviewMode.stores),
-      ('Featured', _PreviewMode.featured),
-      ('New arrivals', _PreviewMode.newest),
-    ])
-      EngiHover(scale: 1.02, child: ChoiceChip(
-        label: Text(tab.$1), selected: _mode == tab.$2,
-        showCheckmark: false, selectedColor: EngiColors.accent,
-        backgroundColor: const Color(0xFFFFFBF3),
-        labelStyle: TextStyle(color: _mode == tab.$2
-          ? EngiColors.accentInk : EngiColors.primary, fontWeight: FontWeight.w600),
-        onSelected: (_) => setState(() => _mode = tab.$2))),
-  ]);
-
   Widget _previewGrid(List<Map<String, dynamic>> preview) => LayoutBuilder(builder: (context, area) {
         final horizontal = area.maxWidth < 620;
         final cols = EngiProductCard.previewColumns(area.maxWidth);
@@ -184,7 +139,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
   Widget build(BuildContext context) {
     final newest = sortMarketplace(widget.products, MarketplaceSort.newest);
     // The default preview showcases both sources in ONE grid when available.
-    // New arrivals remains strictly chronological across both sources.
+    // Full catalog browsing owns source, featured, and sorting controls.
     final students = newest.where((p) => p['is_student_listing'] == true).toList();
     final suppliers = newest.where((p) => p['is_student_listing'] != true).toList();
     final mixed = <Map<String, dynamic>>[
@@ -193,13 +148,7 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         if (i < suppliers.length) suppliers[i],
       ],
     ];
-    final preview = switch (_mode) {
-      _PreviewMode.all => mixed.take(4).toList(),
-      _PreviewMode.students => students.take(4).toList(),
-      _PreviewMode.stores => suppliers.take(4).toList(),
-      _PreviewMode.featured => newest.where((p) => p['featured'] == true).take(4).toList(),
-      _PreviewMode.newest => newest.take(4).toList(),
-    };
+    final preview = mixed.take(4).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DecoratedBox(
         decoration: BoxDecoration(
