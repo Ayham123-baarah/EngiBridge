@@ -7,6 +7,7 @@ import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
+import '../services/favorites_store.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/listing_photo_gallery.dart';
@@ -20,10 +21,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
+  final FavoritesStore? favorites;
 
   final int catalogRevision;
   final String? displayName;
@@ -315,6 +317,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       name: name, category: category, supplier: supplier,
       price: product['price_nis'], imageUrl: cover,
       reserveTitleSpace: true, horizontal: horizontal, marketplace: true,
+      favorites: widget.favorites,
+      favoriteKey: student ? '${product['catalog_id']}' : 'catalog:${product['catalog_id']}',
       isStudentListing: student, condition: condition,
       onSeller: student && seller is String ? () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(

@@ -5,6 +5,7 @@ import '../design_system/widgets/engi_reveal.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
+import '../services/favorites_store.dart';
 import '../design_system/widgets/engi_recent_products_slider.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import 'public_profile_screen.dart';
@@ -17,8 +18,9 @@ import '../services/auth_session.dart';
 import '../services/home_products.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0});
+  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0, this.favorites});
 
+  final FavoritesStore? favorites;
   final int catalogRevision;
   final ValueChanged<int> onNavigate;
   final ValueChanged<String> onProductDetails;
@@ -69,6 +71,8 @@ class _HomeScreenState extends State<HomeScreen> {
       key: ValueKey(product['id']), name: name, category: category,
       supplier: supplier, price: product['priceNis'], imageUrl: cover,
       reserveTitleSpace: true, marketplace: true,
+      favorites: widget.favorites,
+      favoriteKey: student ? '${product['id']}' : 'catalog:${product['id']}',
       isStudentListing: student, condition: condition,
       onSeller: student && seller is String ? () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(

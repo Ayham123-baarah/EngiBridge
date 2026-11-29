@@ -1,3 +1,5 @@
+import '../../services/favorites_store.dart';
+import 'favorite_button.dart';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
@@ -20,6 +22,8 @@ class EngiProductCard extends StatelessWidget {
     this.condition,
     this.onSeller,
     this.onQuickView,
+    this.favorites,
+    this.favoriteKey,
   });
 
   final String name;
@@ -35,6 +39,9 @@ class EngiProductCard extends StatelessWidget {
   final String? condition;
   final VoidCallback? onSeller;
   final VoidCallback? onQuickView;
+  final FavoritesStore? favorites;
+  final String? favoriteKey;
+  bool get _hasFavorite => favorites != null && favoriteKey != null;
 
   static int previewColumns(double width) => width >= 1050 ? 4 : width >= 900 ? 3 : width >= 620 ? 2 : 1;
 
@@ -251,8 +258,10 @@ class EngiProductCard extends StatelessWidget {
           children: [
             SizedBox(width: photoWidth, child: ColoredBox(
               color: Colors.white,
-              child: Padding(padding: const EdgeInsets.all(5),
-                child: _photo()))),
+              child: Stack(fit: StackFit.expand, children: [
+                Padding(padding: const EdgeInsets.all(5), child: _photo()),
+                if (_hasFavorite) Positioned(top: 2, right: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
+              ]))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(isStudentListing == null ? category :
@@ -309,11 +318,13 @@ class EngiProductCard extends StatelessWidget {
                   child: _photo(),
                 ),
                 if (isStudentListing != null)
-                  Positioned(left: 8, top: 7, right: onQuickView == null ? 8 : 46,
+                  Positioned(left: 8, top: 7, right: (onQuickView == null ? 8 : 46) + (_hasFavorite ? 44 : 0),
                     child: Align(alignment: Alignment.centerLeft,
                       child: _sourceLabel(context))),
+                if (_hasFavorite)
+                  Positioned(right: 3, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
                 if (onQuickView != null)
-                  Positioned(right: 3, top: 2, child: IconButton(
+                  Positioned(right: _hasFavorite ? 47 : 3, top: 2, child: IconButton(
                     tooltip: 'Quick view', onPressed: onQuickView,
                     icon: const Icon(Icons.visibility_outlined, size: 20),
                     style: IconButton.styleFrom(

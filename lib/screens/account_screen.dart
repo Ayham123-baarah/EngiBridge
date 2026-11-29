@@ -12,12 +12,15 @@ import '../design_system/widgets/engi_animated_count.dart';
 import '../design_system/widgets/engi_skeleton_rows.dart';
 import 'profile_identity_editor.dart';
 import 'public_profile_screen.dart';
+import '../services/favorites_store.dart';
+import 'favorites_screen.dart';
 
-enum _AccountSection { editIdentity, overview, listings, projects, posts, contact, security, preferences }
+enum _AccountSection { editIdentity, overview, listings, favorites, projects, posts, contact, security, preferences }
 
 const _sections = [
   (_AccountSection.overview, Icons.dashboard_outlined, 'Overview'),
   (_AccountSection.listings, Icons.inventory_2_outlined, 'My listings'),
+  (_AccountSection.favorites, Icons.favorite_border, 'My favorites'),
   (_AccountSection.projects, Icons.folder_open_outlined, 'My projects'),
   (_AccountSection.posts, Icons.forum_outlined, 'My posts'),
   (_AccountSection.contact, Icons.contact_phone_outlined, 'Contact & privacy'),
@@ -31,8 +34,10 @@ class AccountScreen extends StatefulWidget {
     required this.role, required this.onEditName, required this.onChangePassword,
     required this.onSignOut,
     this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
-    this.onIdentityChanged, this.onRetryIdentity});
+    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails});
 
+  final FavoritesStore? favorites;
+  final ValueChanged<String>? onProductDetails;
   final String displayName;
   final String email;
   final String role;
@@ -233,6 +238,9 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     if (_section == _AccountSection.listings) {
       return MarketplaceScreen(repository: widget.repository, embedded: true);
+    }
+    if (_section == _AccountSection.favorites && widget.favorites != null) {
+      return FavoritesScreen(store: widget.favorites!, onDetails: widget.onProductDetails);
     }
     if (_section == _AccountSection.contact) {
       return SellerContactPage(displayName: widget.displayName, embedded: true);

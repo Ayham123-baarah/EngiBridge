@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'design_system/widgets/engi_hover.dart';
 import 'services/auth_session.dart';
+import 'services/favorites_store.dart';
 
 import 'design_system/design_tokens.dart';
 import 'design_system/widgets/engi_brand.dart';
@@ -53,6 +54,7 @@ class _MainShellState extends State<MainShell> {
   String? _catalogComponentId;
   AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
+  final _favorites = FavoritesStore(authSession);
   bool _isSigningOut = false;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
@@ -64,12 +66,14 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _favorites.load();
     _loadProfile();
     _loadIdentity();
   }
 
   @override
   void dispose() {
+    _favorites.dispose();
     _headerSearch.dispose();
     super.dispose();
   }
@@ -220,11 +224,12 @@ class _MainShellState extends State<MainShell> {
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent,
-        onAiTool: _openAiTool, catalogRevision: _catalogRevision),
+        onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites),
       1 => _legacyFeatureNotice('Engineering Projects'),
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(
+          favorites: _favorites,
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
           catalogRevision: _catalogRevision,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
@@ -235,6 +240,7 @@ class _MainShellState extends State<MainShell> {
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'My account',
           email: authSession.user?.email ?? '',
           role: authSession.user?.role ?? 'USER',
+          favorites: _favorites, onProductDetails: _openCatalogComponent,
           onEditName: _editProfile,
           identity: _identity, identityLoading: _identityLoading,
           onRetryIdentity: _loadIdentity,
