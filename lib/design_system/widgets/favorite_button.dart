@@ -24,8 +24,10 @@ class FavoriteButton extends StatelessWidget {
           try {
             await store.toggle(productKey);
           } catch (_) {
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not update favorites. Please retry.')));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Could not update favorites. Please retry.')));
+            }
           }
         },
         style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
