@@ -43,10 +43,6 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
         Flexible(child: Align(alignment: Alignment.centerRight, child: action)),
       ]);
 
-  Widget _productHeader() => _sectionHeader(
-    'Browse components', _link('View all products', widget.onBrowse),
-  );
-
   Widget _link(String label, VoidCallback onTap) => EngiHover(child: TextButton.icon(
     onPressed: onTap,
     style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark),
@@ -173,13 +169,14 @@ class _EngiMarketplaceStorefrontState extends State<EngiMarketplaceStorefront> {
           ]),
         ),
       ),
-      const SizedBox(height: 24),
-      _productHeader(),
-      const SizedBox(height: 12),
+      const SizedBox(height: 20),
       if (preview.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24),
         child: Center(child: Text('No products in this section yet.'))))
       else _previewGrid(preview),
-      const SizedBox(height: 24),
+      const SizedBox(height: 8),
+      Align(alignment: Alignment.centerRight,
+        child: _link('View all products', widget.onBrowse)),
+      const SizedBox(height: 16),
     ]);
   }
 }

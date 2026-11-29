@@ -42,7 +42,7 @@ void main() {
       expect(find.text('Sensor B'), findsOneWidget);
       expect(find.text('Student sensor'), findsOneWidget);
       expect(find.text('Student marketplace'), findsNothing);
-      expect(find.text('Browse components'), findsOneWidget);
+      expect(find.text('Browse components'), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
       for (final label in ['All products', 'Student listings', 'Store products', 'Featured', 'New arrivals']) {
         expect(find.text(label), findsNothing);
@@ -54,6 +54,8 @@ void main() {
       await tester.ensureVisible(find.text('Details').first);
       await tester.tap(find.text('Details').first);
       expect(details, isTrue);
+      expect(tester.getTopLeft(find.text('View all products')).dy,
+        greaterThan(tester.getBottomLeft(find.byType(EngiProductCard).last).dy));
       await tester.ensureVisible(find.text('View all products'));
       await tester.tap(find.text('View all products'));
       expect(browsed, isTrue);
