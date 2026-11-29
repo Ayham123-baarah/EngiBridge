@@ -27,11 +27,10 @@ void main() {
     }));
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(api: api, initialSearch: 'Arduino'))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Show filters'));
-    await tester.pumpAndSettle();
     final condition = find.byType(DropdownButton<MarketplaceCondition>);
     final subcategory = find.text('Subcategory');
     final original = tester.getRect(condition);
+    expect(tester.getTopLeft(find.text('Categories')).dx, lessThan(tester.getTopLeft(find.text('Store Arduino')).dx));
     final originalSub = tester.getRect(subcategory);
     expect(find.text('Store Arduino'), findsOneWidget);
     expect(find.text('Student Arduino'), findsOneWidget);

@@ -12,7 +12,7 @@ import '../services/favorites_store.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/listing_photo_gallery.dart';
-import '../design_system/widgets/engi_marketplace_storefront.dart';
+
 import '../design_system/design_tokens.dart';
 import '../utils/marketplace_sort.dart';
 import '../utils/marketplace_filter.dart';
@@ -48,7 +48,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   MarketplaceCondition _condition = MarketplaceCondition.any;
   final _minPrice = TextEditingController();
   final _maxPrice = TextEditingController();
-  bool _showFilters = false;
+  bool _showFilters = true;
+  bool _showMobileSidebar = false;
+  final _sidebarScroll = ScrollController();
   final _scroll = ScrollController();
   MarketplaceSort _sort = MarketplaceSort.newest;
   int? _categoryId;
@@ -82,6 +84,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     _minPrice.dispose();
     _maxPrice.dispose();
     _scroll.dispose();
+    _sidebarScroll.dispose();
     super.dispose();
   }
 
@@ -171,7 +174,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     setState(() {
       _categoryId = id == null ? null : _id(id);
       _subcategoryId = null;
+      _showMobileSidebar = false;
     });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _updateSearch(String value) {
@@ -424,13 +429,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
     );
     return Card(margin: EdgeInsets.zero, elevation: 0,
-      child: Padding(padding: const EdgeInsets.all(16), child: Column(
+      child: Padding(padding: const EdgeInsets.all(10), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Icon(Icons.tune, size: 20),
-            const SizedBox(width: 8),
+            
             const Expanded(child: Text('Filters', style: TextStyle(fontWeight: FontWeight.w700))),
-            TextButton(onPressed: _clearFilters, child: const Text('Reset all')),
+            TextButton(onPressed: _clearFilters, child: const Text('Reset all'),
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4))),
             IconButton(tooltip: _showFilters ? 'Hide filters' : 'Show filters',
               onPressed: () => setState(() => _showFilters = !_showFilters),
               icon: Icon(_showFilters ? Icons.expand_less : Icons.expand_more)),
@@ -454,14 +459,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             const SizedBox(height: 12),
             LayoutBuilder(builder: (context, area) {
               final taxonomyFields = <Widget>[
-                _filterField<int>(label: 'Category', value: category ?? -1, items: [
-                  const DropdownMenuItem(value: -1, child: Text('All categories')),
-                  for (final cat in data.categories) DropdownMenuItem(value: _id(cat['id']),
-                    child: Text(cat['name'].toString(), overflow: TextOverflow.ellipsis)),
-                ], onChanged: (value) => setState(() {
-                  _categoryId = value == -1 ? null : value;
-                  _subcategoryId = null;
-                })),
                 _filterField<int>(label: 'Subcategory', value: subcategory ?? -1, items: [
                     DropdownMenuItem(value: -1, child: Text(category == null ? 'Select category first'
                       : subs.isEmpty ? 'No subcategories' : 'All subcategories', overflow: TextOverflow.ellipsis)),
@@ -478,12 +475,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               ];
               final cols = area.maxWidth >= 620 ? 3 : 1;
               final width = (area.maxWidth - (cols - 1) * 12) / cols;
-              final sort = _filterField<MarketplaceSort>(label: 'Sort by', value: _sort, items: [
-                for (final order in MarketplaceSort.values) DropdownMenuItem(value: order,
-                  child: Text(order.label, overflow: TextOverflow.ellipsis)),
-              ], onChanged: (value) {
-                if (value != null) setState(() => _sort = value);
-              });
               final min = priceField(_minPrice, 'Min price');
               final max = priceField(_maxPrice, 'Max price');
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -494,8 +485,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 if (area.maxWidth >= 620)
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(child: min), const SizedBox(width: 12),
-                    Expanded(child: max), const SizedBox(width: 12),
-                    Expanded(child: sort),
+                    Expanded(child: max),
                   ])
                 else ...[
                   if (area.maxWidth >= 260)
@@ -503,8 +493,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                       Expanded(child: min), const SizedBox(width: 12), Expanded(child: max),
                     ])
                   else ...[min, const SizedBox(height: 12), max],
-                  const SizedBox(height: 12),
-                  sort,
                 ],
               ]);
             }),
@@ -520,6 +508,64 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       )));
   }
 
+  IconData _categoryIcon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('sensor')) return Icons.sensors;
+    if (n.contains('driver')) return Icons.developer_board_outlined;
+    if (n.contains('motor') || n.contains('actuator')) return Icons.settings_outlined;
+    if (n.contains('power') || n.contains('batter')) return Icons.battery_charging_full;
+    if (n.contains('communication')) return Icons.wifi;
+    if (n.contains('display')) return Icons.monitor;
+    if (n.contains('wire') || n.contains('connector')) return Icons.cable;
+    if (n.contains('mechanical')) return Icons.build_outlined;
+    return Icons.memory;
+  }
+
+  Widget _sidebar(_Catalog data, int? category, int? subcategory,
+      List<Map<String, dynamic>> subs) {
+    final theme = Theme.of(context);
+    Widget categoryTile(String name, int? id, IconData icon, int count) {
+      final selected = category == id;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Semantics(selected: selected, button: true, child: Material(
+          color: selected ? EngiColors.accent.withValues(alpha: .18) : Colors.transparent,
+          borderRadius: BorderRadius.circular(EngiRadius.sm),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(EngiRadius.sm),
+            onTap: () => _selectCategory(id),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Row(children: [
+                Icon(icon, size: 18, color: selected ? EngiColors.accentDark : theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Expanded(child: Text(name, style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
+                const SizedBox(width: 5),
+                Text('$count', style: theme.textTheme.labelSmall),
+              ])),
+          ),
+        )),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Card(elevation: 0, margin: EdgeInsets.zero, child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Categories', style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
+          const SizedBox(height: 10),
+          categoryTile('All components', null, Icons.grid_view, data.products.length),
+          for (final cat in data.categories)
+            categoryTile(cat['name'].toString(), _id(cat['id']),
+              _categoryIcon(cat['name'].toString()),
+              data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
+        ]),
+      )),
+      const SizedBox(height: 12),
+      _filters(data, category, subcategory, subs),
+    ]);
+  }
+
   Widget _grid(_Catalog data) {
     final items = _filtered(data);
     final validCategory = data.categories.any((c) => _id(c['id']) == _categoryId)
@@ -529,40 +575,51 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final validSub = subs.any((c) => _id(c['id']) == _subcategoryId)
         ? _subcategoryId : null;
     return LayoutBuilder(builder: (context, size) {
-      // Keep the scroll viewport full width, with centered content inside
-      // its slivers so the scrollbar never overlaps the product cards.
       final inset = EngiContent.insetFor(size.maxWidth);
       final horizontalInset = ((size.maxWidth - EngiContent.maxWidth) / 2)
           .clamp(inset, size.maxWidth / 2).toDouble();
       final contentWidth = size.maxWidth - 2 * horizontalInset;
-      final mobile = contentWidth < 440;
-      final cols = contentWidth >= 1050 ? 4
-          : contentWidth >= 720 ? 3 : 2;
-      final cardWidth = (contentWidth - (cols - 1) * 16) / cols;
+      final desktop = contentWidth >= 850;
+      final sidebarWidth = contentWidth >= 1050 ? 240.0 : 220.0;
+      final productWidth = desktop ? contentWidth - sidebarWidth - 20 : contentWidth;
+      final mobile = productWidth < 440;
+      final cols = productWidth >= 680 ? 3 : 2;
+      final cardWidth = (productWidth - (cols - 1) * 16) / cols;
       final textTheme = Theme.of(context).textTheme;
       final slivers = <Widget>[
-        SliverToBoxAdapter(child: _marketHeader()),
-        SliverToBoxAdapter(child: EngiMarketplaceStorefront(
-          categories: data.categories, products: data.products,
-          selectedCategory: validCategory, onCategory: _selectCategory,
-        )),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        SliverToBoxAdapter(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _filters(data, validCategory, validSub, subs),
-            _activeFilters(data),
-            const SizedBox(height: 20),
-            Row(children: [
-              Expanded(child: Text(_heading(data),
-                style: textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif',
-                  fontWeight: FontWeight.w700, color: EngiColors.primary))),
-              Text('${items.length} items', style: textTheme.bodySmall),
-
+        if (!desktop)
+          SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _showMobileSidebar = !_showMobileSidebar),
+              icon: const Icon(Icons.tune),
+              label: Text(_showMobileSidebar ? 'Hide categories & filters' : 'Categories & filters')),
+            if (_showMobileSidebar) ...[
+              const SizedBox(height: 8),
+              _sidebar(data, validCategory, validSub, subs),
+            ],
+            const SizedBox(height: 12),
+          ])),
+        SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
+            children: [
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_heading(data), style: textTheme.titleLarge?.copyWith(
+                  fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+                Text('${items.length} items', style: textTheme.bodySmall),
+              ]),
+              DropdownButton<MarketplaceSort>(
+                value: _sort, isDense: true,
+                items: [for (final order in MarketplaceSort.values)
+                  DropdownMenuItem(value: order, child: Text(order.label))],
+                onChanged: (value) {
+                  if (value != null) setState(() => _sort = value);
+                },
+              ),
             ]),
-            const SizedBox(height: 14),
-          ],
-        )),
+          _activeFilters(data),
+          const SizedBox(height: 14),
+        ])),
         if (items.isEmpty)
           SliverToBoxAdapter(child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
@@ -587,33 +644,35 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               childCount: items.length,
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 16,
+              crossAxisCount: cols, mainAxisSpacing: 16, crossAxisSpacing: 16,
               mainAxisExtent: EngiProductCard.previewHeight(context, cardWidth),
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ];
-      return EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: Scrollbar(
-          controller: _scroll,
-          scrollbarOrientation: ScrollbarOrientation.right,
-          child: CustomScrollView(
-            controller: _scroll,
-            slivers: [
-              SliverToBoxAdapter(child: SizedBox(height: inset)),
-              for (final sliver in slivers)
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: horizontalInset),
-                  sliver: sliver,
-                ),
-              SliverToBoxAdapter(child: SizedBox(height: inset)),
+      return Padding(
+        padding: EdgeInsets.fromLTRB(horizontalInset, inset, horizontalInset, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _marketHeader(),
+          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (desktop) ...[
+              SizedBox(width: sidebarWidth, child: Scrollbar(
+                controller: _sidebarScroll,
+                child: SingleChildScrollView(controller: _sidebarScroll,
+                  primary: false, padding: const EdgeInsets.only(bottom: 20, right: 6),
+                  child: _sidebar(data, validCategory, validSub, subs)),
+              )),
+              const SizedBox(width: 20),
             ],
-          ),
-        ),
-      ));
+            Expanded(child: EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: Scrollbar(controller: _scroll, child: CustomScrollView(
+                controller: _scroll, slivers: slivers,
+              )),
+            ))),
+          ])),
+        ]),
+      );
     });
   }
 
