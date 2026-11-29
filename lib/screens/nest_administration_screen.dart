@@ -738,16 +738,24 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('EngiBridge Administration'),
-      actions: [IconButton(tooltip: 'Refresh administration', onPressed: _loading || _busy ? null : _reload, icon: const Icon(Icons.refresh))]),
-    body: LayoutBuilder(builder: (context, area) {
+    body: SafeArea(child: LayoutBuilder(builder: (context, area) {
       final wide = area.maxWidth >= 900;
       final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!wide) DropdownButton<int>(value: _tab, isExpanded: true,
           items: [for (var i = 0; i < _titles.length; i++) DropdownMenuItem(value: i, child: Text(_titles[i]))],
           onChanged: _loading || _busy ? null : (v) { if (v != null) _navigate(v); }),
-        Text(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-          fontFamily: 'EngiSerif', color: EngiColors.primary, fontWeight: FontWeight.bold)),
+        Row(children: [
+          if (!wide) IconButton(
+            tooltip: 'Back to EngiBridge',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back),
+          ),
+          Expanded(child: Text(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontFamily: 'EngiSerif', color: EngiColors.primary, fontWeight: FontWeight.bold))),
+          IconButton(tooltip: 'Refresh administration',
+            onPressed: _loading || _busy ? null : _reload,
+            icon: const Icon(Icons.refresh)),
+        ]),
         const SizedBox(height: 6),
         const Text('Manage your engineering platform.'),
         const SizedBox(height: 20),
@@ -765,7 +773,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         Expanded(child: EngiPageScroll(key: ValueKey(_tab), maxWidth: 1400, showBackToTop: true,
           padding: const EdgeInsets.all(24), child: content)),
       ]);
-    }),
+    })),
   );
 }
 
