@@ -25,7 +25,9 @@ class _EngiHoverState extends State<EngiHover> {
       onEnter: (_) {
         if (_hovered || reduced) return;
         if (widget.scrollAware &&
-            Scrollable.maybeOf(context)?.position.isScrollingNotifier.value == true) return;
+            Scrollable.maybeOf(context)?.position.isScrollingNotifier.value == true) {
+          return;
+        }
         setState(() => _hovered = true);
       },
       onExit: (_) {
