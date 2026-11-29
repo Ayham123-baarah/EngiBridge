@@ -113,7 +113,14 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
             child: copy,
           )),
         Positioned(right: 0, top: 0, bottom: 0, width: width * .45,
-          child: _visual(_index)),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              colors: [Colors.transparent, Colors.white, Colors.white],
+              stops: [0, 0.13, 1],
+            ).createShader(bounds),
+            child: _visual(_index),
+          )),
       ]) : Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         copy,

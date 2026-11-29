@@ -25,16 +25,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore marketplace'));
       expect(selected, 2);
+      expect(find.descendant(of: find.byType(EngiHeroSlider),
+        matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       expect(find.text('Browse projects'), findsOneWidget);
+      expect(find.descendant(of: find.byType(EngiHeroSlider),
+        matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore AI tools'));
       expect(selected, 3);
+      expect(find.descendant(of: find.byType(EngiHeroSlider),
+        matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
       expect(find.text('Coming soon'), findsOneWidget);
+      expect(find.descendant(of: find.byType(EngiHeroSlider),
+        matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: false);
       await tester.pumpAndSettle();
       expect(find.text('Explore AI tools'), findsOneWidget);
