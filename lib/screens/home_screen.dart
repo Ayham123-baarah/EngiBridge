@@ -137,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 28),
                     EngiReveal(child: EngiLatestProject(onBrowse: () => widget.onNavigate(1))),
                     const SizedBox(height: 28),
-                    EngiReveal(child: EngiHomeAiTools(onOpen: widget.onAiTool)),
+                    EngiHomeAiTools(onOpen: widget.onAiTool),
                   ],
                 );
               },

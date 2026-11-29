@@ -4,8 +4,9 @@ import 'package:flutter/rendering.dart';
 /// One-time, paint-only entrance as a section reaches the viewport.
 /// Content remains laid out and accessible even before the animation.
 class EngiReveal extends StatefulWidget {
-  const EngiReveal({super.key, required this.child});
+  const EngiReveal({super.key, required this.child, this.duration = const Duration(milliseconds: 320)});
   final Widget child;
+  final Duration duration;
 
   @override
   State<EngiReveal> createState() => _EngiRevealState();
@@ -63,11 +64,11 @@ class _EngiRevealState extends State<EngiReveal> {
     _scheduleCheck();
     return AnimatedOpacity(
       opacity: _shown || reduced ? 1 : .68,
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+      duration: reduced ? Duration.zero : widget.duration,
       curve: Curves.easeOut,
       child: AnimatedSlide(
         offset: _shown || reduced ? Offset.zero : const Offset(0, .025),
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+        duration: reduced ? Duration.zero : widget.duration,
         curve: Curves.easeOutCubic, child: widget.child,
       ),
     );

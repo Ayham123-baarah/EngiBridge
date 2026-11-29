@@ -16,8 +16,10 @@ void main() {
           onOpen: (view) => selected = view,
         )),
       )));
-      expect(find.textContaining('Under development'), findsOneWidget);
-      expect(find.text('Your engineering toolkit.'), findsOneWidget);
+      expect(find.textContaining('Under development'), findsNothing);
+      expect(find.text('Explore preview'), findsNothing);
+      expect(find.text('Intelligent tools for every stage of your engineering journey.'), findsOneWidget);
+      await tester.pumpAndSettle();
       final first = tester.getTopLeft(find.text('AI Project Advisor'));
       final second = tester.getTopLeft(find.text('Project Planner'));
       if (width < 620) {
@@ -32,16 +34,34 @@ void main() {
         'Compatibility Checker': AiToolsView.compatibility,
         'Component Identifier': AiToolsView.identifier,
         'Explore tools': AiToolsView.list,
+        'Discover ideas': AiToolsView.advisor,
+        'Plan your project': AiToolsView.planner,
+        'Check compatibility': AiToolsView.compatibility,
+        'Identify a component': AiToolsView.identifier,
       };
       for (final entry in links.entries) {
         final target = find.text(entry.key);
         await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
         await tester.tap(target);
+        await tester.pumpAndSettle();
         expect(selected, entry.value);
       }
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('AI cards respect reduced motion', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: MediaQuery(
+      data: const MediaQueryData(disableAnimations: true),
+      child: Scaffold(body: SingleChildScrollView(child: EngiHomeAiTools(onOpen: (_) {}))),
+    )));
+    await tester.pumpAndSettle();
+    final scales = tester.widgetList<AnimatedScale>(find.byType(AnimatedScale));
+    expect(scales, isNotEmpty);
+    expect(scales.every((widget) => widget.scale == 1 && widget.duration == Duration.zero), isTrue);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('AI screen opens requested preview and can return to list',
       (tester) async {
