@@ -245,8 +245,12 @@ class _MainShellState extends State<MainShell> {
       ),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
-    return KeyedSubtree(
+    return TweenAnimationBuilder<double>(
       key: ValueKey<int>(navigationVersion),
+      tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .86, end: 1.0),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
       child: page,
     );
   }

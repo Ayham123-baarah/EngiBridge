@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
+import 'engi_hero_art.dart';
 
 class EngiHeroSlider extends StatefulWidget {
   const EngiHeroSlider({super.key, required this.onNavigate});
@@ -16,7 +17,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     ('MARKETPLACE', 'Build something extraordinary.', 'Find components for your next engineering project.', 'Explore marketplace', Icons.memory, 2),
     ('PROJECTS', 'Great ideas start here.', 'Discover the engineering projects workspace. Project sharing is under development.', 'Browse projects', Icons.account_tree_outlined, 1),
     ('AI TOOLS', 'Engineer smarter.', 'Explore four engineering AI tool previews. Full functionality is under development.', 'Explore AI tools', Icons.auto_awesome, 3),
-    ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge. Coming soon.', 'Coming soon', Icons.groups_outlined, -1),
+    ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Coming soon', Icons.groups_outlined, -1),
   ];
   int _index = 0;
   int _direction = 1;
@@ -62,23 +63,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     return _illustration(index);
   }
 
-  Widget _illustration(int index) => ExcludeSemantics(child: DecoratedBox(
-    decoration: BoxDecoration(gradient: LinearGradient(
-      begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: index == 2 ? const [EngiColors.primary, EngiColors.accentDark]
-        : const [EngiColors.accentDark, EngiColors.primary],
-    )),
-    child: Center(child: LayoutBuilder(builder: (context, area) {
-      final size = (area.maxHeight * .66).clamp(70.0, 180.0).toDouble();
-      return Container(width: size, height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: .08),
-          border: Border.all(color: Colors.white.withValues(alpha: .35)),
-        ),
-        child: Icon(_slides[index].$5, color: EngiColors.surface, size: size * .55));
-    })),
-  ));
+  Widget _illustration(int index) => EngiHeroArt(scene: index);
 
   Widget _slide(BuildContext context, double width) {
     final wide = width >= 720;
@@ -143,11 +128,11 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                   if (velocity.abs() > 100) _move(velocity < 0 ? 1 : -1);
                 },
                 child: ClipRect(child: AnimatedSwitcher(
-                    duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
+                    duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
                     transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
+                      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
                       child: SlideTransition(
-                        position: Tween<Offset>(begin: Offset(reduced ? 0 : .055 * _direction, 0),
+                        position: Tween<Offset>(begin: Offset(reduced ? 0 : .075 * _direction, 0),
                           end: Offset.zero).animate(animation),
                         child: child)),
                     layoutBuilder: (currentChild, previousChildren) => Stack(

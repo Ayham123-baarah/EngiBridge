@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_loading_cards.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -70,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return LayoutBuilder(builder: (context, viewport) {
       return EngiPageScroll(
         maxWidth: EngiContent.maxWidth,
+        showBackToTop: true,
         padding: EdgeInsets.all(EngiContent.insetFor(viewport.maxWidth)),
         child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _catalog,
@@ -97,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ]),
                     const SizedBox(height: 12),
                     if (snapshot.connectionState != ConnectionState.done)
-                      const Center(child: CircularProgressIndicator())
+                      const EngiLoadingCards()
                     else if (snapshot.hasError)
                       TextButton(onPressed: () => setState(() => _catalog = _loadCatalog()),
                         child: const Text('Catalog unavailable. Retry'))
