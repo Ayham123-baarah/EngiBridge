@@ -42,7 +42,7 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('auth card slides and fades between modes and preserves email, not password', (tester) async {
+  testWidgets('auth form morphs between modes and preserves email, not password', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
@@ -56,18 +56,17 @@ void main() {
     final initialSize = tester.getSize(card);
     await tester.tap(create);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    final fade = tester.widget<Opacity>(find.byKey(const ValueKey('auth-form-transition')));
-    expect(fade.opacity, inExclusiveRange(0.0, 1.0));
-    expect(find.byKey(const ValueKey('auth-confirm')), findsNothing);
-    final outgoing = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
-    expect(outgoing.transform.getTranslation().x, lessThan(0));
-    await tester.pump(const Duration(milliseconds: 110));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    expect(find.byKey(const ValueKey('auth-confirm')), findsOneWidget);
-    final incoming = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
-    expect(incoming.transform.getTranslation().x, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 120));
+    final name = find.byKey(const ValueKey('auth-name'));
+    final email = find.byKey(const ValueKey('auth-email'));
+    expect(name, findsOneWidget);
+    expect(email, findsOneWidget);
+    final reveal = find.ancestor(of: name, matching: find.byType(Opacity)).first;
+    expect(tester.widget<Opacity>(reveal).opacity, inExclusiveRange(0.0, 1.0));
+    expect(tester.getSize(card), initialSize);
+    final earlyEmailY = tester.getTopLeft(email).dy;
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(tester.getTopLeft(email).dy, greaterThan(earlyEmailY));
     expect(tester.getSize(card), initialSize);
     await tester.pumpAndSettle();
     expect(tester.getSize(card), initialSize);
