@@ -58,7 +58,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('small screens scroll and reduced motion changes mode immediately', (tester) async {
+  testWidgets('small screens fit registration without scrolling and respect reduced motion', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
@@ -75,11 +75,14 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('auth-name')), findsOneWidget);
     expect(sizeAnimation, findsNothing);
+    expect(find.byKey(const ValueKey('auth-card-scroll')), findsNothing);
     final submit = find.widgetWithText(FilledButton, 'Create account');
-    await tester.ensureVisible(submit);
+    expect(submit.hitTestable(), findsOneWidget);
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsOneWidget);
+    expect(find.text('Already have an account? Sign in').hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-card-scroll')), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('validation stays inside a bounded card and resets on mode change', (tester) async {
@@ -92,6 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('auth-floating-card'));
     final scroll = find.byKey(const ValueKey('auth-card-scroll'));
+    expect(scroll, findsNothing);
     final confirm = find.byKey(const ValueKey('auth-confirm'));
     expect(find.text('Enter a valid email address'), findsNothing);
     await tester.ensureVisible(confirm);
@@ -112,10 +116,34 @@ void main() {
     expect(find.text('Passwords do not match'), findsOneWidget);
     expect(tester.getRect(card).top, greaterThanOrEqualTo(0));
     expect(tester.getRect(card).bottom, lessThanOrEqualTo(620));
-    final scrollable = tester.state<ScrollableState>(find.descendant(of: scroll, matching: find.byType(Scrollable)).first);
-    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    expect(scroll, findsNothing);
     final back = find.text('Already have an account? Sign in');
-    await tester.ensureVisible(back);
+    final cardRect = tester.getRect(card);
+    for (final target in [
+      find.byKey(const ValueKey('auth-name')),
+      find.byKey(const ValueKey('auth-email')),
+      find.byKey(const ValueKey('auth-password')),
+      confirm,
+      find.text('0 of 3 requirements met'),
+      find.text('One number'),
+      submit,
+      back,
+    ]) {
+      expect(target, findsOneWidget);
+      final rect = tester.getRect(target);
+      expect(rect.top, greaterThanOrEqualTo(cardRect.top));
+      expect(rect.bottom, lessThanOrEqualTo(cardRect.bottom));
+      expect(rect.left, greaterThanOrEqualTo(cardRect.left));
+      expect(rect.right, lessThanOrEqualTo(cardRect.right));
+    }
+    expect(back.hitTestable(), findsOneWidget);
+    expect(submit.hitTestable(), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('auth-email')), 'valid@example.com');
+    await tester.enterText(find.byKey(const ValueKey('auth-password')), 'different123');
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid email address'), findsNothing);
+    expect(find.text('Passwords do not match'), findsNothing);
+    expect(find.text('3 of 3 requirements met'), findsOneWidget);
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);
