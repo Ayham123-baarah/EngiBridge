@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
 import { MailModule } from '../mail/mail.module.js';
 import { VerificationService } from './verification/verification.service.js';
 import { VerificationDeliveryService } from './verification/verification-delivery.service.js';
+import { VerificationController } from './verification/verification.controller.js';
 import { getJwtSecret } from './jwt-secret.js';
 
 @Module({
@@ -27,7 +28,7 @@ import { getJwtSecret } from './jwt-secret.js';
       },
     }),
   ],
-  controllers: [AuthController, ProfileIdentityController],
+  controllers: [AuthController, ProfileIdentityController, VerificationController],
   providers: [AuthService, JwtAuthGuard, ProfileIdentityService, VerificationService, VerificationDeliveryService],
   exports: [JwtModule, JwtAuthGuard],
 })
