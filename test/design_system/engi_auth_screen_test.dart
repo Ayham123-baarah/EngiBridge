@@ -5,6 +5,43 @@ import 'package:engibridge/design_system/widgets/engi_auth_backdrop.dart';
 import 'package:engibridge/screens/auth_screen.dart';
 
 void main() {
+  testWidgets('login validation stays visible without scrolling or moving controls', (tester) async {
+    for (final size in [const Size(1440, 730), const Size(360, 640)]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(size),
+        theme: EngiTheme.light,
+        home: const AuthScreen(),
+      ));
+      await tester.pumpAndSettle();
+      final card = find.byKey(const ValueKey('auth-floating-card'));
+      final submit = find.widgetWithText(FilledButton, 'Sign in');
+      final link = find.text('New to EngiBridge? Create an account');
+      final initialRect = tester.getRect(card);
+      final initialButton = tester.getRect(submit);
+      final initialLink = tester.getRect(link);
+      expect(find.byKey(const ValueKey('auth-card-scroll')), findsNothing);
+      expect(find.descendant(of: card, matching: find.byType(SingleChildScrollView)), findsNothing);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid email address'), findsOneWidget);
+      expect(find.text('Enter your password'), findsWidgets);
+      expect(tester.getRect(card), initialRect);
+      expect(tester.getRect(submit), initialButton);
+      expect(tester.getRect(link), initialLink);
+      expect(submit.hitTestable(), findsOneWidget);
+      expect(link.hitTestable(), findsOneWidget);
+      expect(tester.getRect(link).bottom, lessThanOrEqualTo(initialRect.bottom));
+      await tester.enterText(find.byKey(const ValueKey('auth-email')), 'valid@example.com');
+      await tester.enterText(find.byKey(const ValueKey('auth-password')), 'abc');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid email address'), findsNothing);
+      expect(find.descendant(of: card, matching: find.byType(SingleChildScrollView)), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.binding.setSurfaceSize(null);
+  });
+
   testWidgets('auth card slides and fades between modes and preserves email, not password', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
