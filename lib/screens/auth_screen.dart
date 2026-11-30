@@ -150,7 +150,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         _ => 'Enter your name',
       },
       prefixIcon: Icon(icon, size: 21), suffixIcon: suffix,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: .75), fontSize: 14),
       prefixIconColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.error)
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
       filled: true, fillColor: scheme.brightness == Brightness.light
@@ -217,14 +218,15 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           const EngiAuthBackdrop(),
           SafeArea(
             child: LayoutBuilder(builder: (context, viewport) {
-              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 760;
-              final inset = compact ? 16.0 : 32.0;
-              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 760.0).toDouble();
+              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 700;
+              final inset = compact ? 16.0 : 40.0;
+              final verticalPadding = compact ? 16.0 : 22.0;
+              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 660.0).toDouble();
               return Padding(
                 padding: EdgeInsets.all(inset),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(maxWidth: 460),
                     child: SizedBox(
                       width: double.infinity,
                       height: cardHeight,
@@ -236,8 +238,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(24),
                                 boxShadow: [
-                                  BoxShadow(color: Colors.black.withValues(alpha: .32), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 20)),
-                                  BoxShadow(color: EngiColors.primary.withValues(alpha: .24), blurRadius: 16, offset: const Offset(0, 6)),
+                                  BoxShadow(color: Colors.black.withValues(alpha: .34), blurRadius: 44, spreadRadius: 3, offset: const Offset(0, 20)),
+                                  BoxShadow(color: EngiColors.primary.withValues(alpha: .22), blurRadius: 12, offset: const Offset(0, 4)),
                                 ],
                               ),
                               child: Card(
@@ -252,7 +254,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               ),
                               child: Container(
                                 color: cardColor,
-                                child: ScrollConfiguration(
+                                child: LayoutBuilder(builder: (context, cardViewport) {
+                                  return ScrollConfiguration(
                                   behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                                   child: Scrollbar(
                                     controller: _cardScroll,
@@ -263,17 +266,15 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                       primary: false,
                                       padding: EdgeInsets.symmetric(
                                         horizontal: viewport.maxWidth < 420 ? 20 : 32,
-                                        vertical: compact ? 18 : 26),
-                                      child: AutofillGroup(
+                                        vertical: verticalPadding),
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(minHeight: (cardViewport.maxHeight - verticalPadding * 2).clamp(0.0, 660.0).toDouble()),
+                                        child: AutofillGroup(
                           child: Form(
                     key: _formKey,
                     autovalidateMode: _submitted
                         ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AnimatedBuilder(
+                    child: AnimatedBuilder(
                           animation: _transition,
                           builder: (context, child) {
                             final progress = Curves.easeInOutCubic.transform(_transition.value);
@@ -290,10 +291,16 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           },
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
-                        const SizedBox(height: 20),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
@@ -309,7 +316,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               return null;
                             },
                           ),
-                          SizedBox(height: _isSignUp ? 12 : 16),
+                          SizedBox(height: _isSignUp ? 10 : 24),
                         ],
                         TextFormField(
                           controller: _emailController,
@@ -326,7 +333,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             return null;
                           },
                         ),
-                        SizedBox(height: _isSignUp ? 12 : 16),
+                        SizedBox(height: _isSignUp ? 10 : 24),
                         TextFormField(
                           controller: _passwordController,
                           obscureText: !_showPassword,
@@ -370,7 +377,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           },
                         ),
                         if (_isSignUp) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           TextFormField(
                             controller: _confirmController,
                             obscureText: !_showConfirmPassword,
@@ -403,14 +410,21 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             child: Text(_message!, style: TextStyle(
                               color: _messageIsError ? scheme.error : scheme.secondary)))),
                         ],
-                        SizedBox(height: _isSignUp ? 18 : 42),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                         FilledButton(
                           onPressed: switchDisabled ? null : _submit,
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             backgroundColor: EngiColors.accent,
                             foregroundColor: EngiColors.accentInk,
-                            minimumSize: const Size(0, 52),
+                            minimumSize: const Size(0, 48),
+                            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           child: _isLoading
@@ -427,7 +441,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   const SizedBox(width: 8), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 6),
                         Divider(color: scheme.outlineVariant.withValues(alpha: .65)),
                         TextButton(
                           onPressed: switchDisabled ? null : _switchMode,
@@ -456,16 +470,18 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             textAlign: TextAlign.center,
                           ),
                         ),
-                            ],
-                          ),
+                          ],
                         ),
                       ],
                     ),
-                          ),
-                        ),
-                                    ),
-                                  ),
-                                ),
+                  ), // AnimatedBuilder
+                ), // Form
+              ), // AutofillGroup
+            ), // ConstrainedBox
+          ), // SingleChildScrollView
+        ), // Scrollbar
+      ); // ScrollConfiguration
+    }), // LayoutBuilder
                               ),
                             )),
                           ),
