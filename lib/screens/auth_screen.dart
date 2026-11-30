@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_auth_backdrop.dart';
 import '../services/auth_session.dart';
@@ -18,11 +20,11 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final AnimationController _transition = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
+    duration: const Duration(milliseconds: 560),
     value: 1,
   );
   bool _switching = false;
-  bool _wipeForward = true;
+  bool _flipForward = true;
   bool _submitted = false;
   bool _showConfirmPassword = false;
   final _nameController = TextEditingController();
@@ -152,14 +154,14 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
     setState(() {
       _switching = true;
-      _wipeForward = !_isSignUp;
+      _flipForward = !_isSignUp;
       _transition.value = 0;
     });
     try {
-      await _transition.animateTo(.5, duration: const Duration(milliseconds: 210), curve: Curves.easeInOutCubic).orCancel;
+      await _transition.animateTo(.5, duration: const Duration(milliseconds: 280), curve: Curves.easeInCubic).orCancel;
       if (!mounted) return;
       setState(_changeFace);
-      await _transition.animateTo(1, duration: const Duration(milliseconds: 250), curve: Curves.easeInOutCubic).orCancel;
+      await _transition.animateTo(1, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic).orCancel;
     } on TickerCanceled {
       return;
     } finally {
@@ -232,6 +234,32 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           textDirection: TextDirection.ltr, child: field,
         )),
       ],
+    );
+  }
+
+  Widget _flipCard(Widget child) {
+    return AnimatedBuilder(
+      animation: _transition,
+      child: child,
+      builder: (context, child) {
+        final progress = _transition.value;
+        // Rotate the outgoing face to edge-on, then show the incoming
+        // face from the opposite edge so text is never mirrored.
+        final halfTurn = progress <= .5 ? progress : progress - 1;
+        final direction = _flipForward ? 1.0 : -1.0;
+        final angle = (direction * math.pi * halfTurn)
+            .clamp(-math.pi / 2 + .001, math.pi / 2 - .001)
+            .toDouble();
+        final matrix = Matrix4.identity()
+          ..setEntry(3, 2, .0012)
+          ..rotateY(angle);
+        return Transform(
+          key: const ValueKey('auth-card-flip'),
+          alignment: Alignment.center,
+          transform: matrix,
+          child: child,
+        );
+      },
     );
   }
 
@@ -487,7 +515,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         absorbing: switchDisabled,
                         child: ExcludeFocus(
                           excluding: switchDisabled,
-                          child: DecoratedBox(
+                          child: _flipCard(DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
                               boxShadow: [
@@ -521,37 +549,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                           const EngiAuthBrand(key: ValueKey('auth-stationary-brand')),
                                           Expanded(
                                             child: ClipRect(
-                                              child: AnimatedBuilder(
-                                                animation: _transition,
-                                                builder: (context, child) {
-                                                  final t = _transition.value;
-                                                  final covering = t <= .5;
-                                                  final coverage = covering ? t * 2 : (1 - t) * 2;
-                                                  final leading = covering == _wipeForward;
-                                                  return Stack(
-                                                    fit: StackFit.expand,
-                                                    children: [
-                                                      ?child,
-                                                      if (_switching && coverage > 0)
-                                                        Align(
-                                                          alignment: leading ? Alignment.centerLeft : Alignment.centerRight,
-                                                          child: FractionallySizedBox(
-                                                            widthFactor: coverage.clamp(0.0, 1.0).toDouble(),
-                                                            heightFactor: 1,
-                                                            child: ColoredBox(
-                                                              key: const ValueKey('auth-transition-wipe'),
-                                                              color: cardColor,
-                                                              child: Align(
-                                                                alignment: leading ? Alignment.centerRight : Alignment.centerLeft,
-                                                                child: Container(width: 2, color: EngiColors.accent.withValues(alpha: .35)),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  );
-                                                },
-                                                child: LayoutBuilder(
+                                              child: LayoutBuilder(
                                                   builder: (context, available) => FittedBox(
                                                     key: const ValueKey('auth-content-fit'),
                                                     alignment: Alignment.topCenter,
@@ -570,7 +568,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                                     ),
                                                   ),
                                                 ),
-                                              ),
                                             ),
                                           ),
                                         ],
@@ -580,7 +577,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                 ),
                               ),
                             ),
-                          ),
+                          )),
                         ),
                       )),
                     ),
