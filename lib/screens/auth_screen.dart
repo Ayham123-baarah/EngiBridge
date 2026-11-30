@@ -17,7 +17,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final AnimationController _transition = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 280), value: 1,
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 180),
+    value: 1,
   );
   bool _switching = false;
   bool _submitted = false;
@@ -120,9 +123,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
     setState(() => _switching = true);
     try {
+      // Move the current form out before replacing its fields.
+      await _transition.reverse().orCancel;
+      if (!mounted) return;
       setState(_changeFace);
       if (_cardScroll.hasClients) _cardScroll.jumpTo(0);
-      await _transition.forward(from: 0).orCancel;
+      // The new form enters from the opposite side as the card resizes.
+      await _transition.forward().orCancel;
     } on TickerCanceled {
       return;
     } finally {
@@ -135,7 +142,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     // from performLayout. Bypass the animation widget for reduced motion.
     if (MediaQuery.disableAnimationsOf(context)) return child;
     return AnimatedSize(
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 320),
       curve: Curves.easeInOutCubic,
       alignment: Alignment.center,
       child: child,
@@ -262,22 +269,27 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        EngiAuthHeader(isSignUp: _isSignUp),
-                        SizedBox(height: _isSignUp ? 16 : EngiSpace.lg),
                         AnimatedBuilder(
                           animation: _transition,
                           builder: (context, child) {
-                            final progress = Curves.easeOutCubic.transform(_transition.value);
+                            final progress = Curves.easeInOutCubic.transform(_transition.value);
+                            final direction = _isSignUp ? 1.0 : -1.0;
                             return Opacity(
                               key: const ValueKey('auth-form-transition'),
-                              opacity: .72 + .28 * progress,
-                              child: child,
+                              opacity: progress,
+                              child: Transform.translate(
+                                key: const ValueKey('auth-form-slide'),
+                                offset: Offset(direction * (1 - progress) * 36, 0),
+                                child: child,
+                              ),
                             );
                           },
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                        EngiAuthHeader(isSignUp: _isSignUp),
+                        SizedBox(height: _isSignUp ? 16 : EngiSpace.lg),
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
