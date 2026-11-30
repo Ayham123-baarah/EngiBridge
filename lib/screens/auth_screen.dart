@@ -128,7 +128,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       setState(_changeFace);
       if (_cardScroll.hasClients) _cardScroll.jumpTo(0);
-      // The new form enters from the opposite side as the card resizes.
+      // The new form enters from the opposite side inside the fixed-size card.
       await _transition.forward().orCancel;
     } on TickerCanceled {
       return;
@@ -137,24 +137,20 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
   }
 
-  Widget _animateCardSize(BuildContext context, Widget child) {
-    // A zero-duration AnimatedSize can notify layout listeners synchronously
-    // from performLayout. Bypass the animation widget for reduced motion.
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeInOutCubic,
-      alignment: Alignment.center,
-      child: child,
-    );
-  }
-
   InputDecoration _field(String label, IconData icon, {Widget? suffix}) {
     final scheme = Theme.of(context).colorScheme;
     OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: color, width: width));
     return InputDecoration(
-      labelText: label, prefixIcon: Icon(icon, size: 21), suffixIcon: suffix,
+      labelText: label, floatingLabelBehavior: FloatingLabelBehavior.always,
+      hintText: switch (label) {
+        'Email address' => 'you@example.com',
+        'Password' => 'Enter your password',
+        'Confirm password' => 'Repeat your password',
+        _ => 'Enter your name',
+      },
+      prefixIcon: Icon(icon, size: 21), suffixIcon: suffix,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       prefixIconColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.error)
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
       filled: true, fillColor: scheme.brightness == Brightness.light
@@ -210,7 +206,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final cardColor = scheme.brightness == Brightness.light
-        ? Color.lerp(scheme.surface, Colors.white, .55)!
+        ? Color.lerp(scheme.surface, Colors.white, .72)!
         : scheme.surface;
     final switchDisabled = _isLoading || _switching;
 
@@ -221,33 +217,41 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           const EngiAuthBackdrop(),
           SafeArea(
             child: LayoutBuilder(builder: (context, viewport) {
-              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 680;
+              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 760;
+              final inset = compact ? 16.0 : 32.0;
+              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 760.0).toDouble();
               return Padding(
-                padding: EdgeInsets.all(compact ? 12 : 24),
+                padding: EdgeInsets.all(inset),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 480),
                     child: SizedBox(
                       width: double.infinity,
+                      height: cardHeight,
                       child: _appear(context, AbsorbPointer(
                           absorbing: switchDisabled,
                           child: ExcludeFocus(
                             excluding: switchDisabled,
-                            child: _animateCardSize(context, Card(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                boxShadow: [
+                                  BoxShadow(color: Colors.black.withValues(alpha: .32), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 20)),
+                                  BoxShadow(color: EngiColors.primary.withValues(alpha: .24), blurRadius: 16, offset: const Offset(0, 6)),
+                                ],
+                              ),
+                              child: Card(
                               key: const ValueKey('auth-floating-card'),
                               margin: EdgeInsets.zero,
                               color: cardColor,
-                              elevation: 32,
+                              elevation: 0,
                               clipBehavior: Clip.antiAlias,
-                              shadowColor: EngiColors.primary.withValues(alpha: .80),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(24),
                                 side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
                               ),
                               child: Container(
-                                decoration: BoxDecoration(gradient: LinearGradient(
-                                  begin: Alignment.topLeft, end: Alignment.bottomRight,
-                                  colors: [scheme.brightness == Brightness.light ? Colors.white : scheme.surface, cardColor])),
+                                color: cardColor,
                                 child: ScrollConfiguration(
                                   behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                                   child: Scrollbar(
@@ -259,7 +263,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                       primary: false,
                                       padding: EdgeInsets.symmetric(
                                         horizontal: viewport.maxWidth < 420 ? 20 : 32,
-                                        vertical: compact || _isSignUp ? 20 : 24),
+                                        vertical: compact ? 18 : 26),
                                       child: AutofillGroup(
                           child: Form(
                     key: _formKey,
@@ -289,7 +293,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
-                        SizedBox(height: _isSignUp ? 16 : EngiSpace.lg),
+                        const SizedBox(height: 20),
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
@@ -399,7 +403,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             child: Text(_message!, style: TextStyle(
                               color: _messageIsError ? scheme.error : scheme.secondary)))),
                         ],
-                        SizedBox(height: _isSignUp ? 16 : 22),
+                        SizedBox(height: _isSignUp ? 18 : 42),
                         FilledButton(
                           onPressed: switchDisabled ? null : _submit,
                           style: FilledButton.styleFrom(
@@ -423,7 +427,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   const SizedBox(width: 8), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
+                        Divider(color: scheme.outlineVariant.withValues(alpha: .65)),
                         TextButton(
                           onPressed: switchDisabled ? null : _switchMode,
                           child: Text.rich(
