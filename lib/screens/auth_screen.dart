@@ -154,9 +154,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         _ => 'Enter your name',
       },
       prefixIcon: Icon(icon, size: 21), suffixIcon: suffix,
-      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 10 : 16),
-      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 42 : 52),
-      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 42 : 52),
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 8 : 16),
+      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 40 : 52),
+      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 40 : 52),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: .75), fontSize: 15),
       prefixIconColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.error)
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
@@ -179,7 +179,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             fontSize: _isSignUp ? 14 : 16,
             fontWeight: FontWeight.w600,
           )),
-        const SizedBox(height: 5),
+        SizedBox(height: _isSignUp ? 3 : 5),
         Semantics(label: label, child: Directionality(
           textDirection: TextDirection.ltr, child: field,
         )),
@@ -213,9 +213,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               color: i < count ? scheme.secondary : scheme.outlineVariant.withValues(alpha: .45),
               borderRadius: BorderRadius.circular(4))))),
         ]),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text('$count of 3 requirements met', style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 5),
+        const SizedBox(height: 3),
         Wrap(spacing: 12, runSpacing: 4, children: [
           for (final rule in rules) Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(rule.$1 ? Icons.check_circle_outline : Icons.circle_outlined,
@@ -321,7 +321,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
                         Padding(
-                          padding: EdgeInsets.only(top: _isSignUp ? 12 : 22, bottom: _isSignUp ? 12 : 24),
+                          padding: EdgeInsets.only(top: _isSignUp ? 8 : 22, bottom: _isSignUp ? 8 : 24),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -344,7 +344,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               return null;
                             },
                           )),
-                          SizedBox(height: _isSignUp ? 9 : 20),
+                          SizedBox(height: _isSignUp ? 6 : 20),
                         ],
                         _labeledField('Email address', TextFormField(
                           key: const ValueKey('auth-email'),
@@ -364,7 +364,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             return null;
                           },
                         )),
-                        SizedBox(height: _isSignUp ? 9 : 20),
+                        SizedBox(height: _isSignUp ? 6 : 20),
                         _labeledField('Password', TextFormField(
                           key: const ValueKey('auth-password'),
                           textDirection: TextDirection.ltr,
@@ -411,7 +411,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           },
                         )),
                         if (_isSignUp) ...[
-                          const SizedBox(height: 9),
+                          const SizedBox(height: 6),
                           _labeledField('Confirm password', TextFormField(
                             key: const ValueKey('auth-confirm'),
                             textDirection: TextDirection.ltr,
@@ -434,7 +434,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               return null;
                             },
                           )),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           _requirements(scheme),
                         ],
                         if (_message != null) ...[
@@ -490,8 +490,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         )),
-                        SizedBox(height: _isSignUp ? 8 : 20),
-                        Divider(color: scheme.outlineVariant.withValues(alpha: .65)),
+                        SizedBox(height: _isSignUp ? 5 : 20),
+                        Divider(height: _isSignUp ? 10 : 16, color: scheme.outlineVariant.withValues(alpha: .65)),
                         if (!_isSignUp) const SizedBox(height: 24),
                         TextButton(
                           onHover: (hovered) => setState(() => _switchHovered = hovered),
