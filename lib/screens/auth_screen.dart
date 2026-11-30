@@ -475,6 +475,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         ),
                         SizedBox(height: _isSignUp ? 8 : 20),
                         Divider(color: scheme.outlineVariant.withValues(alpha: .65)),
+                        if (!_isSignUp) const SizedBox(height: 24),
                         TextButton(
                           onPressed: switchDisabled ? null : _switchMode,
                           child: Text.rich(
