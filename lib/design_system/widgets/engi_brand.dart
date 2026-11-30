@@ -28,8 +28,8 @@ class EngiBrand extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: compact ? 48 : 64,
+              height: compact ? 48 : 64,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: background,
@@ -38,7 +38,7 @@ class EngiBrand extends StatelessWidget {
               ),
               child: CustomPaint(painter: _BridgePainter(foreground)),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: compact ? 6 : 10),
             Text('EngiBridge', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               color: foreground, fontWeight: FontWeight.w700,
             )),
