@@ -9,15 +9,43 @@ class EngiBrand extends StatelessWidget {
     super.key,
     this.onBrown = false,
     this.compact = false,
+    this.vertical = false,
   });
 
   final bool onBrown;
   final bool compact;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
     final foreground = onBrown ? EngiColors.canvas : EngiColors.primary;
     final background = onBrown ? EngiColors.primary : EngiColors.surface;
+    if (vertical) {
+      return Semantics(
+        label: 'EngiBridge',
+        excludeSemantics: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: foreground.withValues(alpha: .35)),
+              ),
+              child: CustomPaint(painter: _BridgePainter(foreground)),
+            ),
+            const SizedBox(height: 10),
+            Text('EngiBridge', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: foreground, fontWeight: FontWeight.w700,
+            )),
+          ],
+        ),
+      );
+    }
     return Semantics(
       label: 'EngiBridge',
       excludeSemantics: true,
