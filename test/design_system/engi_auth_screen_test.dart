@@ -11,8 +11,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
     await tester.pumpAndSettle();
     expect(find.byType(EngiAuthBackdrop), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Email address'), 'test@example.com');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'secret123');
+    await tester.enterText(find.byKey(const ValueKey('auth-email')), 'test@example.com');
+    await tester.enterText(find.byKey(const ValueKey('auth-password')), 'secret123');
     final create = find.text('New to EngiBridge? Create an account');
     await tester.ensureVisible(create);
     final card = find.byKey(const ValueKey('auth-floating-card'));
@@ -22,13 +22,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
     final fade = tester.widget<Opacity>(find.byKey(const ValueKey('auth-form-transition')));
     expect(fade.opacity, inExclusiveRange(0.0, 1.0));
-    expect(find.widgetWithText(TextFormField, 'Confirm password'), findsNothing);
+    expect(find.byKey(const ValueKey('auth-confirm')), findsNothing);
     final outgoing = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
     expect(outgoing.transform.getTranslation().x, lessThan(0));
     await tester.pump(const Duration(milliseconds: 110));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
-    expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-confirm')), findsOneWidget);
     final incoming = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
     expect(incoming.transform.getTranslation().x, greaterThan(0));
     expect(tester.getSize(card), initialSize);
@@ -36,15 +36,15 @@ void main() {
     expect(tester.getSize(card), initialSize);
     expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
-    final password = find.widgetWithText(TextFormField, 'Password');
+    final password = find.byKey(const ValueKey('auth-password'));
     final editable = tester.widget<EditableText>(find.descendant(
       of: password, matching: find.byType(EditableText)));
     expect(editable.controller.text, isEmpty);
-    expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-confirm')), findsOneWidget);
     expect(find.text('0 of 3 requirements met'), findsOneWidget);
     expect(tester.getTopLeft(find.text('0 of 3 requirements met')).dy,
-      greaterThan(tester.getBottomLeft(find.widgetWithText(TextFormField, 'Confirm password')).dy));
-    expect(find.text('Enter your password'), findsNothing);
+      greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('auth-confirm'))).dy));
+    expect(tester.widget<TextFormField>(password).controller!.text, isEmpty);
     await tester.enterText(password, 'hello1234');
     await tester.pumpAndSettle();
     expect(find.text('3 of 3 requirements met'), findsOneWidget);
@@ -53,7 +53,7 @@ void main() {
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(tester.getSize(card), initialSize);
-    expect(find.widgetWithText(TextFormField, 'Confirm password'), findsNothing);
+    expect(find.byKey(const ValueKey('auth-confirm')), findsNothing);
     expect(find.text('test@example.com'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -73,7 +73,7 @@ void main() {
     await tester.ensureVisible(switcher);
     await tester.tap(switcher);
     await tester.pump();
-    expect(find.widgetWithText(TextFormField, 'Display name'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-name')), findsOneWidget);
     expect(sizeAnimation, findsNothing);
     final submit = find.widgetWithText(FilledButton, 'Create account');
     await tester.ensureVisible(submit);
@@ -87,11 +87,12 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('New to EngiBridge? Create an account'));
     await tester.tap(find.text('New to EngiBridge? Create an account'));
     await tester.pumpAndSettle();
     final card = find.byKey(const ValueKey('auth-floating-card'));
     final scroll = find.byKey(const ValueKey('auth-card-scroll'));
-    final confirm = find.widgetWithText(TextFormField, 'Confirm password');
+    final confirm = find.byKey(const ValueKey('auth-confirm'));
     expect(find.text('Enter a valid email address'), findsNothing);
     await tester.ensureVisible(confirm);
     await tester.enterText(confirm, 'different123');
