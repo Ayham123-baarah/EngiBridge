@@ -169,7 +169,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, textAlign: TextAlign.right,
+        Text(label, textAlign: TextAlign.left,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: Theme.of(context).colorScheme.primary,
             fontSize: _isSignUp ? 14 : 16,
@@ -177,7 +177,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           )),
         const SizedBox(height: 5),
         Semantics(label: label, child: Directionality(
-          textDirection: TextDirection.rtl, child: field,
+          textDirection: TextDirection.ltr, child: field,
         )),
       ],
     );
@@ -325,7 +325,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           _labeledField('Display name', TextFormField(
                             key: const ValueKey('auth-name'),
                             textDirection: TextDirection.ltr,
-                            textAlign: TextAlign.right,
+                            textAlign: TextAlign.left,
                             controller: _nameController,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
@@ -344,7 +344,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         _labeledField('Email address', TextFormField(
                           key: const ValueKey('auth-email'),
                           textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.right,
+                          textAlign: TextAlign.left,
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
@@ -363,7 +363,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         _labeledField('Password', TextFormField(
                           key: const ValueKey('auth-password'),
                           textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.right,
+                          textAlign: TextAlign.left,
                           controller: _passwordController,
                           obscureText: !_showPassword,
                           textInputAction: _isSignUp ? TextInputAction.next : TextInputAction.done,
@@ -410,7 +410,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           _labeledField('Confirm password', TextFormField(
                             key: const ValueKey('auth-confirm'),
                             textDirection: TextDirection.ltr,
-                            textAlign: TextAlign.right,
+                            textAlign: TextAlign.left,
                             controller: _confirmController,
                             obscureText: !_showConfirmPassword,
                             textInputAction: TextInputAction.done,
@@ -469,8 +469,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   ),
                                 )
                               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  const Icon(Icons.arrow_forward, size: 18), const SizedBox(width: 10),
                                   Text(_isSignUp ? 'Create account' : 'Sign in'),
+                                  const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         ),
                         SizedBox(height: _isSignUp ? 8 : 20),
