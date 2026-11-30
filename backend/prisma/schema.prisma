@@ -24,26 +24,28 @@ enum AccountStatus {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role          @default(USER)
-  status       AccountStatus @default(ACTIVE)
-  whatsappNumber String? @db.VarChar(16)
-  shareWhatsapp Boolean @default(false)
-  bio          String @default("") @db.VarChar(500)
-  university   String @default("") @db.VarChar(120)
-  major        String @default("") @db.VarChar(120)
-  skills       String[] @default([])
-  githubUsername String @default("") @db.VarChar(39)
-  photos       ProfilePhoto[]
-  tokenVersion Int           @default(0)
-  listings     MarketplaceListing[]
+  id               String               @id @default(uuid()) @db.Uuid
+  name             String
+  email            String               @unique
+  passwordHash     String
+  role             Role                 @default(USER)
+  status           AccountStatus        @default(ACTIVE)
+  emailVerifiedAt  DateTime?
+  verifications    AuthVerification[]
+  whatsappNumber   String?              @db.VarChar(16)
+  shareWhatsapp    Boolean              @default(false)
+  bio              String               @default("") @db.VarChar(500)
+  university       String               @default("") @db.VarChar(120)
+  major            String               @default("") @db.VarChar(120)
+  skills           String[]             @default([])
+  githubUsername   String               @default("") @db.VarChar(39)
+  photos           ProfilePhoto[]
+  tokenVersion     Int                  @default(0)
+  listings         MarketplaceListing[]
   catalogFavorites CatalogFavorite[]
   listingFavorites ListingFavorite[]
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
 }
 
 enum ProfilePhotoKind {
@@ -52,11 +54,11 @@ enum ProfilePhotoKind {
 }
 
 model ProfilePhoto {
-  userId  String @db.Uuid
+  userId  String           @db.Uuid
   kind    ProfilePhotoKind
-  version String @default(uuid()) @db.Uuid
+  version String           @default(uuid()) @db.Uuid
   bytes   Bytes
-  user    User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, kind])
 }
@@ -71,10 +73,10 @@ model CatalogCategory {
 }
 
 model CatalogSubcategory {
-  id         Int                @id @default(autoincrement())
+  id         Int                  @id @default(autoincrement())
   categoryId Int
   name       String
-  category   CatalogCategory    @relation(fields: [categoryId], references: [id])
+  category   CatalogCategory      @relation(fields: [categoryId], references: [id])
   components CatalogComponent[]
   listings   MarketplaceListing[]
 
@@ -118,26 +120,26 @@ enum ListingAvailability {
 }
 
 model MarketplaceListing {
-  id                String        @id @default(uuid()) @db.Uuid
-  sellerId          String        @db.Uuid
+  id                String              @id @default(uuid()) @db.Uuid
+  sellerId          String              @db.Uuid
   title             String
   description       String
-  priceIls          Decimal       @db.Decimal(12, 2)
+  priceIls          Decimal             @db.Decimal(12, 2)
   quantityAvailable Int
   itemCondition     String
-  status            ListingStatus @default(PENDING)
+  status            ListingStatus       @default(PENDING)
   rejectionReason   String?
   availability      ListingAvailability @default(AVAILABLE)
-  revision          Int @default(0)
-  imageFiles        String[]      @default([])
-  specifications    String[]      @default([])
+  revision          Int                 @default(0)
+  imageFiles        String[]            @default([])
+  specifications    String[]            @default([])
   categoryId        Int?
   subcategoryId     Int?
-  category          CatalogCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category          CatalogCategory?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   subcategory       CatalogSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
-  seller            User          @relation(fields: [sellerId], references: [id])
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  seller            User                @relation(fields: [sellerId], references: [id])
 
   favorites ListingFavorite[]
 
@@ -148,36 +150,59 @@ model MarketplaceListing {
 }
 
 model CatalogFavorite {
-  userId String @db.Uuid
+  userId      String           @db.Uuid
   componentId String
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  component CatalogComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  component   CatalogComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
 
   @@id([userId, componentId])
   @@index([componentId])
 }
 
 model ListingFavorite {
-  userId String @db.Uuid
-  listingId String @db.Uuid
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  userId    String             @db.Uuid
+  listingId String             @db.Uuid
+  createdAt DateTime           @default(now())
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@id([userId, listingId])
   @@index([listingId])
 }
 
 model AdminAuditEvent {
-  id String @id @default(uuid()) @db.Uuid
-  actorId String @db.Uuid
-  actorRole String
-  action String
-  targetId String
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @db.Uuid
+  actorRole  String
+  action     String
+  targetId   String
   targetName String?
-  detail String @default("")
-  createdAt DateTime @default(now())
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
   @@index([createdAt])
   @@index([action, createdAt])
+}
+
+enum VerificationPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model AuthVerification {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  codeHash  String
+  purpose   VerificationPurpose
+  attempts  Int                 @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
 }
