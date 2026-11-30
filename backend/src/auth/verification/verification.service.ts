@@ -57,6 +57,17 @@ export class VerificationService {
     }, { isolationLevel: 'ReadCommitted' });
   }
 
+  // Keep failed deliveries in the issuance quota, but invalidate their codes.
+  async revokeUndeliveredEmail(userId: string, verificationId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+      await tx.authVerification.updateMany({
+        where: { id: verificationId, userId, purpose: PURPOSE, usedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }, { isolationLevel: 'ReadCommitted' });
+  }
+
   async verifyEmail(userId: string, verificationId: string, code: string) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
