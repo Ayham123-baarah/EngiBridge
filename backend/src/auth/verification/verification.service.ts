@@ -13,6 +13,14 @@ const MAX_ATTEMPTS = 5;
 export class VerificationService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async getEmailStatus(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { emailVerifiedAt: true },
+    });
+    return { verified: Boolean(user?.emailVerifiedAt) };
+  }
+
   // Internal only: the raw code is for the mail service, never an HTTP response.
   async issueEmail(userId: string) {
     return this.prisma.$transaction(async (tx) => {
