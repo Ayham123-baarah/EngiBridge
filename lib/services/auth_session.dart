@@ -335,7 +335,9 @@ class AuthSession extends ChangeNotifier {
     return EmailVerificationChallenge.fromJson(result);
   }
 
-  Future<void> confirmVerificationCode(String verificationId, String code) async {
+  Future<void> confirmVerificationCode(String verificationId, String code, {
+    Future<void> Function()? onVerified,
+  }) async {
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       throw const AuthApiException('Enter a six-digit verification code.');
     }
@@ -346,7 +348,11 @@ class AuthSession extends ChangeNotifier {
       throw const AuthApiException('Invalid verification response from server.');
     }
     // The backend increments tokenVersion on confirmation. A fresh login is required.
-    if (generation == _generation) await signOut(revokeServer: false);
+    try {
+      if (generation == _generation && onVerified != null) await onVerified();
+    } finally {
+      if (generation == _generation) await signOut(revokeServer: false);
+    }
   }
 
   Future<Map<String, dynamic>> _verificationRequest(String method, String path,
