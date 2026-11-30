@@ -21,11 +21,13 @@ class EngiAuthHeader extends StatelessWidget {
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w600, fontSize: 28,
             color: theme.colorScheme.primary)),
-        SizedBox(height: isSignUp ? 3 : 6),
-        Text(isSignUp ? 'Join the engineering community.' : 'Sign in to your engineering workspace.',
-          textAlign: TextAlign.left,
-          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16,
-            color: theme.colorScheme.onSurfaceVariant)),
+        if (!isSignUp) ...[
+          const SizedBox(height: 6),
+          Text('Sign in to your engineering workspace.',
+            textAlign: TextAlign.left,
+            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16,
+              color: theme.colorScheme.onSurfaceVariant)),
+        ],
       ],
     );
   }
