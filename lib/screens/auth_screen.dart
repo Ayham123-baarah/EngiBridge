@@ -1,8 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_auth_backdrop.dart';
-import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
 
 import '../design_system/design_tokens.dart';
@@ -19,10 +16,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   static const int _minimumPasswordLength = 8;
 
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  late final AnimationController _turn = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 230),
+  late final AnimationController _transition = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 175),
   );
   bool _switching = false;
+  bool _submitted = false;
+  bool _showConfirmPassword = false;
+  final _cardScroll = ScrollController();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -36,7 +36,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
-    _turn.dispose();
+    _transition.dispose();
+    _cardScroll.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -49,7 +50,19 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   }
 
   Future<void> _submit() async {
-    if (_isLoading || _switching || _formKey.currentState?.validate() != true) return;
+    if (_isLoading || _switching) return;
+    setState(() {
+      _submitted = true;
+      _message = null;
+    });
+    if (_formKey.currentState?.validate() != true) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_cardScroll.hasClients) return;
+        _cardScroll.jumpTo(0);
+      });
+      return;
+    }
 
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() { _isLoading = true; _message = null; });
@@ -67,6 +80,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       if (mounted) {
         setState(() {
           _isSignUp = false;
+          _submitted = false;
+          _showConfirmPassword = false;
           _formKey = GlobalKey<FormState>();
           _showPassword = false;
           _passwordController.clear();
@@ -85,6 +100,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   void _changeFace() {
     _isSignUp = !_isSignUp;
+    _submitted = false;
+    _showConfirmPassword = false;
     _message = null;
     _showPassword = false;
     _passwordController.clear();
@@ -98,14 +115,16 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     FocusManager.instance.primaryFocus?.unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
       setState(_changeFace);
+      if (_cardScroll.hasClients) _cardScroll.jumpTo(0);
       return;
     }
     setState(() => _switching = true);
     try {
-      await _turn.forward(from: 0).orCancel;
+      await _transition.forward(from: 0).orCancel;
       if (!mounted) return;
       setState(_changeFace);
-      await _turn.reverse().orCancel;
+      if (_cardScroll.hasClients) _cardScroll.jumpTo(0);
+      await _transition.reverse().orCancel;
     } on TickerCanceled {
       return;
     } finally {
@@ -138,6 +157,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       border: border(scheme.outlineVariant), enabledBorder: border(scheme.outlineVariant),
       focusedBorder: border(scheme.secondary, 1.8), errorBorder: border(scheme.error),
       focusedErrorBorder: border(scheme.error, 1.8), errorMaxLines: 2,
+      errorStyle: const TextStyle(fontSize: 11.5, height: 1.2),
     );
   }
 
@@ -194,50 +214,73 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         fit: StackFit.expand,
         children: [
           const EngiAuthBackdrop(),
-          SafeArea(child: EngiPageScroll(maxWidth: 480, centerVertically: true,
-            padding: const EdgeInsets.all(EngiSpace.lg),
-            child: _appear(context, AnimatedBuilder(
-              animation: _turn,
-              builder: (context, child) {
-                final progress = Curves.easeInOutCubic.transform(_turn.value);
-                final angle = progress * math.pi / 2 * (_isSignUp ? -1 : 1);
-                final transform = Matrix4.identity()
-                  ..setEntry(3, 2, .0015)
-                  ..rotateY(angle);
-                return Transform(
-                  alignment: Alignment.center,
-                  transform: transform,
-                  child: child,
-                );
-              },
-              child: AbsorbPointer(
-                absorbing: _switching || _isLoading,
-                child: ExcludeFocus(
-                  excluding: _switching || _isLoading,
-                  child: _animateCardSize(context, Card(
-                      key: const ValueKey('auth-floating-card'),
-                      color: cardColor,
-                      elevation: 24,
-                      clipBehavior: Clip.antiAlias,
-                      shadowColor: EngiColors.primary.withValues(alpha: .50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
-                      ),
-                      child: Container(
-                        decoration: BoxDecoration(gradient: LinearGradient(
-                          begin: Alignment.topLeft, end: Alignment.bottomRight,
-                          colors: [scheme.brightness == Brightness.light ? Colors.white : scheme.surface, cardColor])),
-                        padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 420 ? 20 : 32, vertical: 24),
+          SafeArea(
+            child: LayoutBuilder(builder: (context, viewport) {
+              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 680;
+              return Padding(
+                padding: EdgeInsets.all(compact ? 12 : 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: _appear(context, AnimatedBuilder(
+                        animation: _transition,
+                        builder: (context, child) {
+                          final progress = Curves.easeInOutCubic.transform(_transition.value);
+                          return Transform.scale(scale: 1 - .02 * progress, child: child);
+                        },
+                        child: AbsorbPointer(
+                          absorbing: switchDisabled,
+                          child: ExcludeFocus(
+                            excluding: switchDisabled,
+                            child: _animateCardSize(context, Card(
+                              key: const ValueKey('auth-floating-card'),
+                              margin: EdgeInsets.zero,
+                              color: cardColor,
+                              elevation: 24,
+                              clipBehavior: Clip.antiAlias,
+                              shadowColor: EngiColors.primary.withValues(alpha: .50),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(gradient: LinearGradient(
+                                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+                                  colors: [scheme.brightness == Brightness.light ? Colors.white : scheme.surface, cardColor])),
+                                child: ScrollConfiguration(
+                                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                                  child: Scrollbar(
+                                    controller: _cardScroll,
+                                    scrollbarOrientation: ScrollbarOrientation.right,
+                                    child: SingleChildScrollView(
+                                      key: const ValueKey('auth-card-scroll'),
+                                      controller: _cardScroll,
+                                      primary: false,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: viewport.maxWidth < 420 ? 20 : 32,
+                                        vertical: compact || _isSignUp ? 20 : 24),
+                                      child: AnimatedBuilder(
+                                        animation: _transition,
+                                        builder: (context, child) {
+                                          final progress = Curves.easeInOutCubic.transform(_transition.value);
+                                          return Opacity(
+                                            opacity: 1 - progress,
+                                            child: Transform.translate(offset: Offset(0, progress * 8), child: child),
+                                          );
+                                        },
                         child: AutofillGroup(
                           child: Form(
                     key: _formKey,
+                    autovalidateMode: _submitted
+                        ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
-                        const SizedBox(height: EngiSpace.lg),
+                        SizedBox(height: _isSignUp ? 16 : EngiSpace.lg),
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
@@ -253,7 +296,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               return null;
                             },
                           ),
-                          const SizedBox(height: 16),
+                          SizedBox(height: _isSignUp ? 12 : 16),
                         ],
                         TextFormField(
                           controller: _emailController,
@@ -270,7 +313,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             return null;
                           },
                         ),
-                        const SizedBox(height: 16),
+                        SizedBox(height: _isSignUp ? 12 : 16),
                         TextFormField(
                           controller: _passwordController,
                           obscureText: !_showPassword,
@@ -314,13 +357,21 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           },
                         ),
                         if (_isSignUp) ...[
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 9),
+                          _requirements(scheme),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _confirmController,
-                            obscureText: !_showPassword,
+                            obscureText: !_showConfirmPassword,
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _submit(),
-                            decoration: _field('Confirm password', Icons.verified_user_outlined),
+                            decoration: _field('Confirm password', Icons.verified_user_outlined,
+                              suffix: IconButton(
+                                tooltip: _showConfirmPassword ? 'Hide confirmation' : 'Show confirmation',
+                                icon: Icon(_showConfirmPassword
+                                    ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                onPressed: () => setState(() => _showConfirmPassword = !_showConfirmPassword),
+                              )),
                             validator: (value) {
                               if (value != _passwordController.text) {
                                 return 'Passwords do not match';
@@ -328,10 +379,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               return null;
                             },
                           ),
-                        ],
-                        if (_isSignUp) ...[
-                          const SizedBox(height: 8),
-                          _requirements(scheme),
                         ],
                         if (_message != null) ...[
                           const SizedBox(height: 12),
@@ -343,9 +390,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             child: Text(_message!, style: TextStyle(
                               color: _messageIsError ? scheme.error : scheme.secondary)))),
                         ],
-                        const SizedBox(height: 22),
+                        SizedBox(height: _isSignUp ? 16 : 22),
                         FilledButton(
-                          onPressed: _isLoading ? null : _submit,
+                          onPressed: switchDisabled ? null : _submit,
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             backgroundColor: EngiColors.accent,
@@ -367,7 +414,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   const SizedBox(width: 8), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         TextButton(
                           onPressed: switchDisabled ? null : _switchMode,
                           child: Text.rich(
@@ -399,13 +446,21 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                     ),
                           ),
                         ),
-                      ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            )),
+                          ),
+                        ),
+                      )),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ))),
+              );
+            }),
+          ),
         ],
       ),
     );
