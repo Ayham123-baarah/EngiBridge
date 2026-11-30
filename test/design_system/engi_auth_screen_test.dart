@@ -17,7 +17,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
-    expect(find.text('secret123'), findsNothing);
+    final password = find.widgetWithText(TextFormField, 'Password');
+    final editable = tester.widget<EditableText>(find.descendant(
+      of: password, matching: find.byType(EditableText)));
+    expect(editable.controller.text, isEmpty);
     expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
     await tester.tap(find.text('Already have an account? Sign in'));
     await tester.pumpAndSettle();
@@ -33,11 +36,16 @@ void main() {
       home: const MediaQuery(data: MediaQueryData(size: Size(360, 640), disableAnimations: true),
         child: AuthScreen())));
     await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('auth-floating-card'));
+    final sizeAnimation = find.ancestor(of: card, matching: find.byType(AnimatedSize));
+    expect(card, findsOneWidget);
+    expect(sizeAnimation, findsNothing);
     final switcher = find.text('New to EngiBridge? Create an account');
     await tester.ensureVisible(switcher);
     await tester.tap(switcher);
     await tester.pump();
     expect(find.widgetWithText(TextFormField, 'Display name'), findsOneWidget);
+    expect(sizeAnimation, findsNothing);
     final submit = find.widgetWithText(FilledButton, 'Create account');
     await tester.ensureVisible(submit);
     await tester.tap(submit);

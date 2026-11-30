@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show TickerCanceled;
 import '../design_system/widgets/engi_auth_backdrop.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
@@ -113,6 +112,18 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
   }
 
+  Widget _animateCardSize(BuildContext context, Widget child) {
+    // A zero-duration AnimatedSize can notify layout listeners synchronously
+    // from performLayout. Bypass the animation widget for reduced motion.
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.center,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -142,12 +153,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                 absorbing: _switching || _isLoading,
                 child: ExcludeFocus(
                   excluding: _switching || _isLoading,
-                  child: AnimatedSize(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero : const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.center,
-                    child: Card(
+                  child: _animateCardSize(context, Card(
                       key: const ValueKey('auth-floating-card'),
                       color: scheme.surfaceContainerLowest,
                       elevation: 20,
