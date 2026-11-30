@@ -18,10 +18,15 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final AnimationController _transition = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 320),
-    reverseDuration: const Duration(milliseconds: 180),
-    value: 1,
+    duration: const Duration(milliseconds: 540),
+    reverseDuration: const Duration(milliseconds: 540),
+    value: 0,
   );
+  double get _modeProgress => Curves.easeInOutCubic.transform(_transition.value);
+
+  double _between(double login, double signup) =>
+      login + (signup - login) * _modeProgress;
+
   bool _switching = false;
   bool _submitted = false;
   bool _showConfirmPassword = false;
@@ -119,6 +124,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           _confirmController.clear();
         });
       }
+      if (mounted) _transition.value = 0;
       _showMessage('Account created. Please sign in to continue.', isError: false);
     } on AuthApiException catch (error) {
       _showMessage(error.message);
@@ -139,8 +145,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     _showPassword = false;
     _passwordController.clear();
     _confirmController.clear();
-    // Recreate validation state; retain the typed email when changing modes.
-    _formKey = GlobalKey<FormState>();
+    // Keep the shared fields mounted; retain email and clear passwords.
   }
 
   Future<void> _switchMode() async {
@@ -148,16 +153,20 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     FocusManager.instance.primaryFocus?.unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
       setState(_changeFace);
+      _transition.value = _isSignUp ? 1 : 0;
       return;
     }
-    setState(() => _switching = true);
+    setState(() {
+      _switching = true;
+      _changeFace();
+    });
     try {
-      // Move the current form out before replacing its fields.
-      await _transition.reverse().orCancel;
-      if (!mounted) return;
-      setState(_changeFace);
-      // The new form enters from the opposite side inside the fixed-size card.
-      await _transition.forward().orCancel;
+      // Morph the same form instead of fading the whole card away.
+      if (_isSignUp) {
+        await _transition.forward().orCancel;
+      } else {
+        await _transition.reverse().orCancel;
+      }
     } on TickerCanceled {
       return;
     } finally {
@@ -178,10 +187,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         'Confirm password' => 'Repeat your password',
         _ => 'Enter your name',
       },
-      prefixIcon: Icon(icon, size: _isSignUp ? 18 : 21), suffixIcon: suffix,
-      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 10 : 16),
-      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
-      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
+      prefixIcon: Icon(icon, size: _between(21, 18)), suffixIcon: suffix,
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _between(16, 10)),
+      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _between(52, 44)),
+      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _between(52, 44)),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: .75), fontSize: 15),
       prefixIconColor: WidgetStateColor.resolveWith((states) => (invalid || states.contains(WidgetState.error))
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
@@ -201,7 +210,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     final labelWidget = Text(label, textAlign: TextAlign.left,
       style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.primary,
-        fontSize: _isSignUp ? 14 : 16,
+        fontSize: _between(16, 14),
         fontWeight: FontWeight.w600,
       ));
     return Column(
@@ -225,7 +234,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               ],
             ],
           ),
-        SizedBox(height: _isSignUp ? 3 : 5),
+        SizedBox(height: _between(5, 3)),
         Semantics(label: label, child: Directionality(
           textDirection: TextDirection.ltr, child: field,
         )),
@@ -270,27 +279,49 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     },
   );
 
+  Widget _revealRegistration(Widget? child) {
+    return ClipRect(
+      child: Align(
+        alignment: Alignment.topCenter,
+        heightFactor: _modeProgress,
+        child: Opacity(
+          opacity: _modeProgress,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _transition,
+    builder: (context, _) => _buildScreen(context),
+  );
+
+  Widget _buildScreen(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final cardColor = scheme.brightness == Brightness.light
         ? Color.lerp(scheme.surface, Colors.white, .67)!
         : scheme.surface;
-    final switchDisabled = _isLoading || _switching;
+    final switchDisabled = _isLoading;
+    final showRegistrationFields = _isSignUp || _transition.value > 0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final fields = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-                        EngiAuthHeader(isSignUp: _isSignUp),
+                        EngiAuthHeader(isSignUp: _isSignUp, modeProgress: _modeProgress),
                         Padding(
-                          padding: EdgeInsets.only(top: _isSignUp ? 14 : 22, bottom: _isSignUp ? 8 : 24),
+                          padding: EdgeInsets.only(top: _between(22, 14), bottom: _between(24, 8)),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                        if (_isSignUp) ...[
+                        _revealRegistration(showRegistrationFields ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                           _labeledField('Display name', TextFormField(
                             key: const ValueKey('auth-name'),
                             textDirection: TextDirection.ltr,
@@ -302,8 +333,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             autofillHints: const [AutofillHints.name],
                             decoration: _field('Display name', Icons.person_outline),
                           )),
-                          SizedBox(height: _isSignUp ? 19 : 20),
-                        ],
+                          const SizedBox(height: 19),
+                          ],
+                        ) : null),
                         _labeledField('Email address', TextFormField(
                           key: const ValueKey('auth-email'),
                           textDirection: TextDirection.ltr,
@@ -315,7 +347,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           autofillHints: const [AutofillHints.email],
                           decoration: _field('Email address', Icons.email_outlined),
                         )),
-                        SizedBox(height: _isSignUp ? 19 : 20),
+                        SizedBox(height: _between(20, 19)),
                         _labeledField('Password', TextFormField(
                           key: const ValueKey('auth-password'),
                           textDirection: TextDirection.ltr,
@@ -345,7 +377,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             ),
                           ),
                         )),
-                        if (_isSignUp) ...[
+                        _revealRegistration(showRegistrationFields ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                           const SizedBox(height: 19),
                           _labeledField('Confirm password', TextFormField(
                             key: const ValueKey('auth-confirm'),
@@ -366,7 +401,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           )),
                           const SizedBox(height: 4),
                           _requirements(scheme),
-                        ],
+                          ],
+                        ) : null),
                         if (_message != null) ...[
                           const SizedBox(height: 12),
                           Semantics(liveRegion: true, child: Container(
@@ -399,7 +435,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             backgroundColor: EngiColors.accent,
                             foregroundColor: EngiColors.accentInk,
-                            minimumSize: Size(0, _isSignUp ? 48 : 58),
+                            minimumSize: Size(0, _between(58, 48)),
                             textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                             shadowColor: EngiColors.accentDark.withValues(alpha: .45),
@@ -419,13 +455,16 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   ),
                                 )
                               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Text(_isSignUp ? 'Create account' : 'Sign in'),
+                                  AnimatedSwitcher(
+                                    duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+                                    child: Text(_isSignUp ? 'Create account' : 'Sign in', key: ValueKey(_isSignUp)),
+                                  ),
                                   const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         )),
-                        SizedBox(height: _isSignUp ? 5 : 20),
-                        Divider(height: _isSignUp ? 10 : 16, color: scheme.outlineVariant.withValues(alpha: .65)),
-                        if (!_isSignUp) const SizedBox(height: 24),
+                        SizedBox(height: _between(20, 5)),
+                        Divider(height: _between(16, 10), color: scheme.outlineVariant.withValues(alpha: .65)),
+                        SizedBox(height: _between(24, 0)),
                         TextButton(
                           onHover: (hovered) => setState(() => _switchHovered = hovered),
                           onPressed: switchDisabled ? null : _switchMode,
@@ -482,9 +521,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                       width: double.infinity,
                       height: cardHeight,
                       child: _appear(context, AbsorbPointer(
-                        absorbing: switchDisabled,
+                        absorbing: switchDisabled || _switching,
                         child: ExcludeFocus(
-                          excluding: switchDisabled,
+                          excluding: switchDisabled || _switching,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
@@ -511,22 +550,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                     autovalidateMode: _submitted
                                         ? AutovalidateMode.onUserInteraction
                                         : AutovalidateMode.disabled,
-                                    child: AnimatedBuilder(
-                                      animation: _transition,
-                                      builder: (context, child) {
-                                        final progress = Curves.easeInOutCubic.transform(_transition.value);
-                                        final direction = _isSignUp ? 1.0 : -1.0;
-                                        return Opacity(
-                                          key: const ValueKey('auth-form-transition'),
-                                          opacity: progress,
-                                          child: Transform.translate(
-                                            key: const ValueKey('auth-form-slide'),
-                                            offset: Offset(direction * (1 - progress) * 36, 0),
-                                            child: child,
-                                          ),
-                                        );
-                                      },
-                                      child: Padding(
+                                    child: Padding(
                                         padding: EdgeInsets.symmetric(
                                           horizontal: horizontalPadding,
                                           vertical: verticalPadding,
@@ -540,13 +564,11 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                               width: available.maxWidth,
                                               child: ConstrainedBox(
                                                 constraints: BoxConstraints(
-                                                  minHeight: _isSignUp ? available.maxHeight : 0,
+                                                  minHeight: available.maxHeight * _modeProgress,
                                                 ),
                                                 child: Column(
                                                   mainAxisSize: MainAxisSize.min,
-                                                  mainAxisAlignment: _isSignUp
-                                                      ? MainAxisAlignment.spaceBetween
-                                                      : MainAxisAlignment.start,
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                                   children: [fields, actions],
                                                 ),
@@ -555,7 +577,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                           ),
                                         ),
                                       ),
-                                    ),
                                   ),
                                 ),
                               ),
