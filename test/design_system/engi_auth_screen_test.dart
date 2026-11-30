@@ -16,7 +16,7 @@ void main() {
     final create = find.text('New to EngiBridge? Create an account');
     await tester.ensureVisible(create);
     final card = find.byKey(const ValueKey('auth-floating-card'));
-    final width = tester.getSize(card).width;
+    final initialSize = tester.getSize(card);
     await tester.tap(create);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
@@ -31,8 +31,9 @@ void main() {
     expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
     final incoming = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
     expect(incoming.transform.getTranslation().x, greaterThan(0));
-    expect(tester.getSize(card).width, closeTo(width, .01));
+    expect(tester.getSize(card), initialSize);
     await tester.pumpAndSettle();
+    expect(tester.getSize(card), initialSize);
     expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
     final password = find.widgetWithText(TextFormField, 'Password');
@@ -51,6 +52,7 @@ void main() {
     await tester.ensureVisible(back);
     await tester.tap(back);
     await tester.pumpAndSettle();
+    expect(tester.getSize(card), initialSize);
     expect(find.widgetWithText(TextFormField, 'Confirm password'), findsNothing);
     expect(find.text('test@example.com'), findsOneWidget);
     expect(tester.takeException(), isNull);
