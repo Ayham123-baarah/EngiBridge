@@ -11,8 +11,8 @@ class EngiAuthHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Center(child: EngiBrand(vertical: true, compact: isSignUp)),
-        SizedBox(height: isSignUp ? 4 : 8),
+        const Center(child: EngiBrand(vertical: true)),
+        const SizedBox(height: 8),
         Center(child: Text('BUILD · CONNECT · INNOVATE', style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 0, color: theme.colorScheme.onSurfaceVariant, fontSize: 16))),
         SizedBox(height: isSignUp ? 5 : 20),
         Divider(height: isSignUp ? 8 : 16, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
