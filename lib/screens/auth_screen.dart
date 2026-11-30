@@ -236,89 +236,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     final switchDisabled = _isLoading || _switching;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const EngiAuthBackdrop(),
-          SafeArea(
-            child: LayoutBuilder(builder: (context, viewport) {
-              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 700;
-              final inset = compact ? 12.0 : 24.0;
-              final verticalPadding = compact ? 16.0 : 22.0;
-              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 700.0).toDouble();
-              return Padding(
-                padding: EdgeInsets.all(inset),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 470),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: cardHeight,
-                      child: _appear(context, AbsorbPointer(
-                          absorbing: switchDisabled,
-                          child: ExcludeFocus(
-                            excluding: switchDisabled,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(24),
-                                boxShadow: [
-                                  BoxShadow(color: Colors.black.withValues(alpha: .39), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 22)),
-                                  BoxShadow(color: EngiColors.primary.withValues(alpha: .26), blurRadius: 16, offset: const Offset(0, 5)),
-                                ],
-                              ),
-                              child: Card(
-                              key: const ValueKey('auth-floating-card'),
-                              margin: EdgeInsets.zero,
-                              color: cardColor,
-                              elevation: 0,
-                              clipBehavior: Clip.antiAlias,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
-                                side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
-                              ),
-                              child: Container(
-                                color: cardColor,
-                                child: LayoutBuilder(builder: (context, cardViewport) {
-                                  return ScrollConfiguration(
-                                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                                  child: Scrollbar(
-                                    controller: _cardScroll,
-                                    scrollbarOrientation: ScrollbarOrientation.right,
-                                    child: SingleChildScrollView(
-                                      key: const ValueKey('auth-card-scroll'),
-                                      controller: _cardScroll,
-                                      primary: false,
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: viewport.maxWidth < 420 ? 20 : 25,
-                                        vertical: verticalPadding),
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(minHeight: (cardViewport.maxHeight - verticalPadding * 2).clamp(0.0, 700.0).toDouble()),
-                                        child: AutofillGroup(
-                          child: Form(
-                    key: _formKey,
-                    autovalidateMode: _submitted
-                        ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
-                    child: AnimatedBuilder(
-                          animation: _transition,
-                          builder: (context, child) {
-                            final progress = Curves.easeInOutCubic.transform(_transition.value);
-                            final direction = _isSignUp ? 1.0 : -1.0;
-                            return Opacity(
-                              key: const ValueKey('auth-form-transition'),
-                              opacity: progress,
-                              child: Transform.translate(
-                                key: const ValueKey('auth-form-slide'),
-                                offset: Offset(direction * (1 - progress) * 36, 0),
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
                         Padding(
                           padding: EdgeInsets.only(top: _isSignUp ? 8 : 22, bottom: _isSignUp ? 8 : 24),
@@ -450,7 +371,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             ],
                           ),
                         ),
-                        Column(
+
+      ],
+    );
+    final actions = Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -525,21 +449,119 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           ),
                         ),
                           ],
-                        ),
-                      ],
+                        );
+
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const EngiAuthBackdrop(),
+          SafeArea(
+            child: LayoutBuilder(builder: (context, viewport) {
+              final compact = viewport.maxWidth < 420 || viewport.maxHeight < 700;
+              final inset = compact ? 12.0 : 24.0;
+              final verticalPadding = compact ? 16.0 : 22.0;
+              final horizontalPadding = viewport.maxWidth < 420 ? 20.0 : 25.0;
+              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 700.0).toDouble();
+
+              // Keep registration actions accessible when inline errors expand
+              // the form. Very short viewports (e.g. a mobile keyboard) scroll
+              // the entire card instead of leaving too little room for fields.
+              final pinActions = _isSignUp && cardHeight >= 420;
+              Widget scrollContent(Widget content) => ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: Scrollbar(
+                  controller: _cardScroll,
+                  scrollbarOrientation: ScrollbarOrientation.right,
+                  child: SingleChildScrollView(
+                    key: const ValueKey('auth-card-scroll'),
+                    controller: _cardScroll,
+                    primary: false,
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPadding, verticalPadding, horizontalPadding,
+                      pinActions ? 8 : verticalPadding,
                     ),
-                  ), // AnimatedBuilder
-                ), // Form
-              ), // AutofillGroup
-            ), // ConstrainedBox
-          ), // SingleChildScrollView
-        ), // Scrollbar
-      ); // ScrollConfiguration
-    }), // LayoutBuilder
+                    child: content,
+                  ),
+                ),
+              );
+
+              return Padding(
+                padding: EdgeInsets.all(inset),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 470),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: cardHeight,
+                      child: _appear(context, AbsorbPointer(
+                        absorbing: switchDisabled,
+                        child: ExcludeFocus(
+                          excluding: switchDisabled,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black.withValues(alpha: .39), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 22)),
+                                BoxShadow(color: EngiColors.primary.withValues(alpha: .26), blurRadius: 16, offset: const Offset(0, 5)),
+                              ],
+                            ),
+                            child: Card(
+                              key: const ValueKey('auth-floating-card'),
+                              margin: EdgeInsets.zero,
+                              color: cardColor,
+                              elevation: 0,
+                              clipBehavior: Clip.antiAlias,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
                               ),
-                            )),
+                              child: ColoredBox(
+                                color: cardColor,
+                                child: AutofillGroup(
+                                  child: Form(
+                                    key: _formKey,
+                                    autovalidateMode: _submitted
+                                        ? AutovalidateMode.onUserInteraction
+                                        : AutovalidateMode.disabled,
+                                    child: AnimatedBuilder(
+                                      animation: _transition,
+                                      builder: (context, child) {
+                                        final progress = Curves.easeInOutCubic.transform(_transition.value);
+                                        final direction = _isSignUp ? 1.0 : -1.0;
+                                        return Opacity(
+                                          key: const ValueKey('auth-form-transition'),
+                                          opacity: progress,
+                                          child: Transform.translate(
+                                            key: const ValueKey('auth-form-slide'),
+                                            offset: Offset(direction * (1 - progress) * 36, 0),
+                                            child: child,
+                                          ),
+                                        );
+                                      },
+                                      child: pinActions
+                                          ? Column(
+                                              children: [
+                                                Expanded(child: scrollContent(fields)),
+                                                Padding(
+                                                  padding: EdgeInsets.fromLTRB(horizontalPadding, 4, horizontalPadding, verticalPadding),
+                                                  child: actions,
+                                                ),
+                                              ],
+                                            )
+                                          : scrollContent(Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              children: [fields, actions],
+                                            )),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        )),
+                        ),
+                      )),
                     ),
                   ),
                 ),
