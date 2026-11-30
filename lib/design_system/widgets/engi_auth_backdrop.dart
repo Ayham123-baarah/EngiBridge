@@ -18,7 +18,7 @@ class EngiAuthBackdrop extends StatelessWidget {
         child: RepaintBoundary(
           child: Stack(fit: StackFit.expand, children: [
             ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+              imageFilter: ui.ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
               child: const _HomePreview(),
             ),
             ColoredBox(color: EngiColors.primary.withValues(alpha: .20)),

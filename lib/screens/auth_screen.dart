@@ -127,6 +127,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final cardColor = scheme.brightness == Brightness.light
+        ? Color.lerp(scheme.surface, Colors.white, .55)!
+        : scheme.surface;
+    final switchDisabled = _isLoading || _switching;
 
     return Scaffold(
       body: Stack(
@@ -155,7 +159,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                   excluding: _switching || _isLoading,
                   child: _animateCardSize(context, Card(
                       key: const ValueKey('auth-floating-card'),
-                      color: scheme.surfaceContainerLowest,
+                      color: cardColor,
                       elevation: 20,
                       shadowColor: EngiColors.primary.withValues(alpha: .50),
                       shape: RoundedRectangleBorder(
@@ -309,11 +313,30 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         ),
                         const SizedBox(height: 12),
                         TextButton(
-                          onPressed: _isLoading ? null : _switchMode,
-                          child: Text(
-                            _isSignUp
-                                ? 'Already have an account? Sign in'
-                                : 'New to EngiBridge? Create an account',
+                          onPressed: switchDisabled ? null : _switchMode,
+                          child: Text.rich(
+                            TextSpan(
+                              text: _isSignUp
+                                  ? 'Already have an account? '
+                                  : 'New to EngiBridge? ',
+                              style: TextStyle(
+                                color: switchDisabled
+                                    ? scheme.onSurface.withValues(alpha: .38)
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: _isSignUp ? 'Sign in' : 'Create an account',
+                                  style: TextStyle(
+                                    color: switchDisabled
+                                        ? scheme.onSurface.withValues(alpha: .38)
+                                        : scheme.secondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       ],
