@@ -179,9 +179,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         _ => 'Enter your name',
       },
       prefixIcon: Icon(icon, size: _isSignUp ? 18 : 21), suffixIcon: suffix,
-      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 8 : 16),
-      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 40 : 52),
-      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 40 : 52),
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 10 : 16),
+      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
+      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: .75), fontSize: 15),
       prefixIconColor: WidgetStateColor.resolveWith((states) => (invalid || states.contains(WidgetState.error))
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
@@ -285,7 +285,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
                         Padding(
-                          padding: EdgeInsets.only(top: _isSignUp ? 8 : 22, bottom: _isSignUp ? 8 : 24),
+                          padding: EdgeInsets.only(top: _isSignUp ? 14 : 22, bottom: _isSignUp ? 8 : 24),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -302,7 +302,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             autofillHints: const [AutofillHints.name],
                             decoration: _field('Display name', Icons.person_outline),
                           )),
-                          SizedBox(height: _isSignUp ? 11 : 20),
+                          SizedBox(height: _isSignUp ? 19 : 20),
                         ],
                         _labeledField('Email address', TextFormField(
                           key: const ValueKey('auth-email'),
@@ -315,7 +315,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           autofillHints: const [AutofillHints.email],
                           decoration: _field('Email address', Icons.email_outlined),
                         )),
-                        SizedBox(height: _isSignUp ? 11 : 20),
+                        SizedBox(height: _isSignUp ? 19 : 20),
                         _labeledField('Password', TextFormField(
                           key: const ValueKey('auth-password'),
                           textDirection: TextDirection.ltr,
@@ -346,7 +346,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           ),
                         )),
                         if (_isSignUp) ...[
-                          const SizedBox(height: 11),
+                          const SizedBox(height: 19),
                           _labeledField('Confirm password', TextFormField(
                             key: const ValueKey('auth-confirm'),
                             textDirection: TextDirection.ltr,
