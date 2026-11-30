@@ -18,16 +18,11 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final AnimationController _transition = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
-    reverseDuration: const Duration(milliseconds: 540),
-    value: 0,
+    duration: const Duration(milliseconds: 460),
+    value: 1,
   );
-  double get _modeProgress => Curves.easeInOutCubic.transform(_transition.value);
-
-  double _between(double login, double signup) =>
-      login + (signup - login) * _modeProgress;
-
   bool _switching = false;
+  bool _wipeForward = true;
   bool _submitted = false;
   bool _showConfirmPassword = false;
   final _nameController = TextEditingController();
@@ -124,7 +119,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           _confirmController.clear();
         });
       }
-      if (mounted) _transition.value = 0;
       _showMessage('Account created. Please sign in to continue.', isError: false);
     } on AuthApiException catch (error) {
       _showMessage(error.message);
@@ -145,7 +139,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     _showPassword = false;
     _passwordController.clear();
     _confirmController.clear();
-    // Keep the shared fields mounted; retain email and clear passwords.
+    // Recreate validation state; retain the typed email when changing modes.
+    _formKey = GlobalKey<FormState>();
   }
 
   Future<void> _switchMode() async {
@@ -153,20 +148,18 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     FocusManager.instance.primaryFocus?.unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
       setState(_changeFace);
-      _transition.value = _isSignUp ? 1 : 0;
       return;
     }
     setState(() {
       _switching = true;
-      _changeFace();
+      _wipeForward = !_isSignUp;
+      _transition.value = 0;
     });
     try {
-      // Morph the same form instead of fading the whole card away.
-      if (_isSignUp) {
-        await _transition.forward().orCancel;
-      } else {
-        await _transition.reverse().orCancel;
-      }
+      await _transition.animateTo(.5, duration: const Duration(milliseconds: 210), curve: Curves.easeInOutCubic).orCancel;
+      if (!mounted) return;
+      setState(_changeFace);
+      await _transition.animateTo(1, duration: const Duration(milliseconds: 250), curve: Curves.easeInOutCubic).orCancel;
     } on TickerCanceled {
       return;
     } finally {
@@ -187,10 +180,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         'Confirm password' => 'Repeat your password',
         _ => 'Enter your name',
       },
-      prefixIcon: Icon(icon, size: _between(21, 18)), suffixIcon: suffix,
-      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _between(16, 10)),
-      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _between(52, 44)),
-      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _between(52, 44)),
+      prefixIcon: Icon(icon, size: _isSignUp ? 18 : 21), suffixIcon: suffix,
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 10 : 16),
+      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
+      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: .75), fontSize: 15),
       prefixIconColor: WidgetStateColor.resolveWith((states) => (invalid || states.contains(WidgetState.error))
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
@@ -210,7 +203,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     final labelWidget = Text(label, textAlign: TextAlign.left,
       style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.primary,
-        fontSize: _between(16, 14),
+        fontSize: _isSignUp ? 14 : 16,
         fontWeight: FontWeight.w600,
       ));
     return Column(
@@ -234,7 +227,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               ],
             ],
           ),
-        SizedBox(height: _between(5, 3)),
+        SizedBox(height: _isSignUp ? 3 : 5),
         Semantics(label: label, child: Directionality(
           textDirection: TextDirection.ltr, child: field,
         )),
@@ -279,49 +272,27 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     },
   );
 
-  Widget _revealRegistration(Widget? child) {
-    return ClipRect(
-      child: Align(
-        alignment: Alignment.topCenter,
-        heightFactor: _modeProgress,
-        child: Opacity(
-          opacity: _modeProgress,
-          child: child ?? const SizedBox.shrink(),
-        ),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _transition,
-    builder: (context, _) => _buildScreen(context),
-  );
-
-  Widget _buildScreen(BuildContext context) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final cardColor = scheme.brightness == Brightness.light
         ? Color.lerp(scheme.surface, Colors.white, .67)!
         : scheme.surface;
-    final switchDisabled = _isLoading;
-    final showRegistrationFields = _isSignUp || _transition.value > 0;
+    final switchDisabled = _isLoading || _switching;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final fields = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-                        EngiAuthHeader(isSignUp: _isSignUp, modeProgress: _modeProgress),
+                        EngiAuthHeader(isSignUp: _isSignUp, showBrand: false),
                         Padding(
-                          padding: EdgeInsets.only(top: _between(22, 14), bottom: _between(24, 8)),
+                          padding: EdgeInsets.only(top: _isSignUp ? 14 : 22, bottom: _isSignUp ? 8 : 24),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                        _revealRegistration(showRegistrationFields ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
+                        if (_isSignUp) ...[
                           _labeledField('Display name', TextFormField(
                             key: const ValueKey('auth-name'),
                             textDirection: TextDirection.ltr,
@@ -333,9 +304,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             autofillHints: const [AutofillHints.name],
                             decoration: _field('Display name', Icons.person_outline),
                           )),
-                          const SizedBox(height: 19),
-                          ],
-                        ) : null),
+                          SizedBox(height: _isSignUp ? 19 : 20),
+                        ],
                         _labeledField('Email address', TextFormField(
                           key: const ValueKey('auth-email'),
                           textDirection: TextDirection.ltr,
@@ -347,7 +317,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           autofillHints: const [AutofillHints.email],
                           decoration: _field('Email address', Icons.email_outlined),
                         )),
-                        SizedBox(height: _between(20, 19)),
+                        SizedBox(height: _isSignUp ? 19 : 20),
                         _labeledField('Password', TextFormField(
                           key: const ValueKey('auth-password'),
                           textDirection: TextDirection.ltr,
@@ -377,10 +347,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             ),
                           ),
                         )),
-                        _revealRegistration(showRegistrationFields ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
+                        if (_isSignUp) ...[
                           const SizedBox(height: 19),
                           _labeledField('Confirm password', TextFormField(
                             key: const ValueKey('auth-confirm'),
@@ -401,8 +368,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           )),
                           const SizedBox(height: 4),
                           _requirements(scheme),
-                          ],
-                        ) : null),
+                        ],
                         if (_message != null) ...[
                           const SizedBox(height: 12),
                           Semantics(liveRegion: true, child: Container(
@@ -435,7 +401,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             backgroundColor: EngiColors.accent,
                             foregroundColor: EngiColors.accentInk,
-                            minimumSize: Size(0, _between(58, 48)),
+                            minimumSize: Size(0, _isSignUp ? 48 : 58),
                             textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                             shadowColor: EngiColors.accentDark.withValues(alpha: .45),
@@ -455,16 +421,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   ),
                                 )
                               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  AnimatedSwitcher(
-                                    duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
-                                    child: Text(_isSignUp ? 'Create account' : 'Sign in', key: ValueKey(_isSignUp)),
-                                  ),
+                                  Text(_isSignUp ? 'Create account' : 'Sign in'),
                                   const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         )),
-                        SizedBox(height: _between(20, 5)),
-                        Divider(height: _between(16, 10), color: scheme.outlineVariant.withValues(alpha: .65)),
-                        SizedBox(height: _between(24, 0)),
+                        SizedBox(height: _isSignUp ? 5 : 20),
+                        Divider(height: _isSignUp ? 10 : 16, color: scheme.outlineVariant.withValues(alpha: .65)),
+                        if (!_isSignUp) const SizedBox(height: 24),
                         TextButton(
                           onHover: (hovered) => setState(() => _switchHovered = hovered),
                           onPressed: switchDisabled ? null : _switchMode,
@@ -521,9 +484,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                       width: double.infinity,
                       height: cardHeight,
                       child: _appear(context, AbsorbPointer(
-                        absorbing: switchDisabled || _switching,
+                        absorbing: switchDisabled,
                         child: ExcludeFocus(
-                          excluding: switchDisabled || _switching,
+                          excluding: switchDisabled,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
@@ -551,32 +514,68 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                         ? AutovalidateMode.onUserInteraction
                                         : AutovalidateMode.disabled,
                                     child: Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: horizontalPadding,
-                                          vertical: verticalPadding,
-                                        ),
-                                        child: LayoutBuilder(
-                                          builder: (context, available) => FittedBox(
-                                            key: const ValueKey('auth-content-fit'),
-                                            alignment: Alignment.topCenter,
-                                            fit: BoxFit.scaleDown,
-                                            child: SizedBox(
-                                              width: available.maxWidth,
-                                              child: ConstrainedBox(
-                                                constraints: BoxConstraints(
-                                                  minHeight: available.maxHeight * _modeProgress,
-                                                ),
-                                                child: Column(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                  children: [fields, actions],
+                                      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          const EngiAuthBrand(key: ValueKey('auth-stationary-brand')),
+                                          Expanded(
+                                            child: ClipRect(
+                                              child: AnimatedBuilder(
+                                                animation: _transition,
+                                                builder: (context, child) {
+                                                  final t = _transition.value;
+                                                  final covering = t <= .5;
+                                                  final coverage = covering ? t * 2 : (1 - t) * 2;
+                                                  final leading = covering == _wipeForward;
+                                                  return Stack(
+                                                    fit: StackFit.expand,
+                                                    children: [
+                                                      if (child != null) child,
+                                                      if (_switching && coverage > 0)
+                                                        Align(
+                                                          alignment: leading ? Alignment.centerLeft : Alignment.centerRight,
+                                                          child: FractionallySizedBox(
+                                                            widthFactor: coverage.clamp(0.0, 1.0).toDouble(),
+                                                            heightFactor: 1,
+                                                            child: ColoredBox(
+                                                              key: const ValueKey('auth-transition-wipe'),
+                                                              color: cardColor,
+                                                              child: Align(
+                                                                alignment: leading ? Alignment.centerRight : Alignment.centerLeft,
+                                                                child: Container(width: 2, color: EngiColors.accent.withValues(alpha: .35)),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  );
+                                                },
+                                                child: LayoutBuilder(
+                                                  builder: (context, available) => FittedBox(
+                                                    key: const ValueKey('auth-content-fit'),
+                                                    alignment: Alignment.topCenter,
+                                                    fit: BoxFit.scaleDown,
+                                                    child: SizedBox(
+                                                      width: available.maxWidth,
+                                                      child: ConstrainedBox(
+                                                        constraints: BoxConstraints(minHeight: _isSignUp ? available.maxHeight : 0),
+                                                        child: Column(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          mainAxisAlignment: _isSignUp ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
+                                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                          children: [fields, actions],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
+                                        ],
                                       ),
+                                    ),
                                   ),
                                 ),
                               ),
