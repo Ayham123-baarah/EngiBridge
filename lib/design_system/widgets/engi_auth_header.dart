@@ -11,17 +11,17 @@ class EngiAuthHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Center(child: EngiBrand(vertical: true)),
-        const SizedBox(height: 8),
+        Center(child: EngiBrand(vertical: true, compact: isSignUp)),
+        SizedBox(height: isSignUp ? 4 : 8),
         Center(child: Text('BUILD · CONNECT · INNOVATE', style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 0, color: theme.colorScheme.onSurfaceVariant, fontSize: 16))),
         SizedBox(height: isSignUp ? 5 : 20),
-        Divider(color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
+        Divider(height: isSignUp ? 8 : 16, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
         SizedBox(height: isSignUp ? 4 : 18),
         Text(isSignUp ? 'Create an account' : 'Welcome back.',
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w600, fontSize: 28,
             color: theme.colorScheme.primary)),
-        const SizedBox(height: 6),
+        SizedBox(height: isSignUp ? 3 : 6),
         Text(isSignUp ? 'Join the engineering community.' : 'Sign in to your engineering workspace.',
           textAlign: TextAlign.left,
           style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16,
