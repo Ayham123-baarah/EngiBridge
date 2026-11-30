@@ -6,6 +6,7 @@ export interface MailMessage {
 }
 
 export interface MailTransport {
+  assertReady?(): void;
   send(message: MailMessage): Promise<void>;
 }
 
@@ -18,6 +19,14 @@ export class MailDeliveryError extends Error {
 
 export class MailService {
   constructor(private readonly transport: MailTransport) {}
+
+  assertReady(): void {
+    try {
+      this.transport.assertReady?.();
+    } catch {
+      throw new MailDeliveryError();
+    }
+  }
 
   async sendVerificationEmail(email: string, code: string): Promise<void> {
     // Never allow arbitrary headers or HTML through the OTP template.
