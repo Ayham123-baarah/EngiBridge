@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'screens/auth_screen.dart';
+import 'screens/email_verification_screen.dart';
 import 'main_shell.dart';
 import 'design_system/engi_theme.dart';
 import 'services/auth_session.dart';
@@ -44,9 +45,83 @@ class AuthGate extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        return authSession.isAuthenticated
-            ? const MainShell()
-            : const AuthScreen();
+        if (!authSession.isAuthenticated) return const AuthScreen();
+        // Development rollout only. Server-side authorization remains independent.
+        if (const bool.fromEnvironment('EMAIL_VERIFICATION_PREVIEW')) {
+          return VerificationGate(
+            key: ObjectKey(authSession.user),
+            session: authSession,
+            verifiedChild: const MainShell(),
+          );
+        }
+        return const MainShell();
+      },
+    );
+  }
+}
+
+class VerificationGate extends StatefulWidget {
+  const VerificationGate({
+    super.key,
+    required this.session,
+    required this.verifiedChild,
+  });
+
+  final AuthSession session;
+  final Widget verifiedChild;
+
+  @override
+  State<VerificationGate> createState() => _VerificationGateState();
+}
+
+class _VerificationGateState extends State<VerificationGate> {
+  late Future<bool> _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.session.emailVerificationStatus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _status,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Unable to check email verification status.'),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => setState(() {
+                        _status = widget.session.emailVerificationStatus();
+                      }),
+                      child: const Text('Try again'),
+                    ),
+                    TextButton(
+                      onPressed: () async { await widget.session.signOut(); },
+                      child: const Text('Back to sign in'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        return snapshot.data == true
+            ? widget.verifiedChild
+            : EmailVerificationScreen(session: widget.session);
       },
     );
   }
