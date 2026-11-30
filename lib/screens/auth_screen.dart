@@ -531,7 +531,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                                   return Stack(
                                                     fit: StackFit.expand,
                                                     children: [
-                                                      if (child != null) child,
+                                                      ?child,
                                                       if (_switching && coverage > 0)
                                                         Align(
                                                           alignment: leading ? Alignment.centerLeft : Alignment.centerRight,
