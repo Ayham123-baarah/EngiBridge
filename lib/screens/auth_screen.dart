@@ -20,9 +20,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final AnimationController _transition = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 560),
+    duration: const Duration(milliseconds: 420),
     value: 1,
-  );
+  )..addListener(_onFlipTick);
   bool _switching = false;
   bool _flipForward = true;
   bool _submitted = false;
@@ -145,6 +145,12 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     _formKey = GlobalKey<FormState>();
   }
 
+  void _onFlipTick() {
+    if (_switching && _transition.value >= .5 && _isSignUp != _flipForward) {
+      setState(_changeFace);
+    }
+  }
+
   Future<void> _switchMode() async {
     if (_isLoading || _switching) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -158,10 +164,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       _transition.value = 0;
     });
     try {
-      await _transition.animateTo(.5, duration: const Duration(milliseconds: 280), curve: Curves.easeInCubic).orCancel;
-      if (!mounted) return;
-      setState(_changeFace);
-      await _transition.animateTo(1, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic).orCancel;
+      // One uninterrupted timeline; swap the face on the crossing frame.
+      await _transition.animateTo(1, curve: Curves.easeInOutSine).orCancel;
     } on TickerCanceled {
       return;
     } finally {
@@ -243,15 +247,14 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       child: child,
       builder: (context, child) {
         final progress = _transition.value;
-        // Rotate the outgoing face to edge-on, then show the incoming
-        // face from the opposite edge so text is never mirrored.
+        // Keep a narrow visible face at the midpoint instead of collapsing
+        // to a hairline. The opposite face then opens without a pause.
         final halfTurn = progress <= .5 ? progress : progress - 1;
         final direction = _flipForward ? 1.0 : -1.0;
-        final angle = (direction * math.pi * halfTurn)
-            .clamp(-math.pi / 2 + .001, math.pi / 2 - .001)
-            .toDouble();
+        const maxAngle = math.pi * 80 / 180;
+        final angle = direction * 2 * maxAngle * halfTurn;
         final matrix = Matrix4.identity()
-          ..setEntry(3, 2, .0012)
+          ..setEntry(3, 2, .0008)
           ..rotateY(angle);
         return Transform(
           key: const ValueKey('auth-card-flip'),
