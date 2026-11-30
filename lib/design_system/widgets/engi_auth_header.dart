@@ -9,21 +9,22 @@ class EngiAuthHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         const Center(child: EngiBrand(vertical: true)),
         const SizedBox(height: 8),
-        Center(child: Text('BUILD · CONNECT · INNOVATE', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5, color: theme.colorScheme.secondary))),
-        const SizedBox(height: 14),
+        Center(child: Text('BUILD · CONNECT · INNOVATE', style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 0, color: theme.colorScheme.onSurfaceVariant, fontSize: 16))),
+        SizedBox(height: isSignUp ? 5 : 20),
         Divider(color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
-        const SizedBox(height: 12),
+        SizedBox(height: isSignUp ? 4 : 18),
         Text(isSignUp ? 'Create an account' : 'Welcome back.',
           style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600, fontSize: 28,
             color: theme.colorScheme.primary)),
         const SizedBox(height: 6),
         Text(isSignUp ? 'Join the engineering community.' : 'Sign in to your engineering workspace.',
-          style: theme.textTheme.bodyMedium?.copyWith(
+          textAlign: TextAlign.right,
+          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16,
             color: theme.colorScheme.onSurfaceVariant)),
       ],
     );
