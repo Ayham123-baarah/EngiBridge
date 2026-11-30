@@ -7,11 +7,15 @@ import { ProfileIdentityController } from './profile-identity.controller.js';
 import { ProfileIdentityService } from './profile-identity.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
+import { MailModule } from '../mail/mail.module.js';
+import { VerificationService } from './verification/verification.service.js';
+import { VerificationDeliveryService } from './verification/verification-delivery.service.js';
 import { getJwtSecret } from './jwt-secret.js';
 
 @Module({
   imports: [
     PrismaModule,
+    MailModule,
     JwtModule.register({
       secret: getJwtSecret(process.env.JWT_SECRET),
       signOptions: {
@@ -24,7 +28,7 @@ import { getJwtSecret } from './jwt-secret.js';
     }),
   ],
   controllers: [AuthController, ProfileIdentityController],
-  providers: [AuthService, JwtAuthGuard, ProfileIdentityService],
+  providers: [AuthService, JwtAuthGuard, ProfileIdentityService, VerificationService, VerificationDeliveryService],
   exports: [JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}
