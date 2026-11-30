@@ -31,6 +31,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   bool _isSignUp = false;
   bool _isLoading = false;
   bool _showPassword = false;
+  String? _message;
+  bool _messageIsError = true;
 
   @override
   void dispose() {
@@ -42,17 +44,15 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  void _showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _showMessage(String message, {bool isError = true}) {
+    if (mounted) setState(() { _message = message; _messageIsError = isError; });
   }
 
   Future<void> _submit() async {
     if (_isLoading || _switching || _formKey.currentState?.validate() != true) return;
 
-    setState(() => _isLoading = true);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() { _isLoading = true; _message = null; });
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
@@ -73,7 +73,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           _confirmController.clear();
         });
       }
-      _showMessage('Account created. Please sign in to continue.');
+      _showMessage('Account created. Please sign in to continue.', isError: false);
     } on AuthApiException catch (error) {
       _showMessage(error.message);
     } catch (_) {
@@ -85,6 +85,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   void _changeFace() {
     _isSignUp = !_isSignUp;
+    _message = null;
     _showPassword = false;
     _passwordController.clear();
     _confirmController.clear();
@@ -124,6 +125,62 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     );
   }
 
+  InputDecoration _field(String label, IconData icon, {Widget? suffix}) {
+    final scheme = Theme.of(context).colorScheme;
+    OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: color, width: width));
+    return InputDecoration(
+      labelText: label, prefixIcon: Icon(icon, size: 21), suffixIcon: suffix,
+      prefixIconColor: WidgetStateColor.resolveWith((states) => states.contains(WidgetState.error)
+        ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
+      filled: true, fillColor: scheme.brightness == Brightness.light
+        ? Color.lerp(scheme.surface, Colors.white, .8) : scheme.surface,
+      border: border(scheme.outlineVariant), enabledBorder: border(scheme.outlineVariant),
+      focusedBorder: border(scheme.secondary, 1.8), errorBorder: border(scheme.error),
+      focusedErrorBorder: border(scheme.error, 1.8), errorMaxLines: 2,
+    );
+  }
+
+  Widget _appear(BuildContext context, Widget child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic,
+      builder: (_, value, child) => Opacity(opacity: value,
+        child: Transform.translate(offset: Offset(0, (1 - value) * 14), child: child)),
+      child: child);
+  }
+
+  Widget _requirements(ColorScheme scheme) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: _passwordController,
+    builder: (context, value, _) {
+      final rules = [
+        (value.text.length >= _minimumPasswordLength, '8 characters'),
+        (RegExp(r'[a-zA-Z]').hasMatch(value.text), 'One letter'),
+        (RegExp(r'[0-9]').hasMatch(value.text), 'One number'),
+      ];
+      final count = rules.where((r) => r.$1).length;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          for (var i = 0; i < 3; i++) Expanded(child: Padding(
+            padding: EdgeInsets.only(right: i == 2 ? 0 : 5),
+            child: Container(height: 4, decoration: BoxDecoration(
+              color: i < count ? scheme.secondary : scheme.outlineVariant.withValues(alpha: .45),
+              borderRadius: BorderRadius.circular(4))))),
+        ]),
+        const SizedBox(height: 6),
+        Text('$count of 3 requirements met', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 5),
+        Wrap(spacing: 12, runSpacing: 4, children: [
+          for (final rule in rules) Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(rule.$1 ? Icons.check_circle_outline : Icons.circle_outlined,
+              size: 14, color: rule.$1 ? scheme.secondary : scheme.onSurfaceVariant),
+            const SizedBox(width: 4),
+            Text(rule.$2, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ]),
+      ]);
+    });
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -139,7 +196,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           const EngiAuthBackdrop(),
           SafeArea(child: EngiPageScroll(maxWidth: 480, centerVertically: true,
             padding: const EdgeInsets.all(EngiSpace.lg),
-            child: AnimatedBuilder(
+            child: _appear(context, AnimatedBuilder(
               animation: _turn,
               builder: (context, child) {
                 final progress = Curves.easeInOutCubic.transform(_turn.value);
@@ -160,14 +217,18 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                   child: _animateCardSize(context, Card(
                       key: const ValueKey('auth-floating-card'),
                       color: cardColor,
-                      elevation: 20,
+                      elevation: 24,
+                      clipBehavior: Clip.antiAlias,
                       shadowColor: EngiColors.primary.withValues(alpha: .50),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
                         side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(EngiSpace.xl),
+                      child: Container(
+                        decoration: BoxDecoration(gradient: LinearGradient(
+                          begin: Alignment.topLeft, end: Alignment.bottomRight,
+                          colors: [scheme.brightness == Brightness.light ? Colors.white : scheme.surface, cardColor])),
+                        padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 420 ? 20 : 32, vertical: 24),
                         child: AutofillGroup(
                           child: Form(
                     key: _formKey,
@@ -183,11 +244,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.name],
-                            decoration: const InputDecoration(
-                              labelText: 'Display name',
-                              prefixIcon: Icon(Icons.person_outline),
-                              border: OutlineInputBorder(),
-                            ),
+                            decoration: _field('Display name', Icons.person_outline),
                             validator: (value) {
                               final name = value?.trim() ?? '';
                               if (name.length < 2 || name.length > 80) {
@@ -203,11 +260,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'Email address',
-                            prefixIcon: Icon(Icons.email_outlined),
-                            border: OutlineInputBorder(),
-                          ),
+                          decoration: _field('Email address', Icons.email_outlined),
                           validator: (value) {
                             final email = value?.trim() ?? '';
                             if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -228,11 +281,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                 : AutofillHints.password,
                           ],
                           onFieldSubmitted: _isSignUp ? null : (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            border: const OutlineInputBorder(),
-                            suffixIcon: IconButton(
+                          decoration: _field('Password', Icons.lock_outline, suffix: IconButton(
                               tooltip: _showPassword
                                   ? 'Hide password'
                                   : 'Show password',
@@ -271,11 +320,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             obscureText: !_showPassword,
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _submit(),
-                            decoration: const InputDecoration(
-                              labelText: 'Confirm password',
-                              prefixIcon: Icon(Icons.verified_user_outlined),
-                              border: OutlineInputBorder(),
-                            ),
+                            decoration: _field('Confirm password', Icons.verified_user_outlined),
                             validator: (value) {
                               if (value != _passwordController.text) {
                                 return 'Passwords do not match';
@@ -286,11 +331,17 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         ],
                         if (_isSignUp) ...[
                           const SizedBox(height: 8),
-                          Text(
-                            'At least 8 characters, including one letter and one number.',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
+                          _requirements(scheme),
+                        ],
+                        if (_message != null) ...[
+                          const SizedBox(height: 12),
+                          Semantics(liveRegion: true, child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: (_messageIsError ? scheme.error : scheme.secondary).withValues(alpha: .08),
+                              borderRadius: BorderRadius.circular(10)),
+                            child: Text(_message!, style: TextStyle(
+                              color: _messageIsError ? scheme.error : scheme.secondary)))),
                         ],
                         const SizedBox(height: 22),
                         FilledButton(
@@ -299,6 +350,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             backgroundColor: EngiColors.accent,
                             foregroundColor: EngiColors.accentInk,
+                            minimumSize: const Size(0, 52),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           child: _isLoading
                               ? const SizedBox(
@@ -309,7 +362,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                     color: EngiColors.accentInk,
                                   ),
                                 )
-                              : Text(_isSignUp ? 'Create account' : 'Sign in'),
+                              : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Text(_isSignUp ? 'Create account' : 'Sign in'),
+                                  const SizedBox(width: 8), const Icon(Icons.arrow_forward, size: 18),
+                                ]),
                         ),
                         const SizedBox(height: 12),
                         TextButton(
@@ -349,7 +405,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                 ),
               ),
             ),
-          )),
+          ))),
         ],
       ),
     );

@@ -22,7 +22,13 @@ void main() {
       of: password, matching: find.byType(EditableText)));
     expect(editable.controller.text, isEmpty);
     expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
-    await tester.tap(find.text('Already have an account? Sign in'));
+    expect(find.text('0 of 3 requirements met'), findsOneWidget);
+    await tester.enterText(password, 'hello1234');
+    await tester.pumpAndSettle();
+    expect(find.text('3 of 3 requirements met'), findsOneWidget);
+    final back = find.text('Already have an account? Sign in');
+    await tester.ensureVisible(back);
+    await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, 'Confirm password'), findsNothing);
     expect(find.text('test@example.com'), findsOneWidget);

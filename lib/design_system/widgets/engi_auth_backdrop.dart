@@ -21,11 +21,11 @@ class EngiAuthBackdrop extends StatelessWidget {
               imageFilter: ui.ImageFilter.blur(sigmaX: 5.5, sigmaY: 5.5),
               child: const _HomePreview(),
             ),
-            ColoredBox(color: EngiColors.primary.withValues(alpha: .20)),
+            ColoredBox(color: EngiColors.primary.withValues(alpha: .08)),
             const DecoratedBox(decoration: BoxDecoration(
               gradient: RadialGradient(
                 radius: 1.1,
-                colors: [Color(0x075A2414), Color(0x445A2414)],
+                colors: [Color(0x00EBDAB5), Color(0x225A2414)],
               ),
             )),
           ]),
@@ -40,7 +40,7 @@ class _HomePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
-    if (area.maxWidth < EngiBreakpoints.desktop) {
+    if (area.maxWidth < EngiBreakpoints.desktop || area.maxHeight < 480) {
       return Stack(fit: StackFit.expand, children: [
         Image.asset('assets/brand/workbench.webp', fit: BoxFit.cover,
           errorBuilder: (_, _, _) => const EngiHeroArt(scene: 0)),
