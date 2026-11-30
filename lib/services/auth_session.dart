@@ -132,7 +132,7 @@ class AuthApi {
     String? accessToken,
   }) async {
     final uri = _base.resolve(route);
-    final request = http.Request(method, uri);
+    final request = http.Request(method, uri)..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
@@ -141,7 +141,9 @@ class AuthApi {
     if (accessToken != null) {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
-    return _sendJson(request);
+    // Email delivery can take longer than an ordinary API request.
+    return _sendJson(request, timeout: route == '/auth/verification/send'
+        ? const Duration(seconds: 60) : const Duration(seconds: 15));
   }
 
   Future<Map<String, dynamic>> _sendJson(http.BaseRequest request, {
@@ -166,7 +168,9 @@ class AuthApi {
             : message is List
                 ? message.join(', ')
                 : 'Request failed. Please try again.';
-        throw AuthApiException(explanation, statusCode: response.statusCode);
+        final code = decoded['code'];
+        throw AuthApiException(explanation, statusCode: response.statusCode,
+            code: code is String ? code : null);
       }
       return decoded;
     } on AuthApiException {
@@ -182,12 +186,29 @@ class AuthApi {
 }
 
 class AuthApiException implements Exception {
-  const AuthApiException(this.message, {this.statusCode});
+  const AuthApiException(this.message, {this.statusCode, this.code});
   final String message;
   final int? statusCode;
+  final String? code;
 
   @override
   String toString() => message;
+}
+
+class EmailVerificationChallenge {
+  const EmailVerificationChallenge({required this.id, required this.expiresAt});
+  final String id;
+  final DateTime expiresAt;
+
+  factory EmailVerificationChallenge.fromJson(Map<String, dynamic> json) {
+    final id = json['verificationId'];
+    final rawExpiry = json['expiresAt'];
+    final expiry = rawExpiry is String ? DateTime.tryParse(rawExpiry) : null;
+    if (id is! String || id.isEmpty || expiry == null) {
+      throw const AuthApiException('Invalid verification response from server.');
+    }
+    return EmailVerificationChallenge(id: id, expiresAt: expiry);
+  }
 }
 
 class AccountCreatedButLoginFailedException implements Exception {
@@ -297,6 +318,171 @@ class AuthSession extends ChangeNotifier {
     } catch (_) {
       // The account exists now: do not let users accidentally re-register it.
       throw const AccountCreatedButLoginFailedException();
+    }
+  }
+
+  Future<bool> emailVerificationStatus() async {
+    final result = await _verificationRequest('GET', '/auth/verification/status');
+    final verified = result['verified'];
+    if (verified is! bool) {
+      throw const AuthApiException('Invalid verification status from server.');
+    }
+    return verified;
+  }
+
+  Future<EmailVerificationChallenge> sendVerificationCode() async {
+    final result = await _verificationRequest('POST', '/auth/verification/send');
+    return EmailVerificationChallenge.fromJson(result);
+  }
+
+  Future<void> confirmVerificationCode(String verificationId, String code) async {
+    if (!RegExp(r'^\d{6}
+    final token = _token;
+    if (token == null) throw const AuthApiException('Please sign in.');
+    try {
+      final response = await _api.updateName(token, input.trim());
+      _user = AuthUser.fromJson(response);
+      notifyListeners();
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) {
+        await invalidate();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> signOut({bool revokeServer = true}) async {
+    ++_generation;
+    final oldToken = _token;
+    _token = null;
+    _user = null;
+    _initializing = false;
+    notifyListeners();
+    await _storage.delete(key: _tokenKey);
+    if (revokeServer && oldToken != null) {
+      try {
+        await _api.request('POST', '/auth/logout', accessToken: oldToken);
+      } catch (_) {
+        // Offline logout must still clear the local token.
+      }
+    }
+  }
+
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    await authorizedRequest('PATCH', '/auth/password', body: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+    await signOut(revokeServer: false);
+  }
+
+  Future<Map<String, dynamic>> authorizedRequest(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final token = _token;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.request(method, path, body: body, accessToken: token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadProfilePhoto(String kind, Uint8List bytes) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      final result = await _api.uploadProfilePhoto(kind, bytes, token);
+      if (generation != _generation) throw const AuthApiException('Session changed.');
+      return result;
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadListing(
+    Map<String, dynamic> details, List<ListingPhoto> photos,
+  ) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.uploadListing(details, photos, token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadEditedListing(String id,
+    Map<String, dynamic> details, List<ListingPhoto> photos,
+  ) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      return await _api.uploadEditedListing(id, details, photos, token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> privateListingImage(String path) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    final bytes = await _api.privateListingImage(path, token);
+    if (generation != _generation) throw const AuthApiException('Session changed.');
+    return bytes;
+  }
+
+  /// Call when a protected request returns 401. A server-side expired token
+  /// should never leave an authenticated screen active.
+  Future<void> invalidate() => signOut(revokeServer: false);
+
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
+}
+
+final authSession = AuthSession();
+).hasMatch(code)) {
+      throw const AuthApiException('Enter a six-digit verification code.');
+    }
+    final generation = _generation;
+    final result = await _verificationRequest('POST', '/auth/verification/confirm',
+        body: {'verificationId': verificationId, 'code': code});
+    if (result['verified'] != true) {
+      throw const AuthApiException('Invalid verification response from server.');
+    }
+    // The backend increments tokenVersion on confirmation. A fresh login is required.
+    if (generation == _generation) await signOut(revokeServer: false);
+  }
+
+  Future<Map<String, dynamic>> _verificationRequest(String method, String path,
+      {Map<String, dynamic>? body}) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) {
+      throw const AuthApiException('Please sign in.', statusCode: 401);
+    }
+    try {
+      final result = await _api.request(method, path, body: body, accessToken: token);
+      if (generation != _generation) {
+        throw const AuthApiException('Session changed.');
+      }
+      return result;
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
     }
   }
 
