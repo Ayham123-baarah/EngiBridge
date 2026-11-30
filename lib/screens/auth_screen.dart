@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show TickerCanceled;
+import '../design_system/widgets/engi_auth_backdrop.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
 
@@ -12,10 +16,14 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateMixin {
   static const int _minimumPasswordLength = 8;
 
-  final _formKey = GlobalKey<FormState>();
+  GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final AnimationController _turn = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 230),
+  );
+  bool _switching = false;
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -27,6 +35,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _turn.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -42,7 +51,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isLoading || !_formKey.currentState!.validate()) return;
+    if (_isLoading || _switching || _formKey.currentState?.validate() != true) return;
 
     setState(() => _isLoading = true);
     final email = _emailController.text.trim();
@@ -59,6 +68,8 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) {
         setState(() {
           _isSignUp = false;
+          _formKey = GlobalKey<FormState>();
+          _showPassword = false;
           _passwordController.clear();
           _confirmController.clear();
         });
@@ -73,15 +84,33 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  void _switchMode() {
-    if (_isLoading) return;
-    setState(() {
-      _isSignUp = !_isSignUp;
-      _showPassword = false;
-      _passwordController.clear();
-      _confirmController.clear();
-      _formKey.currentState?.reset();
-    });
+  void _changeFace() {
+    _isSignUp = !_isSignUp;
+    _showPassword = false;
+    _passwordController.clear();
+    _confirmController.clear();
+    // Recreate validation state; retain the typed email when changing modes.
+    _formKey = GlobalKey<FormState>();
+  }
+
+  Future<void> _switchMode() async {
+    if (_isLoading || _switching) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(_changeFace);
+      return;
+    }
+    setState(() => _switching = true);
+    try {
+      await _turn.forward(from: 0).orCancel;
+      if (!mounted) return;
+      setState(_changeFace);
+      await _turn.reverse().orCancel;
+    } on TickerCanceled {
+      return;
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
   }
 
   @override
@@ -89,30 +118,61 @@ class _AuthScreenState extends State<AuthScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      body: SafeArea(
-        child: EngiPageScroll(maxWidth: 500, centerVertically: true,
-          padding: const EdgeInsets.all(EngiSpace.lg),
-          child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(EngiRadius.md),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(EngiSpace.lg),
-                  child: Form(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const EngiAuthBackdrop(),
+          SafeArea(child: EngiPageScroll(maxWidth: 480, centerVertically: true,
+            padding: const EdgeInsets.all(EngiSpace.lg),
+            child: AnimatedBuilder(
+              animation: _turn,
+              builder: (context, child) {
+                final progress = Curves.easeInOutCubic.transform(_turn.value);
+                final angle = progress * math.pi / 2 * (_isSignUp ? -1 : 1);
+                final transform = Matrix4.identity()
+                  ..setEntry(3, 2, .0015)
+                  ..rotateY(angle);
+                return Transform(
+                  alignment: Alignment.center,
+                  transform: transform,
+                  child: child,
+                );
+              },
+              child: AbsorbPointer(
+                absorbing: _switching || _isLoading,
+                child: ExcludeFocus(
+                  excluding: _switching || _isLoading,
+                  child: AnimatedSize(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero : const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.center,
+                    child: Card(
+                      key: const ValueKey('auth-floating-card'),
+                      color: scheme.surfaceContainerLowest,
+                      elevation: 20,
+                      shadowColor: EngiColors.primary.withValues(alpha: .50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(EngiSpace.xl),
+                        child: AutofillGroup(
+                          child: Form(
                     key: _formKey,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
-                        const SizedBox(height: EngiSpace.xl),
+                        const SizedBox(height: EngiSpace.lg),
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.name],
                             decoration: const InputDecoration(
                               labelText: 'Display name',
                               prefixIcon: Icon(Icons.person_outline),
@@ -151,13 +211,13 @@ class _AuthScreenState extends State<AuthScreen> {
                         TextFormField(
                           controller: _passwordController,
                           obscureText: !_showPassword,
-                          textInputAction: TextInputAction.done,
+                          textInputAction: _isSignUp ? TextInputAction.next : TextInputAction.done,
                           autofillHints: [
                             _isSignUp
                                 ? AutofillHints.newPassword
                                 : AutofillHints.password,
                           ],
-                          onFieldSubmitted: (_) => _submit(),
+                          onFieldSubmitted: _isSignUp ? null : (_) => _submit(),
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline),
@@ -252,10 +312,16 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ],
                     ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-        ),
+            ),
+          )),
+        ],
       ),
     );
   }
