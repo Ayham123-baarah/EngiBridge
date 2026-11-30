@@ -78,13 +78,21 @@ void main() {
       of: password, matching: find.byType(EditableText)));
     expect(editable.controller.text, isEmpty);
     expect(find.byKey(const ValueKey('auth-confirm')), findsOneWidget);
-    expect(find.text('0 of 3 requirements met'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('0 of 3 requirements met')).dy,
+    final hint = find.byKey(const ValueKey('auth-password-hint'));
+    expect(hint, findsNothing);
+    expect(find.text('Join the engineering community.'), findsNothing);
+    await tester.enterText(password, 'abc');
+    await tester.pumpAndSettle();
+    expect(find.text('8+ characters · One letter · One number'), findsOneWidget);
+    expect(tester.getTopLeft(hint).dy,
       greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('auth-confirm'))).dy));
+    await tester.enterText(password, '');
+    await tester.pumpAndSettle();
+    expect(hint, findsNothing);
     expect(tester.widget<TextFormField>(password).controller!.text, isEmpty);
     await tester.enterText(password, 'hello1234');
     await tester.pumpAndSettle();
-    expect(find.text('3 of 3 requirements met'), findsOneWidget);
+    expect(find.text('Password meets all requirements'), findsOneWidget);
     final back = find.text('Already have an account? Sign in');
     await tester.ensureVisible(back);
     await tester.tap(back);
@@ -161,8 +169,6 @@ void main() {
       find.byKey(const ValueKey('auth-email')),
       find.byKey(const ValueKey('auth-password')),
       confirm,
-      find.text('0 of 3 requirements met'),
-      find.text('One number'),
       submit,
       back,
     ]) {
@@ -175,12 +181,13 @@ void main() {
     }
     expect(back.hitTestable(), findsOneWidget);
     expect(submit.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-password-hint')), findsNothing);
     await tester.enterText(find.byKey(const ValueKey('auth-email')), 'valid@example.com');
     await tester.enterText(find.byKey(const ValueKey('auth-password')), 'different123');
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);
     expect(find.text('Passwords do not match'), findsNothing);
-    expect(find.text('3 of 3 requirements met'), findsOneWidget);
+    expect(find.text('Password meets all requirements'), findsOneWidget);
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);
