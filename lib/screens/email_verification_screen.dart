@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_auth_backdrop.dart';
+import '../design_system/widgets/engi_auth_header.dart';
 import '../services/auth_session.dart';
 
 class EmailVerificationScreen extends StatefulWidget {
@@ -18,6 +19,9 @@ class EmailVerificationScreen extends StatefulWidget {
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   final _code = TextEditingController();
+  final _focus = FocusNode();
+  bool _verified = false;
+  bool _hovered = false;
   EmailVerificationChallenge? _challenge;
   DateTime? _resendAt;
   Timer? _timer;
@@ -31,12 +35,21 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     return remaining > 0 ? (remaining / 1000).ceil() : 0;
   }
 
+  String _clock(int seconds) =>
+      '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+  int get _remaining {
+    final ms = _challenge?.expiresAt.difference(DateTime.now()).inMilliseconds ?? 0;
+    return ms > 0 ? (ms / 1000).ceil() : 0;
+  }
+
   bool get _expired => _challenge != null &&
       !_challenge!.expiresAt.isAfter(DateTime.now());
 
   @override
   void dispose() {
     _timer?.cancel();
+    _focus.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -67,6 +80,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         _error = false;
       });
       _tick();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_locked && !_expired) _focus.requestFocus();
+      });
     } on AuthApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -89,8 +105,17 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     if (_busy || _locked || _expired || challenge == null || _code.text.length != 6) return;
     setState(() { _busy = true; _message = null; });
     try {
-      await widget.session.confirmVerificationCode(challenge.id, _code.text);
-      if (mounted) setState(() { _message = 'Email verified. Please sign in again.'; _error = false; });
+      await widget.session.confirmVerificationCode(challenge.id, _code.text,
+        onVerified: () async {
+          if (!mounted) return;
+          _focus.unfocus();
+          _timer?.cancel();
+          setState(() { _verified = true; _message = null; _code.clear(); });
+          if (!MediaQuery.disableAnimationsOf(context)) {
+            await Future<void>.delayed(const Duration(milliseconds: 1100));
+          }
+        },
+      );
     } on AuthApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -107,10 +132,65 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     }
   }
 
+  Widget _otpField(BuildContext context, Duration motion) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = !_busy && !_locked && !_expired;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_code, _focus]),
+        builder: (context, _) => SizedBox(
+          height: 58,
+          child: Stack(fit: StackFit.expand, children: [
+            ExcludeSemantics(child: Row(children: [
+              for (var index = 0; index < 6; index++) ...[
+                if (index > 0) const SizedBox(width: 6),
+                Expanded(child: AnimatedContainer(
+                  duration: motion,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: enabled && _focus.hasFocus && index == _code.text.length
+                          ? scheme.secondary : scheme.outlineVariant,
+                      width: enabled && _focus.hasFocus && index == _code.text.length ? 2 : 1,
+                    ),
+                  ),
+                  child: Text(index < _code.text.length ? _code.text[index] : '',
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w600, color: scheme.primary)),
+                )),
+              ],
+            ])),
+            // One real editable field preserves paste, keyboard and autofill support.
+            TextField(
+              key: const ValueKey('verification-code'),
+              controller: _code, focusNode: _focus, enabled: enabled,
+              keyboardType: TextInputType.number, textAlign: TextAlign.center,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              style: const TextStyle(color: Colors.transparent, fontSize: 25),
+              cursorColor: Colors.transparent, showCursor: false,
+              decoration: const InputDecoration(
+                filled: false, border: InputBorder.none, enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none, disabledBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _confirm(),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero : const Duration(milliseconds: 260);
     final canVerify = !_busy && !_locked && !_expired &&
         _challenge != null && _code.text.length == 6;
     final card = Container(
@@ -118,74 +198,120 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       decoration: BoxDecoration(
         color: scheme.brightness == Brightness.light
             ? Color.lerp(scheme.surface, Colors.white, .67) : scheme.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: scheme.outlineVariant),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .23),
-            blurRadius: 36, offset: const Offset(0, 16))],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: .34), blurRadius: 48,
+              spreadRadius: 3, offset: const Offset(0, 22)),
+          BoxShadow(color: EngiColors.primary.withValues(alpha: .20),
+              blurRadius: 16, offset: const Offset(0, 5)),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('EngiBridge', textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: scheme.primary)),
-          const SizedBox(height: 30),
-          Center(child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: scheme.secondary.withValues(alpha: .10), shape: BoxShape.circle),
-            child: Icon(Icons.mark_email_read_outlined, size: 36, color: scheme.secondary),
-          )),
-          const SizedBox(height: 20),
-          Text('Verify your email', textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: scheme.primary)),
-          const SizedBox(height: 10),
-          Text(_challenge == null
-              ? 'Request a six-digit code to verify your email address.'
-              : 'Enter the six-digit code sent to your email address.',
-            textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-          const SizedBox(height: 10),
-          Text(widget.session.user?.email ?? '', textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 24),
-          if (_challenge != null) ...[
-            TextField(
-              key: const ValueKey('verification-code'),
-              controller: _code,
-              enabled: !_busy && !_locked && !_expired,
-              keyboardType: TextInputType.number,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.center,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              style: const TextStyle(fontSize: 28, letterSpacing: 10, fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(hintText: '000000', labelText: 'Verification code'),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _confirm(),
+          const EngiAuthBrand(),
+          const SizedBox(height: 18),
+          Divider(color: scheme.outlineVariant.withValues(alpha: .5)),
+          const SizedBox(height: 14),
+          AnimatedSize(
+            duration: motion, curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: motion,
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: const Offset(0, .04), end: Offset.zero).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: Column(
+                key: ValueKey(_verified ? 'verified' : _challenge == null ? 'request' : 'code'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(child: TweenAnimationBuilder<double>(
+                    key: ValueKey(_verified),
+                    tween: Tween(begin: _verified ? .65 : 1.0, end: 1.0),
+                    duration: motion,
+                    curve: Curves.easeOutBack,
+                    builder: (_, value, child) => Transform.scale(scale: value, child: child),
+                    child: Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(color: scheme.secondary.withValues(alpha: .10), shape: BoxShape.circle),
+                      child: Icon(_verified ? Icons.check_circle_outline : Icons.mark_email_read_outlined,
+                        size: 36, color: scheme.secondary),
+                    ),
+                  )),
+                  const SizedBox(height: 16),
+                  Text(_verified ? 'Email verified!' : 'Verify your email',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(fontSize: 28,
+                      fontWeight: FontWeight.w700, color: scheme.primary)),
+                  const SizedBox(height: 9),
+                  Text(_verified ? 'Your account is ready. Please sign in again.'
+                      : _challenge == null
+                          ? 'Request a six-digit code to verify your email address.'
+                          : 'Enter the six-digit code sent to your email address.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  if (!_verified) ...[
+                    const SizedBox(height: 10),
+                    Text(widget.session.user?.email ?? '', textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    if (_challenge != null) ...[
+                      const SizedBox(height: 22),
+                      _otpField(context, motion),
+                      const SizedBox(height: 12),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(Icons.schedule, size: 16, color: scheme.onSurfaceVariant),
+                        const SizedBox(width: 5),
+                        Flexible(child: Text(_locked ? 'Request a new code.'
+                            : _expired ? 'Code expired. Request a new one.'
+                            : 'Code expires in ${_clock(_remaining)}',
+                          textAlign: TextAlign.center, style: theme.textTheme.bodySmall)),
+                      ]),
+                    ],
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(_expired ? 'Code expired. Request a new one.' : 'Codes expire after 10 minutes.',
-              textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 18),
-          ],
+          ),
+          const SizedBox(height: 20),
           if (_message != null) ...[
             Semantics(liveRegion: true, child: Text(_message!, textAlign: TextAlign.center,
               style: TextStyle(color: _error ? scheme.error : scheme.secondary))),
             const SizedBox(height: 14),
           ],
-          FilledButton(
+          if (!_verified) AnimatedScale(
+            scale: _hovered && !_busy && (_challenge == null ? _wait == 0 : canVerify) ? 1.015 : 1,
+            duration: motion,
+            child: FilledButton(
+            onHover: (value) => setState(() => _hovered = value),
             onPressed: _challenge == null ? (_busy || _wait > 0 ? null : _send) : (canVerify ? _confirm : null),
             style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
-              foregroundColor: EngiColors.accentInk, minimumSize: const Size(0, 52)),
+              foregroundColor: EngiColors.accentInk, minimumSize: const Size(0, 54),
+              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+              animationDuration: motion),
+
             child: _busy
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(_challenge == null ? 'Send verification code' : 'Verify email'),
-          ),
-          if (_challenge != null || _wait > 0)
+                : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Flexible(child: Text(_challenge == null ? 'Send verification code' : 'Verify email')),
+                    const SizedBox(width: 9), const Icon(Icons.arrow_forward, size: 18),
+                  ]),
+          )),
+
+          if (!_verified && (_challenge != null || _wait > 0))
             TextButton(onPressed: _busy || _wait > 0 ? null : _send,
-              child: Text(_wait > 0 ? 'Resend code in ${_wait}s' : 'Resend code')),
+              child: Text(_wait > 0 ? 'Resend code in ${_clock(_wait)}' : 'Resend code')),
           const SizedBox(height: 12),
           const Divider(),
-          TextButton(onPressed: _busy ? null : () async {
+          if (!_verified) TextButton(onPressed: _busy ? null : () async {
             await widget.session.signOut();
           }, child: const Text('Back to sign in')),
         ],
