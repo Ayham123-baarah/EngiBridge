@@ -17,7 +17,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   late final AnimationController _transition = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 175),
+    vsync: this, duration: const Duration(milliseconds: 280), value: 1,
   );
   bool _switching = false;
   bool _submitted = false;
@@ -120,11 +120,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     }
     setState(() => _switching = true);
     try {
-      await _transition.forward(from: 0).orCancel;
-      if (!mounted) return;
       setState(_changeFace);
       if (_cardScroll.hasClients) _cardScroll.jumpTo(0);
-      await _transition.reverse().orCancel;
+      await _transition.forward(from: 0).orCancel;
     } on TickerCanceled {
       return;
     } finally {
@@ -137,8 +135,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     // from performLayout. Bypass the animation widget for reduced motion.
     if (MediaQuery.disableAnimationsOf(context)) return child;
     return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOutCubic,
       alignment: Alignment.center,
       child: child,
     );
@@ -224,13 +222,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                     constraints: const BoxConstraints(maxWidth: 480),
                     child: SizedBox(
                       width: double.infinity,
-                      child: _appear(context, AnimatedBuilder(
-                        animation: _transition,
-                        builder: (context, child) {
-                          final progress = Curves.easeInOutCubic.transform(_transition.value);
-                          return Transform.scale(scale: 1 - .02 * progress, child: child);
-                        },
-                        child: AbsorbPointer(
+                      child: _appear(context, AbsorbPointer(
                           absorbing: switchDisabled,
                           child: ExcludeFocus(
                             excluding: switchDisabled,
@@ -238,9 +230,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               key: const ValueKey('auth-floating-card'),
                               margin: EdgeInsets.zero,
                               color: cardColor,
-                              elevation: 24,
+                              elevation: 32,
                               clipBehavior: Clip.antiAlias,
-                              shadowColor: EngiColors.primary.withValues(alpha: .50),
+                              shadowColor: EngiColors.primary.withValues(alpha: .80),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(24),
                                 side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
@@ -261,16 +253,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                       padding: EdgeInsets.symmetric(
                                         horizontal: viewport.maxWidth < 420 ? 20 : 32,
                                         vertical: compact || _isSignUp ? 20 : 24),
-                                      child: AnimatedBuilder(
-                                        animation: _transition,
-                                        builder: (context, child) {
-                                          final progress = Curves.easeInOutCubic.transform(_transition.value);
-                                          return Opacity(
-                                            opacity: 1 - progress,
-                                            child: Transform.translate(offset: Offset(0, progress * 8), child: child),
-                                          );
-                                        },
-                        child: AutofillGroup(
+                                      child: AutofillGroup(
                           child: Form(
                     key: _formKey,
                     autovalidateMode: _submitted
@@ -281,6 +264,20 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                       children: [
                         EngiAuthHeader(isSignUp: _isSignUp),
                         SizedBox(height: _isSignUp ? 16 : EngiSpace.lg),
+                        AnimatedBuilder(
+                          animation: _transition,
+                          builder: (context, child) {
+                            final progress = Curves.easeOutCubic.transform(_transition.value);
+                            return Opacity(
+                              key: const ValueKey('auth-form-transition'),
+                              opacity: .72 + .28 * progress,
+                              child: child,
+                            );
+                          },
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                         if (_isSignUp) ...[
                           TextFormField(
                             controller: _nameController,
@@ -357,8 +354,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           },
                         ),
                         if (_isSignUp) ...[
-                          const SizedBox(height: 9),
-                          _requirements(scheme),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _confirmController,
@@ -379,6 +374,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               return null;
                             },
                           ),
+                          const SizedBox(height: 9),
+                          _requirements(scheme),
                         ],
                         if (_message != null) ...[
                           const SizedBox(height: 12),
@@ -442,19 +439,20 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             textAlign: TextAlign.center,
                           ),
                         ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                           ),
                         ),
-                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             )),
                           ),
-                        ),
-                      )),
+                        )),
                     ),
                   ),
                 ),

@@ -15,7 +15,14 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'secret123');
     final create = find.text('New to EngiBridge? Create an account');
     await tester.ensureVisible(create);
+    final card = find.byKey(const ValueKey('auth-floating-card'));
+    final width = tester.getSize(card).width;
     await tester.tap(create);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final fade = tester.widget<Opacity>(find.byKey(const ValueKey('auth-form-transition')));
+    expect(fade.opacity, greaterThanOrEqualTo(.72));
+    expect(tester.getSize(card).width, closeTo(width, .01));
     await tester.pumpAndSettle();
     expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
@@ -25,6 +32,8 @@ void main() {
     expect(editable.controller.text, isEmpty);
     expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
     expect(find.text('0 of 3 requirements met'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('0 of 3 requirements met')).dy,
+      greaterThan(tester.getBottomLeft(find.widgetWithText(TextFormField, 'Confirm password')).dy));
     expect(find.text('Enter your password'), findsNothing);
     await tester.enterText(password, 'hello1234');
     await tester.pumpAndSettle();
