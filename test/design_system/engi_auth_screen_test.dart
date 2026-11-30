@@ -5,7 +5,7 @@ import 'package:engibridge/design_system/widgets/engi_auth_backdrop.dart';
 import 'package:engibridge/screens/auth_screen.dart';
 
 void main() {
-  testWidgets('auth card fades between modes and preserves email, not password', (tester) async {
+  testWidgets('auth card slides and fades between modes and preserves email, not password', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
@@ -21,7 +21,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     final fade = tester.widget<Opacity>(find.byKey(const ValueKey('auth-form-transition')));
-    expect(fade.opacity, greaterThanOrEqualTo(.72));
+    expect(fade.opacity, inExclusiveRange(0.0, 1.0));
+    expect(find.widgetWithText(TextFormField, 'Confirm password'), findsNothing);
+    final outgoing = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
+    expect(outgoing.transform.getTranslation().x, lessThan(0));
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.widgetWithText(TextFormField, 'Confirm password'), findsOneWidget);
+    final incoming = tester.widget<Transform>(find.byKey(const ValueKey('auth-form-slide')));
+    expect(incoming.transform.getTranslation().x, greaterThan(0));
     expect(tester.getSize(card).width, closeTo(width, .01));
     await tester.pumpAndSettle();
     expect(find.text('Create an account'), findsOneWidget);
