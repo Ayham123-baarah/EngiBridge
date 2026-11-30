@@ -42,7 +42,7 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('auth content wipe keeps brand and card stationary and preserves email, not password', (tester) async {
+  testWidgets('auth card flips in 3D and preserves email, not password', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
@@ -56,26 +56,24 @@ void main() {
     final initialSize = tester.getSize(card);
     await tester.tap(create);
     await tester.pump();
-    final brand = find.byKey(const ValueKey('auth-stationary-brand'));
-    final brandRect = tester.getRect(brand);
-    final wipe = find.byKey(const ValueKey('auth-transition-wipe'));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(wipe, findsOneWidget);
+    final flip = find.byKey(const ValueKey('auth-card-flip'));
+    expect(flip, findsOneWidget);
+    expect(find.ancestor(of: card, matching: flip), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 140));
+    final outgoing = tester.widget<Transform>(flip).transform;
+    expect(outgoing.entry(0, 2).abs(), greaterThan(0));
     expect(find.byKey(const ValueKey('auth-name')), findsNothing);
-    final earlyWidth = tester.getSize(wipe).width;
-    expect(earlyWidth, greaterThan(0));
-    expect(earlyWidth, lessThan(initialSize.width));
-    expect(tester.getRect(brand), brandRect);
-    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getSize(card), initialSize);
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.pump();
     expect(find.byKey(const ValueKey('auth-name')), findsOneWidget);
-    expect(wipe, findsOneWidget);
-    expect(tester.getRect(brand), brandRect);
+    await tester.pump(const Duration(milliseconds: 140));
+    final incoming = tester.widget<Transform>(flip).transform;
+    expect(outgoing.entry(0, 2) * incoming.entry(0, 2), lessThan(0));
     expect(tester.getSize(card), initialSize);
     await tester.pumpAndSettle();
-    expect(wipe, findsNothing);
+    expect(tester.widget<Transform>(flip).transform.entry(0, 0), closeTo(1, .001));
     expect(tester.getSize(card), initialSize);
-    expect(tester.getRect(brand), brandRect);
     expect(find.text('Create an account'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
     final password = find.byKey(const ValueKey('auth-password'));
