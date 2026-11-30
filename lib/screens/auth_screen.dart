@@ -34,6 +34,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   bool _isSignUp = false;
   bool _isLoading = false;
   bool _showPassword = false;
+  bool _submitHovered = false;
+  bool _switchHovered = false;
   String? _message;
   bool _messageIsError = true;
 
@@ -103,6 +105,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
 
   void _changeFace() {
     _isSignUp = !_isSignUp;
+    _submitHovered = false;
+    _switchHovered = false;
     _submitted = false;
     _showConfirmPassword = false;
     _message = null;
@@ -230,6 +234,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         ? Color.lerp(scheme.surface, Colors.white, .67)!
         : scheme.surface;
     final switchDisabled = _isLoading || _switching;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       body: Stack(
@@ -258,8 +263,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(24),
                                 boxShadow: [
-                                  BoxShadow(color: Colors.black.withValues(alpha: .34), blurRadius: 44, spreadRadius: 3, offset: const Offset(0, 20)),
-                                  BoxShadow(color: EngiColors.primary.withValues(alpha: .22), blurRadius: 12, offset: const Offset(0, 4)),
+                                  BoxShadow(color: Colors.black.withValues(alpha: .39), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 22)),
+                                  BoxShadow(color: EngiColors.primary.withValues(alpha: .26), blurRadius: 16, offset: const Offset(0, 5)),
                                 ],
                               ),
                               child: Card(
@@ -449,7 +454,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                        FilledButton(
+                        AnimatedScale(
+                          key: const ValueKey('auth-submit-scale'),
+                          scale: !switchDisabled && _submitHovered && !reduceMotion ? 1.015 : 1,
+                          duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 160),
+                          curve: Curves.easeOutCubic,
+                          child: FilledButton(
+                          onHover: (hovered) => setState(() => _submitHovered = hovered),
                           onPressed: switchDisabled ? null : _submit,
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -458,6 +469,12 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             minimumSize: Size(0, _isSignUp ? 48 : 58),
                             textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                            shadowColor: EngiColors.accentDark.withValues(alpha: .45),
+                            animationDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 160),
+                          ).copyWith(
+                            elevation: WidgetStateProperty.resolveWith<double>((states) =>
+                              states.contains(WidgetState.disabled) ? 0 :
+                              states.contains(WidgetState.hovered) ? 5 : 0),
                           ),
                           child: _isLoading
                               ? const SizedBox(
@@ -472,11 +489,12 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   Text(_isSignUp ? 'Create account' : 'Sign in'),
                                   const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
-                        ),
+                        )),
                         SizedBox(height: _isSignUp ? 8 : 20),
                         Divider(color: scheme.outlineVariant.withValues(alpha: .65)),
                         if (!_isSignUp) const SizedBox(height: 24),
                         TextButton(
+                          onHover: (hovered) => setState(() => _switchHovered = hovered),
                           onPressed: switchDisabled ? null : _switchMode,
                           child: Text.rich(
                             TextSpan(
@@ -496,6 +514,9 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                         ? scheme.onSurface.withValues(alpha: .38)
                                         : scheme.secondary,
                                     fontWeight: FontWeight.w700,
+                                    decoration: !switchDisabled && _switchHovered
+                                        ? TextDecoration.underline : TextDecoration.none,
+                                    decorationColor: scheme.secondary,
                                   ),
                                 ),
                               ],
