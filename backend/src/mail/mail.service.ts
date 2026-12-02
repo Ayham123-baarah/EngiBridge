@@ -44,17 +44,25 @@ export class MailService {
         'If you did not request this code, you can ignore this message.',
       ].join('\n\n'),
       html: `<!doctype html>
-<html lang="en"><body style="margin:0;background:#f4f5f7;font-family:Arial,sans-serif;color:#202932">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="24"><tr><td align="center">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="24" style="max-width:480px;background:#fff;border:1px solid #e1e5e9;border-radius:12px">
-<tr><td>
-<h1 style="color:#167d75;margin-top:0">EngiBridge</h1>
-<h2>Verify your email address</h2>
-<p>Enter this code to verify your EngiBridge account:</p>
-<p style="font-size:32px;font-weight:bold;letter-spacing:6px;text-align:center;background:#eef7f6;padding:16px;color:#167d75">${code}</p>
-<p>This code expires in 10 minutes. Do not share it with anyone.</p>
-<p style="color:#58646d;font-size:14px">If you did not request this code, you can ignore this message.</p>
-</td></tr></table></td></tr></table></body></html>`,
+<html lang="en"><body style="margin:0;background:#ebdab5;font-family:Arial,sans-serif;color:#332219">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ebdab5"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#fffaf1;border:1px solid #bda585;border-radius:16px;overflow:hidden">
+<tr><td align="center" style="background:#5a2414;padding:24px 20px;border-radius:15px 15px 0 0;border-bottom:4px solid #26a8a1">
+<p style="margin:0;color:#f5e8cf;font-family:Georgia,serif;font-size:30px;font-weight:bold">EngiBridge</p>
+<p style="margin:8px 0 0;color:#ebdab5;font-size:11px;letter-spacing:2px">BUILD &middot; CONNECT &middot; INNOVATE</p>
+</td></tr>
+<tr><td align="center" style="padding:28px 24px 24px">
+<p style="margin:0 0 12px;color:#146b67;font-size:11px;letter-spacing:2px;font-weight:bold">ACCOUNT SECURITY</p>
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#5a2414">Verify your email</h1>
+<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#6c5141">Enter this one-time code in EngiBridge to verify your email address.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="background:#f5e8cf;border:1px solid #bda585;border-radius:12px;padding:20px 8px">
+<p style="margin:0;color:#146b67;font-family:Arial,sans-serif;font-size:32px;font-weight:bold;letter-spacing:5px">${code}</p>
+</td></tr></table>
+<p style="margin:14px 0 0;font-size:13px;color:#6c5141">Valid for <strong>10 minutes</strong></p>
+<p style="margin:22px 0 0;padding:12px;background:#e7f3ef;border-radius:8px;font-size:13px;line-height:1.5;color:#146b67">For your security, never share this code with anyone.</p>
+</td></tr>
+<tr><td align="center" style="padding:18px 24px;border-top:1px solid #bda585;font-size:12px;line-height:1.6;color:#6c5141">If you did not request this code, you can ignore this message.<br><strong style="color:#5a2414">The EngiBridge team</strong></td></tr>
+</table></td></tr></table></body></html>`,
     };
 
     try {
