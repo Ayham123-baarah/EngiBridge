@@ -21,6 +21,7 @@ class _FakeRepository extends MessagingRepository {
   final sentKeys = <String>[];
   final acknowledged = <String>[];
   bool failNextSend = false;
+  final searchedNames = <String>[];
 
   ChatConversation get chat => ChatConversation(
     id: _chatId, participantOne: const ChatParticipant(id: _viewer, name: 'Me'),
@@ -31,8 +32,10 @@ class _FakeRepository extends MessagingRepository {
   );
 
   @override
-  Future<List<ChatParticipant>> searchRecipients(String query) async =>
-      query == 'Ah' ? [const ChatParticipant(id: _other, name: 'Ahmad')] : [];
+  Future<List<ChatParticipant>> searchRecipients(String query) async {
+    searchedNames.add(query);
+    return query == 'Ah' ? [const ChatParticipant(id: _other, name: 'Ahmad')] : [];
+  }
 
   @override
   Future<ChatConversation> open(String recipientId) async => chat;
@@ -162,6 +165,35 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Ahmad')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('chat-draft')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('member search debounces typing and cancels when cleared or closed', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await tester.tap(find.text('New Message'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('recipient-query'));
+    await tester.enterText(field, 'Ax');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.enterText(field, 'Ah');
+    await tester.pump(const Duration(milliseconds: 349));
+    expect(repo.searchedNames, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpAndSettle();
+    expect(repo.searchedNames, ['Ah']);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('Ahmad')), findsOneWidget);
+    await tester.enterText(field, 'Ab');
+    await tester.pump();
+    await tester.tap(_iconButton('Clear member search'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(repo.searchedNames, ['Ah']);
+    await tester.enterText(field, 'Ac');
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(repo.searchedNames, ['Ah']);
     expect(tester.takeException(), isNull);
   });
 }

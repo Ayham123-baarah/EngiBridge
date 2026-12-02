@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 import '../models/messaging.dart';
 import '../services/auth_session.dart';
@@ -19,68 +22,148 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
   bool _loading = false, _searched = false;
   String? _error;
   int _version = 0;
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _query.dispose();
     super.dispose();
   }
 
+  void _changed(String value) {
+    _debounce?.cancel();
+    setState(() {
+      _version++;
+      _results = [];
+      _loading = false;
+      _searched = false;
+      _error = null;
+    });
+    if (value.trim().length >= 2 && value.trim().length <= 80) {
+      _debounce = Timer(const Duration(milliseconds: 350), _search);
+    }
+  }
+
   Future<void> _search() async {
+    _debounce?.cancel();
     final query = _query.text.trim();
     if (_loading || query.length < 2 || query.length > 80) return;
     final version = ++_version;
-    setState(() { _loading = true; _searched = true; _error = null; _results = []; });
+    setState(() {
+      _loading = true;
+      _searched = true;
+      _error = null;
+      _results = [];
+    });
     try {
       final results = await widget.repository.searchRecipients(query);
       if (!mounted || version != _version) return;
       setState(() => _results = results);
     } catch (error) {
       if (!mounted || version != _version) return;
-      setState(() => _error = error is AuthApiException ? error.message : 'Search unavailable. Try again.');
+      setState(() => _error = error is AuthApiException
+          ? error.message : 'Search unavailable. Try again.');
     } finally {
       if (mounted && version == _version) setState(() => _loading = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('New Message'),
-    content: SizedBox(width: 420, height: 320, child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          key: const ValueKey('recipient-query'),
-          controller: _query, autofocus: true, maxLength: 80,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _search(),
-          onChanged: (_) => setState(() {
-            _version++;
-            _results = []; _loading = false; _searched = false; _error = null;
-          }),
-          decoration: InputDecoration(hintText: 'Search by name', counterText: '',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(tooltip: 'Search members',
-              onPressed: _loading || _query.text.trim().length < 2 ? null : _search,
-              icon: const Icon(Icons.arrow_forward))),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final valid = _query.text.trim().length >= 2;
+    return AlertDialog(
+      scrollable: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
+      title: Row(children: [
+        Container(
+          width: 40, height: 40,
+          decoration: BoxDecoration(
+            color: scheme.secondary.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(Icons.edit_square, color: scheme.secondary, size: 21),
         ),
-        const SizedBox(height: 12),
-        if (_loading) const LinearProgressIndicator(),
-        Expanded(child: _results.isEmpty
-          ? Center(child: Text(_error ?? (_loading ? 'Searching…' :
-            _searched ? 'No matching members.' : 'Enter at least two characters to find a member.'),
-            textAlign: TextAlign.center))
-          : ListView.builder(itemCount: _results.length, itemBuilder: (context, index) {
-            final member = _results[index];
-            return ListTile(
-              leading: ProfileAvatar(name: member.name, url: member.avatarUrl, radius: 20),
-              title: Text(member.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pop(context, member),
-            );
-          })),
-      ],
-    )),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
-  );
+        const SizedBox(width: 12),
+        Expanded(child: Text('New Message', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+        IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close)),
+      ]),
+      content: SizedBox(width: 420, child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Find a member by name and start a conversation.',
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 14),
+          TextField(
+            key: const ValueKey('recipient-query'),
+            controller: _query, autofocus: true, maxLength: 80,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _search(),
+            onChanged: _changed,
+            decoration: InputDecoration(hintText: 'Search by name...', counterText: '',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
+              suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_query.text.isNotEmpty)
+                  IconButton(tooltip: 'Clear member search', onPressed: () {
+                    _query.clear();
+                    _changed('');
+                  }, icon: const Icon(Icons.close, size: 18)),
+                IconButton(tooltip: 'Search members',
+                  onPressed: _loading || !valid ? null : _search,
+                  icon: const Icon(Icons.arrow_forward)),
+              ])),
+          ),
+          const SizedBox(height: 14),
+          AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _results.isEmpty
+              ? SizedBox(height: 92, child: Center(child: Column(
+                  mainAxisSize: MainAxisSize.min, children: [
+                    if (_loading) ...[
+                      const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                      const SizedBox(height: 10),
+                    ] else ...[
+                      Icon(_error != null ? Icons.error_outline : Icons.person_search_outlined,
+                        size: 26, color: scheme.onSurfaceVariant),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(_error ?? (_loading ? 'Searching…' :
+                      _searched ? 'No matching members.' : valid ? 'Finding members…' : 'Enter at least two characters.'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ],
+                )))
+              : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('MEMBERS', style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 1.2, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+                  const SizedBox(height: 6),
+                  SizedBox(height: (_results.length * 66.0).clamp(66.0, 264.0).toDouble(),
+                    child: ListView.builder(primary: false, padding: EdgeInsets.zero,
+                      itemCount: _results.length, itemBuilder: (context, index) {
+                        final member = _results[index];
+                        return Material(color: Colors.transparent, child: ListTile(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
+                          hoverColor: scheme.secondary.withValues(alpha: .10),
+                          minTileHeight: 66,
+                          leading: ProfileAvatar(name: member.name, url: member.avatarUrl, radius: 20),
+                          title: Text(member.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                          trailing: Icon(Icons.chevron_right, color: scheme.secondary),
+                          onTap: () => Navigator.pop(context, member),
+                        ));
+                      })),
+                ]),
+          ),
+        ],
+      )),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
+    );
+  }
 }
