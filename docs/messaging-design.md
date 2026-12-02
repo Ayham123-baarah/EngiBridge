@@ -55,3 +55,6 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 ## Flutter UI (phase 3b)
 - Messages destination in MainShell, responsive split inbox/chat, member profile Send message entry point, text send with in-memory retry key, page loading, explicit mark-loaded-read and manual refresh. Search filters loaded conversations only. Pending draft is local to the selected pane; navigating away discards it.
 - Shared listing title/price/unavailable placeholder is rendered; product navigation, share picker, global unread badge, realtime and account blocking remain pending. No migration needed.
+
+## Member discovery
+Authenticated verified members can search by name at GET /messaging/conversations/recipients?q=... (2–80 characters, max 20 results). Self, suspended and unverified accounts are excluded. Only ID, name and public avatar path are returned. No email or phone search. The New Message dialog submits explicitly; empty conversations remain outside the inbox until a message is sent. Rate limiting and blocking remain future work.

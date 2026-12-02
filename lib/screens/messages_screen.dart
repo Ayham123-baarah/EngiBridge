@@ -5,6 +5,7 @@ import '../design_system/widgets/profile_identity_header.dart';
 import '../models/messaging.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
+import 'recipient_search_dialog.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation});
@@ -22,7 +23,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   List<ChatConversation> _chats = [];
   ChatConversation? _selected;
   String? _cursor, _error;
-  bool _loading = true, _more = false;
+  bool _loading = true, _more = false, _opening = false;
 
   @override
   void initState() {
@@ -59,6 +60,28 @@ class _MessagesScreenState extends State<MessagesScreen> {
     }
   }
 
+  Future<void> _newMessage() async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final recipient = await showDialog<ChatParticipant>(
+        context: context,
+        builder: (_) => RecipientSearchDialog(repository: _repository),
+      );
+      if (!mounted || recipient == null) return;
+      final chat = await _repository.open(recipient.id);
+      if (!mounted) return;
+      setState(() {
+        _search.clear();
+        _selected = chat;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = _messageError(error));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
   Widget _inbox() {
     final theme = Theme.of(context);
     final query = _search.text.trim().toLowerCase();
@@ -74,7 +97,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
           ]),
           const SizedBox(height: 4),
           Text('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _opening ? null : _newMessage,
+            icon: const Icon(Icons.edit_square, size: 20),
+            label: const Text('New Message'),
+            style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.secondary,
+              foregroundColor: theme.colorScheme.onSecondary),
+          ),
+          const SizedBox(height: 12),
           TextField(controller: _search, onChanged: (_) => setState(() {}),
             decoration: InputDecoration(hintText: 'Search conversations...', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
               suffixIcon: query.isEmpty ? null : IconButton(tooltip: 'Clear chat search', onPressed: () => setState(_search.clear), icon: const Icon(Icons.close, size: 18)),
@@ -90,7 +121,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       Expanded(child: chats.isEmpty
         ? _ChatEmpty(icon: query.isNotEmpty ? Icons.search_off : Icons.chat_bubble_outline,
             title: _loading ? 'Loading conversations…' : query.isNotEmpty ? 'No matching chats.' : 'No messages yet',
-            description: query.isNotEmpty ? 'Try another name or clear the search.' : 'Open a member profile to start a conversation.')
+            description: query.isNotEmpty ? 'Try another name or clear the search.' : 'Choose New Message to find a member and start a conversation.')
         : ListView.builder(primary: false, padding: const EdgeInsets.symmetric(horizontal: 12),
           itemCount: chats.length, itemBuilder: (context, index) {
             final chat = chats[index];

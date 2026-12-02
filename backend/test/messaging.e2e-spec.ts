@@ -331,4 +331,24 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     const detail = await request(server()).get(url).set(a.auth).expect(200);
     expect(other(detail.body)).toEqual({ id: b.id, name: 'Messaging Test', avatarUrl: null });
   }, 30_000);
+
+  it('searches eligible members by name without exposing private account fields', async () => {
+    const a = await account();
+    const b = await account();
+    const blocked = await account();
+    const unverified = await account('USER', false);
+    const prefix = 'Search-' + randomUUID();
+    await prisma.user.updateMany({
+      where: { id: { in: [a.id, b.id, blocked.id, unverified.id] } }, data: { name: prefix },
+    });
+    await prisma.user.update({ where: { id: blocked.id }, data: { status: 'SUSPENDED' } });
+    const url = endpoint + '/recipients';
+    await request(server()).get(url).query({ q: prefix }).expect(401);
+    await request(server()).get(url).set(unverified.auth).query({ q: prefix }).expect(403);
+    await request(server()).get(url).set(a.auth).query({ q: 'x' }).expect(400);
+    const result = await request(server()).get(url).set(a.auth).query({ q: prefix.toUpperCase() }).expect(200);
+    expect(result.body.items).toEqual([{ id: b.id, name: prefix, avatarUrl: null }]);
+    const wildcard = await request(server()).get(url).set(a.auth).query({ q: '%%' }).expect(200);
+    expect(wildcard.body.items).not.toContainEqual(expect.objectContaining({ id: b.id }));
+  }, 30_000);
 });

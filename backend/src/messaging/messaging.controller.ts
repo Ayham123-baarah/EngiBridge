@@ -6,6 +6,7 @@ import { SendMessageDto } from './dto/send-message.dto.js';
 import { MessageHistoryDto } from './dto/message-history.dto.js';
 import { ShareListingDto } from './dto/share-listing.dto.js';
 import { MarkReadDto } from './dto/mark-read.dto.js';
+import { RecipientSearchDto } from './dto/recipient-search.dto.js';
 import { MessagingService } from './messaging.service.js';
 
 type AuthenticatedRequest = Request & { user: { sub: string } };
@@ -32,6 +33,12 @@ export class MessagingController {
   @Header('Cache-Control', 'private, no-store')
   unread(@Req() request: AuthenticatedRequest) {
     return this.messaging.getUnreadCount(request.user.sub);
+  }
+
+  @Get('recipients')
+  @Header('Cache-Control', 'private, no-store')
+  recipients(@Req() request: AuthenticatedRequest, @Query() query: RecipientSearchDto) {
+    return this.messaging.searchRecipients(request.user.sub, query.q);
   }
 
   @Get(':id')

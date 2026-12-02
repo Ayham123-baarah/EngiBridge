@@ -30,6 +30,15 @@ class MessagingRepository {
     }).toString();
   }
 
+  Future<List<ChatParticipant>> searchRecipients(String query) async {
+    final path = Uri(path: '$_root/recipients', queryParameters: {'q': query.trim()}).toString();
+    final result = await _session.authorizedRequest('GET', path);
+    final rows = result['items'];
+    if (rows is! List) throw const FormatException('Invalid recipient search response');
+    return List<ChatParticipant>.unmodifiable(rows.map((row) =>
+      ChatParticipant.fromJson(Map<String, dynamic>.from(row as Map))));
+  }
+
   Future<ChatConversation> open(String recipientId) async =>
       ChatConversation.fromJson(await _session.authorizedRequest('POST', _root,
         body: {'recipientId': recipientId}));

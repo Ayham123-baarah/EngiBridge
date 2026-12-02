@@ -31,6 +31,13 @@ class _FakeRepository extends MessagingRepository {
   );
 
   @override
+  Future<List<ChatParticipant>> searchRecipients(String query) async =>
+      query == 'Ah' ? [const ChatParticipant(id: _other, name: 'Ahmad')] : [];
+
+  @override
+  Future<ChatConversation> open(String recipientId) async => chat;
+
+  @override
   Future<ChatPage<ChatConversation>> inbox({int limit = 30, String? before}) async =>
       ChatPage(items: [chat], hasMore: false);
 
@@ -140,6 +147,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Messages'), findsOneWidget);
     expect(repo.chat.unreadCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('starts a conversation through member search', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await tester.tap(find.text('New Message'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('recipient-query')), 'Ah');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Search members'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Ahmad')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-draft')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
