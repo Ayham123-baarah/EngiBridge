@@ -1,6 +1,6 @@
 # Direct messaging — phase 1
 
-Scope: private one-to-one conversations independent of marketplace listings. This phase introduces only the schema; no messaging API or UI is available yet. Project sharing and group chats are outside this phase.
+Scope: private one-to-one conversations independent of marketplace listings. The schema and conversation open/read REST endpoints are implemented; message sending and UI are not available yet. Project sharing and group chats are outside this phase.
 
 ## Data model
 - Conversation: one pair of distinct users. Normalize UUID strings to lowercase and sort them in lexicographic order (equivalent to PostgreSQL UUID order for canonical UUID strings). Store the smaller ID first. The SQL CHECK and unique index enforce this even for concurrent starts.
@@ -21,3 +21,9 @@ Scope: private one-to-one conversations independent of marketplace listings. Thi
 - Reuse clientMessageId across retries; reject a reused key with different payload. Validate, persist and commit before realtime events.
 - Anti-abuse: implement send/start rate limits and blocking before public release; report/mute/archive/privacy controls are future features. No unbounded user search or disclosure of private email addresses.
 - Implement authenticated REST first, then Flutter UI and realtime delivery. Never trust a room ID as authorization. Text is not end-to-end encrypted; avoid logging message contents and use HTTPS/WSS in deployment.
+
+## Implemented endpoints (phase 2a)
+- POST /messaging/conversations { recipientId: UUID } returns HTTP 200 with the existing or newly created conversation. Actor comes from JWT. Both accounts are locked in canonical order and checked for eligibility; opening an existing conversation does not change its updatedAt. An unavailable recipient produces 404.
+- GET /messaging/conversations/:id returns HTTP 200 only for a participant, or 404 otherwise. Both endpoints use JwtAuthGuard and private, no-store responses.
+- Response: id, createdAt, updatedAt, participantOne and participantTwo (each id and name only). No private email or password fields.
+- Empty conversations may be created by opening a chat; the future inbox should not show empty incoming chats. Add rate limits and blocking before enabling unrestricted messaging publicly.
