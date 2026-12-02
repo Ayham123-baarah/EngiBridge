@@ -15,6 +15,16 @@ describe('MailService', () => {
     });
   });
 
+  it('uses a distinct password reset email template', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    await new MailService({ send }).sendPasswordResetEmail('student@example.com', '012345');
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      subject: 'Reset your EngiBridge password',
+      text: expect.stringContaining('Your password reset code is: 012345'),
+      html: expect.stringContaining('Reset your password'),
+    }));
+  });
+
   it('rejects unsafe recipients and invalid codes', async () => {
     const send = vi.fn();
     const service = new MailService({ send });

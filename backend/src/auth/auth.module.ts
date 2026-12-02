@@ -11,6 +11,9 @@ import { MailModule } from '../mail/mail.module.js';
 import { VerificationService } from './verification/verification.service.js';
 import { VerificationDeliveryService } from './verification/verification-delivery.service.js';
 import { VerificationController } from './verification/verification.controller.js';
+import { PasswordResetController } from './password-reset/password-reset.controller.js';
+import { PasswordResetService } from './password-reset/password-reset.service.js';
+import { PasswordResetRateLimit } from './password-reset/password-reset-rate-limit.js';
 import { getJwtSecret } from './jwt-secret.js';
 
 @Module({
@@ -28,8 +31,8 @@ import { getJwtSecret } from './jwt-secret.js';
       },
     }),
   ],
-  controllers: [AuthController, ProfileIdentityController, VerificationController],
-  providers: [AuthService, JwtAuthGuard, ProfileIdentityService, VerificationService, VerificationDeliveryService],
+  controllers: [AuthController, ProfileIdentityController, VerificationController, PasswordResetController],
+  providers: [AuthService, JwtAuthGuard, ProfileIdentityService, VerificationService, VerificationDeliveryService, PasswordResetService, PasswordResetRateLimit],
   exports: [JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}

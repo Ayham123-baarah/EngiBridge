@@ -32,18 +32,30 @@ export class MailService {
   }
 
   async sendVerificationEmail(email: string, code: string): Promise<void> {
+    return this.sendOtpEmail(email, code, false);
+  }
+
+  async sendPasswordResetEmail(email: string, code: string): Promise<void> {
+    return this.sendOtpEmail(email, code, true);
+  }
+
+  private async sendOtpEmail(email: string, code: string, reset: boolean): Promise<void> {
     // Never allow arbitrary headers or HTML through the OTP template.
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) || !/^\d{6}$/.test(code)) {
       throw new Error('Invalid verification email parameters');
     }
 
+    const heading = reset ? 'Reset your password' : 'Verify your email';
+    const instruction = reset
+      ? 'Enter this one-time code in EngiBridge to reset your password.'
+      : 'Enter this one-time code in EngiBridge to verify your email address.';
     const message: MailMessage = {
       to: email,
-      subject: 'Verify your EngiBridge email',
+      subject: reset ? 'Reset your EngiBridge password' : 'Verify your EngiBridge email',
       attachments: [brandLogo],
       text: [
-        'Welcome to EngiBridge!',
-        'Your email verification code is: ' + code,
+        reset ? 'Reset your EngiBridge password' : 'Welcome to EngiBridge!',
+        (reset ? 'Your password reset code is: ' : 'Your email verification code is: ') + code,
         'This code expires in 10 minutes. Do not share it with anyone.',
         'If you did not request this code, you can ignore this message.',
       ].join('\n\n'),
@@ -57,8 +69,8 @@ export class MailService {
 </td></tr>
 <tr><td align="center" style="padding:28px 24px 24px">
 <p style="margin:0 0 12px;color:#146b67;font-size:11px;letter-spacing:2px;font-weight:bold">ACCOUNT SECURITY</p>
-<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#5a2414">Verify your email</h1>
-<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#6c5141">Enter this one-time code in EngiBridge to verify your email address.</p>
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#5a2414">${heading}</h1>
+<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#6c5141">${instruction}</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="background:#f5e8cf;border:1px solid #bda585;border-radius:12px;padding:20px 8px">
 <p style="margin:0;color:#146b67;font-family:Arial,sans-serif;font-size:32px;font-weight:bold;letter-spacing:5px">${code}</p>
 </td></tr></table>

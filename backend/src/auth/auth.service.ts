@@ -93,10 +93,18 @@ export class AuthService {
     const passwordHash = await argon2.hash(data.newPassword, {
       type: argon2.argon2id,
     });
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash, tokenVersion: { increment: 1 } },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+      const updated = await tx.user.updateMany({
+        where: { id: userId, passwordHash: user.passwordHash, status: 'ACTIVE' },
+        data: { passwordHash, tokenVersion: { increment: 1 } },
+      });
+      if (updated.count !== 1) throw new UnauthorizedException('Account changed. Please sign in again');
+      await tx.authVerification.updateMany({
+        where: { userId, purpose: 'PASSWORD_RESET', usedAt: null, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }, { isolationLevel: 'ReadCommitted' });
     return { message: 'Password changed. Please sign in again' };
   }
 
