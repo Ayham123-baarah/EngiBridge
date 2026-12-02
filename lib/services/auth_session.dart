@@ -117,6 +117,25 @@ class AuthApi {
   }) => request('POST', '/auth/login',
       body: {'email': email, 'password': password});
 
+  Future<String> requestPasswordReset(String email) async {
+    final result = await request('POST', '/auth/password-reset/request',
+        body: {'email': email.trim()});
+    final id = result['verificationId'];
+    if (id is! String || id.isEmpty) {
+      throw const AuthApiException('Invalid password recovery response.');
+    }
+    return id;
+  }
+
+  Future<void> completePasswordReset(String verificationId, String code,
+      String newPassword) async {
+    final result = await request('POST', '/auth/password-reset/complete',
+      body: {'verificationId': verificationId, 'code': code, 'newPassword': newPassword});
+    if (result['reset'] != true) {
+      throw const AuthApiException('Invalid password recovery response.');
+    }
+  }
+
   Future<Map<String, dynamic>> me(String accessToken) =>
       request('GET', '/auth/me', accessToken: accessToken);
 
@@ -142,7 +161,7 @@ class AuthApi {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
     // Email delivery can take longer than an ordinary API request.
-    return _sendJson(request, timeout: route == '/auth/verification/send'
+    return _sendJson(request, timeout: route == '/auth/verification/send' || route == '/auth/password-reset/request'
         ? const Duration(seconds: 60) : const Duration(seconds: 15));
   }
 
@@ -323,6 +342,11 @@ class AuthSession extends ChangeNotifier {
       throw const AccountCreatedButLoginFailedException();
     }
   }
+
+  Future<String> requestPasswordReset(String email) => _api.requestPasswordReset(email);
+
+  Future<void> completePasswordReset(String verificationId, String code,
+      String newPassword) => _api.completePasswordReset(verificationId, code, newPassword);
 
   Future<bool> emailVerificationStatus() async {
     final result = await _verificationRequest('GET', '/auth/verification/status');

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_auth_backdrop.dart';
 import '../services/auth_session.dart';
+import 'password_reset_screen.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_auth_header.dart';
@@ -136,6 +137,24 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _forgotPassword() async {
+    if (_isLoading || _switching || _isSignUp) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    _passwordController.clear();
+    final email = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => PasswordResetScreen(
+        session: authSession, initialEmail: _emailController.text.trim(),
+      ),
+    ));
+    if (!mounted || email == null) return;
+    setState(() {
+      _emailController.text = email;
+      _submitted = false;
+      _message = 'Password reset successfully. Sign in with your new password.';
+      _messageIsError = false;
+    });
   }
 
   void _changeFace() {
@@ -385,6 +404,15 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             ),
                           ),
                         )),
+                        if (!_isSignUp)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              key: const ValueKey('auth-forgot-password'),
+                              onPressed: switchDisabled ? null : _forgotPassword,
+                              child: const Text('Forgot password?'),
+                            ),
+                          ),
                         if (_isSignUp) ...[
                           const SizedBox(height: 19),
                           _labeledField('Confirm password', TextFormField(
