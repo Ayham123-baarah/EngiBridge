@@ -1,9 +1,12 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { ALLOW_UNVERIFIED_EMAIL } from './allow-unverified-email.decorator.js';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { PrismaService } from '../../../prisma/prisma.service.js';
@@ -22,6 +25,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -57,7 +61,7 @@ export class JwtAuthGuard implements CanActivate {
     // Check the current account, not a potentially stale role inside the JWT.
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, role: true, status: true, tokenVersion: true },
+      select: { id: true, role: true, status: true, tokenVersion: true, emailVerifiedAt: true },
     });
 
     if (!user) {
@@ -70,6 +74,14 @@ export class JwtAuthGuard implements CanActivate {
 
     if (user.status === 'SUSPENDED') {
       throw new UnauthorizedException('Account suspended');
+    }
+
+    if (!user.emailVerifiedAt &&
+        this.reflector.get<boolean>(ALLOW_UNVERIFIED_EMAIL, context.getHandler()) !== true) {
+      throw new ForbiddenException({
+        code: 'EMAIL_VERIFICATION_REQUIRED',
+        message: 'Verify your email address before using this feature',
+      });
     }
 
     request.user = { sub: user.id, role: user.role };

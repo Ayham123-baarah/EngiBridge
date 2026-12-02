@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { AllowUnverifiedEmail } from '../guards/jwt-auth/allow-unverified-email.decorator.js';
 import { JwtAuthGuard } from '../guards/jwt-auth/jwt-auth.guard.js';
 import { MailDeliveryError } from '../../mail/mail.service.js';
 import { VerificationService } from './verification.service.js';
@@ -22,12 +23,14 @@ export class VerificationController {
     private readonly delivery: VerificationDeliveryService,
   ) {}
 
+  @AllowUnverifiedEmail()
   @Get('status')
   @Header('Cache-Control', 'private, no-store')
   status(@Req() request: AuthenticatedRequest) {
     return this.verification.getEmailStatus(request.user.sub);
   }
 
+  @AllowUnverifiedEmail()
   @Post('send')
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
@@ -50,6 +53,7 @@ export class VerificationController {
     }
   }
 
+  @AllowUnverifiedEmail()
   @Post('change-email')
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
@@ -57,6 +61,7 @@ export class VerificationController {
     return this.verification.changeUnverifiedEmail(request.user.sub, body.email, body.password);
   }
 
+  @AllowUnverifiedEmail()
   @Post('confirm')
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')

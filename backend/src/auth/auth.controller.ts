@@ -17,6 +17,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { SellerContactDto } from './dto/seller-contact.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { AllowUnverifiedEmail } from './guards/jwt-auth/allow-unverified-email.decorator.js';
 import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
 
 type AuthenticatedRequest = Request & {
@@ -41,6 +42,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @AllowUnverifiedEmail()
   @Get('me')
   getProfile(@Req() request: AuthenticatedRequest) {
     return this.authService.getProfile(request.user.sub);
@@ -69,6 +71,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @AllowUnverifiedEmail()
   @Post('logout')
   logout(@Req() request: AuthenticatedRequest) {
     return this.authService.logout(request.user.sub);

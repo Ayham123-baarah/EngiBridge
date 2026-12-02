@@ -59,8 +59,10 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     expect(ownerCreated.body.user.role).toBe('USER');
     expect(studentCreated.body.user.role).toBe('USER');
     await prisma.user.update({
-      where: { id: ownerId }, data: { role: Role.OWNER },
+      where: { id: ownerId }, data: { role: Role.OWNER, emailVerifiedAt: new Date() },
     });
+
+    await prisma.user.update({ where: { id: studentId }, data: { emailVerifiedAt: new Date() } });
 
     const login = (email: string, pass: string) =>
       request(app.getHttpServer())
@@ -313,6 +315,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     const otherEmail = 'other-' + suffix + '@example.com';
     await request(app.getHttpServer()).post('/auth/register')
       .send({ name: 'Other Student', email: otherEmail, password }).expect(201);
+    await prisma.user.update({ where: { email: otherEmail }, data: { emailVerifiedAt: new Date() } });
     const other = await login(otherEmail, password).expect(201);
     await request(app.getHttpServer()).get(privatePaths[0])
       .set({ Authorization: 'Bearer ' + other.body.accessToken }).expect(404);
