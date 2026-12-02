@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { Role, Prisma } from '../generated/prisma/client.js';
 import type { AdminAuditEvent } from '../generated/prisma/client.js';
 
-const actions = ['listing.approved', 'listing.rejected', 'user.role', 'user.status',
+const actions = ['listing.approved', 'listing.rejected', 'user.role', 'user.status', 'user.deleted', 'user.self_deleted',
   'category.created', 'category.updated', 'category.deleted', 'subcategory.created',
   'subcategory.updated', 'subcategory.deleted', 'component.created', 'component.updated', 'component.deleted'];
 

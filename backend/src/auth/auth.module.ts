@@ -14,6 +14,8 @@ import { VerificationController } from './verification/verification.controller.j
 import { PasswordResetController } from './password-reset/password-reset.controller.js';
 import { PasswordResetService } from './password-reset/password-reset.service.js';
 import { PasswordResetRateLimit } from './password-reset/password-reset-rate-limit.js';
+import { AccountDeletionController } from './account-deletion/account-deletion.controller.js';
+import { AccountDeletionService } from './account-deletion/account-deletion.service.js';
 import { getJwtSecret } from './jwt-secret.js';
 
 @Module({
@@ -31,8 +33,8 @@ import { getJwtSecret } from './jwt-secret.js';
       },
     }),
   ],
-  controllers: [AuthController, ProfileIdentityController, VerificationController, PasswordResetController],
-  providers: [AuthService, JwtAuthGuard, ProfileIdentityService, VerificationService, VerificationDeliveryService, PasswordResetService, PasswordResetRateLimit],
+  controllers: [AuthController, ProfileIdentityController, VerificationController, PasswordResetController, AccountDeletionController],
+  providers: [AuthService, JwtAuthGuard, ProfileIdentityService, VerificationService, VerificationDeliveryService, PasswordResetService, PasswordResetRateLimit, AccountDeletionService],
   exports: [JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}
