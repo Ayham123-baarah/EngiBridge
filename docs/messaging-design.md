@@ -1,6 +1,6 @@
 # Direct messaging — phase 1
 
-Scope: private one-to-one conversations independent of marketplace listings. The schema and conversation open/read REST endpoints are implemented; message sending and UI are not available yet. Project sharing and group chats are outside this phase.
+Scope: private one-to-one conversations independent of marketplace listings. The schema, conversation open/read and text send/history REST endpoints are implemented; listing sharing, receipts and UI are not available yet. Project sharing and group chats are outside this phase.
 
 ## Data model
 - Conversation: one pair of distinct users. Normalize UUID strings to lowercase and sort them in lexicographic order (equivalent to PostgreSQL UUID order for canonical UUID strings). Store the smaller ID first. The SQL CHECK and unique index enforce this even for concurrent starts.
@@ -27,3 +27,8 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 - GET /messaging/conversations/:id returns HTTP 200 only for a participant, or 404 otherwise. Both endpoints use JwtAuthGuard and private, no-store responses.
 - Response: id, createdAt, updatedAt, participantOne and participantTwo (each id and name only). No private email or password fields.
 - Empty conversations may be created by opening a chat; the future inbox should not show empty incoming chats. Add rate limits and blocking before enabling unrestricted messaging publicly.
+
+## Implemented endpoints (phase 2b)
+- POST /messaging/conversations/:id/messages { clientMessageId: UUID, body: string } returns HTTP 200 with the persisted text message. The sender is derived from JWT; both participants must remain active and verified. The service serializes sends with account locks, saves message and updates conversation atomically. Same sender/conversation/client ID and normalized body returns the original record, while a different body yields 409. Retries do not change conversation updatedAt.
+- GET /messaging/conversations/:id/messages?limit=30&before=UUID returns { messages, hasMore, nextCursor }. Newest-first, deterministic by createdAt then id; limit 1–100, default 30. Pass nextCursor as before for older messages. Cursor must belong to this conversation. History does not mark messages read automatically. No nonparticipant access.
+- Only TEXT is accepted for now. Listing sharing will extend this API after visibility and deletion behavior are tested. No new migration needed.

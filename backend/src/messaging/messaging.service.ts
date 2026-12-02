@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const publicParticipant = { id: true, name: true } as const;
@@ -9,6 +9,15 @@ const conversationSelect = {
   participantOne: { select: publicParticipant },
   participantTwo: { select: publicParticipant },
 } as const;
+
+const messageSelect = {
+  id: true, conversationId: true, senderId: true, clientMessageId: true,
+  type: true, body: true, createdAt: true, readAt: true,
+} as const;
+
+function membership(actorId: string, id: string) {
+  return { id, OR: [{ participantOneId: actorId }, { participantTwoId: actorId }] };
+}
 
 @Injectable()
 export class MessagingService {
@@ -65,5 +74,88 @@ export class MessagingService {
     });
     if (!conversation) throw new NotFoundException('Conversation not found');
     return conversation;
+  }
+
+  async sendText(actorId: string, conversationId: string, clientMessageId: string, rawBody: string) {
+    const body = rawBody.trim();
+    if (!body || Array.from(body).length > 2000 || body.includes('\u0000')) {
+      throw new BadRequestException('Message must contain 1–2000 valid characters');
+    }
+    const key = clientMessageId.toLowerCase();
+    return this.prisma.$transaction(async tx => {
+      const where = membership(actorId, conversationId);
+      const select = { participantOneId: true, participantTwoId: true } as const;
+      const pair = await tx.conversation.findFirst({ where, select });
+      if (!pair) throw new NotFoundException('Conversation not found');
+
+      // Use the same user lock order as conversation creation and account deletion.
+      const ids = [pair.participantOneId, pair.participantTwoId].sort();
+      for (const id of ids) {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id}::uuid FOR UPDATE`;
+      }
+      const conversation = await tx.conversation.findFirst({ where, select });
+      if (!conversation) throw new NotFoundException('Conversation not found');
+      const users = await tx.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, status: true, emailVerifiedAt: true },
+      });
+      if (users.length !== 2 || users.some(user => user.status !== 'ACTIVE' || !user.emailVerifiedAt)) {
+        throw new ForbiddenException('Messaging is unavailable for this conversation');
+      }
+
+      const identity = { conversationId, senderId: actorId, clientMessageId: key };
+      const existing = await tx.message.findUnique({
+        where: { conversationId_senderId_clientMessageId: identity },
+        select: messageSelect,
+      });
+      if (existing) {
+        if (existing.type !== 'TEXT' || existing.body !== body) {
+          throw new ConflictException('Message ID was already used for a different message');
+        }
+        return existing;
+      }
+
+      const now = new Date();
+      const message = await tx.message.create({
+        data: { ...identity, type: 'TEXT', body, createdAt: now },
+        select: messageSelect,
+      });
+      // A failed conversation update also rolls back the message.
+      await tx.conversation.update({
+        where: { id: conversationId }, data: { updatedAt: now },
+      });
+      return message;
+    }, { isolationLevel: 'ReadCommitted' });
+  }
+
+  async getMessages(actorId: string, conversationId: string, limit = 30, before?: string) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('Invalid page size');
+    }
+    const where = membership(actorId, conversationId);
+    if (!await this.prisma.conversation.findFirst({ where, select: { id: true } })) {
+      throw new NotFoundException('Conversation not found');
+    }
+    // Validate that the cursor belongs to this conversation before using it.
+    const scope = { conversationId, conversation: { is: where } };
+    const cursor = before ? await this.prisma.message.findFirst({
+      where: { ...scope, id: before }, select: { id: true, createdAt: true },
+    }) : null;
+    if (before && !cursor) throw new BadRequestException('Invalid message cursor');
+    const rows = await this.prisma.message.findMany({
+      where: {
+        ...scope,
+        ...(cursor ? { OR: [
+          { createdAt: { lt: cursor.createdAt } },
+          { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+        ] } : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: messageSelect,
+    });
+    const hasMore = rows.length > limit;
+    const messages = rows.slice(0, limit);
+    return { messages, hasMore, nextCursor: hasMore ? messages[messages.length - 1].id : null };
   }
 }

@@ -83,4 +83,84 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(404);
     await request(server()).get(url).set(a.auth).expect(200);
   }, 30_000);
+
+  it('persists text, deduplicates simultaneous retries and rejects conflicting or forged payloads', async () => {
+    const a = await account();
+    const b = await account();
+    const opened = await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200);
+    const cid = opened.body.id as string;
+    const url = endpoint + '/' + cid + '/messages';
+    const payload = { clientMessageId: randomUUID(), body: ' Hello ' };
+    const [one, two] = await Promise.all([
+      request(server()).post(url).set(a.auth).send(payload).expect(200),
+      request(server()).post(url).set(a.auth).send(payload).expect(200),
+    ]);
+    expect(one.body.id).toBe(two.body.id);
+    expect(one.body.senderId).toBe(a.id);
+    expect(one.body.body).toBe('Hello');
+    expect(one.body.readAt).toBeNull();
+    expect(await prisma.message.count({ where: { conversationId: cid } })).toBe(1);
+    const updated = await prisma.conversation.findUniqueOrThrow({ where: { id: cid } });
+    expect(updated.updatedAt.toISOString()).toBe(one.body.createdAt);
+    await request(server()).post(url).set(a.auth).send({ ...payload, body: 'Different' }).expect(409);
+    await request(server()).post(url).set(a.auth).send({ ...payload, senderId: b.id }).expect(400);
+    await request(server()).post(url).set(a.auth).send({ ...payload, body: '   ' }).expect(400);
+    await request(server()).post(url).set(a.auth).send({ ...payload, body: 'x'.repeat(2001) }).expect(400);
+    await request(server()).post(url).set(b.auth).send({ clientMessageId: randomUUID(), body: 'Reply' }).expect(200);
+    const history = await request(server()).get(url).set(b.auth).expect(200);
+    expect(history.body.messages.map((m: { body: string }) => m.body)).toEqual(['Reply', 'Hello']);
+    expect(history.body.messages.every((m: { readAt: unknown }) => m.readAt === null)).toBe(true);
+  }, 30_000);
+
+  it('paginates tied timestamps without duplicates and rejects a cursor from another conversation', async () => {
+    const a = await account();
+    const b = await account();
+    const c = await account();
+    const opened = await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200);
+    const other = await request(server()).post(endpoint).set(a.auth).send({ recipientId: c.id }).expect(200);
+    const cid = opened.body.id as string;
+    const url = endpoint + '/' + cid + '/messages';
+    const otherUrl = endpoint + '/' + other.body.id + '/messages';
+    const ids: string[] = [];
+    const tied = new Date();
+    for (let i = 0; i < 5; i++) {
+      const m = await prisma.message.create({ data: {
+        conversationId: cid, senderId: a.id, clientMessageId: randomUUID(), body: 'Message ' + i, createdAt: tied,
+      } });
+      ids.push(m.id);
+    }
+    const all: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await request(server()).get(url).set(b.auth)
+        .query({ limit: 2, ...(cursor ? { before: cursor } : {}) }).expect(200);
+      all.push(...page.body.messages.map((m: { id: string }) => m.id));
+      cursor = page.body.nextCursor;
+    } while (cursor && all.length < 10);
+    expect(all).toEqual(ids.sort().reverse());
+    const foreign = await request(server()).post(otherUrl).set(a.auth).send({ clientMessageId: randomUUID(), body: 'Other' }).expect(200);
+    await request(server()).get(url).set(a.auth).query({ before: foreign.body.id }).expect(400);
+    await request(server()).get(url).set(a.auth).query({ limit: 101 }).expect(400);
+  }, 30_000);
+
+  it('protects message reads and sends, preserves history on suspension and cascades on account deletion', async () => {
+    const a = await account();
+    const b = await account();
+    const owner = await account('OWNER');
+    const opened = await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200);
+    const cid = opened.body.id as string;
+    const url = endpoint + '/' + cid + '/messages';
+    const payload = { clientMessageId: randomUUID(), body: 'Private message' };
+    await request(server()).post(url).set(a.auth).send(payload).expect(200);
+    await request(server()).get(url).set(owner.auth).expect(404);
+    await request(server()).post(url).set(owner.auth).send(payload).expect(404);
+    await prisma.user.update({ where: { id: b.id }, data: { status: 'SUSPENDED' } });
+    await request(server()).post(url).set(a.auth).send({ ...payload, clientMessageId: randomUUID() }).expect(403);
+    await request(server()).get(url).set(a.auth).expect(200);
+    await request(server()).get(url).set(b.auth).expect(401);
+    await prisma.user.delete({ where: { id: b.id } });
+    expect(await prisma.conversation.count({ where: { id: cid } })).toBe(0);
+    expect(await prisma.message.count({ where: { conversationId: cid } })).toBe(0);
+    await request(server()).get(url).set(a.auth).expect(404);
+  }, 30_000);
 });
