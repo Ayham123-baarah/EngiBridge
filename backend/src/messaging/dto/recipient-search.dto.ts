@@ -2,6 +2,6 @@ import { IsString, Length } from 'class-validator';
 
 export class RecipientSearchDto {
   @IsString()
-  @Length(2, 80)
+  @Length(1, 80)
   q!: string;
 }

@@ -34,7 +34,7 @@ class _FakeRepository extends MessagingRepository {
   @override
   Future<List<ChatParticipant>> searchRecipients(String query) async {
     searchedNames.add(query);
-    return query == 'Ah' ? [const ChatParticipant(id: _other, name: 'Ahmad')] : [];
+    return (query == 'A' || query == 'Ah') ? [const ChatParticipant(id: _other, name: 'Ahmad')] : [];
   }
 
   @override
@@ -174,26 +174,30 @@ void main() {
     await tester.tap(find.text('New Message'));
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('recipient-query'));
+    await tester.enterText(field, 'A');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(repo.searchedNames, ['A']);
     await tester.enterText(field, 'Ax');
     await tester.pump(const Duration(milliseconds: 200));
     await tester.enterText(field, 'Ah');
     await tester.pump(const Duration(milliseconds: 349));
-    expect(repo.searchedNames, isEmpty);
+    expect(repo.searchedNames, ['A']);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
-    expect(repo.searchedNames, ['Ah']);
+    expect(repo.searchedNames, ['A', 'Ah']);
     expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('Ahmad')), findsOneWidget);
     await tester.enterText(field, 'Ab');
     await tester.pump();
     await tester.tap(_iconButton('Clear member search'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(repo.searchedNames, ['Ah']);
+    expect(repo.searchedNames, ['A', 'Ah']);
     await tester.enterText(field, 'Ac');
     await tester.pump();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(repo.searchedNames, ['Ah']);
+    expect(repo.searchedNames, ['A', 'Ah']);
     expect(tester.takeException(), isNull);
   });
 }

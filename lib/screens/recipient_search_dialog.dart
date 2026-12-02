@@ -40,7 +40,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
       _searched = false;
       _error = null;
     });
-    if (value.trim().length >= 2 && value.trim().length <= 80) {
+    if (value.trim().isNotEmpty && value.trim().length <= 80) {
       _debounce = Timer(const Duration(milliseconds: 350), _search);
     }
   }
@@ -48,7 +48,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
   Future<void> _search() async {
     _debounce?.cancel();
     final query = _query.text.trim();
-    if (_loading || query.length < 2 || query.length > 80) return;
+    if (_loading || query.isEmpty || query.length > 80) return;
     final version = ++_version;
     setState(() {
       _loading = true;
@@ -73,7 +73,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final valid = _query.text.trim().length >= 2;
+    final valid = _query.text.trim().isNotEmpty;
     return AlertDialog(
       scrollable: true,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
@@ -135,7 +135,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
                       const SizedBox(height: 8),
                     ],
                     Text(_error ?? (_loading ? 'Searching…' :
-                      _searched ? 'No matching members.' : valid ? 'Finding members…' : 'Enter at least two characters.'),
+                      _searched ? 'No matching members.' : valid ? 'Finding members…' : 'Type a name to find members.'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ],

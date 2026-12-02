@@ -49,7 +49,7 @@ export class MessagingService {
 
   async searchRecipients(actorId: string, rawQuery: string) {
     const query = rawQuery.trim();
-    if (query.length < 2 || query.length > 80) throw new BadRequestException('Enter 2–80 characters');
+    if (query.length < 1 || query.length > 80) throw new BadRequestException('Enter 1–80 characters');
     // Treat LIKE metacharacters literally, not as a directory-wide wildcard.
     const literal = query.replace(/[\\%_]/g, '\\$&');
     const rows = await this.prisma.user.findMany({
