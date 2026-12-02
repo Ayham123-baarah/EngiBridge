@@ -345,7 +345,10 @@ class _ConversationPaneState extends State<ConversationPane> {
                       child: Text(MaterialLocalizations.of(context).formatFullDate(_messages[index].createdAt.toLocal()), style: theme.textTheme.labelSmall)),
                   ))),
                 _MessageBubble(message: _messages[index], mine: _messages[index].isMine(widget.viewerId)),
-              ]))))),
+              ]),
+            ),
+          ),
+        ),
       const Divider(height: 1),
       if (_pendingId != null && !_sending)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
