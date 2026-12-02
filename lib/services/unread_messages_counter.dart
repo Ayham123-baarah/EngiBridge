@@ -5,13 +5,13 @@ import 'package:flutter/foundation.dart';
 /// Session-scoped unread count. Polling failures retain the last confirmed count.
 class UnreadMessagesCounter extends ValueNotifier<int> {
   UnreadMessagesCounter({
-    required Future<int> Function() load,
-    required bool Function() canRefresh,
+    required this.load,
+    required this.canRefresh,
     this.interval = const Duration(seconds: 4),
-  }) : _load = load, _canRefresh = canRefresh, super(0);
+  }) : super(0);
 
-  final Future<int> Function() _load;
-  final bool Function() _canRefresh;
+  final Future<int> Function() load;
+  final bool Function() canRefresh;
   final Duration interval;
   Timer? _timer;
   bool _disposed = false;
@@ -28,15 +28,15 @@ class UnreadMessagesCounter extends ValueNotifier<int> {
 
   /// Coalesce mutation-triggered refreshes while a request is in progress.
   Future<void> refresh() async {
-    if (_disposed || !_canRefresh()) return;
+    if (_disposed || !canRefresh()) return;
     if (_loading) {
       _queued = true;
       return;
     }
     _loading = true;
     try {
-      final count = await _load();
-      if (!_disposed && _canRefresh() && !_queued && count >= 0) {
+      final count = await load();
+      if (!_disposed && canRefresh() && !_queued && count >= 0) {
         value = count;
       }
     } catch (_) {

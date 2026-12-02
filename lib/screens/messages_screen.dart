@@ -388,7 +388,9 @@ class _ConversationPaneState extends State<ConversationPane> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _readCheckQueued = false;
       if (!mounted || !_canRefresh(context) || _reading || _loading ||
-          _sending || _requesting) return;
+          _sending || _requesting) {
+        return;
+      }
       final viewport = _viewportKey.currentContext?.findRenderObject();
       if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) return;
       final bounds = viewport.localToGlobal(Offset.zero) & viewport.size;
@@ -451,12 +453,16 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   KeyEventResult _composerKey(FocusNode node, KeyEvent event) {
     if (event.logicalKey != LogicalKeyboardKey.enter &&
-        event.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
     final keyboard = HardwareKeyboard.instance;
     final composing = _draft.value.composing;
     if (keyboard.isShiftPressed || keyboard.isControlPressed ||
         keyboard.isAltPressed || keyboard.isMetaPressed ||
-        (composing.isValid && !composing.isCollapsed)) return KeyEventResult.ignored;
+        (composing.isValid && !composing.isCollapsed)) {
+      return KeyEventResult.ignored;
+    }
     if (event is KeyDownEvent) unawaited(_send());
     return KeyEventResult.handled;
   }
