@@ -78,6 +78,11 @@ Future<void> _open(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Finder _iconButton(String tooltip) => find.byWidgetPredicate(
+  (widget) => widget is IconButton && widget.tooltip == tooltip,
+  description: 'IconButton with tooltip "$tooltip"',
+);
+
 void main() {
   testWidgets('loads the inbox, opens a conversation and sends through the repository', (tester) async {
     final repo = _FakeRepository();
@@ -86,7 +91,7 @@ void main() {
     await _open(tester);
     expect(find.text('Hello engineer'), findsWidgets);
     expect(repo.acknowledged, isEmpty);
-    final send = find.byTooltip('Send message');
+    final send = _iconButton('Send message');
     expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Test message');
     await tester.pump();
@@ -103,7 +108,7 @@ void main() {
     final repo = _FakeRepository()..failNextSend = true;
     await _mount(tester, repo);
     await _open(tester);
-    final send = find.byTooltip('Send message');
+    final send = _iconButton('Send message');
     expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Retry me');
     await tester.pump();
@@ -112,7 +117,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Temporary failure'), findsOneWidget);
     expect(repo.sentKeys, hasLength(1));
-    final retry = find.byTooltip('Retry message');
+    final retry = _iconButton('Retry message');
     expect(tester.widget<IconButton>(retry).onPressed, isNotNull);
     await tester.tap(retry);
     await tester.pumpAndSettle();
