@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { CreateConversationDto } from './dto/create-conversation.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
 import { MessageHistoryDto } from './dto/message-history.dto.js';
+import { MarkReadDto } from './dto/mark-read.dto.js';
 import { MessagingService } from './messaging.service.js';
 
 type AuthenticatedRequest = Request & { user: { sub: string } };
@@ -18,6 +19,18 @@ export class MessagingController {
   @Header('Cache-Control', 'private, no-store')
   open(@Req() request: AuthenticatedRequest, @Body() body: CreateConversationDto) {
     return this.messaging.openConversation(request.user.sub, body.recipientId);
+  }
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  inbox(@Req() request: AuthenticatedRequest, @Query() query: MessageHistoryDto) {
+    return this.messaging.getInbox(request.user.sub, query.limit, query.before);
+  }
+
+  @Get('unread-count')
+  @Header('Cache-Control', 'private, no-store')
+  unread(@Req() request: AuthenticatedRequest) {
+    return this.messaging.getUnreadCount(request.user.sub);
   }
 
   @Get(':id')
@@ -37,5 +50,12 @@ export class MessagingController {
   @Header('Cache-Control', 'private, no-store')
   history(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Query() query: MessageHistoryDto) {
     return this.messaging.getMessages(request.user.sub, id, query.limit, query.before);
+  }
+
+  @Post(':id/read')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  read(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: MarkReadDto) {
+    return this.messaging.markRead(request.user.sub, id, body.messageIds);
   }
 }

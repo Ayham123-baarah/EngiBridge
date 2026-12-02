@@ -1,6 +1,6 @@
 # Direct messaging — phase 1
 
-Scope: private one-to-one conversations independent of marketplace listings. The schema, conversation open/read and text send/history REST endpoints are implemented; listing sharing, receipts and UI are not available yet. Project sharing and group chats are outside this phase.
+Scope: private one-to-one conversations independent of marketplace listings. The schema, conversation open/read, text send/history, inbox, unread count and read receipts REST endpoints are implemented; listing sharing and UI are not available yet. Project sharing and group chats are outside this phase.
 
 ## Data model
 - Conversation: one pair of distinct users. Normalize UUID strings to lowercase and sort them in lexicographic order (equivalent to PostgreSQL UUID order for canonical UUID strings). Store the smaller ID first. The SQL CHECK and unique index enforce this even for concurrent starts.
@@ -32,3 +32,9 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 - POST /messaging/conversations/:id/messages { clientMessageId: UUID, body: string } returns HTTP 200 with the persisted text message. The sender is derived from JWT; both participants must remain active and verified. The service serializes sends with account locks, saves message and updates conversation atomically. Same sender/conversation/client ID and normalized body returns the original record, while a different body yields 409. Retries do not change conversation updatedAt.
 - GET /messaging/conversations/:id/messages?limit=30&before=UUID returns { messages, hasMore, nextCursor }. Newest-first, deterministic by createdAt then id; limit 1–100, default 30. Pass nextCursor as before for older messages. Cursor must belong to this conversation. History does not mark messages read automatically. No nonparticipant access.
 - Only TEXT is accepted for now. Listing sharing will extend this API after visibility and deletion behavior are tested. No new migration needed.
+
+## Implemented endpoints (phase 2c)
+- GET /messaging/conversations?limit=30&before=UUID returns { conversations, hasMore, nextCursor }. Only the caller's nonempty conversations appear; newest activity first, then ID. Each entry includes lastMessage and unreadCount. Empty conversations are hidden for both participants until the first send. Live activity may reorder inbox pages; refresh from the first page and deduplicate by ID.
+- GET /messaging/conversations/unread-count returns { unreadCount } for all incoming unread messages across the caller's conversations, not only the current page.
+- POST /messaging/conversations/:id/read { messageIds: UUID[] } returns { updatedCount }. Accepts 1–100 distinct IDs; only incoming, unread messages belonging to the selected conversation are updated. Foreign, already read and own IDs do not change anything. Explicit acknowledgements never mark new unseen messages read, never change conversation updatedAt and are safe to retry. History fetch remains read-only.
+- All use the existing JWT guard and no-store responses. Suspended counterparts do not prevent reading old history. No new migration needed. Realtime updates are still pending.

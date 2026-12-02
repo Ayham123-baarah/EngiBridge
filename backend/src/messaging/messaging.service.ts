@@ -158,4 +158,71 @@ export class MessagingService {
     const messages = rows.slice(0, limit);
     return { messages, hasMore, nextCursor: hasMore ? messages[messages.length - 1].id : null };
   }
+
+  async getInbox(actorId: string, limit = 30, before?: string) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('Invalid page size');
+    }
+    const scope = {
+      OR: [{ participantOneId: actorId }, { participantTwoId: actorId }],
+      messages: { some: {} },
+    };
+    const cursor = before ? await this.prisma.conversation.findFirst({
+      where: { ...scope, id: before }, select: { id: true, updatedAt: true },
+    }) : null;
+    if (before && !cursor) throw new BadRequestException('Invalid conversation cursor');
+    const rows = await this.prisma.conversation.findMany({
+      where: {
+        ...scope,
+        ...(cursor ? { AND: [{ OR: [
+          { updatedAt: { lt: cursor.updatedAt } },
+          { updatedAt: cursor.updatedAt, id: { lt: cursor.id } },
+        ] }] } : {}),
+      },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      select: {
+        ...conversationSelect,
+        messages: { take: 1, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: messageSelect },
+        _count: { select: { messages: { where: { senderId: { not: actorId }, readAt: null } } } },
+      },
+    });
+    const hasMore = rows.length > limit;
+    const conversations = rows.slice(0, limit).map(({ messages, _count, ...conversation }) => ({
+      ...conversation,
+      lastMessage: messages[0] ?? null,
+      unreadCount: _count.messages,
+    }));
+    return { conversations, hasMore, nextCursor: hasMore ? conversations[conversations.length - 1].id : null };
+  }
+
+  async getUnreadCount(actorId: string) {
+    const unreadCount = await this.prisma.message.count({
+      where: {
+        senderId: { not: actorId }, readAt: null,
+        conversation: { is: { OR: [{ participantOneId: actorId }, { participantTwoId: actorId }] } },
+      },
+    });
+    return { unreadCount };
+  }
+
+  async markRead(actorId: string, conversationId: string, messageIds: string[]) {
+    // Explicit IDs prevent acknowledging new messages that arrive after the client loaded history.
+    const ids = [...new Set(messageIds.map(id => id.toLowerCase()))];
+    if (!ids.length || ids.length > 100) throw new BadRequestException('Invalid message selection');
+    return this.prisma.$transaction(async tx => {
+      const where = membership(actorId, conversationId);
+      if (!await tx.conversation.findFirst({ where, select: { id: true } })) {
+        throw new NotFoundException('Conversation not found');
+      }
+      const result = await tx.message.updateMany({
+        where: {
+          conversationId, conversation: { is: where }, id: { in: ids },
+          senderId: { not: actorId }, readAt: null,
+        },
+        data: { readAt: new Date() },
+      });
+      return { updatedCount: result.count };
+    }, { isolationLevel: 'ReadCommitted' });
+  }
 }

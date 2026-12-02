@@ -163,4 +163,65 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     expect(await prisma.message.count({ where: { conversationId: cid } })).toBe(0);
     await request(server()).get(url).set(a.auth).expect(404);
   }, 30_000);
+
+  it('shows only nonempty participant conversations and counts all incoming unread messages', async () => {
+    const a = await account();
+    const b = await account();
+    const c = await account();
+    const other = await account('OWNER');
+    const ab = (await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200)).body.id as string;
+    const ac = (await request(server()).post(endpoint).set(a.auth).send({ recipientId: c.id }).expect(200)).body.id as string;
+    const send = (id: string, auth: { Authorization: string }, body: string) =>
+      request(server()).post(endpoint + '/' + id + '/messages').set(auth).send({ clientMessageId: randomUUID(), body }).expect(200);
+    expect((await request(server()).get(endpoint).set(a.auth).expect(200)).body.conversations).toEqual([]);
+    await send(ab, b.auth, 'Incoming 1');
+    await send(ab, a.auth, 'Outgoing');
+    const last = await send(ab, b.auth, 'Incoming 2');
+    const inbox = await request(server()).get(endpoint).set(a.auth).expect(200);
+    expect(inbox.body.conversations).toHaveLength(1);
+    expect(inbox.body.conversations[0]).toMatchObject({ id: ab, unreadCount: 2, lastMessage: { id: last.body.id } });
+    await send(ac, c.auth, 'Incoming 3');
+    const paged = await request(server()).get(endpoint).set(a.auth).query({ limit: 1 }).expect(200);
+    expect(paged.body.conversations).toHaveLength(1);
+    expect(paged.body.hasMore).toBe(true);
+    const second = await request(server()).get(endpoint).set(a.auth).query({ limit: 1, before: paged.body.nextCursor }).expect(200);
+    expect(second.body.hasMore).toBe(false);
+    expect(new Set([paged.body.conversations[0].id, second.body.conversations[0].id])).toEqual(new Set([ab, ac]));
+    expect((await request(server()).get(endpoint + '/unread-count').set(a.auth).expect(200)).body).toEqual({ unreadCount: 3 });
+    expect((await request(server()).get(endpoint + '/unread-count').set(b.auth).expect(200)).body).toEqual({ unreadCount: 1 });
+    expect((await request(server()).get(endpoint).set(other.auth).expect(200)).body.conversations).toEqual([]);
+    expect((await request(server()).get(endpoint + '/unread-count').set(other.auth).expect(200)).body).toEqual({ unreadCount: 0 });
+    await request(server()).get(endpoint).set(other.auth).query({ before: ab }).expect(400);
+    await request(server()).get(endpoint + '/unread-count').expect(401);
+  }, 30_000);
+
+  it('acknowledges selected incoming messages only, preserves timestamps on retry and leaves unseen messages unread', async () => {
+    const a = await account();
+    const b = await account();
+    const c = await account();
+    const ab = (await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200)).body.id as string;
+    const ac = (await request(server()).post(endpoint).set(a.auth).send({ recipientId: c.id }).expect(200)).body.id as string;
+    const send = async (id: string, auth: { Authorization: string }, body: string) =>
+      (await request(server()).post(endpoint + '/' + id + '/messages').set(auth).send({ clientMessageId: randomUUID(), body }).expect(200)).body.id as string;
+    const incoming = await send(ab, b.auth, 'Visible');
+    const own = await send(ab, a.auth, 'Own');
+    const foreign = await send(ac, c.auth, 'Other chat');
+    await request(server()).get(endpoint + '/' + ab + '/messages').set(a.auth).expect(200);
+    const unseen = await send(ab, b.auth, 'New after loading');
+    const before = await prisma.conversation.findUniqueOrThrow({ where: { id: ab } });
+    const url = endpoint + '/' + ab + '/read';
+    await request(server()).post(url).set(c.auth).send({ messageIds: [incoming] }).expect(404);
+    await request(server()).post(url).set(a.auth).send({ messageIds: [] }).expect(400);
+    await request(server()).post(url).set(a.auth).send({ messageIds: ['bad-id'] }).expect(400);
+    await request(server()).post(url).set(a.auth).send({ messageIds: [incoming, own, foreign] }).expect(200, { updatedCount: 1 });
+    const read = await prisma.message.findUniqueOrThrow({ where: { id: incoming } });
+    expect(read.readAt).not.toBeNull();
+    await request(server()).post(url).set(a.auth).send({ messageIds: [incoming] }).expect(200, { updatedCount: 0 });
+    expect((await prisma.message.findUniqueOrThrow({ where: { id: incoming } })).readAt).toEqual(read.readAt);
+    expect(await prisma.message.count({ where: { id: { in: [own, foreign, unseen] }, readAt: null } })).toBe(3);
+    expect((await prisma.conversation.findUniqueOrThrow({ where: { id: ab } })).updatedAt).toEqual(before.updatedAt);
+    const history = await request(server()).get(endpoint + '/' + ab + '/messages').set(b.auth).expect(200);
+    expect(history.body.messages.find((m: { id: string }) => m.id === incoming).readAt).toBe(read.readAt!.toISOString());
+    expect((await request(server()).get(endpoint + '/unread-count').set(a.auth).expect(200)).body).toEqual({ unreadCount: 2 });
+  }, 30_000);
 });
