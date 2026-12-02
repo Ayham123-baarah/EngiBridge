@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_brand.dart';
@@ -655,6 +656,69 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     _reload();
   }
 
+  String _shortAuditId(String id) {
+    if (id.length <= 18) return id;
+    return '${id.substring(0, 8)}…${id.substring(id.length - 4)}';
+  }
+
+  Color _auditActionColor(Object? action) {
+    final key = action.toString();
+    if (key == 'listing.rejected' || key.endsWith('.deleted') || key == 'user.self_deleted') {
+      return Theme.of(context).colorScheme.error;
+    }
+    return key == 'listing.approved' ? EngiColors.accentDark : EngiColors.muted;
+  }
+
+  Map<String, String> get _auditActors {
+    final actors = <String, String>{
+      for (final user in _users) '${user['id']}': '${user['name']}',
+    };
+    for (final row in _audit) {
+      final id = '${row['actorId']}';
+      if (row['actorId'] == null || id.isEmpty) continue;
+      actors.putIfAbsent(id, () => 'Former account · ${_shortAuditId(id)}');
+    }
+    // Keep the selected option valid even when a filtered page is empty.
+    if (_auditActor.isNotEmpty) {
+      actors.putIfAbsent(_auditActor, () => 'Actor · ${_shortAuditId(_auditActor)}');
+    }
+    return actors;
+  }
+
+  Future<void> _copyAuditId(String id) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: id));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Target ID copied')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not copy ID. Open the target to select it manually.')),
+      );
+    }
+  }
+
+  Widget _auditTarget(Map<String, dynamic> row) {
+    final id = '${row['targetId']}';
+    final name = row['targetName']?.toString();
+    final hasName = name != null && name.trim().isNotEmpty;
+    return SizedBox(width: 180, child: Row(children: [
+      Expanded(child: Tooltip(
+        message: id,
+        child: Text(hasName ? name : _shortAuditId(id),
+          maxLines: 2, overflow: TextOverflow.ellipsis),
+      )),
+      IconButton(
+        tooltip: 'Copy target ID',
+        icon: const Icon(Icons.copy_outlined, size: 16),
+        onPressed: () => _copyAuditId(id),
+        visualDensity: VisualDensity.compact,
+      ),
+    ]));
+  }
+
   Widget _auditView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     TextField(controller: _auditSearch, maxLength: 200,
       onSubmitted: (_) => _applyAudit(),
@@ -670,9 +734,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             DropdownMenuItem(value: entry.key, child: Text(entry.value)),
       ], onChanged: (value) { if (value != null) { setState(() => _auditAction = value); _applyAudit(); } }),
       DropdownButton<String>(value: _auditActor, items: [
-        const DropdownMenuItem(value: '', child: Text('All administrators')),
-        for (final user in _users)
-          DropdownMenuItem(value: '${user['id']}', child: Text('${user['name']}')),
+        const DropdownMenuItem(value: '', child: Text('All actors')),
+        for (final actor in _auditActors.entries)
+          DropdownMenuItem(value: actor.key, child: Text(actor.value)),
       ], onChanged: (value) { if (value != null) { setState(() => _auditActor = value); _applyAudit(); } }),
       OutlinedButton.icon(icon: const Icon(Icons.date_range), label: Text(_auditRange == null ? 'All dates'
         : '${_date(_auditRange!.start)} – ${_date(_auditRange!.end)}'), onPressed: () async {
@@ -684,14 +748,13 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       TextButton(onPressed: () { setState(_resetAudit); _reload(); }, child: const Text('Reset filters')),
     ]),
     const SizedBox(height: 16),
-    if (_audit.isEmpty) _panel(const Text('No matching administrative actions.'))
-    else _table(['Date and time', 'Action', 'Administrator', 'Target', 'Detail'], [
+    if (_audit.isEmpty) _panel(const Text('No matching audit events.'))
+    else _table(['Date and time', 'Action', 'Actor', 'Target', 'Detail'], [
       for (final row in _audit) DataRow(cells: [
         DataCell(Text(_dateTime(row['createdAt']))),
-        DataCell(_statusTag(_actionName(row['action']), row['action'] == 'listing.rejected'
-          ? Theme.of(context).colorScheme.error : row['action'] == 'listing.approved' ? EngiColors.accentDark : EngiColors.muted)),
+        DataCell(_statusTag(_actionName(row['action']), _auditActionColor(row['action']))),
         DataCell(Text('${row['actorName']} · ${row['actorRole']}')),
-        DataCell(SizedBox(width: 180, child: Text('${row['targetName'] ?? row['targetId']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+        DataCell(_auditTarget(row),
           onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
             title: Text('${row['targetName'] ?? 'Target identifier'}'), content: SelectableText('${row['targetId']}'),
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]))),
@@ -735,7 +798,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ListTile(leading: const Icon(Icons.add), title: const Text('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
       ])),
       const SizedBox(height: 20),
-      Text('Recent administrative activity', style: Theme.of(context).textTheme.titleLarge),
+      Text('Recent audit activity', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
       _panel(Column(children: [
         if (_audit.isEmpty) const Text('No recorded actions yet.'),
