@@ -284,6 +284,16 @@ class AuthSession extends ChangeNotifier {
   bool get isAuthenticated => _user != null && _token != null;
   AuthUser? get user => _user;
 
+  // Internal transport credentials; never include the bearer token in a URL.
+  ({Uri uri, String token})? messagingSocketCredentials() {
+    final token = _token;
+    if (!isAuthenticated || token == null) return null;
+    final base = _api._base;
+    return (uri: Uri(scheme: base.scheme == 'https' ? 'wss' : 'ws',
+      host: base.host, port: base.hasPort ? base.port : null, path: '/messaging/socket'),
+      token: token);
+  }
+
   Future<void> restore() async {
     final current = ++_generation;
     try {

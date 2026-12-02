@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import WebSocket from 'ws';
+import { MessagingRealtimeService } from '../src/messaging/messaging-realtime.service.js';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -356,5 +360,124 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     expect(result.body.items).toEqual([{ id: b.id, name: prefix, avatarUrl: null }]);
     const wildcard = await request(server()).get(url).set(a.auth).query({ q: '%%' }).expect(200);
     expect(wildcard.body.items).not.toContainEqual(expect.objectContaining({ id: b.id }));
+  }, 30_000);
+
+  it('blocks both sending directions, protects unread notifications and restricts moderation', async () => {
+    const a = await account();
+    const b = await account();
+    const outsider = await account();
+    const admin = await account('ADMIN');
+    const cid = (await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200)).body.id;
+    const url = endpoint + '/' + cid;
+    const payload = { clientMessageId: randomUUID(), body: 'Private message content' };
+    const sent = await request(server()).post(url + '/messages').set(a.auth).send(payload).expect(200);
+    const notifications = await request(server()).get(endpoint + '/notifications').set(b.auth).expect(200);
+    expect(notifications.body.items).toEqual([{
+      id: sent.body.id, conversationId: cid, createdAt: sent.body.createdAt,
+      sender: { id: a.id, name: 'Messaging Test', avatarUrl: null },
+    }]);
+    expect((await request(server()).get(endpoint + '/notifications').set(outsider.auth).expect(200)).body.items).toEqual([]);
+    await request(server()).patch(url + '/block').set(outsider.auth).send({ blocked: true }).expect(404);
+    await request(server()).patch(url + '/block').set(a.auth).send({ blocked: true }).expect(200);
+    expect((await request(server()).get(url + '/safety').set(b.auth).expect(200)).body).toEqual({ blocked: true, blockedByMe: false });
+    for (const member of [a, b]) {
+      await request(server()).post(url + '/messages').set(member.auth)
+        .send({ clientMessageId: randomUUID(), body: 'Blocked' }).expect(403);
+    }
+    await request(server()).post(url + '/share-listing').set(b.auth)
+      .send({ clientMessageId: randomUUID(), listingId: randomUUID() }).expect(403);
+    await request(server()).patch(url + '/block').set(b.auth).send({ blocked: false }).expect(200);
+    await request(server()).post(url + '/messages').set(b.auth)
+      .send({ clientMessageId: randomUUID(), body: 'Still blocked' }).expect(403);
+    await request(server()).get(url + '/messages').set(b.auth).expect(200);
+    await request(server()).post(url + '/read').set(b.auth).send({ messageIds: [sent.body.id] }).expect(200);
+    expect((await request(server()).get(endpoint + '/notifications').set(b.auth).expect(200)).body.items).toEqual([]);
+    await request(server()).post(url + '/report').set(outsider.auth).send({ reason: 'SPAM', detail: '' }).expect(404);
+    const report = await request(server()).post(url + '/report').set(b.auth).send({ reason: 'SPAM', detail: 'Repeated unwanted contact' }).expect(200);
+    const retry = await request(server()).post(url + '/report').set(b.auth).send({ reason: 'OTHER', detail: 'Second request' }).expect(200);
+    expect(retry.body.id).toBe(report.body.id);
+    await request(server()).get(endpoint + '/reports').set(a.auth).expect(403);
+    const reports = await request(server()).get(endpoint + '/reports').set(admin.auth).expect(200);
+    expect(reports.body.items).toContainEqual(expect.objectContaining({ id: report.body.id, reporterId: b.id, reportedId: a.id, reason: 'SPAM' }));
+    expect(JSON.stringify(reports.body)).not.toContain('Private message content');
+    await request(server()).get(url + '/messages').set(admin.auth).expect(404);
+    await request(server()).patch(endpoint + '/reports/' + report.body.id + '/resolve').set(b.auth).expect(403);
+    await request(server()).patch(endpoint + '/reports/' + report.body.id + '/resolve').set(admin.auth).expect(200);
+    await request(server()).patch(url + '/block').set(a.auth).send({ blocked: false }).expect(200);
+    await request(server()).post(url + '/messages').set(b.auth).send({ clientMessageId: randomUUID(), body: 'Unblocked' }).expect(200);
+  }, 30_000);
+
+  it('returns only available public cards in the share picker', async () => {
+    const a = await account();
+    const title = 'SharePicker-' + randomUUID();
+    const listing = await prisma.marketplaceListing.create({ data: {
+      sellerId: a.id, title, description: 'Test listing', priceIls: 30,
+      quantityAvailable: 1, itemCondition: 'used', status: 'APPROVED', imageFiles: ['test.webp'],
+    } });
+    try {
+      const path = endpoint + '/shareable-listings';
+      const publicCards = await request(server()).get(path).set(a.auth).query({ q: title }).expect(200);
+      expect(publicCards.body.items).toEqual([{ id: listing.id, title, priceIls: '30',
+        imageUrl: '/marketplace/' + listing.id + '/images/test.webp' }]);
+      await prisma.marketplaceListing.update({ where: { id: listing.id }, data: { status: 'PENDING' } });
+      expect((await request(server()).get(path).set(a.auth).query({ q: title }).expect(200)).body.items).toEqual([]);
+    } finally { await prisma.marketplaceListing.delete({ where: { id: listing.id } }); }
+  }, 30_000);
+
+  it('authenticates WebSocket clients, delivers private invalidations and hides presence after blocking', async () => {
+    const a = await account();
+    const b = await account();
+    const outsider = await account();
+    const cid = (await request(server()).post(endpoint).set(a.auth).send({ recipientId: b.id }).expect(200)).body.id;
+    const url = endpoint + '/' + cid;
+    app.get(MessagingRealtimeService).attach(server(), origin => origin === 'http://localhost:8081');
+    await app.listen(0, '127.0.0.1');
+    const port = (server().address() as AddressInfo).port;
+    const sockets: WebSocket[] = [];
+    type Frame = { type: string; conversationId?: string; online?: boolean; incoming?: boolean };
+    async function waitFor(frames: Frame[], match: (frame: Frame) => boolean) {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const frame = frames.find(match);
+        if (frame) return frame;
+        await new Promise(resolve => setTimeout(resolve, 15));
+      }
+      throw Error('Expected socket event missing: ' + JSON.stringify(frames));
+    }
+    async function connect(auth: string) {
+      const socket = new WebSocket('ws://127.0.0.1:' + port + '/messaging/socket', { origin: 'http://localhost:8081' });
+      sockets.push(socket);
+      const frames: Frame[] = [];
+      socket.on('message', raw => frames.push(JSON.parse(raw.toString())));
+      await once(socket, 'open');
+      socket.send(JSON.stringify({ type: 'auth', token: auth.replace('Bearer ', '') }));
+      await waitFor(frames, f => f.type === 'ready');
+      return { socket, frames };
+    }
+    try {
+      const x = await connect(a.auth.Authorization);
+      const y = await connect(b.auth.Authorization);
+      const z = await connect(outsider.auth.Authorization);
+      for (const client of [x, y, z]) client.socket.send(JSON.stringify({ type: 'watch', conversationId: cid }));
+      await waitFor(x.frames, f => f.type === 'presence' && f.online === true);
+      await waitFor(y.frames, f => f.type === 'presence' && f.online === true);
+      await waitFor(z.frames, f => f.type === 'presence' && f.online === false);
+      x.socket.send(JSON.stringify({ type: 'typing', conversationId: cid }));
+      await waitFor(y.frames, f => f.type === 'typing' && f.conversationId === cid);
+      await request(server()).post(url + '/messages').set(a.auth)
+        .send({ clientMessageId: randomUUID(), body: 'Socket delivery' }).expect(200);
+      await waitFor(y.frames, f => f.type === 'changed' && f.incoming === true);
+      await waitFor(x.frames, f => f.type === 'changed' && f.incoming === false);
+      expect(JSON.stringify(y.frames)).not.toContain('Socket delivery');
+      await request(server()).patch(url + '/block').set(b.auth).send({ blocked: true }).expect(200);
+      await waitFor(x.frames, f => f.type === 'presence' && f.online === false);
+      expect(z.frames.some(f => f.type === 'changed' || f.type === 'typing')).toBe(false);
+      const invalid = new WebSocket('ws://127.0.0.1:' + port + '/messaging/socket', { origin: 'http://localhost:8081' });
+      sockets.push(invalid);
+      await once(invalid, 'open');
+      const closed = once(invalid, 'close');
+      invalid.send(JSON.stringify({ type: 'auth', token: 'invalid' }));
+      expect((await closed)[0]).toBe(1008);
+    } finally { for (const socket of sockets) socket.terminate(); }
   }, 30_000);
 });

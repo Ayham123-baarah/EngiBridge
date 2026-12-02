@@ -24,6 +24,9 @@ class _FakeRepository extends MessagingRepository {
   bool failNextSend = false;
   final searchedNames = <String>[];
   int inboxCalls = 0, historyCalls = 0;
+  bool blocked = false;
+  static const listing = SharedListing(id: 'listing', title: 'ESP32 test board', priceIls: '35');
+  final reports = <String>[];
 
   ChatConversation get chat => ChatConversation(
     id: _chatId, participantOne: const ChatParticipant(id: _viewer, name: 'Me'),
@@ -37,6 +40,36 @@ class _FakeRepository extends MessagingRepository {
   Future<List<ChatParticipant>> searchRecipients(String query) async {
     searchedNames.add(query);
     return (query == 'A' || query == 'Ah') ? [const ChatParticipant(id: _other, name: 'Ahmad')] : [];
+  }
+
+  @override
+  Future<({bool blocked, bool blockedByMe})> safety(String id) async =>
+      (blocked: blocked, blockedByMe: blocked);
+
+  @override
+  Future<({bool blocked, bool blockedByMe})> setBlock(String id, bool value) async {
+    blocked = value;
+    return (blocked: blocked, blockedByMe: blocked);
+  }
+
+  @override
+  Future<bool> report(String id, String reason, String detail) async {
+    reports.add(reason);
+    return true;
+  }
+
+  @override
+  Future<List<SharedListing>> shareableListings(String query) async => [listing];
+
+  @override
+  Future<ChatMessage> shareListing(String id, {required String clientMessageId,
+    required String listingId, String body = ''}) async {
+    sentKeys.add(clientMessageId);
+    final result = ChatMessage(id: clientMessageId, conversationId: id,
+      senderId: _viewer, clientMessageId: clientMessageId, type: ChatMessageType.listing,
+      body: body, createdAt: _now, listing: listing);
+    messages.insert(0, result);
+    return result;
   }
 
   @override
@@ -258,6 +291,54 @@ void main() {
     expect(repo.acknowledged, contains('incoming-0'));
     expect(repo.acknowledged, isNot(contains('incoming-29')));
     expect(repo.acknowledged, isNot(contains('own')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shares a marketplace card without requiring a caption', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await _open(tester);
+    await tester.tap(_iconButton('Share listing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('ESP32 test board')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(_iconButton('Send message')).onPressed, isNotNull);
+    await tester.tap(_iconButton('Send message'));
+    await tester.pumpAndSettle();
+    expect(repo.messages.first.type, ChatMessageType.listing);
+    expect(repo.messages.first.listing?.id, 'listing');
+    expect(repo.messages.first.body, '');
+    expect(find.text('ESP32 test board · ₪35'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('block and unblock disable the composer, report submits selected reason', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await _open(tester);
+    await tester.tap(find.byTooltip('Conversation options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Block member'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Block'));
+    await tester.pumpAndSettle();
+    expect(repo.blocked, isTrue);
+    expect(tester.widget<TextField>(find.byKey(const ValueKey('chat-draft'))).readOnly, isTrue);
+    expect(tester.widget<IconButton>(_iconButton('Share listing')).onPressed, isNull);
+    await tester.tap(find.byTooltip('Conversation options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unblock member'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unblock'));
+    await tester.pumpAndSettle();
+    expect(repo.blocked, isFalse);
+    await tester.tap(find.byTooltip('Conversation options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Report member'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Submit report'));
+    await tester.pumpAndSettle();
+    expect(repo.reports, ['SPAM']);
     expect(tester.takeException(), isNull);
   });
 }

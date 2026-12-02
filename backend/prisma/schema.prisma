@@ -224,6 +224,9 @@ model Conversation {
   participantOne User @relation("ConversationParticipantOne", fields: [participantOneId], references: [id], onDelete: Cascade)
   participantTwo User @relation("ConversationParticipantTwo", fields: [participantTwoId], references: [id], onDelete: Cascade)
   messages Message[]
+  blockedByOne Boolean @default(false)
+  blockedByTwo Boolean @default(false)
+  reports ChatReport[]
 
   @@unique([participantOneId, participantTwoId])
   @@index([participantOneId, updatedAt, id])
@@ -257,4 +260,19 @@ model Message {
   @@index([conversationId, senderId, readAt])
   @@index([senderId])
   @@index([listingId])
+}
+
+model ChatReport {
+  id String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  reporterId String @db.Uuid
+  reportedId String @db.Uuid
+  reason String @db.VarChar(40)
+  detail String @default("") @db.VarChar(500)
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  resolvedBy String? @db.Uuid
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  @@unique([conversationId, reporterId])
+  @@index([resolvedAt, createdAt])
 }

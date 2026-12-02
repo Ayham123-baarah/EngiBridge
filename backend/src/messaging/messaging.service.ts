@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { MessagingRealtimeService } from './messaging-realtime.service.js';
 
 const publicParticipant = {
   id: true, name: true, status: true,
@@ -45,7 +46,7 @@ function membership(actorId: string, id: string) {
 
 @Injectable()
 export class MessagingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly realtime?: MessagingRealtimeService) {}
 
   async searchRecipients(actorId: string, rawQuery: string) {
     const query = rawQuery.trim();
@@ -128,9 +129,10 @@ export class MessagingService {
       throw new BadRequestException('Message must contain 1–2000 valid characters');
     }
     const key = clientMessageId.toLowerCase();
-    return this.prisma.$transaction(async tx => {
+    let recipients: string[] = [];
+    const result = await this.prisma.$transaction(async tx => {
       const where = membership(actorId, conversationId);
-      const select = { participantOneId: true, participantTwoId: true } as const;
+      const select = { participantOneId: true, participantTwoId: true, blockedByOne: true, blockedByTwo: true } as const;
       const pair = await tx.conversation.findFirst({ where, select });
       if (!pair) throw new NotFoundException('Conversation not found');
 
@@ -163,6 +165,7 @@ export class MessagingService {
         return (await this.presentMessages([existing], tx))[0];
       }
 
+      if (conversation.blockedByOne || conversation.blockedByTwo) throw new ForbiddenException('Messaging is blocked for this conversation');
       if (listingId) {
         // Serialize against moderation, sale and deletion of the referenced listing.
         await tx.$queryRaw`SELECT "id" FROM "MarketplaceListing" WHERE "id" = ${listingId}::uuid FOR SHARE`;
@@ -180,8 +183,11 @@ export class MessagingService {
       await tx.conversation.update({
         where: { id: conversationId }, data: { updatedAt: now },
       });
+      recipients = ids;
       return (await this.presentMessages([message], tx))[0];
     }, { isolationLevel: 'ReadCommitted' });
+    if (recipients.length) this.realtime?.changed(recipients, conversationId, recipients.find(id => id !== actorId));
+    return result;
   }
 
   // Resolve currently public cards in a single bounded query per page.
@@ -286,9 +292,11 @@ export class MessagingService {
     // Explicit IDs prevent acknowledging new messages that arrive after the client loaded history.
     const ids = [...new Set(messageIds.map(id => id.toLowerCase()))];
     if (!ids.length || ids.length > 100) throw new BadRequestException('Invalid message selection');
-    return this.prisma.$transaction(async tx => {
+    let recipients: string[] = [];
+    const response = await this.prisma.$transaction(async tx => {
       const where = membership(actorId, conversationId);
-      if (!await tx.conversation.findFirst({ where, select: { id: true } })) {
+      const pair = await tx.conversation.findFirst({ where, select: { id: true, participantOneId: true, participantTwoId: true } });
+      if (!pair) {
         throw new NotFoundException('Conversation not found');
       }
       const result = await tx.message.updateMany({
@@ -298,7 +306,105 @@ export class MessagingService {
         },
         data: { readAt: new Date() },
       });
+      if (result.count) recipients = [pair.participantOneId, pair.participantTwoId];
       return { updatedCount: result.count };
     }, { isolationLevel: 'ReadCommitted' });
+    if (recipients.length) this.realtime?.changed(recipients, conversationId);
+    return response;
+  }
+
+  async safety(actorId: string, conversationId: string) {
+    const pair = await this.prisma.conversation.findFirst({ where: membership(actorId, conversationId),
+      select: { participantOneId: true, blockedByOne: true, blockedByTwo: true } });
+    if (!pair) throw new NotFoundException('Conversation not found');
+    return { blocked: pair.blockedByOne || pair.blockedByTwo,
+      blockedByMe: pair.participantOneId === actorId ? pair.blockedByOne : pair.blockedByTwo };
+  }
+
+  async setBlock(actorId: string, conversationId: string, blocked: boolean) {
+    const pair = await this.prisma.$transaction(async tx => {
+      const where = membership(actorId, conversationId);
+      const select = { participantOneId: true, participantTwoId: true, updatedAt: true } as const;
+      const initial = await tx.conversation.findFirst({ where, select });
+      if (!initial) throw new NotFoundException('Conversation not found');
+      for (const id of [initial.participantOneId, initial.participantTwoId].sort()) {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id}::uuid FOR UPDATE`;
+      }
+      const current = await tx.conversation.findFirst({ where, select });
+      if (!current) throw new NotFoundException('Conversation not found');
+      const actor = await tx.user.findUnique({ where: { id: actorId },
+        select: { status: true, emailVerifiedAt: true } });
+      if (!actor || actor.status !== 'ACTIVE' || !actor.emailVerifiedAt) {
+        throw new ForbiddenException('Messaging unavailable');
+      }
+      return tx.conversation.update({ where: { id: conversationId },
+        data: { ...(current.participantOneId === actorId ? { blockedByOne: blocked } : { blockedByTwo: blocked }),
+          updatedAt: current.updatedAt },
+        select: { participantOneId: true, participantTwoId: true, blockedByOne: true, blockedByTwo: true } });
+    }, { isolationLevel: 'ReadCommitted' });
+    this.realtime?.changed([pair.participantOneId, pair.participantTwoId], conversationId);
+    return { blocked: pair.blockedByOne || pair.blockedByTwo, blockedByMe: blocked };
+  }
+
+  async report(actorId: string, conversationId: string, reason: string, detail: string) {
+    const pair = await this.prisma.conversation.findFirst({ where: membership(actorId, conversationId),
+      select: { participantOneId: true, participantTwoId: true } });
+    if (!pair) throw new NotFoundException('Conversation not found');
+    if (!['SPAM', 'HARASSMENT', 'FRAUD', 'OTHER'].includes(reason) || detail.includes('\u0000')) {
+      throw new BadRequestException('Invalid report');
+    }
+    const reportedId = pair.participantOneId === actorId ? pair.participantTwoId : pair.participantOneId;
+    const row = await this.prisma.chatReport.upsert({
+      where: { conversationId_reporterId: { conversationId, reporterId: actorId } },
+      create: { conversationId, reporterId: actorId, reportedId, reason, detail: detail.trim() },
+      update: {}, select: { id: true, createdAt: true, resolvedAt: true },
+    });
+    return row;
+  }
+
+  private requireModerator(role: string) {
+    if (role !== 'ADMIN' && role !== 'OWNER') throw new ForbiddenException('Moderator required');
+  }
+
+  async reports(role: string) {
+    this.requireModerator(role);
+    const rows = await this.prisma.chatReport.findMany({
+      where: { resolvedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 50,
+      select: { id: true, reporterId: true, reportedId: true, reason: true, detail: true, createdAt: true },
+    });
+    const ids = [...new Set(rows.flatMap(row => [row.reporterId, row.reportedId]))];
+    const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+    const names = new Map(users.map(user => [user.id, user.name]));
+    return { items: rows.map(row => ({ ...row, reporterName: names.get(row.reporterId), reportedName: names.get(row.reportedId) })) };
+  }
+
+  async resolveReport(actorId: string, role: string, id: string) {
+    this.requireModerator(role);
+    const result = await this.prisma.chatReport.updateMany({ where: { id, resolvedAt: null },
+      data: { resolvedAt: new Date(), resolvedBy: actorId } });
+    return { updatedCount: result.count };
+  }
+
+  async notifications(actorId: string) {
+    const rows = await this.prisma.message.findMany({
+      where: { senderId: { not: actorId }, readAt: null,
+        conversation: { is: { OR: [{ participantOneId: actorId }, { participantTwoId: actorId }] } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
+      select: { id: true, conversationId: true, createdAt: true, sender: { select: publicParticipant } },
+    });
+    return { items: rows.map(row => ({ id: row.id, conversationId: row.conversationId,
+      createdAt: row.createdAt, sender: presentParticipant(row.sender) })) };
+  }
+
+  async shareableListings(rawQuery: string) {
+    const query = rawQuery.trim();
+    const literal = query.replace(/[\\%_]/g, '\\$&');
+    const rows = await this.prisma.marketplaceListing.findMany({
+      where: { ...publicListing, ...(query ? { title: { contains: literal, mode: 'insensitive' } } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 30,
+      select: { id: true, title: true, priceIls: true, imageFiles: true },
+    });
+    return { items: rows.map(row => ({ id: row.id, title: row.title, priceIls: row.priceIls.toString(),
+      imageUrl: row.imageFiles[0] ? '/marketplace/' + row.id + '/images/' + row.imageFiles[0] : null })) };
   }
 }

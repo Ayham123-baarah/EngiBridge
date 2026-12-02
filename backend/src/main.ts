@@ -1,6 +1,8 @@
 
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import type { Server } from 'node:http';
+import { MessagingRealtimeService } from './messaging/messaging-realtime.service.js';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
@@ -12,16 +14,13 @@ async function bootstrap() {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
-  app.enableCors({
-    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
-      if (!origin || configuredOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      const isLocalDev = process.env.NODE_ENV !== 'production' &&
-        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-      callback(null, isLocalDev);
-    },
-  });
+  const allowOrigin = (origin: string | undefined) =>
+    !origin || configuredOrigins.includes(origin) ||
+    (process.env.NODE_ENV !== 'production' &&
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+  app.enableCors({ origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) =>
+    callback(null, allowOrigin(origin)) });
+  app.get(MessagingRealtimeService).attach(app.getHttpServer() as Server, allowOrigin);
 
   app.useGlobalPipes(
     new ValidationPipe({

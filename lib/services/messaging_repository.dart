@@ -64,6 +64,45 @@ class MessagingRepository {
       ChatMessage.fromJson(await _session.authorizedRequest('POST', '${_chat(id)}/share-listing',
         body: {'clientMessageId': clientMessageId, 'listingId': listingId, 'body': body}));
 
+  Future<({bool blocked, bool blockedByMe})> safety(String id) async {
+    final result = await _session.authorizedRequest('GET', '${_chat(id)}/safety');
+    return (blocked: result['blocked'] == true, blockedByMe: result['blockedByMe'] == true);
+  }
+
+  Future<({bool blocked, bool blockedByMe})> setBlock(String id, bool blocked) async {
+    final result = await _session.authorizedRequest('PATCH', '${_chat(id)}/block',
+      body: {'blocked': blocked});
+    return (blocked: result['blocked'] == true, blockedByMe: result['blockedByMe'] == true);
+  }
+
+  Future<bool> report(String id, String reason, String detail) async {
+    final response = await _session.authorizedRequest('POST', '${_chat(id)}/report',
+      body: {'reason': reason, 'detail': detail});
+    return response['resolvedAt'] == null;
+  }
+
+  Future<List<SharedListing>> shareableListings(String query) async {
+    final path = Uri(path: '$_root/shareable-listings', queryParameters: {'q': query.trim()}).toString();
+    final response = await _session.authorizedRequest('GET', path);
+    return _items(response).map(SharedListing.fromJson).toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> notifications() async =>
+      _items(await _session.authorizedRequest('GET', '$_root/notifications'));
+
+  Future<List<Map<String, dynamic>>> reports() async =>
+      _items(await _session.authorizedRequest('GET', '$_root/reports'));
+
+  Future<void> resolveReport(String id) async {
+    await _session.authorizedRequest('PATCH', '$_root/reports/${Uri.encodeComponent(id)}/resolve');
+  }
+
+  List<Map<String, dynamic>> _items(Map<String, dynamic> response) {
+    final rows = response['items'];
+    if (rows is! List) throw const FormatException('Invalid response');
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList(growable: false);
+  }
+
   Future<int> unreadCount() async {
     final result = await _session.authorizedRequest('GET', '$_root/unread-count');
     return _readCount(result, 'unreadCount');

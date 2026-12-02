@@ -5,6 +5,9 @@ import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
 import 'services/messaging_repository.dart';
+import 'services/messaging_realtime.dart';
+import 'models/messaging.dart';
+import 'screens/messaging_activity_screen.dart';
 import 'services/unread_messages_counter.dart';
 
 import 'design_system/design_tokens.dart';
@@ -65,6 +68,10 @@ class _MainShellState extends State<MainShell> {
   final _favorites = FavoritesStore(authSession);
   bool _isSigningOut = false;
   late final UnreadMessagesCounter _unread;
+  StreamSubscription<Map<String, dynamic>>? _messageEvents;
+  ChatConversation? _initialChat;
+  late final int _realtimeLease;
+  late final AuthUser? _realtimeOwner;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
   // FutureBuilder snapshot or for the user to refresh the whole page.
@@ -79,6 +86,7 @@ class _MainShellState extends State<MainShell> {
     _loadProfile();
     _loadIdentity();
     final sessionUser = authSession.user;
+    _realtimeOwner = sessionUser;
     final messaging = MessagingRepository();
     _unread = UnreadMessagesCounter(
       load: messaging.unreadCount,
@@ -89,14 +97,56 @@ class _MainShellState extends State<MainShell> {
             (lifecycle == null || lifecycle == AppLifecycleState.resumed);
       },
     )..start();
+    _messageEvents = messagingRealtime.events.listen(_onMessageEvent);
+    _realtimeLease = messagingRealtime.start();
   }
 
   @override
   void dispose() {
+    unawaited(_messageEvents?.cancel());
+    messagingRealtime.stop(lease: _realtimeLease);
     _unread.dispose();
     _favorites.dispose();
     _headerSearch.dispose();
     super.dispose();
+  }
+
+  void _onMessageEvent(Map<String, dynamic> event) {
+    if (!mounted || !identical(authSession.user, _realtimeOwner)) return;
+    if (event['type'] == 'ready' || event['type'] == 'changed') {
+      unawaited(_unread.refresh());
+    }
+    if (event['type'] == 'changed' && event['incoming'] == true &&
+        currentIndex != 5 && (ModalRoute.isCurrentOf(context) ?? false) &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('You have a new message'),
+        action: SnackBarAction(label: 'View', onPressed: () => changePage(5)),
+        duration: const Duration(seconds: 3),
+      ));
+    }
+  }
+
+  Future<void> _openActivity({bool moderation = false}) async {
+    final owner = authSession.user;
+    final repository = MessagingRepository();
+    final id = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => MessagingActivityScreen(repository: repository,
+        realtime: messagingRealtime, moderation: moderation),
+    ));
+    if (!mounted || id == null || !identical(authSession.user, owner)) return;
+    try {
+      final chat = await repository.getConversation(id);
+      if (!mounted || !identical(authSession.user, owner)) return;
+      setState(() {
+        _initialChat = chat;
+        currentIndex = 5;
+        navigationVersion++;
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Conversation unavailable.')));
+    }
   }
 
   void _loadProfile() {
@@ -148,6 +198,7 @@ class _MainShellState extends State<MainShell> {
     if (index == currentIndex && index != 3) return;
     setState(() {
       currentIndex = index;
+      _initialChat = null;
       _initialFavorites = false;
       _initialAiView = AiToolsView.list;
       _catalogQuery = '';
@@ -283,8 +334,8 @@ class _MainShellState extends State<MainShell> {
           onSignOut: _isSigningOut ? null : _signOut,
         ),
       ),
-      5 => MessagesScreen(viewerId: authSession.user!.id,
-        onUnreadChanged: () => unawaited(_unread.refresh())),
+      5 => MessagesScreen(viewerId: authSession.user!.id, initialConversation: _initialChat,
+        realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh())),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     return TweenAnimationBuilder<double>(
@@ -431,6 +482,8 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       for (final index in _navigationOrder)
                         _navItem(context, index),
+                      EngiSidebarItem(label: 'Notifications', icon: Icons.notifications_outlined,
+                        onTap: () => _openActivity()),
                       if (authSession.user?.role == 'ADMIN' ||
                           authSession.user?.role == 'OWNER') ...[
                         Divider(color: rule, height: 20),
@@ -441,6 +494,8 @@ class _MainShellState extends State<MainShell> {
                           title: const Text('Administration', style: TextStyle(fontSize: 13)),
                           onTap: _openAdministration,
                         ),
+                        EngiSidebarItem(label: 'Chat reports', icon: Icons.flag_outlined,
+                          onTap: () => _openActivity(moderation: true)),
                       ],
                     ],
                   )),
@@ -480,6 +535,11 @@ class _MainShellState extends State<MainShell> {
           appBar: desktop ? null : AppBar(
             title: const EngiBrand(compact: true),
             actions: [
+              IconButton(tooltip: 'Notifications', onPressed: () => _openActivity(),
+                icon: const Icon(Icons.notifications_outlined)),
+              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
+                IconButton(tooltip: 'Chat reports', onPressed: () => _openActivity(moderation: true),
+                  icon: const Icon(Icons.flag_outlined)),
               if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
                 IconButton(tooltip: 'Administration', onPressed: _openAdministration,
                   icon: const Icon(Icons.admin_panel_settings_outlined)),

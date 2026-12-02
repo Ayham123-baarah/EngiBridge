@@ -9,6 +9,8 @@ import '../models/messaging.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import 'recipient_search_dialog.dart';
+import 'chat_actions.dart';
+import '../services/messaging_realtime.dart';
 
 const _refreshInterval = Duration(seconds: 4);
 
@@ -19,11 +21,12 @@ bool _canRefresh(BuildContext context) {
 }
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged});
+  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime});
   final String viewerId;
   final MessagingRepository? repository;
   final ChatConversation? initialConversation;
   final VoidCallback? onUnreadChanged;
+  final MessagingRealtime? realtime;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -38,12 +41,18 @@ class _MessagesScreenState extends State<MessagesScreen> {
   bool _loading = true, _more = false, _opening = false;
   bool _requesting = false;
   Timer? _refreshTimer;
+  StreamSubscription<Map<String, dynamic>>? _events;
 
   @override
   void initState() {
     super.initState();
     _selected = widget.initialConversation;
     _load();
+    _events = widget.realtime?.events.listen((event) {
+      if (mounted && _canRefresh(context) && (event['type'] == 'changed' || event['type'] == 'ready')) {
+        unawaited(_load(silent: true));
+      }
+    });
     _refreshTimer = Timer.periodic(_refreshInterval, (_) {
       if (mounted && !_opening && _canRefresh(context) && _chats.length <= 100) {
         unawaited(_load(silent: true));
@@ -54,6 +63,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    unawaited(_events?.cancel());
     _search.dispose();
     super.dispose();
   }
@@ -201,7 +211,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               icon: Icons.forum_outlined, title: 'Choose a conversation',
               description: 'Select a chat to continue exchanging ideas and discussing components.'))
           : ConversationPane(key: ValueKey(selected.id), conversation: selected,
-              viewerId: widget.viewerId, repository: _repository,
+              viewerId: widget.viewerId, repository: _repository, realtime: widget.realtime,
               onChanged: () {
                 widget.onUnreadChanged?.call();
                 if (!_loading) _load();
@@ -270,11 +280,12 @@ String _messageError(Object error) =>
 
 class ConversationPane extends StatefulWidget {
   const ConversationPane({super.key, required this.conversation, required this.viewerId,
-    required this.repository, this.onBack, this.onChanged});
+    required this.repository, this.onBack, this.onChanged, this.realtime});
   final ChatConversation conversation;
   final String viewerId;
   final MessagingRepository repository;
   final VoidCallback? onBack, onChanged;
+  final MessagingRealtime? realtime;
   @override
   State<ConversationPane> createState() => _ConversationPaneState();
 }
@@ -290,14 +301,24 @@ class _ConversationPaneState extends State<ConversationPane> {
   bool _loading = true, _sending = false, _more = false, _reading = false;
   bool _requesting = false;
   int _mutationVersion = 0;
-  Timer? _refreshTimer;
+  Timer? _refreshTimer, _typingExpiry;
+  StreamSubscription<Map<String, dynamic>>? _events;
+  bool _online = false, _typing = false, _blocked = false, _blockedByMe = false, _safetyBusy = false;
+  bool _safetyLoading = false;
+  int _safetyVersion = 0;
+  DateTime? _lastTyping;
+  SharedListing? _pendingListing;
 
   @override
   void initState() {
     super.initState();
     _load();
+    unawaited(_loadSafety());
+    _events = widget.realtime?.events.listen(_onRealtime);
+    widget.realtime?.watch(widget.conversation.id);
     _refreshTimer = Timer.periodic(_refreshInterval, (_) {
       if (!mounted || _sending || _reading || !_canRefresh(context)) return;
+      unawaited(_loadSafety());
       // Do not move the reader away from older messages they are viewing.
       if (_scroll.hasClients && _scroll.position.pixels > 80) {
         _queueVisibleRead();
@@ -310,6 +331,9 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _typingExpiry?.cancel();
+    unawaited(_events?.cancel());
+    widget.realtime?.unwatch(widget.conversation.id);
     _draft.dispose();
     _scroll.dispose();
     super.dispose();
@@ -359,18 +383,148 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
   }
 
+  void _onRealtime(Map<String, dynamic> event) {
+    if (!mounted) return;
+    final type = event['type'];
+    if (type == 'disconnected') {
+      _typingExpiry?.cancel();
+      setState(() { _online = false; _typing = false; });
+      return;
+    }
+    if (type == 'ready') {
+      setState(() {});
+      if (_canRefresh(context)) {
+        unawaited(_load(silent: true));
+        unawaited(_loadSafety());
+      }
+      return;
+    }
+    if (event['conversationId'] != widget.conversation.id) return;
+    if (type == 'presence') {
+      setState(() {
+        _online = event['online'] == true;
+        if (!_online) _typing = false;
+      });
+    }
+    if (type == 'typing' && !_blocked && _canRefresh(context)) {
+      _typingExpiry?.cancel();
+      setState(() { _typing = true; _online = true; });
+      _typingExpiry = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _typing = false);
+      });
+    }
+    if (type == 'changed' && _canRefresh(context)) {
+      unawaited(_loadSafety());
+      if (!_sending && !_reading &&
+          (!_scroll.hasClients || _scroll.position.pixels <= 80)) {
+        unawaited(_load(silent: true));
+      }
+    }
+  }
+
+  Future<void> _loadSafety() async {
+    if (_safetyLoading || _safetyBusy) return;
+    _safetyLoading = true;
+    final version = _safetyVersion;
+    try {
+      final result = await widget.repository.safety(widget.conversation.id);
+      if (!mounted || version != _safetyVersion) return;
+      setState(() {
+        _blocked = result.blocked;
+        _blockedByMe = result.blockedByMe;
+        if (_blocked) { _online = false; _typing = false; }
+      });
+    } catch (_) {
+      // The server always enforces blocking even when the UI is stale.
+    } finally {
+      _safetyLoading = false;
+    }
+  }
+
+  Future<void> _toggleBlock() async {
+    if (_safetyBusy) return;
+    final block = !_blockedByMe;
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(block ? 'Block member?' : 'Unblock member?'),
+      content: Text(block ? 'Neither member can send new messages in this conversation. Previous history remains available.' :
+        'Remove your block. Messaging is available only if neither member is blocking the other.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(block ? 'Block' : 'Unblock'))],
+    ));
+    if (!mounted || confirmed != true || _safetyBusy) return;
+    _safetyVersion++;
+    setState(() => _safetyBusy = true);
+    try {
+      final result = await widget.repository.setBlock(widget.conversation.id, block);
+      if (!mounted) return;
+      setState(() {
+        _blocked = result.blocked; _blockedByMe = result.blockedByMe;
+        if (_blocked) { _online = false; _typing = false; }
+      });
+      widget.realtime?.watch(widget.conversation.id);
+      widget.onChanged?.call();
+    } catch (error) {
+      if (mounted) setState(() => _error = _messageError(error));
+    } finally {
+      if (mounted) setState(() => _safetyBusy = false);
+    }
+  }
+
+  Future<void> _report() async {
+    final result = await showDialog<({String reason, String detail})>(
+      context: context, builder: (_) => const ReportMemberDialog());
+    if (result == null || !mounted || _safetyBusy) return;
+    setState(() => _safetyBusy = true);
+    try {
+      final open = await widget.repository.report(widget.conversation.id, result.reason, result.detail);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(open ? 'Report received for moderator review.' : 'Your earlier report has already been reviewed.')));
+    } catch (error) {
+      if (mounted) setState(() => _error = _messageError(error));
+    } finally {
+      if (mounted) setState(() => _safetyBusy = false);
+    }
+  }
+
+  Future<void> _pickListing() async {
+    if (_blocked || _sending || _pendingId != null) return;
+    final listing = await showDialog<SharedListing>(context: context,
+      builder: (_) => ShareListingDialog(repository: widget.repository));
+    if (mounted && listing != null && !_blocked && _pendingId == null) {
+      setState(() => _pendingListing = listing);
+    }
+  }
+
+  void _draftChanged(String text) {
+    setState(() {});
+    final now = DateTime.now();
+    if (!_blocked && text.trim().isNotEmpty && _canRefresh(context) &&
+        (_lastTyping == null || now.difference(_lastTyping!).inMilliseconds >= 1000)) {
+      _lastTyping = now;
+      widget.realtime?.typing(widget.conversation.id);
+    }
+  }
+
   Future<void> _send() async {
     final text = _draft.text.trim();
-    if (_sending || _loading || _reading || text.isEmpty || text.runes.length > 2000) return;
+    final listing = _pendingListing;
+    if (_blocked || _safetyBusy || _sending || _loading || _reading ||
+        (text.isEmpty && listing == null) || text.runes.length > 2000) {
+      return;
+    }
     _mutationVersion++;
     final key = _pendingId ?? newClientMessageId();
     setState(() { _pendingId = key; _sending = true; _error = null; });
     try {
-      final sent = await widget.repository.sendText(widget.conversation.id, clientMessageId: key, body: text);
+      final sent = listing == null
+          ? await widget.repository.sendText(widget.conversation.id, clientMessageId: key, body: text)
+          : await widget.repository.shareListing(widget.conversation.id, clientMessageId: key,
+              listingId: listing.id, body: text);
       if (!mounted) return;
       setState(() {
         _messages = [sent, ..._messages.where((m) => m.id != sent.id)];
         _pendingId = null;
+        _pendingListing = null;
         _draft.clear();
       });
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -482,13 +636,23 @@ class _ConversationPaneState extends State<ConversationPane> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(other.name, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          Text('Direct conversation', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Text(_blocked ? 'Messaging blocked' : _typing ? 'Typing…' :
+            widget.realtime == null ? 'Direct conversation' :
+            !widget.realtime!.connected ? 'Connecting…' : _online ? 'Online' : 'Offline',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: !_blocked && (_typing || _online) ? theme.colorScheme.secondary : theme.colorScheme.onSurfaceVariant)),
         ])),
         IconButton(tooltip: 'Mark loaded messages read',
           onPressed: hasUnread && !_reading && !_loading && !_sending ? _markLoadedRead : null,
           icon: const Icon(Icons.done_all)),
         IconButton(tooltip: 'Refresh messages', onPressed: _loading || _sending || _reading ? null : () => _load(),
           icon: const Icon(Icons.refresh)),
+        PopupMenuButton<String>(tooltip: 'Conversation options', enabled: !_safetyBusy,
+          onSelected: (value) { if (value == 'report') { unawaited(_report()); } else { unawaited(_toggleBlock()); } },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'block', child: Text(_blockedByMe ? 'Unblock member' : 'Block member')),
+            const PopupMenuItem(value: 'report', child: Text('Report member')),
+          ]),
       ]))),
       const Divider(height: 1),
       if (_loading || _reading) const LinearProgressIndicator(minHeight: 2),
@@ -526,20 +690,34 @@ class _ConversationPaneState extends State<ConversationPane> {
       if (_pendingId != null && !_sending)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
           const Expanded(child: Text('Send not confirmed. Retry with the same message ID.')),
-          TextButton(onPressed: () => setState(() { _pendingId = null; _draft.clear(); }), child: const Text('Discard draft')),
+          TextButton(onPressed: () => setState(() { _pendingId = null; _pendingListing = null; _draft.clear(); }), child: const Text('Discard draft')),
+        ])),
+      if (_blocked) Padding(padding: const EdgeInsets.all(10), child: Text(
+        _blockedByMe ? 'You blocked this member.' : 'Messaging is unavailable in this conversation.',
+        style: theme.textTheme.bodySmall)),
+      if (_pendingListing != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          SharedListingThumbnail(listing: _pendingListing!),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_pendingListing!.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          IconButton(tooltip: 'Remove shared listing', onPressed: _pendingId != null ? null :
+            () => setState(() => _pendingListing = null), icon: const Icon(Icons.close)),
         ])),
       ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        IconButton(tooltip: 'Share listing', onPressed: _blocked || _sending || _pendingId != null ? null : _pickListing,
+          icon: const Icon(Icons.add_circle_outline)),
         Expanded(child: Focus(onKeyEvent: _composerKey, child: TextField(key: const ValueKey('chat-draft'), controller: _draft,
-          readOnly: _pendingId != null, minLines: 1, maxLines: 4, maxLength: 2000,
+          readOnly: _pendingId != null || _blocked, minLines: 1, maxLines: 4, maxLength: 2000,
           decoration: InputDecoration(hintText: 'Write a message…', counterText: '', isDense: true,
             fillColor: _chatSurface(theme),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: theme.colorScheme.secondary, width: 1.5))),
-          onChanged: (_) => setState(() {})))),
+          onChanged: _draftChanged))),
         const SizedBox(width: 8),
         IconButton.filled(style: IconButton.styleFrom(backgroundColor: theme.colorScheme.secondary, foregroundColor: theme.colorScheme.onSecondary, minimumSize: const Size(48, 48)), tooltip: _pendingId == null ? 'Send message' : 'Retry message',
-          onPressed: _sending || _loading || _reading || _draft.text.trim().isEmpty ? null : _send,
+          onPressed: _blocked || _safetyBusy || _sending || _loading || _reading ||
+            (_draft.text.trim().isEmpty && _pendingListing == null) ? null : _send,
           icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_outlined)),
       ]))),
     ]);
@@ -570,7 +748,8 @@ class _MessageBubble extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (message.type == ChatMessageType.listing) ...[
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.memory, color: ink),
+              if (message.listing != null) SharedListingThumbnail(listing: message.listing!, size: 64)
+              else Icon(Icons.memory, color: ink),
               const SizedBox(width: 8),
               Flexible(child: Text(message.listing == null ? 'Listing unavailable' :
                 '${message.listing!.title} · ₪${message.listing!.priceIls}', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),

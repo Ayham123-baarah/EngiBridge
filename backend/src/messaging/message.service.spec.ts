@@ -63,6 +63,15 @@ describe('MessagingService — text messages', () => {
     expect(tx.message.findMany).not.toHaveBeenCalled();
   });
 
+  it('blocks a new send when either member has blocked the conversation', async () => {
+    const { service, tx } = fixture();
+    for (const flags of [{ blockedByOne: true }, { blockedByTwo: true }]) {
+      tx.conversation.findFirst.mockResolvedValue({ id: cid, participantOneId: a, participantTwoId: b, ...flags });
+      await expect(service.sendText(a, cid, key, 'Hello')).rejects.toThrow('blocked');
+    }
+    expect(tx.message.create).not.toHaveBeenCalled();
+  });
+
   it('rechecks both participants before sending', async () => {
     const { service, tx } = fixture();
     tx.user.findMany.mockResolvedValue([

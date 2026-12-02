@@ -6,6 +6,7 @@ import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
+import '../services/messaging_realtime.dart';
 import 'messages_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/profile_identity_header.dart';
@@ -35,7 +36,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         appBar: AppBar(title: const Text('Messages')),
         body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
           identical(authSession.user, user)
-            ? MessagesScreen(viewerId: user.id, repository: repository, initialConversation: chat)
+            ? MessagesScreen(viewerId: user.id, repository: repository, initialConversation: chat, realtime: messagingRealtime)
             : const Center(child: Text('Session changed. Return to sign in.'))),
       )));
     } catch (error) {
