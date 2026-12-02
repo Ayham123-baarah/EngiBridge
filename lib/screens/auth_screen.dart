@@ -8,7 +8,8 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_auth_header.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.initialEmail});
+  final String? initialEmail;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -39,6 +40,12 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   bool _switchHovered = false;
   String? _message;
   bool _messageIsError = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.text = widget.initialEmail ?? '';
+  }
 
   @override
   void dispose() {

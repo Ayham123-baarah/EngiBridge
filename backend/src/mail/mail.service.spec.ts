@@ -11,6 +11,7 @@ describe('MailService', () => {
       subject: 'Verify your EngiBridge email',
       text: expect.stringContaining('012345'),
       html: expect.stringContaining('012345'),
+      attachments: [expect.objectContaining({ cid: 'engibridge-brand-logo', contentType: 'image/png', content: expect.any(Buffer) })],
     });
   });
 

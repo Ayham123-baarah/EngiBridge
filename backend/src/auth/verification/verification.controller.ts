@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../guards/jwt-auth/jwt-auth.guard.js';
 import { MailDeliveryError } from '../../mail/mail.service.js';
 import { VerificationService } from './verification.service.js';
 import { VerificationDeliveryService } from './verification-delivery.service.js';
+import { ChangeUnverifiedEmailDto } from './change-email.dto.js';
 import { VerifyEmailDto } from './verify-email.dto.js';
 import { getOtpSecret } from './otp.utils.js';
 
@@ -47,6 +48,13 @@ export class VerificationController {
       }
       throw error;
     }
+  }
+
+  @Post('change-email')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  changeEmail(@Req() request: AuthenticatedRequest, @Body() body: ChangeUnverifiedEmailDto) {
+    return this.verification.changeUnverifiedEmail(request.user.sub, body.email, body.password);
   }
 
   @Post('confirm')

@@ -258,6 +258,8 @@ class AuthSession extends ChangeNotifier {
   String? _token;
   AuthUser? _user;
   int _generation = 0;
+  String? _signInEmail;
+  String? get signInEmail => _signInEmail;
 
   bool get initializing => _initializing;
   bool get isAuthenticated => _user != null && _token != null;
@@ -306,6 +308,7 @@ class AuthSession extends ChangeNotifier {
     if (current != _generation) return;
     _token = token;
     _user = user;
+    _signInEmail = null;
     _initializing = false;
     notifyListeners();
   }
@@ -347,11 +350,27 @@ class AuthSession extends ChangeNotifier {
     if (result['verified'] != true) {
       throw const AuthApiException('Invalid verification response from server.');
     }
+    final verifiedEmail = _user?.email;
     // The backend increments tokenVersion on confirmation. A fresh login is required.
     try {
       if (generation == _generation && onVerified != null) await onVerified();
     } finally {
-      if (generation == _generation) await signOut(revokeServer: false);
+      if (generation == _generation) {
+        await signOut(revokeServer: false, signInEmail: verifiedEmail);
+      }
+    }
+  }
+
+  Future<void> correctUnverifiedEmail(String email, String password) async {
+    final generation = _generation;
+    final result = await _verificationRequest('POST', '/auth/verification/change-email',
+      body: {'email': email.trim(), 'password': password});
+    final correctedEmail = result['email'];
+    if (correctedEmail is! String || correctedEmail.isEmpty || result['changed'] != true) {
+      throw const AuthApiException('Invalid email change response from server.');
+    }
+    if (generation == _generation) {
+      await signOut(revokeServer: false, signInEmail: correctedEmail);
     }
   }
 
@@ -389,9 +408,10 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut({bool revokeServer = true}) async {
+  Future<void> signOut({bool revokeServer = true, String? signInEmail}) async {
     ++_generation;
     final oldToken = _token;
+    _signInEmail = signInEmail;
     _token = null;
     _user = null;
     _initializing = false;

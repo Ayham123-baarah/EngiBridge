@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import * as argon2 from 'argon2';
+import { Prisma } from '../../generated/prisma/client.js';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { generateOtp, getOtpSecret, hashOtp, matchesOtp } from './otp.utils.js';
@@ -19,6 +21,51 @@ export class VerificationService {
       select: { emailVerifiedAt: true },
     });
     return { verified: Boolean(user?.emailVerifiedAt) };
+  }
+
+  // Only an ordinary, unverified account may correct a registration mistake.
+  // Lock the same user row as issueEmail/verifyEmail so an old code cannot
+  // verify the new address, even if a correction and confirmation overlap.
+  async changeUnverifiedEmail(userId: string, email: string, password: string) {
+    const normalized = email.trim().toLowerCase();
+    const snapshot = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true, tokenVersion: true, role: true, status: true, emailVerifiedAt: true },
+    });
+    if (!snapshot || snapshot.role !== 'USER' || snapshot.status !== 'ACTIVE' || snapshot.emailVerifiedAt) {
+      throw new ConflictException('Email correction is only available for unverified user accounts');
+    }
+    if (!await argon2.verify(snapshot.passwordHash, password)) {
+      throw new ForbiddenException('Current password is incorrect');
+    }
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: { email: true, emailVerifiedAt: true, status: true, role: true, tokenVersion: true, passwordHash: true },
+        });
+        if (!user || user.role !== 'USER' || user.status !== 'ACTIVE' || user.emailVerifiedAt ||
+            user.tokenVersion !== snapshot.tokenVersion || user.passwordHash !== snapshot.passwordHash) {
+          throw new ConflictException('Account changed. Please sign in again');
+        }
+        if (user.email === normalized) throw new BadRequestException('Enter a different email address');
+        await tx.authVerification.updateMany({
+          where: { userId, purpose: PURPOSE, usedAt: null, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await tx.user.update({
+          where: { id: userId },
+          data: { email: normalized, tokenVersion: { increment: 1 } },
+        });
+        return { changed: true, email: normalized };
+      }, { isolationLevel: 'ReadCommitted' });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Email already registered');
+      }
+      throw error;
+    }
   }
 
   // Internal only: the raw code is for the mail service, never an HTTP response.

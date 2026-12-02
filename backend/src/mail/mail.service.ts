@@ -1,8 +1,11 @@
+import { brandLogo } from './brand-logo.js';
+
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
   html: string;
+  attachments?: { filename: string; cid: string; contentType: string; content: Buffer }[];
 }
 
 export interface MailTransport {
@@ -37,6 +40,7 @@ export class MailService {
     const message: MailMessage = {
       to: email,
       subject: 'Verify your EngiBridge email',
+      attachments: [brandLogo],
       text: [
         'Welcome to EngiBridge!',
         'Your email verification code is: ' + code,
@@ -48,7 +52,7 @@ export class MailService {
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ebdab5"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#fffaf1;border:1px solid #bda585;border-radius:16px;overflow:hidden">
 <tr><td align="center" style="background:#5a2414;padding:24px 20px;border-radius:15px 15px 0 0;border-bottom:4px solid #26a8a1">
-<p style="margin:0;color:#f5e8cf;font-family:Georgia,serif;font-size:30px;font-weight:bold">EngiBridge</p>
+<img src="cid:engibridge-brand-logo" width="48" height="48" alt="" style="display:block;margin:0 auto 12px;border:0"><p style="margin:0;color:#f5e8cf;font-family:Georgia,serif;font-size:30px;font-weight:bold">EngiBridge</p>
 <p style="margin:8px 0 0;color:#ebdab5;font-size:11px;letter-spacing:2px">BUILD &middot; CONNECT &middot; INNOVATE</p>
 </td></tr>
 <tr><td align="center" style="padding:28px 24px 24px">

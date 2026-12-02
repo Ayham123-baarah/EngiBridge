@@ -100,6 +100,28 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     }
   }
 
+  Future<void> _changeEmail() async {
+    if (_busy || _verified || widget.session.user?.role != 'USER') return;
+    final corrected = await showDialog<({String email, String password})>(
+      context: context,
+      builder: (_) => const _CorrectEmailDialog(),
+    );
+    if (!mounted || corrected == null) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      await widget.session.correctUnverifiedEmail(corrected.email, corrected.password);
+    } on AuthApiException catch (error) {
+      if (mounted) setState(() { _message = error.message; _error = true; });
+    } catch (_) {
+      if (mounted) setState(() {
+        _message = 'Unable to change your email. Try again.';
+        _error = true;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _confirm() async {
     final challenge = _challenge;
     if (_busy || _locked || _expired || challenge == null || _code.text.length != 6) return;
@@ -112,7 +134,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
           _timer?.cancel();
           setState(() { _verified = true; _message = null; _code.clear(); });
           if (!MediaQuery.disableAnimationsOf(context)) {
-            await Future<void>.delayed(const Duration(milliseconds: 1100));
+            await Future<void>.delayed(const Duration(milliseconds: 1800));
           }
         },
       );
@@ -242,8 +264,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                 children: [
                   Center(child: TweenAnimationBuilder<double>(
                     key: ValueKey(_verified),
-                    tween: Tween(begin: _verified ? .65 : 1.0, end: 1.0),
-                    duration: motion,
+                    tween: Tween(begin: _verified ? .55 : 1.0, end: 1.0),
+                    duration: _verified && motion != Duration.zero
+                        ? const Duration(milliseconds: 520) : motion,
                     curve: Curves.easeOutBack,
                     builder: (_, value, child) => Transform.scale(scale: value, child: child),
                     child: Container(
@@ -265,6 +288,27 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                           : 'Enter the six-digit code sent to your email address.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  if (_verified) ...[
+                    const SizedBox(height: 16),
+                    Center(child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: scheme.secondary.withValues(alpha: .10),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.verified_user_outlined, color: scheme.secondary, size: 18),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text('Email address confirmed',
+                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.secondary))),
+                      ]),
+                    )),
+                    const SizedBox(height: 16),
+                    const Center(child: SizedBox(width: 100, child: LinearProgressIndicator())),
+                    const SizedBox(height: 8),
+                    Text('Returning to sign in…', textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall),
+                  ],
                   if (!_verified) ...[
                     const SizedBox(height: 10),
                     Center(child: Container(
@@ -341,6 +385,11 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
           if (!_verified && (_challenge != null || _wait > 0))
             TextButton(onPressed: _busy || _wait > 0 ? null : _send,
               child: Text(_wait > 0 ? 'Resend code in ${_clock(_wait)}' : 'Resend code')),
+          if (!_verified && widget.session.user?.role == 'USER')
+            TextButton(
+              onPressed: _busy ? null : _changeEmail,
+              child: const Text('Wrong email? Change it'),
+            ),
           if (!_verified) ...[
             const SizedBox(height: 6),
             Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: .5)),
@@ -373,4 +422,67 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       ))),
     ]));
   }
+}
+
+class _CorrectEmailDialog extends StatefulWidget {
+  const _CorrectEmailDialog();
+
+  @override
+  State<_CorrectEmailDialog> createState() => _CorrectEmailDialogState();
+}
+
+class _CorrectEmailDialogState extends State<_CorrectEmailDialog> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _form = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.of(context).pop((email: _email.text.trim(), password: _password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Correct your email'),
+    content: SizedBox(width: 340, child: Form(
+      key: _form,
+      child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Enter the correct email and your current EngiBridge password. You will sign in again and request a new code.'),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _email,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'New email address'),
+            validator: (value) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                .hasMatch(value?.trim() ?? '') ? null : 'Enter a valid email address',
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _password,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Current password'),
+            validator: (value) => value == null || value.isEmpty ? 'Enter your password' : null,
+            onFieldSubmitted: (_) => _submit(),
+          ),
+        ],
+      )),
+    )),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+      FilledButton(onPressed: _submit, child: const Text('Change email')),
+    ],
+  );
 }

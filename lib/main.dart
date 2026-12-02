@@ -45,7 +45,9 @@ class AuthGate extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (!authSession.isAuthenticated) return const AuthScreen();
+        if (!authSession.isAuthenticated) {
+          return AuthScreen(initialEmail: authSession.signInEmail);
+        }
         // Development rollout only. Server-side authorization remains independent.
         if (const bool.fromEnvironment('EMAIL_VERIFICATION_PREVIEW')) {
           return VerificationGate(

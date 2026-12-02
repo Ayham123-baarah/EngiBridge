@@ -6,6 +6,7 @@ import { MailDeliveryError } from '../../mail/mail.service.js';
 import { VerificationController } from './verification.controller.js';
 import { VerificationService } from './verification.service.js';
 import { VerificationDeliveryService } from './verification-delivery.service.js';
+import { ChangeUnverifiedEmailDto } from './change-email.dto.js';
 import { VerifyEmailDto } from './verify-email.dto.js';
 
 const userId = 'e4d4ed58-50c4-496c-b0d5-b52312ae5b88';
@@ -14,15 +15,16 @@ const request = { user: { sub: userId } } as Request & { user: { sub: string } }
 
 function fixture() {
   const getEmailStatus = vi.fn().mockResolvedValue({ verified: false });
+  const changeUnverifiedEmail = vi.fn().mockResolvedValue({ changed: true, email: 'new@example.com' });
   const verifyEmail = vi.fn().mockResolvedValue({ status: 'verified' });
   const sendEmailChallenge = vi.fn().mockResolvedValue({
     status: 'sent', verificationId, expiresAt: new Date('2026-11-30T12:10:00Z'),
   });
   const controller = new VerificationController(
-    { getEmailStatus, verifyEmail } as unknown as VerificationService,
+    { getEmailStatus, verifyEmail, changeUnverifiedEmail } as unknown as VerificationService,
     { sendEmailChallenge } as unknown as VerificationDeliveryService,
   );
-  return { controller, getEmailStatus, verifyEmail, sendEmailChallenge };
+  return { controller, getEmailStatus, verifyEmail, sendEmailChallenge, changeUnverifiedEmail };
 }
 
 describe('VerificationController', () => {
@@ -79,6 +81,14 @@ describe('VerificationController', () => {
       verifyEmail.mockResolvedValue({ status });
       await expect(controller.confirm(request, { verificationId, code: '012345' })).rejects.toMatchObject({ status: httpStatus });
     }
+  });
+
+  it('corrects email for the authenticated account only', async () => {
+    const { controller, changeUnverifiedEmail } = fixture();
+    expect(await controller.changeEmail(request, { email: 'new@example.com', password: 'test-password' })).toEqual({ changed: true, email: 'new@example.com' });
+    expect(changeUnverifiedEmail).toHaveBeenCalledWith(userId, 'new@example.com', 'test-password');
+    expect(validateSync(plainToInstance(ChangeUnverifiedEmailDto, { email: 'bad', password: '' })).length).toBeGreaterThan(0);
+    expect(validateSync(plainToInstance(ChangeUnverifiedEmailDto, { email: 'new@example.com', password: 'test-password', userId: 'other' }), { whitelist: true, forbidNonWhitelisted: true }).length).toBeGreaterThan(0);
   });
 
   it('validates UUID and six-character code without losing leading zeros', () => {
