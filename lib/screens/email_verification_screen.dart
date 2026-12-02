@@ -113,10 +113,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     } on AuthApiException catch (error) {
       if (mounted) setState(() { _message = error.message; _error = true; });
     } catch (_) {
-      if (mounted) setState(() {
-        _message = 'Unable to change your email. Try again.';
-        _error = true;
-      });
+      if (mounted) {
+        setState(() {
+          _message = 'Unable to change your email. Try again.';
+          _error = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
