@@ -26,7 +26,7 @@ class _FakeRepository extends MessagingRepository {
   int inboxCalls = 0, historyCalls = 0;
   bool blocked = false;
   static const listing = SharedListing(id: 'listing', title: 'ESP32 test board', priceIls: '35');
-  final reports = <String>[];
+  final submittedReports = <String>[];
 
   ChatConversation get chat => ChatConversation(
     id: _chatId, participantOne: const ChatParticipant(id: _viewer, name: 'Me'),
@@ -54,7 +54,7 @@ class _FakeRepository extends MessagingRepository {
 
   @override
   Future<bool> report(String id, String reason, String detail) async {
-    reports.add(reason);
+    submittedReports.add(reason);
     return true;
   }
 
@@ -338,7 +338,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Submit report'));
     await tester.pumpAndSettle();
-    expect(repo.reports, ['SPAM']);
+    expect(repo.submittedReports, ['SPAM']);
     expect(tester.takeException(), isNull);
   });
 }

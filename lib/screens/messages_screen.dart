@@ -477,8 +477,10 @@ class _ConversationPaneState extends State<ConversationPane> {
     setState(() => _safetyBusy = true);
     try {
       final open = await widget.repository.report(widget.conversation.id, result.reason, result.detail);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(open ? 'Report received for moderator review.' : 'Your earlier report has already been reviewed.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(open ? 'Report received for moderator review.' : 'Your earlier report has already been reviewed.')));
+      }
     } catch (error) {
       if (mounted) setState(() => _error = _messageError(error));
     } finally {

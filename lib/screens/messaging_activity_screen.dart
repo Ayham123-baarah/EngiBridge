@@ -35,7 +35,9 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       });
       _timer = Timer.periodic(const Duration(seconds: 4), (_) {
         if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-            (ModalRoute.isCurrentOf(context) ?? false)) unawaited(_load(silent: true));
+            (ModalRoute.isCurrentOf(context) ?? false)) {
+          unawaited(_load(silent: true));
+        }
       });
     }
   }

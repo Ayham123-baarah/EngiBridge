@@ -144,8 +144,10 @@ class _MainShellState extends State<MainShell> {
         navigationVersion++;
       });
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Conversation unavailable.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Conversation unavailable.')));
+      }
     }
   }
 
