@@ -51,3 +51,7 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 - Shared image paths must be public API paths for the referenced listing. Missing or hidden cards render as unavailable.
 - AuthSession discards responses from previous session generations, including stale 401 responses. Screens must also clear their state on account change.
 - E2E files now run sequentially by default; individual concurrency tests still issue concurrent HTTP requests. No migration or additional dependency.
+
+## Flutter UI (phase 3b)
+- Messages destination in MainShell, responsive split inbox/chat, member profile Send message entry point, text send with in-memory retry key, page loading, explicit mark-loaded-read and manual refresh. Search filters loaded conversations only. Pending draft is local to the selected pane; navigating away discards it.
+- Shared listing title/price/unavailable placeholder is rendered; product navigation, share picker, global unread badge, realtime and account blocking remain pending. No migration needed.

@@ -18,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
 import 'design_system/widgets/engi_workspace_header.dart';
 import 'screens/nest_administration_screen.dart';
+import 'screens/messages_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
 /// from the content of each feature screen.
@@ -35,16 +36,18 @@ class _MainShellState extends State<MainShell> {
     'Marketplace',
     'AI Tools',
     'Profile',
+    'Messages',
   ];
 
   // Presentation order is independent of the stable page IDs used by Home.
-  static const _navigationOrder = [0, 2, 1, 3];
+  static const _navigationOrder = [0, 2, 1, 3, 5];
   static const _icons = <IconData>[
     Icons.home_outlined,
     Icons.folder_open_outlined,
     Icons.storefront_outlined,
     Icons.build_outlined,
     Icons.person_outline,
+    Icons.chat_bubble_outline,
   ];
 
   int currentIndex = 0;
@@ -263,6 +266,7 @@ class _MainShellState extends State<MainShell> {
           onSignOut: _isSigningOut ? null : _signOut,
         ),
       ),
+      5 => MessagesScreen(viewerId: authSession.user!.id),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     return TweenAnimationBuilder<double>(
@@ -451,7 +455,7 @@ class _MainShellState extends State<MainShell> {
                       _desktopNavigation(context),
                       Expanded(child: Column(
                         children: [
-                          if (currentIndex != 2 && currentIndex != 4) _desktopHeader(context),
+                          if (currentIndex != 2 && currentIndex != 4 && currentIndex != 5) _desktopHeader(context),
                           Expanded(child: _activePage()),
                         ],
                       )),
@@ -469,8 +473,9 @@ class _MainShellState extends State<MainShell> {
           bottomNavigationBar: desktop
               ? null
               : NavigationBar(
-                  selectedIndex: currentIndex == 4 ? 4 : _navigationOrder.indexOf(currentIndex),
-                  onDestinationSelected: (index) => changePage(index == 4 ? 4 : _navigationOrder[index]),
+                  selectedIndex: currentIndex == 4 ? _navigationOrder.length : _navigationOrder.indexOf(currentIndex),
+                  onDestinationSelected: (index) => changePage(index == _navigationOrder.length ? 4 : _navigationOrder[index]),
+                  labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
                   height: 72,
                   destinations: [
                     for (final i in [..._navigationOrder, 4])

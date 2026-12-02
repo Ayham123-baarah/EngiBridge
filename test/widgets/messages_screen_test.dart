@@ -1,0 +1,130 @@
+import 'package:engibridge/design_system/engi_theme.dart';
+import 'package:engibridge/models/messaging.dart';
+import 'package:engibridge/screens/messages_screen.dart';
+import 'package:engibridge/services/auth_session.dart';
+import 'package:engibridge/services/messaging_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final _now = DateTime.utc(2026, 12, 2, 12);
+const _viewer = 'viewer';
+const _other = 'other';
+const _chatId = 'chat';
+
+ChatMessage _message(String id, String sender, String body, {DateTime? readAt}) =>
+    ChatMessage(id: id, conversationId: _chatId, senderId: sender,
+      clientMessageId: id, type: ChatMessageType.text, body: body,
+      createdAt: _now, readAt: readAt);
+
+class _FakeRepository extends MessagingRepository {
+  final messages = <ChatMessage>[_message('incoming', _other, 'Hello engineer')];
+  final sentKeys = <String>[];
+  final acknowledged = <String>[];
+  bool failNextSend = false;
+
+  ChatConversation get chat => ChatConversation(
+    id: _chatId, participantOne: const ChatParticipant(id: _viewer, name: 'Me'),
+    participantTwo: const ChatParticipant(id: _other, name: 'Ahmad'),
+    createdAt: _now, updatedAt: _now,
+    lastMessage: messages.firstOrNull,
+    unreadCount: messages.where((m) => !m.isMine(_viewer) && m.readAt == null).length,
+  );
+
+  @override
+  Future<ChatPage<ChatConversation>> inbox({int limit = 30, String? before}) async =>
+      ChatPage(items: [chat], hasMore: false);
+
+  @override
+  Future<ChatPage<ChatMessage>> history(String id, {int limit = 30, String? before}) async =>
+      ChatPage(items: List.of(messages), hasMore: false);
+
+  @override
+  Future<ChatMessage> sendText(String id, {required String clientMessageId, required String body}) async {
+    sentKeys.add(clientMessageId);
+    if (failNextSend) {
+      failNextSend = false;
+      throw const AuthApiException('Temporary failure');
+    }
+    final result = _message(clientMessageId, _viewer, body);
+    messages.insert(0, result);
+    return result;
+  }
+
+  @override
+  Future<int> markRead(String id, List<String> messageIds) async {
+    acknowledged.addAll(messageIds);
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      if (messageIds.contains(m.id) && !m.isMine(_viewer)) {
+        messages[i] = _message(m.id, m.senderId, m.body, readAt: _now);
+      }
+    }
+    return messageIds.length;
+  }
+}
+
+Future<void> _mount(WidgetTester tester, _FakeRepository repo, {double width = 1000}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, 700);
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
+    home: Scaffold(body: MessagesScreen(viewerId: _viewer, repository: repo))));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.text('Ahmad').first);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('loads the inbox, opens a conversation and sends real repository data', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    expect(find.text('Choose a conversation'), findsOneWidget);
+    await _open(tester);
+    expect(find.text('Hello engineer'), findsWidgets);
+    expect(repo.acknowledged, isEmpty);
+    await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Test message');
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+    expect(repo.sentKeys, hasLength(1));
+    expect(repo.messages.first.body, 'Test message');
+    expect(find.text('Test message'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed sends preserve the draft and reuse the same id on retry', (tester) async {
+    final repo = _FakeRepository()..failNextSend = true;
+    await _mount(tester, repo);
+    await _open(tester);
+    await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Retry me');
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+    expect(find.text('Temporary failure'), findsOneWidget);
+    expect(repo.sentKeys, hasLength(1));
+    await tester.tap(find.byTooltip('Retry message'));
+    await tester.pumpAndSettle();
+    expect(repo.sentKeys, hasLength(2));
+    expect(repo.sentKeys.first, repo.sentKeys.last);
+    expect(repo.messages.where((m) => m.body == 'Retry me'), hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('narrow chat supports back navigation and explicit incoming read acknowledgement', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo, width: 390);
+    await _open(tester);
+    expect(find.byTooltip('Back to messages'), findsOneWidget);
+    expect(repo.acknowledged, isEmpty);
+    await tester.tap(find.byTooltip('Mark loaded messages read'));
+    await tester.pumpAndSettle();
+    expect(repo.acknowledged, ['incoming']);
+    await tester.tap(find.byTooltip('Back to messages'));
+    await tester.pumpAndSettle();
+    expect(find.text('Messages'), findsOneWidget);
+    expect(repo.chat.unreadCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
 import '../services/auth_session.dart';
+import '../services/messaging_repository.dart';
+import 'messages_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -18,6 +20,30 @@ class PublicProfileScreen extends StatefulWidget {
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   late Future<ProfileIdentity> _profile = const ProfileIdentityRepository().view(widget.userId);
   bool _contacting = false;
+  bool _openingChat = false;
+
+  Future<void> _message() async {
+    if (_openingChat) return;
+    final user = authSession.user;
+    if (user == null || user.id == widget.userId) return;
+    setState(() => _openingChat = true);
+    try {
+      final repository = MessagingRepository();
+      final chat = await repository.open(widget.userId);
+      if (!mounted || !identical(authSession.user, user)) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Messages')),
+        body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
+          identical(authSession.user, user)
+            ? MessagesScreen(viewerId: user.id, repository: repository, initialConversation: chat)
+            : const Center(child: Text('Session changed. Return to sign in.'))),
+      )));
+    } catch (error) {
+      if (mounted) EngiNotice.show(context, error is AuthApiException ? error.message : 'Could not open conversation.', kind: EngiNoticeKind.error);
+    } finally {
+      if (mounted) setState(() => _openingChat = false);
+    }
+  }
 
   Future<void> _contact() async {
     if (_contacting) return;
@@ -73,6 +99,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               label: const Text('GitHub'), onPressed: () async {
                 await launchUrl(Uri.https('github.com', '/${p.githubUsername}'), mode: LaunchMode.externalApplication);
               }),
+            if (p.id != authSession.user?.id)
+              FilledButton.icon(onPressed: _openingChat ? null : _message,
+                icon: const Icon(Icons.chat_bubble_outline), label: const Text('Send message')),
             if (p.id != authSession.user?.id && p.listings.isNotEmpty)
               OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
                 label: const Text('Contact via WhatsApp')),

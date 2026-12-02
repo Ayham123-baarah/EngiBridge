@@ -26,7 +26,7 @@ class MessagingRepository {
     if (limit < 1 || limit > 100) throw ArgumentError.value(limit, 'limit');
     return Uri(path: path, queryParameters: {
       'limit': '$limit',
-      if (before != null) 'before': before,
+      'before': ?before,
     }).toString();
   }
 
