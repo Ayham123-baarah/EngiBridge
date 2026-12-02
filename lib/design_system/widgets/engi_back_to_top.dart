@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 /// Overlay stays inside the viewport; never adds a second scrollable.
 class EngiBackToTop extends StatelessWidget {
-  const EngiBackToTop({super.key, required this.controller, required this.child});
+  const EngiBackToTop({super.key, required this.controller, required this.child, this.enabled = true});
   final ScrollController controller;
   final Widget child;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
@@ -12,7 +13,10 @@ class EngiBackToTop extends StatelessWidget {
     Positioned(right: 20, bottom: 20, child: AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final visible = controller.hasClients && controller.offset > 280;
+        // A controller can temporarily have multiple positions during rebuilds.
+        // offset and position assert unless exactly one position is attached.
+        final position = controller.positions.length == 1 ? controller.positions.single : null;
+        final visible = enabled && position != null && position.hasContentDimensions && position.pixels > 280;
         final reduced = MediaQuery.disableAnimationsOf(context);
         return IgnorePointer(ignoring: !visible, child: ExcludeSemantics(
           excluding: !visible, child: AnimatedSwitcher(
@@ -20,11 +24,13 @@ class EngiBackToTop extends StatelessWidget {
             child: visible ? FloatingActionButton.small(
               heroTag: null, tooltip: 'Back to top',
               onPressed: () {
-                if (!controller.hasClients) return;
+                if (!enabled || controller.positions.length != 1) return;
+                final current = controller.positions.single;
+                if (!current.hasContentDimensions) return;
                 if (reduced) {
-                  controller.jumpTo(0);
+                  current.jumpTo(current.minScrollExtent);
                 } else {
-                  controller.animateTo(0, duration: const Duration(milliseconds: 350),
+                  current.animateTo(current.minScrollExtent, duration: const Duration(milliseconds: 350),
                     curve: Curves.easeOutCubic);
                 }
               },

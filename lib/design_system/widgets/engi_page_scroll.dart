@@ -42,6 +42,8 @@ class _EngiPageScrollState extends State<EngiPageScroll> {
         ),
       ),
     );
-    return widget.showBackToTop ? EngiBackToTop(controller: _controller, child: scroll) : scroll;
+    // Keep the scrollable in the same element slot when loading becomes content.
+    // Reparenting it under a new overlay can temporarily attach two positions.
+    return EngiBackToTop(controller: _controller, enabled: widget.showBackToTop, child: scroll);
   });
 }
