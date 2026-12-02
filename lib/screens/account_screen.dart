@@ -14,6 +14,8 @@ import 'profile_identity_editor.dart';
 import 'public_profile_screen.dart';
 import '../services/favorites_store.dart';
 import 'favorites_screen.dart';
+import '../services/auth_session.dart';
+import '../widgets/delete_account_dialog.dart';
 
 enum _AccountSection { editIdentity, overview, listings, favorites, projects, posts, contact, security, preferences }
 
@@ -223,6 +225,22 @@ class _AccountScreenState extends State<AccountScreen> {
     ]),
   );
 
+  bool _deleting = false;
+
+  Future<void> _deleteSelf() async {
+    if (_deleting || widget.role == 'OWNER') return;
+    final password = await confirmAccountDeletion(context, email: widget.email, administrative: false);
+    if (!mounted || password == null || _deleting) return;
+    setState(() => _deleting = true);
+    try {
+      await authSession.deleteAccount(password);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   Widget _security(BuildContext context) => _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     Text('Security & sign-in', style: _heading(context)),
     const SizedBox(height: 12),
@@ -233,6 +251,21 @@ class _AccountScreenState extends State<AccountScreen> {
     ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
       title: const Text('Sign out'), subtitle: const Text('Sign out and revoke your active sessions.'),
       onTap: widget.onSignOut),
+    if (widget.role != 'OWNER') ...[
+      const Divider(),
+      const SizedBox(height: 12),
+      Text('Danger Zone', style: _heading(context).copyWith(color: Theme.of(context).colorScheme.error)),
+      const SizedBox(height: 6),
+      const Text('Permanently delete your account and associated personal data.'),
+      const SizedBox(height: 12),
+      Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+        key: const ValueKey('delete-own-account'),
+        onPressed: _deleting ? null : _deleteSelf,
+        style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+        icon: const Icon(Icons.delete_outline),
+        label: Text(_deleting ? 'Deleting account…' : 'Delete Account'),
+      )),
+    ],
   ]));
 
   Widget _content(BuildContext context) {

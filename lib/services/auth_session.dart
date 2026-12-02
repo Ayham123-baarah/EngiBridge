@@ -450,6 +450,21 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
+  Future<int> deleteAccount(String currentPassword, {String? targetId}) async {
+    final generation = _generation;
+    final result = await authorizedRequest('POST',
+      targetId == null ? '/auth/account/delete' : '/users/${Uri.encodeComponent(targetId)}/delete',
+      body: {'currentPassword': currentPassword, 'confirmation': 'DELETE'},
+    );
+    if (result['deleted'] != true) {
+      throw const AuthApiException('Unexpected account deletion response.');
+    }
+    if (targetId == null && generation == _generation) {
+      await signOut(revokeServer: false);
+    }
+    return result['cleanupPending'] is int ? result['cleanupPending'] as int : 0;
+  }
+
   Future<void> changePassword(String currentPassword, String newPassword) async {
     await authorizedRequest('PATCH', '/auth/password', body: {
       'currentPassword': currentPassword,

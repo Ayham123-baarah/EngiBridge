@@ -9,6 +9,7 @@ import '../models/profile_identity.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
 import '../services/auth_session.dart';
+import '../widgets/delete_account_dialog.dart';
 import '../design_system/widgets/private_listing_photo.dart';
 
 /// NestJS-backed account and component management console.
@@ -37,6 +38,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   static const _actionNames = {
     'listing.approved': 'Listing approved', 'listing.rejected': 'Listing rejected',
     'user.role': 'User role changed', 'user.status': 'Account status changed',
+    'user.deleted': 'Account deleted', 'user.self_deleted': 'Account self-deleted',
     'category.created': 'Category created', 'category.updated': 'Category updated',
     'category.deleted': 'Category deleted', 'subcategory.created': 'Subcategory created',
     'subcategory.updated': 'Subcategory updated', 'subcategory.deleted': 'Subcategory deleted',
@@ -151,6 +153,30 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString())),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteUser(Map<String, dynamic> user) async {
+    if (!_owner || _busy || _loading || user['role'] == 'OWNER' || user['id'] == authSession.user?.id) return;
+    final password = await confirmAccountDeletion(context,
+      email: '${user['email']}', administrative: true);
+    if (!mounted || password == null || _busy || _loading) return;
+    setState(() => _busy = true);
+    try {
+      final pending = await authSession.deleteAccount(password, targetId: '${user['id']}');
+      if (!mounted) return;
+      setState(() {
+        _users.removeWhere((row) => row['id'] == user['id']);
+        if (_auditActor == user['id']) _auditActor = '';
+        _page = 0;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        pending == 0 ? 'Account permanently deleted' : 'Account deleted; some image files need cleanup.')));
+      await _reload();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -426,6 +452,13 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             if (u['role'] != 'OWNER' && u['id'] != authSession.user?.id && (_owner || u['role'] == 'USER'))
               OutlinedButton(onPressed: () => _changeStatus(u), child: Text(u['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'))
             else const Icon(Icons.lock_outline, size: 18),
+            if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
+              IconButton(
+                tooltip: 'Delete account',
+                color: Theme.of(context).colorScheme.error,
+                onPressed: _busy || _loading ? null : () => _deleteUser(u),
+                icon: const Icon(Icons.delete_outline),
+              ),
           ])),
         ]),
       ]),
