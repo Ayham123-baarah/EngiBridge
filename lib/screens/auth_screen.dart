@@ -410,6 +410,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             child: TextButton(
                               key: const ValueKey('auth-forgot-password'),
                               onPressed: switchDisabled ? null : _forgotPassword,
+                              style: TextButton.styleFrom(
+                                foregroundColor: scheme.secondary,
+                                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
                               child: const Text('Forgot password?'),
                             ),
                           ),
