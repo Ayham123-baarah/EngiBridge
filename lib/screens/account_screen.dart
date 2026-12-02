@@ -254,7 +254,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (widget.role != 'OWNER') ...[
       const Divider(),
       const SizedBox(height: 12),
-      Text('Danger Zone', style: _heading(context).copyWith(color: Theme.of(context).colorScheme.error)),
+      Text('Danger Zone', style: _heading(context)?.copyWith(color: Theme.of(context).colorScheme.error)),
       const SizedBox(height: 6),
       const Text('Permanently delete your account and associated personal data.'),
       const SizedBox(height: 12),
