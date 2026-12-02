@@ -9,7 +9,7 @@ const mid = 'a6e6355b-c3a7-48c9-86e0-7ea57c6965d6';
 const now = new Date();
 const row = {
   id: cid, createdAt: now, updatedAt: now,
-  participantOne: { id: a, name: 'A' }, participantTwo: { id: b, name: 'B' },
+  participantOne: { id: a, name: 'A', status: 'ACTIVE', photos: [] }, participantTwo: { id: b, name: 'B', status: 'ACTIVE', photos: [] },
   messages: [{ id: mid, senderId: b, body: 'Hello' }], _count: { messages: 1 },
 };
 function fixture() {
@@ -32,7 +32,7 @@ describe('MessagingService — inbox and read acknowledgements', () => {
     await expect(service.getInbox(a)).resolves.toEqual({
       conversations: [{
         id: cid, createdAt: now, updatedAt: now,
-        participantOne: row.participantOne, participantTwo: row.participantTwo,
+        participantOne: { id: a, name: 'A', avatarUrl: null }, participantTwo: { id: b, name: 'B', avatarUrl: null },
         lastMessage: row.messages[0], unreadCount: 1,
       }], hasMore: false, nextCursor: null,
     });

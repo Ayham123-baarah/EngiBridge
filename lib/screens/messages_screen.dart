@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
+import '../design_system/widgets/profile_identity_header.dart';
 import '../models/messaging.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
@@ -46,6 +47,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
         final combined = {if (older) for (final c in _chats) c.id: c,
           for (final c in page.items) c.id: c};
         _chats = combined.values.toList();
+        final selected = _selected;
+        if (selected != null) _selected = combined[selected.id] ?? selected;
         _cursor = page.nextCursor;
         _more = page.hasMore;
       });
@@ -105,7 +108,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               child: InkWell(borderRadius: BorderRadius.circular(EngiRadius.md),
                 onTap: () => setState(() => _selected = chat),
                 child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-                  _ChatAvatar(name: other.name),
+                  ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 20),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -197,19 +200,16 @@ class _ChatEmpty extends StatelessWidget {
   }
 }
 
+String _dayLabel(BuildContext context, DateTime date) {
+  final local = date.toLocal();
+  final today = DateTime.now();
+  if (DateUtils.isSameDay(local, today)) return 'Today';
+  if (DateUtils.isSameDay(local, DateTime(today.year, today.month, today.day - 1))) return 'Yesterday';
+  return MaterialLocalizations.of(context).formatFullDate(local);
+}
+
 String _messageError(Object error) =>
     error is AuthApiException ? error.message : 'Could not load messages. Please retry.';
-
-class _ChatAvatar extends StatelessWidget {
-  const _ChatAvatar({required this.name});
-  final String name;
-  @override
-  Widget build(BuildContext context) => CircleAvatar(
-    backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-    foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
-    child: Text(name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase()),
-  );
-}
 
 class ConversationPane extends StatefulWidget {
   const ConversationPane({super.key, required this.conversation, required this.viewerId,
@@ -311,7 +311,7 @@ class _ConversationPaneState extends State<ConversationPane> {
     return Column(children: [
       ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
         if (widget.onBack != null) IconButton(tooltip: 'Back to messages', onPressed: widget.onBack, icon: const Icon(Icons.arrow_back)),
-        _ChatAvatar(name: other.name),
+        ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 20),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(other.name, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -342,7 +342,7 @@ class _ConversationPaneState extends State<ConversationPane> {
                     decoration: BoxDecoration(color: _inboxSurface(theme), borderRadius: BorderRadius.circular(30),
                       border: Border.all(color: theme.colorScheme.outlineVariant)),
                     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      child: Text(MaterialLocalizations.of(context).formatFullDate(_messages[index].createdAt.toLocal()), style: theme.textTheme.labelSmall)),
+                      child: Text(_dayLabel(context, _messages[index].createdAt), style: theme.textTheme.labelSmall)),
                   ))),
                 _MessageBubble(message: _messages[index], mine: _messages[index].isMine(widget.viewerId)),
               ]),

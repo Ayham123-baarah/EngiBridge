@@ -5,7 +5,15 @@ import { MessagingService } from './messaging.service.js';
 const a = 'a6e6355b-c3a7-48c9-86e0-7ea57c6965d3';
 const b = 'a6e6355b-c3a7-48c9-86e0-7ea57c6965d4';
 const conversationId = 'a6e6355b-c3a7-48c9-86e0-7ea57c6965d5';
-const row = { id: conversationId };
+const version = 'a6e6355b-c3a7-48c9-86e0-7ea57c6965d7';
+const row = { id: conversationId,
+  participantOne: { id: a, name: 'A', status: 'ACTIVE', photos: [{ version }] },
+  participantTwo: { id: b, name: 'B', status: 'ACTIVE', photos: [] },
+};
+const presented = { id: conversationId,
+  participantOne: { id: a, name: 'A', avatarUrl: '/profiles/' + a + '/photos/avatar/' + version },
+  participantTwo: { id: b, name: 'B', avatarUrl: null },
+};
 const eligible = (id: string) => ({ id, status: 'ACTIVE', emailVerifiedAt: new Date() });
 
 function fixture() {
@@ -26,7 +34,7 @@ function fixture() {
 describe('MessagingService — direct conversations', () => {
   it('sorts both IDs, locks both accounts, creates one canonical pair', async () => {
     const { service, tx } = fixture();
-    await expect(service.openConversation(b, a.toUpperCase())).resolves.toEqual(row);
+    await expect(service.openConversation(b, a.toUpperCase())).resolves.toEqual(presented);
     expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
     expect(tx.$queryRaw.mock.calls[0][1]).toBe(a);
     expect(tx.$queryRaw.mock.calls[1][1]).toBe(b);
@@ -38,7 +46,7 @@ describe('MessagingService — direct conversations', () => {
   it('returns the existing conversation without updating its timestamps', async () => {
     const { service, tx } = fixture();
     tx.conversation.findUnique.mockResolvedValue(row);
-    await expect(service.openConversation(a, b)).resolves.toEqual(row);
+    await expect(service.openConversation(a, b)).resolves.toEqual(presented);
     expect(tx.conversation.create).not.toHaveBeenCalled();
   });
 
@@ -66,13 +74,22 @@ describe('MessagingService — direct conversations', () => {
 
   it('restricts retrieval to membership and safe participant fields', async () => {
     const { service, tx } = fixture();
-    await expect(service.getConversation(a, conversationId)).resolves.toEqual(row);
+    await expect(service.getConversation(a, conversationId)).resolves.toEqual(presented);
     expect(tx.conversation.findFirst).toHaveBeenCalledWith({
       where: { id: conversationId, OR: [{ participantOneId: a }, { participantTwoId: a }] },
       select: { id: true, createdAt: true, updatedAt: true,
-        participantOne: { select: { id: true, name: true } },
-        participantTwo: { select: { id: true, name: true } } },
+        participantOne: { select: { id: true, name: true, status: true, photos: { where: { kind: 'AVATAR' }, select: { version: true }, take: 1 } } },
+        participantTwo: { select: { id: true, name: true, status: true, photos: { where: { kind: 'AVATAR' }, select: { version: true }, take: 1 } } } },
     });
+  });
+
+  it('does not expose a suspended participant photo or internal metadata', async () => {
+    const { service, tx } = fixture();
+    tx.conversation.findFirst.mockResolvedValue({
+      ...row, participantOne: { ...row.participantOne, status: 'SUSPENDED' },
+    });
+    const result = await service.getConversation(b, conversationId);
+    expect(result.participantOne).toEqual({ id: a, name: 'A', avatarUrl: null });
   });
 
   it('returns not found for a missing or inaccessible conversation', async () => {

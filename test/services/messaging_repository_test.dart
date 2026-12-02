@@ -45,6 +45,14 @@ void main() {
     expect(() => chat.otherParticipant(cid), throwsFormatException);
   });
 
+  test('accepts only a versioned public avatar owned by the participant', () {
+    final path = '/profiles/$a/photos/avatar/$b';
+    final participant = ChatParticipant.fromJson({'id': a, 'name': 'A', 'avatarUrl': path});
+    expect(Uri.parse(participant.avatarUrl!).path, path);
+    expect(ChatParticipant.fromJson({'id': a, 'name': 'A', 'avatarUrl': '/profiles/$b/photos/avatar/$a'}).avatarUrl, isNull);
+    expect(ChatParticipant.fromJson({'id': a, 'name': 'A', 'avatarUrl': 'https://example.com/avatar'}).avatarUrl, isNull);
+  });
+
   test('parses text, unavailable listings and restricts shared image paths', () {
     expect(ChatMessage.fromJson(message()).body, 'مرحبا');
     expect(ChatMessage.fromJson(message(type: 'LISTING')).listing, isNull);

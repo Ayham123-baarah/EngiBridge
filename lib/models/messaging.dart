@@ -1,4 +1,5 @@
 import '../services/auth_session.dart';
+import 'profile_identity.dart';
 
 String _string(Map<String, dynamic> json, String key) {
   final value = json[key];
@@ -21,11 +22,17 @@ Map<String, dynamic> _object(Object? value) {
 }
 
 class ChatParticipant {
-  const ChatParticipant({required this.id, required this.name});
+  const ChatParticipant({required this.id, required this.name, this.avatarUrl});
   final String id, name;
+  final String? avatarUrl;
 
-  factory ChatParticipant.fromJson(Map<String, dynamic> json) =>
-      ChatParticipant(id: _string(json, 'id'), name: _string(json, 'name'));
+  factory ChatParticipant.fromJson(Map<String, dynamic> json) {
+    final id = _string(json, 'id');
+    final path = json['avatarUrl'];
+    return ChatParticipant(id: id, name: _string(json, 'name'),
+      avatarUrl: path is String && path.startsWith('/profiles/$id/photos/avatar/')
+          ? ProfileIdentity.mediaUrl(path) : null);
+  }
 }
 
 enum ChatMessageType { text, listing }

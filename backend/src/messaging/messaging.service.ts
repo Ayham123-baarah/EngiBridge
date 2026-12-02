@@ -2,7 +2,22 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const publicParticipant = { id: true, name: true } as const;
+const publicParticipant = {
+  id: true, name: true, status: true,
+  photos: { where: { kind: 'AVATAR' }, select: { version: true }, take: 1 },
+} as const;
+type ParticipantRow = Prisma.UserGetPayload<{ select: typeof publicParticipant }>;
+
+function presentParticipant(row: ParticipantRow) {
+  const version = row.photos[0]?.version;
+  return { id: row.id, name: row.name, avatarUrl: row.status === 'ACTIVE' && version
+    ? '/profiles/' + row.id + '/photos/avatar/' + version : null };
+}
+
+function presentConversation<T extends { participantOne: ParticipantRow; participantTwo: ParticipantRow }>(row: T) {
+  const { participantOne, participantTwo, ...rest } = row;
+  return { ...rest, participantOne: presentParticipant(participantOne), participantTwo: presentParticipant(participantTwo) };
+}
 const conversationSelect = {
   id: true,
   createdAt: true,
@@ -63,11 +78,11 @@ export class MessagingService {
         where: { participantOneId_participantTwoId: pair },
         select: conversationSelect,
       });
-      if (existing) return existing;
-      return tx.conversation.create({
+      if (existing) return presentConversation(existing);
+      return presentConversation(await tx.conversation.create({
         data: pair,
         select: conversationSelect,
-      });
+      }));
     }, { isolationLevel: 'ReadCommitted' });
   }
 
@@ -82,7 +97,7 @@ export class MessagingService {
       select: conversationSelect,
     });
     if (!conversation) throw new NotFoundException('Conversation not found');
-    return conversation;
+    return presentConversation(conversation);
   }
 
   async sendText(actorId: string, conversationId: string, clientMessageId: string, rawBody: string) {
@@ -236,7 +251,7 @@ export class MessagingService {
     const previews = await this.presentMessages(page.flatMap(row => row.messages));
     const byId = new Map(previews.map(message => [message.id, message]));
     const conversations = page.map(({ messages, _count, ...conversation }) => ({
-      ...conversation,
+      ...presentConversation(conversation),
       lastMessage: messages[0] ? byId.get(messages[0].id) ?? null : null,
       unreadCount: _count.messages,
     }));

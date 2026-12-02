@@ -51,8 +51,8 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     expect(one.body.id).toBe(two.body.id);
     const [participantOneId, participantTwoId] = [a.id, b.id].sort();
     expect(await prisma.conversation.count({ where: { participantOneId, participantTwoId } })).toBe(1);
-    expect(one.body.participantOne).toEqual({ id: participantOneId, name: 'Messaging Test' });
-    expect(one.body.participantTwo).toEqual({ id: participantTwoId, name: 'Messaging Test' });
+    expect(one.body.participantOne).toEqual({ id: participantOneId, name: 'Messaging Test', avatarUrl: null });
+    expect(one.body.participantTwo).toEqual({ id: participantTwoId, name: 'Messaging Test', avatarUrl: null });
     await request(server()).get(endpoint + '/' + one.body.id).set(a.auth).expect(200);
     await request(server()).get(endpoint + '/' + one.body.id).set(b.auth).expect(200);
   }, 30_000);
@@ -307,5 +307,28 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     } finally {
       await prisma.marketplaceListing.deleteMany({ where: { id: listing.id } });
     }
+  }, 30_000);
+
+  it('returns public versioned avatar paths without internal photo data and hides suspended photos', async () => {
+    const a = await account();
+    const b = await account();
+    const version = randomUUID();
+    await prisma.profilePhoto.create({ data: {
+      userId: b.id, kind: 'AVATAR', version, bytes: new Uint8Array([1, 2, 3]),
+    } });
+    const opened = await request(server()).post(endpoint).set(a.auth)
+      .send({ recipientId: b.id }).expect(200);
+    const url = endpoint + '/' + opened.body.id;
+    const other = (body: any) => [body.participantOne, body.participantTwo].find(p => p.id === b.id);
+    expect(other(opened.body)).toEqual({
+      id: b.id, name: 'Messaging Test', avatarUrl: '/profiles/' + b.id + '/photos/avatar/' + version,
+    });
+    await request(server()).post(url + '/messages').set(a.auth)
+      .send({ clientMessageId: randomUUID(), body: 'Hello' }).expect(200);
+    const inbox = await request(server()).get(endpoint).set(a.auth).expect(200);
+    expect(other(inbox.body.conversations[0]).avatarUrl).toBe('/profiles/' + b.id + '/photos/avatar/' + version);
+    await prisma.user.update({ where: { id: b.id }, data: { status: 'SUSPENDED' } });
+    const detail = await request(server()).get(url).set(a.auth).expect(200);
+    expect(other(detail.body)).toEqual({ id: b.id, name: 'Messaging Test', avatarUrl: null });
   }, 30_000);
 });
