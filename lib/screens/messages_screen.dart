@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
@@ -277,6 +278,9 @@ class ConversationPane extends StatefulWidget {
 class _ConversationPaneState extends State<ConversationPane> {
   final _draft = TextEditingController();
   final _scroll = ScrollController();
+  final _viewportKey = GlobalKey();
+  final _bubbleKeys = <String, GlobalKey>{};
+  bool _readCheckQueued = false;
   List<ChatMessage> _messages = [];
   String? _cursor, _error, _pendingId;
   bool _loading = true, _sending = false, _more = false, _reading = false;
@@ -291,7 +295,10 @@ class _ConversationPaneState extends State<ConversationPane> {
     _refreshTimer = Timer.periodic(_refreshInterval, (_) {
       if (!mounted || _sending || _reading || !_canRefresh(context)) return;
       // Do not move the reader away from older messages they are viewing.
-      if (_scroll.hasClients && _scroll.position.pixels > 80) return;
+      if (_scroll.hasClients && _scroll.position.pixels > 80) {
+        _queueVisibleRead();
+        return;
+      }
       unawaited(_load(silent: true));
     });
   }
@@ -341,7 +348,10 @@ class _ConversationPaneState extends State<ConversationPane> {
       if (mounted && !silent) setState(() => _error = _messageError(error));
     } finally {
       _requesting = false;
-      if (mounted && !silent) setState(() => _loading = false);
+      if (mounted) {
+        if (!silent) setState(() => _loading = false);
+        _queueVisibleRead();
+      }
     }
   }
 
@@ -368,24 +378,83 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
   }
 
-  Future<void> _markLoadedRead() async {
-    if (_reading || _loading || _sending || _requesting) return;
-    final ids = _messages.where((m) => !m.isMine(widget.viewerId) && m.readAt == null).map((m) => m.id).toList();
-    if (ids.isEmpty) return;
+  void _queueVisibleRead() {
+    if (!mounted || _readCheckQueued) return;
+    _readCheckQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _readCheckQueued = false;
+      if (!mounted || !_canRefresh(context) || _reading || _loading ||
+          _sending || _requesting) return;
+      final viewport = _viewportKey.currentContext?.findRenderObject();
+      if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) return;
+      final bounds = viewport.localToGlobal(Offset.zero) & viewport.size;
+      final ids = <String>[];
+      for (final message in _messages) {
+        if (message.isMine(widget.viewerId) || message.readAt != null) continue;
+        final bubble = _bubbleKeys[message.id]?.currentContext?.findRenderObject();
+        if (bubble is! RenderBox || !bubble.attached || !bubble.hasSize) continue;
+        final rect = bubble.localToGlobal(Offset.zero) & bubble.size;
+        final overlap = bounds.intersect(rect);
+        final targetHeight = rect.height.clamp(0.0, bounds.height);
+        if (!overlap.isEmpty && targetHeight > 0 && overlap.height >= targetHeight * .5) {
+          ids.add(message.id);
+        }
+      }
+      if (ids.isNotEmpty) unawaited(_acknowledge(ids, automatic: true));
+    });
+    // A timer or scroll notification can arrive between rendered frames.
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _markLoadedRead() => _acknowledge(
+    _messages.where((m) => !m.isMine(widget.viewerId) && m.readAt == null)
+      .map((m) => m.id).toList(),
+  );
+
+  Future<void> _acknowledge(List<String> ids, {bool automatic = false}) async {
+    if (_reading || _loading || _sending || _requesting || ids.isEmpty) return;
     _mutationVersion++;
-    setState(() { _reading = true; _error = null; });
+    setState(() {
+      _reading = true;
+      if (!automatic) _error = null;
+    });
     try {
       for (var i = 0; i < ids.length; i += 100) {
-        await widget.repository.markRead(widget.conversation.id, ids.skip(i).take(100).toList());
+        if (automatic && !_canRefresh(context)) break;
+        final batch = ids.skip(i).take(100).toList();
+        await widget.repository.markRead(widget.conversation.id, batch);
         if (!mounted) return;
+        final confirmed = batch.toSet();
+        final acknowledgedAt = DateTime.now().toUtc();
+        setState(() {
+          // The server acknowledged these IDs; use a provisional local timestamp
+          // until the next history response provides the authoritative readAt.
+          _messages = _messages.map((m) => confirmed.contains(m.id) && m.readAt == null
+            ? ChatMessage(id: m.id, conversationId: m.conversationId,
+                senderId: m.senderId, clientMessageId: m.clientMessageId,
+                type: m.type, body: m.body, createdAt: m.createdAt,
+                readAt: acknowledgedAt, listing: m.listing)
+            : m).toList();
+        });
       }
-      await _load();
       if (mounted) widget.onChanged?.call();
     } catch (error) {
-      if (mounted) setState(() => _error = _messageError(error));
+      if (mounted && !automatic) setState(() => _error = _messageError(error));
     } finally {
       if (mounted) setState(() => _reading = false);
     }
+  }
+
+  KeyEventResult _composerKey(FocusNode node, KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final composing = _draft.value.composing;
+    if (keyboard.isShiftPressed || keyboard.isControlPressed ||
+        keyboard.isAltPressed || keyboard.isMetaPressed ||
+        (composing.isValid && !composing.isCollapsed)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) unawaited(_send());
+    return KeyEventResult.handled;
   }
 
   @override
@@ -393,6 +462,8 @@ class _ConversationPaneState extends State<ConversationPane> {
     final theme = Theme.of(context);
     final other = widget.conversation.otherParticipant(widget.viewerId);
     final hasUnread = _messages.any((m) => !m.isMine(widget.viewerId) && m.readAt == null);
+    final unreadIds = _messages.where((m) => !m.isMine(widget.viewerId) && m.readAt == null).map((m) => m.id).toSet();
+    _bubbleKeys.removeWhere((id, _) => !unreadIds.contains(id));
     return Column(children: [
       ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
         if (widget.onBack != null) IconButton(tooltip: 'Back to messages', onPressed: widget.onBack, icon: const Icon(Icons.arrow_back)),
@@ -412,10 +483,12 @@ class _ConversationPaneState extends State<ConversationPane> {
       const Divider(height: 1),
       if (_loading || _reading) const LinearProgressIndicator(minHeight: 2),
       if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: TextStyle(color: theme.colorScheme.error))),
-      Expanded(child: ColoredBox(color: _chatSurface(theme),
+      Expanded(child: ColoredBox(key: _viewportKey, color: _chatSurface(theme),
         child: _messages.isEmpty && !_loading
           ? const _ChatEmpty(icon: Icons.waving_hand_outlined, title: 'Start the conversation.', description: 'Say hello or ask about an engineering component.')
-          : ListView.builder(controller: _scroll, reverse: true, primary: false,
+          : NotificationListener<ScrollEndNotification>(
+            onNotification: (_) { _queueVisibleRead(); return false; },
+            child: ListView.builder(controller: _scroll, reverse: true, primary: false,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18), itemCount: _messages.length + (_more ? 1 : 0),
             itemBuilder: (context, index) => index == _messages.length
               ? Center(child: TextButton(onPressed: _loading || _sending || _reading ? null : () => _load(older: true), child: const Text('Load older messages')))
@@ -429,11 +502,16 @@ class _ConversationPaneState extends State<ConversationPane> {
                     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       child: Text(_dayLabel(context, _messages[index].createdAt), style: theme.textTheme.labelSmall)),
                   ))),
-                _MessageBubble(message: _messages[index], mine: _messages[index].isMine(widget.viewerId)),
+                _MessageBubble(
+                  key: unreadIds.contains(_messages[index].id)
+                    ? _bubbleKeys.putIfAbsent(_messages[index].id, GlobalKey.new)
+                    : ValueKey(_messages[index].id),
+                  message: _messages[index], mine: _messages[index].isMine(widget.viewerId)),
               ]),
             ),
           ),
         ),
+      ),
       const Divider(height: 1),
       if (_pendingId != null && !_sending)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
@@ -441,14 +519,14 @@ class _ConversationPaneState extends State<ConversationPane> {
           TextButton(onPressed: () => setState(() { _pendingId = null; _draft.clear(); }), child: const Text('Discard draft')),
         ])),
       ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: TextField(key: const ValueKey('chat-draft'), controller: _draft,
+        Expanded(child: Focus(onKeyEvent: _composerKey, child: TextField(key: const ValueKey('chat-draft'), controller: _draft,
           readOnly: _pendingId != null, minLines: 1, maxLines: 4, maxLength: 2000,
           decoration: InputDecoration(hintText: 'Write a message…', counterText: '', isDense: true,
             fillColor: _chatSurface(theme),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: theme.colorScheme.secondary, width: 1.5))),
-          onChanged: (_) => setState(() {}))),
+          onChanged: (_) => setState(() {})))),
         const SizedBox(width: 8),
         IconButton.filled(style: IconButton.styleFrom(backgroundColor: theme.colorScheme.secondary, foregroundColor: theme.colorScheme.onSecondary, minimumSize: const Size(48, 48)), tooltip: _pendingId == null ? 'Send message' : 'Retry message',
           onPressed: _sending || _loading || _reading || _draft.text.trim().isEmpty ? null : _send,
@@ -459,7 +537,7 @@ class _ConversationPaneState extends State<ConversationPane> {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message, required this.mine});
+  const _MessageBubble({super.key, required this.message, required this.mine});
   final ChatMessage message;
   final bool mine;
 

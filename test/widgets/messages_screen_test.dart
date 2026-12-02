@@ -4,6 +4,7 @@ import 'package:engibridge/screens/messages_screen.dart';
 import 'package:engibridge/services/auth_session.dart';
 import 'package:engibridge/services/messaging_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _now = DateTime.utc(2026, 12, 2, 12);
@@ -105,7 +106,7 @@ void main() {
     expect(find.text('Choose a conversation'), findsOneWidget);
     await _open(tester);
     expect(find.text('Hello engineer'), findsWidgets);
-    expect(repo.acknowledged, isEmpty);
+    expect(repo.acknowledged, ['incoming']);
     final send = _iconButton('Send message');
     expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Test message');
@@ -142,14 +143,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('narrow chat supports back navigation and explicit incoming read acknowledgement', (tester) async {
+  testWidgets('narrow chat supports back navigation and automatic visible read acknowledgement', (tester) async {
     final repo = _FakeRepository();
     await _mount(tester, repo, width: 390);
     await _open(tester);
     expect(find.byTooltip('Back to messages'), findsOneWidget);
-    expect(repo.acknowledged, isEmpty);
-    await tester.tap(find.byTooltip('Mark loaded messages read'));
-    await tester.pumpAndSettle();
     expect(repo.acknowledged, ['incoming']);
     await tester.tap(find.byTooltip('Back to messages'));
     await tester.pumpAndSettle();
@@ -220,11 +218,46 @@ void main() {
     expect(repo.historyCalls, greaterThan(1));
     expect(find.text('New incoming message'), findsWidgets);
     expect(tester.widget<TextField>(draft).controller!.text, 'Unsent draft');
-    expect(repo.acknowledged, isEmpty);
+    expect(repo.acknowledged, containsAll(['incoming', 'new-incoming']));
     final calls = (repo.inboxCalls, repo.historyCalls);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 8));
     expect((repo.inboxCalls, repo.historyCalls), calls);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Enter sends the draft and Shift+Enter does not send', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await _open(tester);
+    await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Keyboard message');
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(repo.sentKeys, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(repo.sentKeys, hasLength(1));
+    expect(repo.messages.first.body, 'Keyboard message');
+  });
+
+  testWidgets('automatic acknowledgement excludes offscreen and outgoing messages', (tester) async {
+    final repo = _FakeRepository();
+    repo.messages
+      ..clear()
+      ..addAll([
+        _message('own', _viewer, 'My message'),
+        for (var i = 0; i < 30; i++)
+          _message('incoming-$i', _other, 'Incoming message $i'),
+      ]);
+    await _mount(tester, repo);
+    expect(repo.acknowledged, isEmpty);
+    await _open(tester);
+    expect(repo.acknowledged, contains('incoming-0'));
+    expect(repo.acknowledged, isNot(contains('incoming-29')));
+    expect(repo.acknowledged, isNot(contains('own')));
     expect(tester.takeException(), isNull);
   });
 }
