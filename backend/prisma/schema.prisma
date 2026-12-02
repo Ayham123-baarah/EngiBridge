@@ -44,8 +44,8 @@ model User {
   listings         MarketplaceListing[]
   catalogFavorites CatalogFavorite[]
   listingFavorites ListingFavorite[]
-  buyingConversations Conversation[] @relation("ConversationBuyer")
-  sellingConversations Conversation[] @relation("ConversationSeller")
+  directConversationsOne Conversation[] @relation("ConversationParticipantOne")
+  directConversationsTwo Conversation[] @relation("ConversationParticipantTwo")
   sentMessages Message[]
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
@@ -145,7 +145,7 @@ model MarketplaceListing {
   seller            User                @relation(fields: [sellerId], references: [id])
 
   favorites ListingFavorite[]
-  conversations Conversation[]
+  sharedMessages Message[]
 
   @@index([sellerId, createdAt])
   @@index([status, availability, createdAt])
@@ -212,42 +212,49 @@ model AuthVerification {
 }
 
  
-// One private conversation per buyer and marketplace listing.
-// The service must derive sellerId from the listing, never from request input.
+// A direct conversation has one canonical, ordered pair of participants.
+// The SQL CHECK requires participantOneId < participantTwoId.
 model Conversation {
-  id        String   @id @default(uuid()) @db.Uuid
-  listingId String   @db.Uuid
-  buyerId   String   @db.Uuid
-  sellerId  String   @db.Uuid
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String   @id @default(uuid()) @db.Uuid
+  participantOneId String   @db.Uuid
+  participantTwoId String   @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  listing  MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  buyer    User @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
-  seller   User @relation("ConversationSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  participantOne User @relation("ConversationParticipantOne", fields: [participantOneId], references: [id], onDelete: Cascade)
+  participantTwo User @relation("ConversationParticipantTwo", fields: [participantTwoId], references: [id], onDelete: Cascade)
   messages Message[]
 
-  @@unique([listingId, buyerId])
-  @@index([buyerId, updatedAt, id])
-  @@index([sellerId, updatedAt, id])
+  @@unique([participantOneId, participantTwoId])
+  @@index([participantOneId, updatedAt, id])
+  @@index([participantTwoId, updatedAt, id])
 }
 
-// In a two-person conversation, readAt refers to the other participant.
-// clientMessageId is stable across retries, so a retry cannot insert a duplicate.
-model Message {
-  id              String   @id @default(uuid()) @db.Uuid
-  conversationId  String   @db.Uuid
-  senderId         String   @db.Uuid
-  clientMessageId  String   @db.Uuid
-  body             String   @db.VarChar(2000)
-  createdAt        DateTime @default(now())
-  readAt           DateTime?
+enum MessageType {
+  TEXT
+  LISTING
+}
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender       User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+// A listing is optional context for a message, not a conversation.
+// SetNull preserves the message when the referenced listing is deleted.
+model Message {
+  id              String      @id @default(uuid()) @db.Uuid
+  conversationId  String      @db.Uuid
+  senderId        String      @db.Uuid
+  clientMessageId String      @db.Uuid
+  type            MessageType @default(TEXT)
+  body            String      @default("") @db.VarChar(2000)
+  listingId       String?     @db.Uuid
+  createdAt       DateTime    @default(now())
+  readAt          DateTime?
+
+  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  listing      MarketplaceListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
 
   @@unique([conversationId, senderId, clientMessageId])
   @@index([conversationId, createdAt, id])
   @@index([conversationId, senderId, readAt])
   @@index([senderId])
+  @@index([listingId])
 }

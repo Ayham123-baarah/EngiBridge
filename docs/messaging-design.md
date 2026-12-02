@@ -1,20 +1,23 @@
-# Marketplace messaging — phase 1
+# Direct messaging — phase 1
 
-Scope: one-to-one text conversations tied to marketplace listings, not catalog components. This commit introduces only the schema; no API or UI is available yet.
+Scope: private one-to-one conversations independent of marketplace listings. This phase introduces only the schema; no messaging API or UI is available yet. Project sharing and group chats are outside this phase.
 
 ## Data model
-- Conversation: one per listing and buyer, with seller derived from the listing. The database rejects duplicate pairs and self-conversations.
-- Message: text up to 2,000 characters, sender, timestamps and recipient read marker. A client-generated UUID identifies a logical message across retries. Server assigns its own ID.
-- Indexes support inbox ordering, history pagination by (createdAt, id), and unread count. The future service must update Conversation.updatedAt in the same transaction when sending a message.
-- The SQL migration includes CHECK constraints not expressed in Prisma schema. Preserve them when reviewing future migrations.
+- Conversation: one pair of distinct users. Normalize UUID strings to lowercase and sort them in lexicographic order (equivalent to PostgreSQL UUID order for canonical UUID strings). Store the smaller ID first. The SQL CHECK and unique index enforce this even for concurrent starts.
+- Message: TEXT or LISTING, optional listingId, optional caption for listing shares, text up to 2,000 characters, sender, timestamps and recipient read marker. A stable client-generated UUID identifies a logical send across retries.
+- TEXT requires nonblank text and no listing reference. LISTING must reference a currently public approved available listing at send time; a null reference later denotes a deleted listing. No snapshot of private listing metadata is stored. At read time resolve current visibility; render unavailable for missing or non-public listings without leaking hidden metadata. A listing share does not grant access to restricted listing data.
+- Future PROJECT sharing can add a typed optional foreign key once the project model exists. No generic unvalidated polymorphic IDs.
+- Indexes support inbox ordering, history pagination by (createdAt, id) and unread counts. Update Conversation.updatedAt transactionally on send.
+- The SQL migration includes CHECK constraints not expressed in Prisma schema; preserve them in future migrations.
+- Migration 15 preserves migration 14's checksum and refuses to convert nonempty legacy messaging tables rather than silently lose history. No previous messaging endpoints have been shipped.
 
 ## Proposed service rules (not yet implemented)
-- Use the existing JwtAuthGuard; only active, verified participants can access their own conversations. Admin and Owner are not exempt.
-- Derive sender and buyer from authentication, seller from the listing. Check membership on every read, send, and read-marker request. The foreign keys alone do not enforce sender membership or seller identity.
-- New conversation only for approved, available listings from an active, verified seller, not one's own listing.
-- Existing history remains available to active, verified participants when a listing is sold, archived, pending or rejected. Existing conversations can send for approved AVAILABLE or SOLD listings; archive or moderation prevents new messages until eligible. A suspended/unverified counterpart prevents sending. Recheck these rules transactionally.
-- A hard deletion of either participant or the listing cascades the entire conversation and its messages, including the other participant's copies. This is a proposed privacy policy and is not equivalent to retention for dispute resolution. Ordinary archival does not delete history. The account deletion dialog discloses this behavior.
-- ReadAt belongs to the recipient; only the other participant can mark an incoming message read. Read means an explicit client acknowledgement, not proof of human attention.
-- Retry idempotency: reuse clientMessageId for the same send; reject a reused key with a different body. Validate, persist and commit before publishing realtime events.
-- Implement authenticated REST first, then realtime transport, then Flutter UI and notifications. Never use a client-supplied room ID as authorization. History stays in PostgreSQL, not in sockets.
-- Text is not end-to-end encrypted. Do not log message contents; use HTTPS/WSS in deployment.
+- Reuse JwtAuthGuard. Only active, verified participants can access their own conversations. Admin and Owner are not exempt. Derive sender from authentication; check membership on every request.
+- Start a conversation with another active verified user; never with oneself. Return the existing canonical pair on duplicate or concurrent starts. Do not auto-send a listing just by opening a conversation.
+- Selling, archiving, rejecting or deleting a listing never deletes or closes direct conversations. Only public approved available listing cards can be shared; old cards become unavailable when not public.
+- Retain history for active verified participants if the other account is suspended; block sends while either is ineligible. Recheck relevant account state transactionally.
+- Keep existing hard-delete policy for now: deleting either participant cascades the conversation and all its messages, including the other participant's copy. This policy must be reviewed before public release; dialog already discloses it. Deleting an unrelated shared listing sets Message.listingId to null and preserves the conversation.
+- Only recipients acknowledge incoming messages. ReadAt records client acknowledgement, not proof of human attention.
+- Reuse clientMessageId across retries; reject a reused key with different payload. Validate, persist and commit before realtime events.
+- Anti-abuse: implement send/start rate limits and blocking before public release; report/mute/archive/privacy controls are future features. No unbounded user search or disclosure of private email addresses.
+- Implement authenticated REST first, then Flutter UI and realtime delivery. Never trust a room ID as authorization. Text is not end-to-end encrypted; avoid logging message contents and use HTTPS/WSS in deployment.
