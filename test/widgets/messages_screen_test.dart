@@ -79,15 +79,19 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('loads the inbox, opens a conversation and sends real repository data', (tester) async {
+  testWidgets('loads the inbox, opens a conversation and sends through the repository', (tester) async {
     final repo = _FakeRepository();
     await _mount(tester, repo);
     expect(find.text('Choose a conversation'), findsOneWidget);
     await _open(tester);
     expect(find.text('Hello engineer'), findsWidgets);
     expect(repo.acknowledged, isEmpty);
+    final send = find.byTooltip('Send message');
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Test message');
-    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump();
+    expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+    await tester.tap(send);
     await tester.pumpAndSettle();
     expect(repo.sentKeys, hasLength(1));
     expect(repo.messages.first.body, 'Test message');
@@ -99,12 +103,18 @@ void main() {
     final repo = _FakeRepository()..failNextSend = true;
     await _mount(tester, repo);
     await _open(tester);
+    final send = find.byTooltip('Send message');
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('chat-draft')), 'Retry me');
-    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump();
+    expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+    await tester.tap(send);
     await tester.pumpAndSettle();
     expect(find.text('Temporary failure'), findsOneWidget);
     expect(repo.sentKeys, hasLength(1));
-    await tester.tap(find.byTooltip('Retry message'));
+    final retry = find.byTooltip('Retry message');
+    expect(tester.widget<IconButton>(retry).onPressed, isNotNull);
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(repo.sentKeys, hasLength(2));
     expect(repo.sentKeys.first, repo.sentKeys.last);
