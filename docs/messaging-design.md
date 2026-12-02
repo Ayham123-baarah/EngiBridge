@@ -44,3 +44,10 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 - LISTING responses (send, history, inbox preview) include listing: { id, title, priceIls: decimal string, imageUrl: public relative path or null } or listing: null if currently unavailable. No private image URLs or raw hidden listing IDs. Cards resolve current data in a bounded batch per page; previously cached client data must be refreshed. TEXT response shape is unchanged.
 - A retry with identical payload returns the existing row even if a listing becomes unavailable; after hard deletion the FK becomes null and a retry of the old listing ID returns 409, not a duplicate. A separate text send still works. No migration needed.
 - Privacy rule for card reads is intentionally stricter than the current marketplace feed (active verified seller required). User-entered captions remain as authored, even if the listing becomes unavailable.
+
+## Flutter integration (phase 3a)
+- lib/models/messaging.dart parses typed participants, conversations, messages, shared cards and paginated responses.
+- MessagingRepository wraps all eight authenticated endpoints without caching private messages. Generate a UUID once per logical send with newClientMessageId and retain it on retry. History arrives newest-first. The UI must merge pages by ID and acknowledge only messages actually displayed.
+- Shared image paths must be public API paths for the referenced listing. Missing or hidden cards render as unavailable.
+- AuthSession discards responses from previous session generations, including stale 401 responses. Screens must also clear their state on account change.
+- E2E files now run sequentially by default; individual concurrency tests still issue concurrent HTTP requests. No migration or additional dependency.

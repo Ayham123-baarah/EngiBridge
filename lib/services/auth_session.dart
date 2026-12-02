@@ -173,7 +173,7 @@ class AuthApi {
       final response = await http.Response.fromStream(streamed).timeout(timeout);
       Object? decoded;
       try {
-        decoded = jsonDecode(response.body);
+        decoded = jsonDecode(utf8.decode(response.bodyBytes));
       } on FormatException {
         throw const AuthApiException('Unexpected response from the server.');
       }
@@ -479,11 +479,15 @@ class AuthSession extends ChangeNotifier {
     Map<String, dynamic>? body,
   }) async {
     final token = _token;
+    final generation = _generation;
     if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
     try {
-      return await _api.request(method, path, body: body, accessToken: token);
+      final result = await _api.request(method, path, body: body, accessToken: token);
+      // Never deliver an old account's private response after a session change.
+      if (generation != _generation) throw const AuthApiException('Session changed.');
+      return result;
     } on AuthApiException catch (error) {
-      if (error.statusCode == 401) await invalidate();
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
       rethrow;
     }
   }

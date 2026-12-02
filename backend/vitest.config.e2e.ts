@@ -16,6 +16,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // PostgreSQL, Argon2 and image-processing suites are resource intensive.
+    fileParallelism: false,
     root: './',
     include: ['**/*.e2e-spec.ts'],
   },
