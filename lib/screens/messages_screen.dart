@@ -14,7 +14,7 @@ const _refreshInterval = Duration(seconds: 4);
 bool _canRefresh(BuildContext context) {
   final lifecycle = WidgetsBinding.instance.lifecycleState;
   return (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
-      (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.of(context);
+      (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
 }
 
 class MessagesScreen extends StatefulWidget {
