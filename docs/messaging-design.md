@@ -1,6 +1,6 @@
 # Direct messaging — phase 1
 
-Scope: private one-to-one conversations independent of marketplace listings. The schema, conversation open/read, text send/history, inbox, unread count and read receipts REST endpoints are implemented; listing sharing and UI are not available yet. Project sharing and group chats are outside this phase.
+Scope: private one-to-one conversations independent of marketplace listings. The schema, conversation open/read, text send/history, inbox, unread count and read receipts REST endpoints are implemented; listing sharing is implemented; UI is not available yet. Project sharing and group chats are outside this phase.
 
 ## Data model
 - Conversation: one pair of distinct users. Normalize UUID strings to lowercase and sort them in lexicographic order (equivalent to PostgreSQL UUID order for canonical UUID strings). Store the smaller ID first. The SQL CHECK and unique index enforce this even for concurrent starts.
@@ -38,3 +38,9 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 - GET /messaging/conversations/unread-count returns { unreadCount } for all incoming unread messages across the caller's conversations, not only the current page.
 - POST /messaging/conversations/:id/read { messageIds: UUID[] } returns { updatedCount }. Accepts 1–100 distinct IDs; only incoming, unread messages belonging to the selected conversation are updated. Foreign, already read and own IDs do not change anything. Explicit acknowledgements never mark new unseen messages read, never change conversation updatedAt and are safe to retry. History fetch remains read-only.
 - All use the existing JWT guard and no-store responses. Suspended counterparts do not prevent reading old history. No new migration needed. Realtime updates are still pending.
+
+## Implemented endpoints (phase 2d)
+- POST /messaging/conversations/:id/share-listing { clientMessageId: UUID, listingId: UUID, body?: string } returns a LISTING message. Body is an optional caption; no other fields can be supplied. Membership, eligibility, atomic send and deduplication use the same path as text. A listing must be approved, available and have an active verified seller at first send. The sender need not own the listing and the recipient need not be the seller.
+- LISTING responses (send, history, inbox preview) include listing: { id, title, priceIls: decimal string, imageUrl: public relative path or null } or listing: null if currently unavailable. No private image URLs or raw hidden listing IDs. Cards resolve current data in a bounded batch per page; previously cached client data must be refreshed. TEXT response shape is unchanged.
+- A retry with identical payload returns the existing row even if a listing becomes unavailable; after hard deletion the FK becomes null and a retry of the old listing ID returns 409, not a duplicate. A separate text send still works. No migration needed.
+- Privacy rule for card reads is intentionally stricter than the current marketplace feed (active verified seller required). User-entered captions remain as authored, even if the listing becomes unavailable.

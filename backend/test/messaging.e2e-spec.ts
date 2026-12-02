@@ -224,4 +224,88 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     expect(history.body.messages.find((m: { id: string }) => m.id === incoming).readAt).toBe(read.readAt!.toISOString());
     expect((await request(server()).get(endpoint + '/unread-count').set(a.auth).expect(200)).body).toEqual({ unreadCount: 2 });
   }, 30_000);
+
+  it('shares a third-party listing with an optional caption, deduplicates and refreshes public cards', async () => {
+    const a = await account();
+    const b = await account();
+    const seller = await account();
+    const listing = await prisma.marketplaceListing.create({ data: {
+      sellerId: seller.id, title: 'ESP32 test listing', description: 'Test listing',
+      priceIls: 35, quantityAvailable: 1, itemCondition: 'used',
+      status: 'APPROVED', imageFiles: ['test.webp'],
+    } });
+    try {
+      const cid = (await request(server()).post(endpoint).set(a.auth)
+        .send({ recipientId: b.id }).expect(200)).body.id as string;
+      const url = endpoint + '/' + cid + '/share-listing';
+      const payload = { clientMessageId: randomUUID(), listingId: listing.id, body: '  Check this  ' };
+      const [one, two] = await Promise.all([
+        request(server()).post(url).set(a.auth).send(payload).expect(200),
+        request(server()).post(url).set(a.auth).send(payload).expect(200),
+      ]);
+      expect(one.body.id).toBe(two.body.id);
+      expect(one.body).toMatchObject({ type: 'LISTING', body: 'Check this', senderId: a.id,
+        listing: { id: listing.id, title: listing.title, priceIls: '35',
+          imageUrl: '/marketplace/' + listing.id + '/images/test.webp' } });
+      expect(one.body).not.toHaveProperty('listingId');
+      expect(await prisma.message.count({ where: { conversationId: cid } })).toBe(1);
+      await request(server()).post(url).set(a.auth).send({ ...payload, body: 'Changed' }).expect(409);
+      await request(server()).post(endpoint + '/' + cid + '/messages').set(a.auth)
+        .send({ clientMessageId: payload.clientMessageId, body: 'Check this' }).expect(409);
+      await request(server()).post(url).set(seller.auth).send(payload).expect(404);
+      const historyUrl = endpoint + '/' + cid + '/messages';
+      await prisma.marketplaceListing.update({ where: { id: listing.id }, data: { priceIls: 40 } });
+      const history = await request(server()).get(historyUrl).set(b.auth).expect(200);
+      expect(history.body.messages[0].listing.priceIls).toBe('40');
+      const inbox = await request(server()).get(endpoint).set(b.auth).expect(200);
+      expect(inbox.body.conversations[0].lastMessage.listing.priceIls).toBe('40');
+
+      await prisma.marketplaceListing.update({ where: { id: listing.id }, data: { status: 'PENDING', title: 'Private changed title' } });
+      const hidden = await request(server()).get(historyUrl).set(b.auth).expect(200);
+      expect(hidden.body.messages[0]).toMatchObject({ id: one.body.id, listing: null, body: 'Check this' });
+      expect(JSON.stringify(hidden.body)).not.toContain('Private changed title');
+      const hiddenInbox = await request(server()).get(endpoint).set(b.auth).expect(200);
+      expect(hiddenInbox.body.conversations[0].lastMessage.listing).toBeNull();
+      const retry = await request(server()).post(url).set(a.auth).send(payload).expect(200);
+      expect(retry.body).toMatchObject({ id: one.body.id, listing: null });
+      await request(server()).post(url).set(a.auth)
+        .send({ ...payload, clientMessageId: randomUUID() }).expect(404);
+
+      await prisma.marketplaceListing.delete({ where: { id: listing.id } });
+      const deleted = await request(server()).get(historyUrl).set(a.auth).expect(200);
+      expect(deleted.body.messages[0]).toMatchObject({ id: one.body.id, type: 'LISTING', listing: null });
+      await request(server()).post(url).set(a.auth).send(payload).expect(409);
+      await request(server()).post(historyUrl).set(b.auth)
+        .send({ clientMessageId: randomUUID(), body: 'Thanks' }).expect(200);
+      expect(await prisma.message.count({ where: { conversationId: cid } })).toBe(2);
+    } finally {
+      await prisma.marketplaceListing.deleteMany({ where: { id: listing.id } });
+    }
+  }, 30_000);
+
+  it('rejects invalid or unavailable listing shares and allows a caption-free public share', async () => {
+    const a = await account();
+    const b = await account();
+    const listing = await prisma.marketplaceListing.create({ data: {
+      sellerId: b.id, title: 'Arduino test listing', description: 'Test listing',
+      priceIls: 20, quantityAvailable: 1, itemCondition: 'used', status: 'APPROVED',
+    } });
+    try {
+      const cid = (await request(server()).post(endpoint).set(a.auth)
+        .send({ recipientId: b.id }).expect(200)).body.id as string;
+      const url = endpoint + '/' + cid + '/share-listing';
+      const payload = { listingId: listing.id, clientMessageId: randomUUID() };
+      await request(server()).post(url).send(payload).expect(401);
+      await request(server()).post(url).set(a.auth).send({ ...payload, listingId: 'bad' }).expect(400);
+      await request(server()).post(url).set(a.auth).send({ ...payload, title: 'Forged' }).expect(400);
+      await request(server()).post(url).set(a.auth).send({ ...payload, body: 'x'.repeat(2001) }).expect(400);
+      await prisma.marketplaceListing.update({ where: { id: listing.id }, data: { availability: 'SOLD' } });
+      await request(server()).post(url).set(a.auth).send(payload).expect(404);
+      await prisma.marketplaceListing.update({ where: { id: listing.id }, data: { availability: 'AVAILABLE' } });
+      const sent = await request(server()).post(url).set(a.auth).send(payload).expect(200);
+      expect(sent.body).toMatchObject({ body: '', type: 'LISTING', listing: { id: listing.id, imageUrl: null } });
+    } finally {
+      await prisma.marketplaceListing.deleteMany({ where: { id: listing.id } });
+    }
+  }, 30_000);
 });

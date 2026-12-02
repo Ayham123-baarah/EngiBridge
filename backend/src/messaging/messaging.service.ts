@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const publicParticipant = { id: true, name: true } as const;
@@ -13,6 +14,14 @@ const conversationSelect = {
 const messageSelect = {
   id: true, conversationId: true, senderId: true, clientMessageId: true,
   type: true, body: true, createdAt: true, readAt: true,
+} as const;
+
+const sharedMessageSelect = { ...messageSelect, listingId: true } as const;
+type StoredMessage = Prisma.MessageGetPayload<{ select: typeof sharedMessageSelect }>;
+
+const publicListing = {
+  status: 'APPROVED', availability: 'AVAILABLE',
+  seller: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
 } as const;
 
 function membership(actorId: string, id: string) {
@@ -77,8 +86,16 @@ export class MessagingService {
   }
 
   async sendText(actorId: string, conversationId: string, clientMessageId: string, rawBody: string) {
+    return this.sendMessage(actorId, conversationId, clientMessageId, rawBody);
+  }
+
+  async shareListing(actorId: string, conversationId: string, clientMessageId: string, listingId: string, body = '') {
+    return this.sendMessage(actorId, conversationId, clientMessageId, body, listingId.toLowerCase());
+  }
+
+  private async sendMessage(actorId: string, conversationId: string, clientMessageId: string, rawBody: string, listingId?: string) {
     const body = rawBody.trim();
-    if (!body || Array.from(body).length > 2000 || body.includes('\u0000')) {
+    if ((!listingId && !body) || Array.from(body).length > 2000 || body.includes('\u0000')) {
       throw new BadRequestException('Message must contain 1–2000 valid characters');
     }
     const key = clientMessageId.toLowerCase();
@@ -106,26 +123,53 @@ export class MessagingService {
       const identity = { conversationId, senderId: actorId, clientMessageId: key };
       const existing = await tx.message.findUnique({
         where: { conversationId_senderId_clientMessageId: identity },
-        select: messageSelect,
+        select: sharedMessageSelect,
       });
+      const type = listingId ? 'LISTING' : 'TEXT';
       if (existing) {
-        if (existing.type !== 'TEXT' || existing.body !== body) {
+        if (existing.type !== type || existing.body !== body ||
+            (listingId !== undefined && existing.listingId !== listingId)) {
           throw new ConflictException('Message ID was already used for a different message');
         }
-        return existing;
+        return (await this.presentMessages([existing], tx))[0];
       }
 
+      if (listingId) {
+        // Serialize against moderation, sale and deletion of the referenced listing.
+        await tx.$queryRaw`SELECT "id" FROM "MarketplaceListing" WHERE "id" = ${listingId}::uuid FOR SHARE`;
+        const listing = await tx.marketplaceListing.findFirst({
+          where: { id: listingId, ...publicListing }, select: { id: true },
+        });
+        if (!listing) throw new NotFoundException('Listing not available');
+      }
       const now = new Date();
       const message = await tx.message.create({
-        data: { ...identity, type: 'TEXT', body, createdAt: now },
-        select: messageSelect,
+        data: { ...identity, type, body, createdAt: now, ...(listingId ? { listingId } : {}) },
+        select: sharedMessageSelect,
       });
       // A failed conversation update also rolls back the message.
       await tx.conversation.update({
         where: { id: conversationId }, data: { updatedAt: now },
       });
-      return message;
+      return (await this.presentMessages([message], tx))[0];
     }, { isolationLevel: 'ReadCommitted' });
+  }
+
+  // Resolve currently public cards in a single bounded query per page.
+  // Never return a private or deleted listing's ID, title, price or images.
+  private async presentMessages(rows: StoredMessage[], db: Pick<Prisma.TransactionClient, 'marketplaceListing'> = this.prisma) {
+    const ids = [...new Set(rows.flatMap(row => row.type === 'LISTING' && row.listingId ? [row.listingId] : []))];
+    const listings = ids.length ? await db.marketplaceListing.findMany({
+      where: { id: { in: ids }, ...publicListing },
+      select: { id: true, title: true, priceIls: true, imageFiles: true },
+    }) : [];
+    const cards = new Map(listings.map(row => [row.id, {
+      id: row.id, title: row.title, priceIls: row.priceIls.toString(),
+      imageUrl: row.imageFiles[0] ? '/marketplace/' + row.id + '/images/' + row.imageFiles[0] : null,
+    }]));
+    return rows.map(({ listingId, ...row }) => row.type === 'LISTING'
+      ? { ...row, listing: listingId ? cards.get(listingId) ?? null : null }
+      : row);
   }
 
   async getMessages(actorId: string, conversationId: string, limit = 30, before?: string) {
@@ -152,10 +196,10 @@ export class MessagingService {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      select: messageSelect,
+      select: sharedMessageSelect,
     });
     const hasMore = rows.length > limit;
-    const messages = rows.slice(0, limit);
+    const messages = await this.presentMessages(rows.slice(0, limit));
     return { messages, hasMore, nextCursor: hasMore ? messages[messages.length - 1].id : null };
   }
 
@@ -183,14 +227,17 @@ export class MessagingService {
       take: limit + 1,
       select: {
         ...conversationSelect,
-        messages: { take: 1, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: messageSelect },
+        messages: { take: 1, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: sharedMessageSelect },
         _count: { select: { messages: { where: { senderId: { not: actorId }, readAt: null } } } },
       },
     });
     const hasMore = rows.length > limit;
-    const conversations = rows.slice(0, limit).map(({ messages, _count, ...conversation }) => ({
+    const page = rows.slice(0, limit);
+    const previews = await this.presentMessages(page.flatMap(row => row.messages));
+    const byId = new Map(previews.map(message => [message.id, message]));
+    const conversations = page.map(({ messages, _count, ...conversation }) => ({
       ...conversation,
-      lastMessage: messages[0] ?? null,
+      lastMessage: messages[0] ? byId.get(messages[0].id) ?? null : null,
       unreadCount: _count.messages,
     }));
     return { conversations, hasMore, nextCursor: hasMore ? conversations[conversations.length - 1].id : null };

@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { CreateConversationDto } from './dto/create-conversation.dto.js';
 import { SendMessageDto } from './dto/send-message.dto.js';
 import { MessageHistoryDto } from './dto/message-history.dto.js';
+import { ShareListingDto } from './dto/share-listing.dto.js';
 import { MarkReadDto } from './dto/mark-read.dto.js';
 import { MessagingService } from './messaging.service.js';
 
@@ -44,6 +45,13 @@ export class MessagingController {
   @Header('Cache-Control', 'private, no-store')
   send(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: SendMessageDto) {
     return this.messaging.sendText(request.user.sub, id, body.clientMessageId, body.body);
+  }
+
+  @Post(':id/share-listing')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  share(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ShareListingDto) {
+    return this.messaging.shareListing(request.user.sub, id, body.clientMessageId, body.listingId, body.body);
   }
 
   @Get(':id/messages')
