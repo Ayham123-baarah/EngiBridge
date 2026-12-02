@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
@@ -6,6 +8,14 @@ import '../models/messaging.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import 'recipient_search_dialog.dart';
+
+const _refreshInterval = Duration(seconds: 4);
+
+bool _canRefresh(BuildContext context) {
+  final lifecycle = WidgetsBinding.instance.lifecycleState;
+  return (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
+      (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.of(context);
+}
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation});
@@ -24,25 +34,35 @@ class _MessagesScreenState extends State<MessagesScreen> {
   ChatConversation? _selected;
   String? _cursor, _error;
   bool _loading = true, _more = false, _opening = false;
+  bool _requesting = false;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _selected = widget.initialConversation;
     _load();
+    _refreshTimer = Timer.periodic(_refreshInterval, (_) {
+      if (mounted && !_opening && _canRefresh(context) && _chats.length <= 100) {
+        unawaited(_load(silent: true));
+      }
+    });
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
 
-  Future<void> _load({bool older = false}) async {
-    if (older && (_loading || !_more)) return;
-    setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool older = false, bool silent = false}) async {
+    if (_requesting || (older && !_more)) return;
+    _requesting = true;
+    if (!silent) setState(() { _loading = true; _error = null; });
     try {
-      final page = await _repository.inbox(before: older ? _cursor : null);
+      final limit = silent ? (_chats.length + 30).clamp(30, 100).toInt() : 30;
+      final page = await _repository.inbox(limit: limit, before: older ? _cursor : null);
       if (!mounted) return;
       setState(() {
         final combined = {if (older) for (final c in _chats) c.id: c,
@@ -54,9 +74,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
         _more = page.hasMore;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = _messageError(error));
+      if (mounted && !silent) setState(() => _error = _messageError(error));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      _requesting = false;
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
@@ -259,43 +280,75 @@ class _ConversationPaneState extends State<ConversationPane> {
   List<ChatMessage> _messages = [];
   String? _cursor, _error, _pendingId;
   bool _loading = true, _sending = false, _more = false, _reading = false;
+  bool _requesting = false;
+  int _mutationVersion = 0;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _refreshTimer = Timer.periodic(_refreshInterval, (_) {
+      if (!mounted || _sending || _reading || !_canRefresh(context)) return;
+      // Do not move the reader away from older messages they are viewing.
+      if (_scroll.hasClients && _scroll.position.pixels > 80) return;
+      unawaited(_load(silent: true));
+    });
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _draft.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _load({bool older = false}) async {
-    if (older && (_loading || !_more)) return;
-    setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool older = false, bool silent = false}) async {
+    if (_requesting || (older && !_more)) return;
+    _requesting = true;
+    final version = _mutationVersion;
+    if (!silent) setState(() { _loading = true; _error = null; });
     try {
-      final page = await widget.repository.history(widget.conversation.id, before: older ? _cursor : null);
-      if (!mounted) return;
+      final limit = silent ? (_messages.length + 30).clamp(30, 100).toInt() : 30;
+      final page = await widget.repository.history(widget.conversation.id,
+        limit: limit, before: older ? _cursor : null);
+      if (!mounted || version != _mutationVersion) return;
       setState(() {
-        final combined = {if (older) for (final m in _messages) m.id: m,
-          for (final m in page.items) m.id: m};
-        _messages = combined.values.toList();
-        _cursor = page.nextCursor;
-        _more = page.hasMore;
+        if (silent) {
+          // Retain older pages only when the new page overlaps our history,
+          // otherwise reset to a contiguous page and let the user load older.
+          final overlap = page.items.isEmpty ? -1 :
+            _messages.indexWhere((message) => message.id == page.items.last.id);
+          final tail = page.hasMore && overlap >= 0
+              ? _messages.skip(overlap + 1).toList() : <ChatMessage>[];
+          final combined = {for (final m in page.items) m.id: m,
+            for (final m in tail) m.id: m};
+          _messages = combined.values.toList();
+          if (tail.isEmpty) {
+            _cursor = page.nextCursor;
+            _more = page.hasMore;
+          }
+        } else {
+          final combined = {if (older) for (final m in _messages) m.id: m,
+            for (final m in page.items) m.id: m};
+          _messages = combined.values.toList();
+          _cursor = page.nextCursor;
+          _more = page.hasMore;
+        }
       });
     } catch (error) {
-      if (mounted) setState(() => _error = _messageError(error));
+      if (mounted && !silent) setState(() => _error = _messageError(error));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      _requesting = false;
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
   Future<void> _send() async {
     final text = _draft.text.trim();
-    if (_sending || _loading || text.isEmpty || text.runes.length > 2000) return;
+    if (_sending || _loading || _reading || text.isEmpty || text.runes.length > 2000) return;
+    _mutationVersion++;
     final key = _pendingId ?? newClientMessageId();
     setState(() { _pendingId = key; _sending = true; _error = null; });
     try {
@@ -316,9 +369,10 @@ class _ConversationPaneState extends State<ConversationPane> {
   }
 
   Future<void> _markLoadedRead() async {
-    if (_reading || _loading || _sending) return;
+    if (_reading || _loading || _sending || _requesting) return;
     final ids = _messages.where((m) => !m.isMine(widget.viewerId) && m.readAt == null).map((m) => m.id).toList();
     if (ids.isEmpty) return;
+    _mutationVersion++;
     setState(() { _reading = true; _error = null; });
     try {
       for (var i = 0; i < ids.length; i += 100) {

@@ -58,3 +58,6 @@ Scope: private one-to-one conversations independent of marketplace listings. The
 
 ## Member discovery
 Authenticated verified members can search by name at GET /messaging/conversations/recipients?q=... (1–80 nonblank characters, max 20 results). Self, suspended and unverified accounts are excluded. Only ID, name and public avatar path are returned. No email or phone search. The New Message dialog searches automatically after 350 ms of inactivity, or immediately on explicit submission; empty conversations remain outside the inbox until a message is sent. Rate limiting and blocking remain future work.
+
+## Automatic refresh (polling)
+While Messages is mounted, the current route is visible and the app is resumed, the inbox and open history refresh every four seconds. No overlapping requests per pane; silent errors preserve existing content, manual refresh remains available. An in-flight history refresh is discarded if a send/read mutation starts. History retains a contiguous older tail when the latest page overlaps, otherwise it resets to a contiguous page. History polling pauses while scrolling away from the newest messages; inbox polling pauses above 100 loaded conversations to avoid unbounded queries. Timers are cancelled on disposal. Read acknowledgements are still explicit; this is polling, not WebSocket realtime.

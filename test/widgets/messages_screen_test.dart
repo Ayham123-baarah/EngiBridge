@@ -22,6 +22,7 @@ class _FakeRepository extends MessagingRepository {
   final acknowledged = <String>[];
   bool failNextSend = false;
   final searchedNames = <String>[];
+  int inboxCalls = 0, historyCalls = 0;
 
   ChatConversation get chat => ChatConversation(
     id: _chatId, participantOne: const ChatParticipant(id: _viewer, name: 'Me'),
@@ -41,12 +42,16 @@ class _FakeRepository extends MessagingRepository {
   Future<ChatConversation> open(String recipientId) async => chat;
 
   @override
-  Future<ChatPage<ChatConversation>> inbox({int limit = 30, String? before}) async =>
-      ChatPage(items: [chat], hasMore: false);
+  Future<ChatPage<ChatConversation>> inbox({int limit = 30, String? before}) async {
+    inboxCalls++;
+    return ChatPage(items: [chat], hasMore: false);
+  }
 
   @override
-  Future<ChatPage<ChatMessage>> history(String id, {int limit = 30, String? before}) async =>
-      ChatPage(items: List.of(messages), hasMore: false);
+  Future<ChatPage<ChatMessage>> history(String id, {int limit = 30, String? before}) async {
+    historyCalls++;
+    return ChatPage(items: List.of(messages), hasMore: false);
+  }
 
   @override
   Future<ChatMessage> sendText(String id, {required String clientMessageId, required String body}) async {
@@ -198,6 +203,28 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400));
     expect(repo.searchedNames, ['A', 'Ah']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('automatically refreshes inbox and open history without losing the draft', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await _open(tester);
+    final draft = find.byKey(const ValueKey('chat-draft'));
+    await tester.enterText(draft, 'Unsent draft');
+    await tester.pump();
+    repo.messages.insert(0, _message('new-incoming', _other, 'New incoming message'));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(repo.inboxCalls, greaterThan(1));
+    expect(repo.historyCalls, greaterThan(1));
+    expect(find.text('New incoming message'), findsWidgets);
+    expect(tester.widget<TextField>(draft).controller!.text, 'Unsent draft');
+    expect(repo.acknowledged, isEmpty);
+    final calls = (repo.inboxCalls, repo.historyCalls);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 8));
+    expect((repo.inboxCalls, repo.historyCalls), calls);
     expect(tester.takeException(), isNull);
   });
 }
