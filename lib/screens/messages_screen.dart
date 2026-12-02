@@ -19,10 +19,11 @@ bool _canRefresh(BuildContext context) {
 }
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation});
+  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged});
   final String viewerId;
   final MessagingRepository? repository;
   final ChatConversation? initialConversation;
+  final VoidCallback? onUnreadChanged;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -201,7 +202,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
               description: 'Select a chat to continue exchanging ideas and discussing components.'))
           : ConversationPane(key: ValueKey(selected.id), conversation: selected,
               viewerId: widget.viewerId, repository: _repository,
-              onChanged: () { if (!_loading) _load(); },
+              onChanged: () {
+                widget.onUnreadChanged?.call();
+                if (!_loading) _load();
+              },
               onBack: wide ? null : () => setState(() => _selected = null));
         if (!wide) return selected == null ? _inbox() : chat;
         return Row(children: [

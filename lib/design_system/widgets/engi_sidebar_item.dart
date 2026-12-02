@@ -7,7 +7,7 @@ import 'engi_hover.dart';
 class EngiSidebarItem extends StatelessWidget {
   const EngiSidebarItem({
     super.key, required this.label, required this.icon, required this.onTap,
-    this.selected = false, this.count,
+    this.selected = false, this.count, this.countDescription = 'pending reviews',
   });
 
   final String label;
@@ -15,6 +15,7 @@ class EngiSidebarItem extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
   final int? count;
+  final String countDescription;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,7 @@ class EngiSidebarItem extends StatelessWidget {
                   color: foreground))),
               if (pending > 0) ...[
                 const SizedBox(width: 4),
-                Tooltip(message: '$pending pending reviews', child: DecoratedBox(
+                Tooltip(message: '$pending $countDescription', child: DecoratedBox(
                   decoration: BoxDecoration(color: foreground.withValues(alpha: .14),
                     borderRadius: BorderRadius.circular(EngiRadius.sm)),
                   child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),

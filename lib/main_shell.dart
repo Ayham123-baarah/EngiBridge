@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
+import 'services/messaging_repository.dart';
+import 'services/unread_messages_counter.dart';
 
 import 'design_system/design_tokens.dart';
 import 'design_system/widgets/engi_brand.dart';
@@ -60,6 +64,7 @@ class _MainShellState extends State<MainShell> {
   final _headerSearch = TextEditingController();
   final _favorites = FavoritesStore(authSession);
   bool _isSigningOut = false;
+  late final UnreadMessagesCounter _unread;
   late Future<UserProfile> _profileFuture;
   // Show a confirmed saved profile immediately without waiting for a new
   // FutureBuilder snapshot or for the user to refresh the whole page.
@@ -73,10 +78,22 @@ class _MainShellState extends State<MainShell> {
     _favorites.load();
     _loadProfile();
     _loadIdentity();
+    final sessionUser = authSession.user;
+    final messaging = MessagingRepository();
+    _unread = UnreadMessagesCounter(
+      load: messaging.unreadCount,
+      canRefresh: () {
+        final lifecycle = WidgetsBinding.instance.lifecycleState;
+        return mounted && !_isSigningOut && sessionUser != null &&
+            identical(authSession.user, sessionUser) &&
+            (lifecycle == null || lifecycle == AppLifecycleState.resumed);
+      },
+    )..start();
   }
 
   @override
   void dispose() {
+    _unread.dispose();
     _favorites.dispose();
     _headerSearch.dispose();
     super.dispose();
@@ -266,7 +283,8 @@ class _MainShellState extends State<MainShell> {
           onSignOut: _isSigningOut ? null : _signOut,
         ),
       ),
-      5 => MessagesScreen(viewerId: authSession.user!.id),
+      5 => MessagesScreen(viewerId: authSession.user!.id,
+        onUnreadChanged: () => unawaited(_unread.refresh())),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     return TweenAnimationBuilder<double>(
@@ -290,10 +308,30 @@ class _MainShellState extends State<MainShell> {
 
   Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
 
-  Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
-    label: _titles[index], icon: _icons[index],
-    selected: currentIndex == index, onTap: () => changePage(index),
-  );
+  Widget _navItem(BuildContext context, int index) {
+    Widget item(int? count) => EngiSidebarItem(
+      label: _titles[index], icon: _icons[index],
+      selected: currentIndex == index, onTap: () => changePage(index),
+      count: count, countDescription: 'unread messages',
+    );
+    if (index != 5) return item(null);
+    return ValueListenableBuilder<int>(
+      valueListenable: _unread,
+      builder: (_, count, _) => item(count),
+    );
+  }
+
+  Widget _mobileNavIcon(int index) {
+    if (index != 5) return Icon(_icons[index]);
+    return ValueListenableBuilder<int>(
+      valueListenable: _unread,
+      builder: (_, count, _) => Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        child: Icon(_icons[index], semanticLabel: count > 0 ? '$count unread messages' : null),
+      ),
+    );
+  }
 
   Widget _desktopNavigation(BuildContext context) {
     final base = Theme.of(context);
@@ -480,7 +518,7 @@ class _MainShellState extends State<MainShell> {
                   destinations: [
                     for (final i in [..._navigationOrder, 4])
                       NavigationDestination(
-                        icon: Icon(_icons[i]),
+                        icon: _mobileNavIcon(i),
                         label: _titles[i],
                       ),
                   ],

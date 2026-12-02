@@ -64,3 +64,6 @@ While Messages is mounted, the current route is visible and the app is resumed, 
 
 ## Read and composer behavior
 Incoming messages are automatically acknowledged by explicit IDs when at least half of their bubble (or half the viewport for oversized bubbles) intersects the chat viewport, the app is resumed and the route is current. The manual mark-loaded-read action remains available. Acknowledgement is a UI visibility signal, not proof of human reading. Desktop plain Enter sends, Shift+Enter retains multiline editing, and composition/modifier keys are not intercepted. No backend change.
+
+## Global unread badge
+MainShell owns a session-scoped UnreadMessagesCounter, using the existing unread-count endpoint every four seconds while resumed. Desktop sidebar and compact navigation listen to the count without rebuilding the active feature. Successful conversation mutations request an immediate refresh; overlapping requests are coalesced and failures keep the last confirmed count. Counts are cleared with shell disposal on account changes. Zero hides the badge and values above 99 display 99+. No backend or schema change.
