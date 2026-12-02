@@ -16,6 +16,9 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
   let prisma: PrismaService;
   let mediaDirectory: string;
   const previousMediaDirectory = process.env.LISTING_MEDIA_DIR;
+  const fixtureUsers: string[] = [];
+  const fixtureCategories: number[] = [];
+  const fixtureComponents: string[] = [];
 
   beforeAll(async () => {
     mediaDirectory = await mkdtemp(join(tmpdir(), 'engibridge-listings-'));
@@ -31,14 +34,26 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     }));
     await app.init();
     prisma = app.get(PrismaService);
-  });
+  }, 30_000);
 
   afterAll(async () => {
-    await app?.close();
-    if (mediaDirectory) await rm(mediaDirectory, { recursive: true, force: true });
-    if (previousMediaDirectory === undefined) delete process.env.LISTING_MEDIA_DIR;
-    else process.env.LISTING_MEDIA_DIR = previousMediaDirectory;
-  });
+    try {
+      if (prisma) {
+        // Remove only this test's fixtures, including after failed assertions.
+        await prisma.adminAuditEvent.deleteMany({ where: { actorId: { in: fixtureUsers } } });
+        await prisma.marketplaceListing.deleteMany({ where: { sellerId: { in: fixtureUsers } } });
+        await prisma.catalogComponent.deleteMany({ where: { id: { in: fixtureComponents } } });
+        await prisma.catalogSubcategory.deleteMany({ where: { categoryId: { in: fixtureCategories } } });
+        await prisma.catalogCategory.deleteMany({ where: { id: { in: fixtureCategories } } });
+        await prisma.user.deleteMany({ where: { id: { in: fixtureUsers } } });
+      }
+    } finally {
+      await app?.close();
+      if (mediaDirectory) await rm(mediaDirectory, { recursive: true, force: true });
+      if (previousMediaDirectory === undefined) delete process.env.LISTING_MEDIA_DIR;
+      else process.env.LISTING_MEDIA_DIR = previousMediaDirectory;
+    }
+  }, 30_000);
 
   it('enforces user, owner and catalog workflows end to end', async () => {
     const suffix = randomUUID().slice(0, 8);
@@ -49,11 +64,13 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .post('/auth/register').send({
         name: 'First Owner', email: ownerEmail, password,
       }).expect(201);
+    fixtureUsers.push(ownerCreated.body.user.id);
     const studentCreated = await request(app.getHttpServer())
       .post('/auth/register').send({
         name: 'Student User', email: studentEmail, password,
       }).expect(201);
 
+    fixtureUsers.push(studentCreated.body.user.id);
     const ownerId = ownerCreated.body.user.id;
     const studentId = studentCreated.body.user.id;
     expect(ownerCreated.body.user.role).toBe('USER');
@@ -102,14 +119,16 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
 
     // Only ADMIN/OWNER may mutate supplier catalog.
     await request(app.getHttpServer()).post('/catalog/categories')
-      .set(studentAuth).send({ name: 'Robotics' }).expect(403);
+      .set(studentAuth).send({ name: 'Robotics ' + suffix }).expect(403);
     const category = await request(app.getHttpServer())
       .post('/catalog/categories').set(ownerAuth)
-      .send({ name: 'Robotics', sortOrder: 1 }).expect(201);
+      .send({ name: 'Robotics ' + suffix, sortOrder: 1 }).expect(201);
+    fixtureCategories.push(category.body.id);
     const subcategory = await request(app.getHttpServer())
       .post('/catalog/subcategories').set(ownerAuth)
       .send({ name: 'Motors', categoryId: category.body.id }).expect(201);
     const componentId = 'motor-' + suffix;
+    fixtureComponents.push(componentId);
     await request(app.getHttpServer())
       .post('/catalog/components').set(ownerAuth).send({
         id: componentId,
@@ -172,7 +191,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
     await request(app.getHttpServer()).delete('/catalog/subcategories/' + subcategory.body.id)
       .set(ownerAuth).expect(409);
     await request(app.getHttpServer()).patch('/catalog/categories/' + category.body.id)
-      .set(ownerAuth).send({ name: 'Robotics Parts' }).expect(200);
+      .set(ownerAuth).send({ name: 'Robotics Parts ' + suffix }).expect(200);
     await request(app.getHttpServer()).patch('/catalog/subcategories/' + subcategory.body.id)
       .set(ownerAuth).send({ name: 'Stepper Motors' }).expect(200);
 
@@ -217,6 +236,7 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .send(categoryTest).expect(400);
     const otherCategory = await request(app.getHttpServer()).post('/catalog/categories').set(ownerAuth)
       .send({ name: 'Different Category ' + suffix }).expect(201);
+    fixtureCategories.push(otherCategory.body.id);
     await request(app.getHttpServer()).post('/marketplace').set(studentAuth)
       .send({ ...categoryTest, categoryId: otherCategory.body.id, subcategoryId: subcategory.body.id }).expect(400);
     await request(app.getHttpServer()).delete('/catalog/categories/' + otherCategory.body.id)
@@ -313,8 +333,9 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .expect('Content-Type', /image\/webp/).expect(200);
     await request(app.getHttpServer()).get(privatePaths[0]).set(ownerAuth).expect(200);
     const otherEmail = 'other-' + suffix + '@example.com';
-    await request(app.getHttpServer()).post('/auth/register')
+    const otherCreated = await request(app.getHttpServer()).post('/auth/register')
       .send({ name: 'Other Student', email: otherEmail, password }).expect(201);
+    fixtureUsers.push(otherCreated.body.user.id);
     await prisma.user.update({ where: { email: otherEmail }, data: { emailVerifiedAt: new Date() } });
     const other = await login(otherEmail, password).expect(201);
     await request(app.getHttpServer()).get(privatePaths[0])
@@ -407,5 +428,5 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .delete('/catalog/subcategories/' + subcategory.body.id).set(ownerAuth).expect(200);
     await request(app.getHttpServer())
       .delete('/catalog/categories/' + category.body.id).set(ownerAuth).expect(200);
-  });
+  }, 30_000);
 });
