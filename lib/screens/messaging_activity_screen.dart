@@ -1,25 +1,38 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import '../models/messaging.dart';
+import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
-/// Notification center displays incoming unread messages, without copying bodies.
+String notificationAge(DateTime date, DateTime now) {
+  final age = now.difference(date);
+  if (age.inMinutes < 1) return 'Just now';
+  if (age.inMinutes < 60) return '${age.inMinutes} minute${age.inMinutes == 1 ? '' : 's'} ago';
+  if (age.inHours < 24) return '${age.inHours} hour${age.inHours == 1 ? '' : 's'} ago';
+  return '${age.inDays} day${age.inDays == 1 ? '' : 's'} ago';
+}
+
+/// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
-  const MessagingActivityScreen({super.key, required this.repository, this.realtime, this.moderation = false});
+  const MessagingActivityScreen({super.key, required this.repository, this.realtime,
+    this.moderation = false, this.onOpenConversation, this.unreadCount});
   final MessagingRepository repository;
   final MessagingRealtime? realtime;
   final bool moderation;
+  final ValueChanged<String>? onOpenConversation;
+  final ValueListenable<int>? unreadCount;
   @override
   State<MessagingActivityScreen> createState() => _MessagingActivityScreenState();
 }
 
 class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   List<Map<String, dynamic>> _items = [];
-  bool _loading = true, _requesting = false;
+  bool _loading = true, _requesting = false, _unreadOnly = false, _resolving = false;
   String? _error;
   StreamSubscription<Map<String, dynamic>>? _events;
   Timer? _timer;
@@ -65,49 +78,96 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   }
 
   Future<void> _resolve(String id) async {
+    if (_resolving) return;
     final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Resolve report?'),
       content: const Text('Confirm only after reviewing the reported issue. This does not automatically suspend the member.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Resolve'))],
     ));
-    if (confirm != true || !mounted || !identical(authSession.user, _owner)) return;
-    try { await widget.repository.resolveReport(id); if (mounted) await _load(); }
-    catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to resolve report.'))); }
+    if (confirm != true || !mounted || _resolving || !identical(authSession.user, _owner)) return;
+    setState(() => _resolving = true);
+    try {
+      await widget.repository.resolveReport(id);
+      if (mounted) await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to resolve report.')));
+      }
+    } finally {
+      if (mounted) setState(() => _resolving = false);
+    }
   }
+
+  Widget _countLabel(int count) => Text('$count unread',
+    style: const TextStyle(color: EngiColors.accentDark, fontWeight: FontWeight.w700));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: authSession, builder: (_, _) {
     final active = identical(authSession.user, _owner) && authSession.isAuthenticated;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.moderation ? 'Chat reports' : 'Notifications'),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: active && !_loading ? _load : null, icon: const Icon(Icons.refresh))]),
-      body: !active ? const Center(child: Text('Session ended.')) : Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760), child: Column(children: [
-          if (_loading) const LinearProgressIndicator(),
-          if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
-          Expanded(child: _items.isEmpty
-            ? Center(child: Text(_loading ? 'Loading…' : widget.moderation ? 'No open reports' : 'No unread message notifications'))
-            : ListView.builder(padding: const EdgeInsets.all(16), itemCount: _items.length, itemBuilder: (context, index) {
-              final item = _items[index];
-              if (widget.moderation) {
-                return Card(child: ListTile(
-                  title: Text('${item['reason']} · ${item['reportedName'] ?? item['reportedId']}'),
-                  subtitle: Text('Reporter: ${item['reporterName'] ?? item['reporterId']}\n${item['detail']}\n${item['createdAt']}'),
-                  trailing: TextButton(onPressed: () => _resolve(item['id'] as String), child: const Text('Resolve')),
-                ));
-              }
-              final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(item['sender'] as Map));
-              final date = DateTime.tryParse('${item['createdAt']}')?.toLocal();
-              return Card(child: ListTile(
-                leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
-                title: Text(sender.name), subtitle: Text(date == null ? 'New message' :
-                  'New message · ${MaterialLocalizations.of(context).formatShortDate(date)} ${TimeOfDay.fromDateTime(date).format(context)}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.pop(context, item['conversationId'] as String),
-              ));
-            })),
-        ]),
+    final theme = Theme.of(context);
+    final items = _unreadOnly && !widget.moderation ? _items.where((row) => row['readAt'] == null).toList() : _items;
+    if (!active) return const Center(child: Text('Session ended.'));
+    return Padding(padding: EdgeInsets.all(widget.moderation ? 0 : 16),
+      child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
+        child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(widget.moderation ? 'Open reports' : 'Notifications',
+                  style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
+                IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
+              ]),
+              Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on your engineering conversations.'),
+              if (!widget.moderation) ...[
+                const SizedBox(height: 16),
+                Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  ChoiceChip(label: const Text('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
+                  ChoiceChip(label: const Text('Unread'), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),
+                  if (widget.unreadCount != null)
+                    ValueListenableBuilder<int>(valueListenable: widget.unreadCount!, builder: (_, count, _) => _countLabel(count)),
+                ]),
+              ],
+            ])),
+            const Divider(height: 1),
+            if (_loading) const LinearProgressIndicator(minHeight: 2),
+            if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
+            Expanded(child: items.isEmpty
+              ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(widget.moderation ? Icons.flag_outlined : Icons.notifications_none, size: 46, color: theme.colorScheme.secondary),
+                const SizedBox(height: 12),
+                Text(_loading ? 'Loading…' : widget.moderation ? 'No open reports' : _unreadOnly ? 'You are all caught up' : 'No notifications yet'),
+              ])))
+              : ListView.separated(padding: const EdgeInsets.all(12), itemCount: items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8), itemBuilder: (context, index) {
+                  final item = items[index];
+                  if (widget.moderation) {
+                    return Card(child: ListTile(
+                      title: Text('${item['reason']} · ${item['reportedName'] ?? item['reportedId']}'),
+                      subtitle: Text('Reporter: ${item['reporterName'] ?? item['reporterId']}\n${item['detail']}\n${item['createdAt']}'),
+                      trailing: TextButton(onPressed: _resolving ? null : () => _resolve(item['id'] as String), child: const Text('Resolve')),
+                    ));
+                  }
+                  final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(item['sender'] as Map));
+                  final date = DateTime.tryParse('${item['createdAt']}')?.toLocal();
+                  final unread = item['readAt'] == null;
+                  return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha: .09) : theme.colorScheme.surface,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .4) : theme.colorScheme.outlineVariant)),
+                    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
+                      title: Text(sender.name, style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
+                      subtitle: Text(date == null ? 'Message' : 'Message · ${notificationAge(date, DateTime.now())}'),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (unread) Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
+                        const SizedBox(width: 8), const Icon(Icons.chevron_right),
+                      ]),
+                      onTap: widget.onOpenConversation == null ? null : () => widget.onOpenConversation!(item['conversationId'] as String),
+                    ));
+                })),
+            if (!widget.moderation) const Padding(padding: EdgeInsets.all(12), child: Text('Showing your latest 50 incoming messages.', textAlign: TextAlign.center)),
+          ]),
+        ),
       )),
     );
   });

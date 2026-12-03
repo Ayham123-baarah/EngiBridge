@@ -112,13 +112,13 @@ class _FakeRepository extends MessagingRepository {
   }
 }
 
-Future<void> _mount(WidgetTester tester, _FakeRepository repo, {double width = 1000}) async {
+Future<void> _mount(WidgetTester tester, _FakeRepository repo, {double width = 1000, ValueChanged<String>? onOpenListing}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 700);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
-    home: Scaffold(body: MessagesScreen(viewerId: _viewer, repository: repo))));
+    home: Scaffold(body: MessagesScreen(viewerId: _viewer, repository: repo, onOpenListing: onOpenListing))));
   await tester.pumpAndSettle();
 }
 
@@ -294,9 +294,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shares a marketplace card without requiring a caption', (tester) async {
+  testWidgets('shares a marketplace card without requiring a caption and opens its listing', (tester) async {
     final repo = _FakeRepository();
-    await _mount(tester, repo);
+    final opened = <String>[];
+    await _mount(tester, repo, onOpenListing: opened.add);
     await _open(tester);
     await tester.tap(_iconButton('Share listing'));
     await tester.pumpAndSettle();
@@ -308,7 +309,12 @@ void main() {
     expect(repo.messages.first.type, ChatMessageType.listing);
     expect(repo.messages.first.listing?.id, 'listing');
     expect(repo.messages.first.body, '');
-    expect(find.text('ESP32 test board · ₪35'), findsOneWidget);
+    expect(find.text('ESP32 test board'), findsWidgets);
+    expect(find.text('₪35'), findsOneWidget);
+    expect(find.text('View listing'), findsOneWidget);
+    await tester.tap(find.text('View listing'));
+    await tester.pumpAndSettle();
+    expect(opened, ['listing']);
     expect(tester.takeException(), isNull);
   });
 
@@ -323,15 +329,14 @@ void main() {
     await tester.tap(find.text('Block'));
     await tester.pumpAndSettle();
     expect(repo.blocked, isTrue);
-    expect(tester.widget<TextField>(find.byKey(const ValueKey('chat-draft'))).readOnly, isTrue);
-    expect(tester.widget<IconButton>(_iconButton('Share listing')).onPressed, isNull);
-    await tester.tap(find.byTooltip('Conversation options'));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chat-draft')), findsNothing);
+    expect(_iconButton('Share listing'), findsNothing);
     await tester.tap(find.text('Unblock member'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unblock'));
     await tester.pumpAndSettle();
     expect(repo.blocked, isFalse);
+    expect(find.byKey(const ValueKey('chat-draft')), findsOneWidget);
     await tester.tap(find.byTooltip('Conversation options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Report member'));

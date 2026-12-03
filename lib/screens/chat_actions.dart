@@ -26,6 +26,41 @@ class SharedListingThumbnail extends StatelessWidget {
   }
 }
 
+class SharedListingCard extends StatelessWidget {
+  const SharedListingCard({super.key, required this.listing, this.onTap});
+  final SharedListing listing;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(width: 270, child: Material(
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: theme.colorScheme.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Center(child: SharedListingThumbnail(listing: listing, size: 108)),
+          const SizedBox(height: 10),
+          Text(listing.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('₪${listing.priceIls}', style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.secondary, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Divider(height: 1),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: Text('View listing', style: TextStyle(color: theme.colorScheme.secondary,
+              fontWeight: FontWeight.w600))),
+            Icon(Icons.arrow_forward, size: 17, color: theme.colorScheme.secondary),
+          ]),
+        ]),
+      )),
+    ));
+  }
+}
+
 class ShareListingDialog extends StatefulWidget {
   const ShareListingDialog({super.key, required this.repository});
   final MessagingRepository repository;

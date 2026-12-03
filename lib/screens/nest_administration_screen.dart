@@ -6,6 +6,8 @@ import '../design_system/widgets/engi_brand.dart';
 import '../design_system/widgets/engi_sidebar_item.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import 'public_profile_screen.dart';
+import 'messaging_activity_screen.dart';
+import '../services/messaging_repository.dart';
 import '../models/profile_identity.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -24,7 +26,7 @@ class NestAdministrationScreen extends StatefulWidget {
 class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _loading = false;
   String? _error;
-  int _tab = 0;
+  int _tab = 0, _reportRevision = 0;
   String _search = '';
   String _role = 'All roles', _status = 'All statuses';
   int? _category;
@@ -344,9 +346,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
-  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log'];
+  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Chat reports'];
   static const _icons = [Icons.dashboard_outlined, Icons.people_outline, Icons.memory,
-    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history];
+    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined];
 
   void _navigate(int index) {
     if (_busy || _loading) return;
@@ -865,7 +867,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           Expanded(child: Text(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             fontFamily: 'EngiSerif', color: EngiColors.primary, fontWeight: FontWeight.bold))),
           IconButton(tooltip: 'Refresh administration',
-            onPressed: _loading || _busy ? null : _reload,
+            onPressed: _loading || _busy ? null : _tab == 7
+                ? () => setState(() => _reportRevision++) : _reload,
             icon: const Icon(Icons.refresh)),
         ]),
         const SizedBox(height: 6),
@@ -877,7 +880,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           TextButton(onPressed: _reload, child: const Text('Retry')),
         ])) else if (!_loading) AbsorbPointer(absorbing: _busy, child: switch (_tab) {
           0 => _overview(), 1 => _usersView(), 2 => _catalogView(), 3 => _groupsView(false),
-          4 => _groupsView(true), 5 => _reviewView(), _ => _auditView(),
+          4 => _groupsView(true), 5 => _reviewView(), 7 => SizedBox(height: 560,
+            child: MessagingActivityScreen(repository: MessagingRepository(), moderation: true,
+              key: ValueKey(_reportRevision))), _ => _auditView(),
         }),
       ]);
       return Row(children: [

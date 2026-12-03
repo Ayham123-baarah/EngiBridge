@@ -44,10 +44,11 @@ class _MainShellState extends State<MainShell> {
     'AI Tools',
     'Profile',
     'Messages',
+    'Notifications',
   ];
 
   // Presentation order is independent of the stable page IDs used by Home.
-  static const _navigationOrder = [0, 2, 1, 3, 5];
+  static const _navigationOrder = [0, 2, 1, 3, 5, 6];
   static const _icons = <IconData>[
     Icons.home_outlined,
     Icons.folder_open_outlined,
@@ -55,6 +56,7 @@ class _MainShellState extends State<MainShell> {
     Icons.build_outlined,
     Icons.person_outline,
     Icons.chat_bubble_outline,
+    Icons.notifications_outlined,
   ];
 
   int currentIndex = 0;
@@ -117,27 +119,31 @@ class _MainShellState extends State<MainShell> {
       unawaited(_unread.refresh());
     }
     if (event['type'] == 'changed' && event['incoming'] == true &&
-        currentIndex != 5 && (ModalRoute.isCurrentOf(context) ?? false) &&
+        currentIndex != 5 && currentIndex != 6 && (ModalRoute.isCurrentOf(context) ?? false) &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('You have a new message'),
-        action: SnackBarAction(label: 'View', onPressed: () => changePage(5)),
+        action: SnackBarAction(label: 'View', onPressed: () {
+          if (event['conversationId'] is String) {
+            unawaited(_openNotificationChat(event['conversationId'] as String));
+          } else {
+            changePage(5);
+          }
+        }),
         duration: const Duration(seconds: 3),
       ));
     }
   }
 
-  Future<void> _openActivity({bool moderation = false}) async {
+  Future<void> _openNotificationChat(String id) async {
     final owner = authSession.user;
-    final repository = MessagingRepository();
-    final id = await Navigator.of(context).push<String>(MaterialPageRoute(
-      builder: (_) => MessagingActivityScreen(repository: repository,
-        realtime: messagingRealtime, moderation: moderation),
-    ));
-    if (!mounted || id == null || !identical(authSession.user, owner)) return;
+    final version = navigationVersion;
     try {
-      final chat = await repository.getConversation(id);
-      if (!mounted || !identical(authSession.user, owner)) return;
+      final chat = await MessagingRepository().getConversation(id);
+      if (!mounted || !identical(authSession.user, owner) ||
+          version != navigationVersion) {
+        return;
+      }
       setState(() {
         _initialChat = chat;
         currentIndex = 5;
@@ -337,7 +343,10 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
       5 => MessagesScreen(viewerId: authSession.user!.id, initialConversation: _initialChat,
-        realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh())),
+        realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh()),
+        onOpenListing: (id) => _openCatalogComponent('listing:$id')),
+      6 => MessagingActivityScreen(repository: MessagingRepository(), realtime: messagingRealtime,
+        onOpenConversation: _openNotificationChat, unreadCount: _unread),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     return TweenAnimationBuilder<double>(
@@ -365,9 +374,10 @@ class _MainShellState extends State<MainShell> {
     Widget item(int? count) => EngiSidebarItem(
       label: _titles[index], icon: _icons[index],
       selected: currentIndex == index, onTap: () => changePage(index),
-      count: count, countDescription: 'unread messages',
+      count: count, countDescription: index == 6 ? 'unread notifications' : 'unread messages',
+      accentCount: true,
     );
-    if (index != 5) return item(null);
+    if (index != 5 && index != 6) return item(null);
     return ValueListenableBuilder<int>(
       valueListenable: _unread,
       builder: (_, count, _) => item(count),
@@ -375,10 +385,11 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _mobileNavIcon(int index) {
-    if (index != 5) return Icon(_icons[index]);
+    if (index != 5 && index != 6) return Icon(_icons[index]);
     return ValueListenableBuilder<int>(
       valueListenable: _unread,
       builder: (_, count, _) => Badge(
+        backgroundColor: EngiColors.accentDark,
         isLabelVisible: count > 0,
         label: Text(count > 99 ? '99+' : '$count'),
         child: Icon(_icons[index], semanticLabel: count > 0 ? '$count unread messages' : null),
@@ -484,8 +495,6 @@ class _MainShellState extends State<MainShell> {
                     children: [
                       for (final index in _navigationOrder)
                         _navItem(context, index),
-                      EngiSidebarItem(label: 'Notifications', icon: Icons.notifications_outlined,
-                        onTap: () => _openActivity()),
                       if (authSession.user?.role == 'ADMIN' ||
                           authSession.user?.role == 'OWNER') ...[
                         Divider(color: rule, height: 20),
@@ -496,8 +505,6 @@ class _MainShellState extends State<MainShell> {
                           title: const Text('Administration', style: TextStyle(fontSize: 13)),
                           onTap: _openAdministration,
                         ),
-                        EngiSidebarItem(label: 'Chat reports', icon: Icons.flag_outlined,
-                          onTap: () => _openActivity(moderation: true)),
                       ],
                     ],
                   )),
@@ -537,11 +544,6 @@ class _MainShellState extends State<MainShell> {
           appBar: desktop ? null : AppBar(
             title: const EngiBrand(compact: true),
             actions: [
-              IconButton(tooltip: 'Notifications', onPressed: () => _openActivity(),
-                icon: const Icon(Icons.notifications_outlined)),
-              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
-                IconButton(tooltip: 'Chat reports', onPressed: () => _openActivity(moderation: true),
-                  icon: const Icon(Icons.flag_outlined)),
               if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
                 IconButton(tooltip: 'Administration', onPressed: _openAdministration,
                   icon: const Icon(Icons.admin_panel_settings_outlined)),
@@ -555,7 +557,7 @@ class _MainShellState extends State<MainShell> {
                       _desktopNavigation(context),
                       Expanded(child: Column(
                         children: [
-                          if (currentIndex != 2 && currentIndex != 4 && currentIndex != 5) _desktopHeader(context),
+                          if (currentIndex != 2 && currentIndex != 4 && currentIndex != 5 && currentIndex != 6) _desktopHeader(context),
                           Expanded(child: _activePage()),
                         ],
                       )),
@@ -581,7 +583,7 @@ class _MainShellState extends State<MainShell> {
                     for (final i in [..._navigationOrder, 4])
                       NavigationDestination(
                         icon: _mobileNavIcon(i),
-                        label: _titles[i],
+                        label: i == 6 ? 'Alerts' : _titles[i],
                       ),
                   ],
                 ),

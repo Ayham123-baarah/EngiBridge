@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { ValidateIf, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 export class ShareListingDto {
   @IsUUID()
@@ -7,7 +7,7 @@ export class ShareListingDto {
   @IsUUID()
   listingId!: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @MaxLength(2000)
   @Matches(/^[^\u0000]*$/u, { message: 'Message contains an invalid character' })

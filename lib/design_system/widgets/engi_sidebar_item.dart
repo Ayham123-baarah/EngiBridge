@@ -7,7 +7,7 @@ import 'engi_hover.dart';
 class EngiSidebarItem extends StatelessWidget {
   const EngiSidebarItem({
     super.key, required this.label, required this.icon, required this.onTap,
-    this.selected = false, this.count, this.countDescription = 'pending reviews',
+    this.selected = false, this.count, this.countDescription = 'pending reviews', this.accentCount = false,
   });
 
   final String label;
@@ -16,6 +16,7 @@ class EngiSidebarItem extends StatelessWidget {
   final bool selected;
   final int? count;
   final String countDescription;
+  final bool accentCount;
 
   @override
   Widget build(BuildContext context) {
@@ -40,12 +41,20 @@ class EngiSidebarItem extends StatelessWidget {
                   color: foreground))),
               if (pending > 0) ...[
                 const SizedBox(width: 4),
-                Tooltip(message: '$pending $countDescription', child: DecoratedBox(
-                  decoration: BoxDecoration(color: foreground.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(EngiRadius.sm)),
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    child: Text(pending > 99 ? '99+' : '$pending',
-                      style: TextStyle(color: foreground, fontSize: 11, height: 1.2))),
+                Tooltip(message: '$pending $countDescription', child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+                  transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                  child: DecoratedBox(key: ValueKey(pending),
+                    decoration: BoxDecoration(color: accentCount
+                      ? (selected ? EngiColors.accentDark : EngiColors.accent)
+                      : foreground.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(20)),
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Text(pending > 99 ? '99+' : '$pending',
+                        style: TextStyle(color: accentCount
+                          ? (selected ? Colors.white : EngiColors.accentInk) : foreground,
+                          fontWeight: FontWeight.w700, fontSize: 12, height: 1.1))),
+                  ),
                 )),
               ],
             ]),

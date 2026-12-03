@@ -10,6 +10,7 @@ import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import 'recipient_search_dialog.dart';
 import 'chat_actions.dart';
+import 'components_screen.dart';
 import '../services/messaging_realtime.dart';
 
 const _refreshInterval = Duration(seconds: 4);
@@ -21,11 +22,12 @@ bool _canRefresh(BuildContext context) {
 }
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime});
+  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing});
   final String viewerId;
   final MessagingRepository? repository;
   final ChatConversation? initialConversation;
   final VoidCallback? onUnreadChanged;
+  final ValueChanged<String>? onOpenListing;
   final MessagingRealtime? realtime;
 
   @override
@@ -113,6 +115,23 @@ class _MessagesScreenState extends State<MessagesScreen> {
     } finally {
       if (mounted) setState(() => _opening = false);
     }
+  }
+
+  void _openSharedListing(String id) {
+    final callback = widget.onOpenListing;
+    if (callback != null) {
+      callback(id);
+      return;
+    }
+    final owner = authSession.user;
+    if (owner == null || owner.id != widget.viewerId) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+      appBar: AppBar(title: const Text('Marketplace')),
+      body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
+        identical(authSession.user, owner)
+          ? ComponentsScreen(initialComponentId: 'listing:$id')
+          : const Center(child: Text('Session ended.'))),
+    )));
   }
 
   Widget _inbox() {
@@ -212,6 +231,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               description: 'Select a chat to continue exchanging ideas and discussing components.'))
           : ConversationPane(key: ValueKey(selected.id), conversation: selected,
               viewerId: widget.viewerId, repository: _repository, realtime: widget.realtime,
+              onOpenListing: _openSharedListing,
               onChanged: () {
                 widget.onUnreadChanged?.call();
                 if (!_loading) _load();
@@ -280,11 +300,12 @@ String _messageError(Object error) =>
 
 class ConversationPane extends StatefulWidget {
   const ConversationPane({super.key, required this.conversation, required this.viewerId,
-    required this.repository, this.onBack, this.onChanged, this.realtime});
+    required this.repository, this.onBack, this.onChanged, this.realtime, this.onOpenListing});
   final ChatConversation conversation;
   final String viewerId;
   final MessagingRepository repository;
   final VoidCallback? onBack, onChanged;
+  final ValueChanged<String>? onOpenListing;
   final MessagingRealtime? realtime;
   @override
   State<ConversationPane> createState() => _ConversationPaneState();
@@ -633,12 +654,20 @@ class _ConversationPaneState extends State<ConversationPane> {
     return Column(children: [
       ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(children: [
         if (widget.onBack != null) IconButton(tooltip: 'Back to messages', onPressed: widget.onBack, icon: const Icon(Icons.arrow_back)),
-        ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 20),
+        Stack(clipBehavior: Clip.none, children: [
+          ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 20),
+          if (!_blocked && _online) Positioned(right: 0, bottom: 0, child: Container(
+            width: 13, height: 13, decoration: BoxDecoration(
+              color: const Color(0xFF24965B), shape: BoxShape.circle,
+              border: Border.all(color: _inboxSurface(theme), width: 2)),
+          )),
+        ]),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(other.name, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          Text(_blocked ? 'Messaging blocked' : _typing ? 'Typing…' :
+          if (_typing && !_blocked) const _TypingDots()
+          else Text(_blocked ? 'Messaging blocked' :
             widget.realtime == null ? 'Direct conversation' :
             !widget.realtime!.connected ? 'Connecting…' : _online ? 'Online' : 'Offline',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -682,7 +711,8 @@ class _ConversationPaneState extends State<ConversationPane> {
                   key: unreadIds.contains(_messages[index].id)
                     ? _bubbleKeys.putIfAbsent(_messages[index].id, GlobalKey.new)
                     : ValueKey(_messages[index].id),
-                  message: _messages[index], mine: _messages[index].isMine(widget.viewerId)),
+                  message: _messages[index], mine: _messages[index].isMine(widget.viewerId),
+                  onOpenListing: widget.onOpenListing),
               ]),
             ),
           ),
@@ -694,10 +724,19 @@ class _ConversationPaneState extends State<ConversationPane> {
           const Expanded(child: Text('Send not confirmed. Retry with the same message ID.')),
           TextButton(onPressed: () => setState(() { _pendingId = null; _pendingListing = null; _draft.clear(); }), child: const Text('Discard draft')),
         ])),
-      if (_blocked) Padding(padding: const EdgeInsets.all(10), child: Text(
-        _blockedByMe ? 'You blocked this member.' : 'Messaging is unavailable in this conversation.',
-        style: theme.textTheme.bodySmall)),
-      if (_pendingListing != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      if (_blocked) Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+        Icon(Icons.block, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(height: 6),
+        Text(_blockedByMe ? 'You blocked this member.' : 'Messaging is unavailable in this conversation.',
+          textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text('Your existing messages are still available.', textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        if (_blockedByMe) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: _safetyBusy ? null : _toggleBlock, child: const Text('Unblock member')),
+        ],
+      ])),
+      if (!_blocked && _pendingListing != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(children: [
           SharedListingThumbnail(listing: _pendingListing!),
           const SizedBox(width: 8),
@@ -705,7 +744,7 @@ class _ConversationPaneState extends State<ConversationPane> {
           IconButton(tooltip: 'Remove shared listing', onPressed: _pendingId != null ? null :
             () => setState(() => _pendingListing = null), icon: const Icon(Icons.close)),
         ])),
-      ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      if (!_blocked) ColoredBox(color: _inboxSurface(theme), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         IconButton(tooltip: 'Share listing', onPressed: _blocked || _sending || _pendingId != null ? null : _pickListing,
           icon: const Icon(Icons.add_circle_outline)),
         Expanded(child: Focus(onKeyEvent: _composerKey, child: TextField(key: const ValueKey('chat-draft'), controller: _draft,
@@ -727,9 +766,10 @@ class _ConversationPaneState extends State<ConversationPane> {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({super.key, required this.message, required this.mine});
+  const _MessageBubble({super.key, required this.message, required this.mine, this.onOpenListing});
   final ChatMessage message;
   final bool mine;
+  final ValueChanged<String>? onOpenListing;
 
   @override
   Widget build(BuildContext context) {
@@ -749,12 +789,13 @@ class _MessageBubble extends StatelessWidget {
           boxShadow: [BoxShadow(color: theme.colorScheme.primary.withValues(alpha: .055), blurRadius: 8, offset: const Offset(0, 2))]),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (message.type == ChatMessageType.listing) ...[
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              if (message.listing != null) SharedListingThumbnail(listing: message.listing!, size: 64)
-              else Icon(Icons.memory, color: ink),
+            if (message.listing != null)
+              SharedListingCard(listing: message.listing!, onTap: onOpenListing == null ? null :
+                () => onOpenListing!(message.listing!.id))
+            else Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.hide_image_outlined, color: ink),
               const SizedBox(width: 8),
-              Flexible(child: Text(message.listing == null ? 'Listing unavailable' :
-                '${message.listing!.title} · ₪${message.listing!.priceIls}', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),
+              Flexible(child: Text('Listing unavailable', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),
             ]),
             if (message.body.isNotEmpty) const SizedBox(height: 8),
           ],
@@ -767,5 +808,46 @@ class _MessageBubble extends StatelessWidget {
           ]),
         ]),
       ));
+  }
+}
+
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderStateMixin {
+  late final AnimationController _animation = AnimationController(vsync: this,
+    duration: const Duration(milliseconds: 1100));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _animation.stop();
+    } else if (!_animation.isAnimating) {
+      _animation.repeat();
+    }
+  }
+
+  @override
+  void dispose() { _animation.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.secondary;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text('Typing', style: TextStyle(color: color, fontSize: 12)),
+      const SizedBox(width: 4),
+      AnimatedBuilder(animation: _animation, builder: (_, _) => Row(mainAxisSize: MainAxisSize.min,
+        children: List.generate(3, (index) {
+          final active = (_animation.value * 3).floor() == index;
+          return Padding(padding: const EdgeInsets.symmetric(horizontal: 1.5),
+            child: Transform.translate(offset: Offset(0, active ? -2 : 0),
+              child: Container(width: 4, height: 4, decoration: BoxDecoration(
+                color: color.withValues(alpha: active ? 1 : .45), shape: BoxShape.circle))));
+        }))),
+    ]);
   }
 }

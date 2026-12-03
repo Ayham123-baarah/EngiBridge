@@ -124,6 +124,7 @@ export class MessagingService {
   }
 
   private async sendMessage(actorId: string, conversationId: string, clientMessageId: string, rawBody: string, listingId?: string) {
+    if (typeof rawBody !== 'string') throw new BadRequestException('Invalid message body');
     const body = rawBody.trim();
     if ((!listingId && !body) || Array.from(body).length > 2000 || body.includes('\u0000')) {
       throw new BadRequestException('Message must contain 1–2000 valid characters');
@@ -387,13 +388,13 @@ export class MessagingService {
 
   async notifications(actorId: string) {
     const rows = await this.prisma.message.findMany({
-      where: { senderId: { not: actorId }, readAt: null,
+      where: { senderId: { not: actorId },
         conversation: { is: { OR: [{ participantOneId: actorId }, { participantTwoId: actorId }] } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
-      select: { id: true, conversationId: true, createdAt: true, sender: { select: publicParticipant } },
+      select: { id: true, conversationId: true, createdAt: true, readAt: true, sender: { select: publicParticipant } },
     });
     return { items: rows.map(row => ({ id: row.id, conversationId: row.conversationId,
-      createdAt: row.createdAt, sender: presentParticipant(row.sender) })) };
+      createdAt: row.createdAt, readAt: row.readAt, sender: presentParticipant(row.sender) })) };
   }
 
   async shareableListings(rawQuery: string) {

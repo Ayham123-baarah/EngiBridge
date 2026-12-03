@@ -243,6 +243,7 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
         .send({ recipientId: b.id }).expect(200)).body.id as string;
       const url = endpoint + '/' + cid + '/share-listing';
       const payload = { clientMessageId: randomUUID(), listingId: listing.id, body: '  Check this  ' };
+      await request(server()).post(url).set(a.auth).send({ ...payload, body: null }).expect(400);
       const [one, two] = await Promise.all([
         request(server()).post(url).set(a.auth).send(payload).expect(200),
         request(server()).post(url).set(a.auth).send(payload).expect(200),
@@ -373,7 +374,7 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     const sent = await request(server()).post(url + '/messages').set(a.auth).send(payload).expect(200);
     const notifications = await request(server()).get(endpoint + '/notifications').set(b.auth).expect(200);
     expect(notifications.body.items).toEqual([{
-      id: sent.body.id, conversationId: cid, createdAt: sent.body.createdAt,
+      id: sent.body.id, conversationId: cid, createdAt: sent.body.createdAt, readAt: null,
       sender: { id: a.id, name: 'Messaging Test', avatarUrl: null },
     }]);
     expect((await request(server()).get(endpoint + '/notifications').set(outsider.auth).expect(200)).body.items).toEqual([]);
@@ -391,7 +392,9 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
       .send({ clientMessageId: randomUUID(), body: 'Still blocked' }).expect(403);
     await request(server()).get(url + '/messages').set(b.auth).expect(200);
     await request(server()).post(url + '/read').set(b.auth).send({ messageIds: [sent.body.id] }).expect(200);
-    expect((await request(server()).get(endpoint + '/notifications').set(b.auth).expect(200)).body.items).toEqual([]);
+    const readNotifications = await request(server()).get(endpoint + '/notifications').set(b.auth).expect(200);
+    expect(readNotifications.body.items).toEqual([expect.objectContaining({ id: sent.body.id, readAt: expect.any(String) })]);
+    expect((await request(server()).get(endpoint + '/unread-count').set(b.auth).expect(200)).body.unreadCount).toBe(0);
     await request(server()).post(url + '/report').set(outsider.auth).send({ reason: 'SPAM', detail: '' }).expect(404);
     const report = await request(server()).post(url + '/report').set(b.auth).send({ reason: 'SPAM', detail: 'Repeated unwanted contact' }).expect(200);
     const retry = await request(server()).post(url + '/report').set(b.auth).send({ reason: 'OTHER', detail: 'Second request' }).expect(200);
