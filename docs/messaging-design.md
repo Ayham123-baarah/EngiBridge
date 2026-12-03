@@ -77,3 +77,5 @@ MainShell owns a session-scoped UnreadMessagesCounter, using the existing unread
 
 ## Workspace polish
 Notifications stay inside MainShell, with All/Unread filters over the latest 50 incoming messages and readAt retained from messages. Badge counts all unread messages (not limited to the 50-item view). Read notifications remain until displaced by newer messages or deletion. Chat reports live in the administration workspace. Shared listing cards open current marketplace details by listing ID, never stored private listing data. Blocked chat hides the composer, preserving drafts and history; only the blocker sees the quick unblock button. Presence dot and animated typing use server events. No new database migration.
+
+Visible but unfocused browser/desktop windows (inactive lifecycle) refresh chat data, notification lists and unread badges. Automatic read acknowledgement and outgoing typing signals still require a resumed/focused window; focusing a chat rechecks visible unread bubbles. Hidden/paused windows do not poll.

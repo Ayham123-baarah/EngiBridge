@@ -346,4 +346,21 @@ void main() {
     expect(repo.submittedReports, ['SPAM']);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('unfocused visible chat receives messages without acknowledging until focused', (tester) async {
+    final repo = _FakeRepository();
+    await _mount(tester, repo);
+    await _open(tester);
+    expect(repo.acknowledged, ['incoming']);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    repo.messages.insert(0, _message('unfocused', _other, 'Unfocused incoming'));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Unfocused incoming'), findsWidgets);
+    expect(repo.acknowledged, isNot(contains('unfocused')));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(repo.acknowledged, contains('unfocused'));
+  });
 }

@@ -12,14 +12,18 @@ import 'recipient_search_dialog.dart';
 import 'chat_actions.dart';
 import 'components_screen.dart';
 import '../services/messaging_realtime.dart';
+import '../services/messaging_visibility.dart';
 
 const _refreshInterval = Duration(seconds: 4);
 
 bool _canRefresh(BuildContext context) {
   final lifecycle = WidgetsBinding.instance.lifecycleState;
-  return (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
+  return messagingCanRefresh(lifecycle) &&
       (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
 }
+
+bool _canAcknowledge(BuildContext context) =>
+    messagingCanAcknowledge(WidgetsBinding.instance.lifecycleState) && _canRefresh(context);
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing});
@@ -311,7 +315,7 @@ class ConversationPane extends StatefulWidget {
   State<ConversationPane> createState() => _ConversationPaneState();
 }
 
-class _ConversationPaneState extends State<ConversationPane> {
+class _ConversationPaneState extends State<ConversationPane> with WidgetsBindingObserver {
   final _draft = TextEditingController();
   final _scroll = ScrollController();
   final _viewportKey = GlobalKey();
@@ -333,6 +337,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     unawaited(_loadSafety());
     _events = widget.realtime?.events.listen(_onRealtime);
@@ -351,6 +356,7 @@ class _ConversationPaneState extends State<ConversationPane> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _refreshTimer?.cancel();
     _typingExpiry?.cancel();
     unawaited(_events?.cancel());
@@ -521,7 +527,7 @@ class _ConversationPaneState extends State<ConversationPane> {
   void _draftChanged(String text) {
     setState(() {});
     final now = DateTime.now();
-    if (!_blocked && text.trim().isNotEmpty && _canRefresh(context) &&
+    if (!_blocked && text.trim().isNotEmpty && _canAcknowledge(context) &&
         (_lastTyping == null || now.difference(_lastTyping!).inMilliseconds >= 1000)) {
       _lastTyping = now;
       widget.realtime?.typing(widget.conversation.id);
@@ -559,12 +565,19 @@ class _ConversationPaneState extends State<ConversationPane> {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _queueVisibleRead();
+    }
+  }
+
   void _queueVisibleRead() {
     if (!mounted || _readCheckQueued) return;
     _readCheckQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _readCheckQueued = false;
-      if (!mounted || !_canRefresh(context) || _reading || _loading ||
+      if (!mounted || !_canAcknowledge(context) || _reading || _loading ||
           _sending || _requesting) {
         return;
       }
@@ -603,7 +616,7 @@ class _ConversationPaneState extends State<ConversationPane> {
     });
     try {
       for (var i = 0; i < ids.length; i += 100) {
-        if (automatic && !_canRefresh(context)) break;
+        if (automatic && !_canAcknowledge(context)) break;
         final batch = ids.skip(i).take(100).toList();
         await widget.repository.markRead(widget.conversation.id, batch);
         if (!mounted) return;

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
+import '../services/messaging_visibility.dart';
 import '../models/messaging.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
@@ -44,10 +45,13 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     _load();
     if (!widget.moderation) {
       _events = widget.realtime?.events.listen((event) {
-        if (event['type'] == 'changed' || event['type'] == 'ready') unawaited(_load(silent: true));
+        if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
+            (event['type'] == 'changed' || event['type'] == 'ready')) {
+          unawaited(_load(silent: true));
+        }
       });
       _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
             (ModalRoute.isCurrentOf(context) ?? false)) {
           unawaited(_load(silent: true));
         }

@@ -6,6 +6,7 @@ import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
 import 'services/messaging_repository.dart';
 import 'services/messaging_realtime.dart';
+import 'services/messaging_visibility.dart';
 import 'models/messaging.dart';
 import 'screens/messaging_activity_screen.dart';
 import 'services/unread_messages_counter.dart';
@@ -36,7 +37,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   static const _titles = <String>[
     'Home',
     'Projects',
@@ -84,6 +85,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _favorites.load();
     _loadProfile();
     _loadIdentity();
@@ -96,7 +98,7 @@ class _MainShellState extends State<MainShell> {
         final lifecycle = WidgetsBinding.instance.lifecycleState;
         return mounted && !_isSigningOut && sessionUser != null &&
             identical(authSession.user, sessionUser) &&
-            (lifecycle == null || lifecycle == AppLifecycleState.resumed);
+            messagingCanRefresh(lifecycle);
       },
     )..start();
     _messageEvents = messagingRealtime.events.listen(_onMessageEvent);
@@ -105,12 +107,20 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_messageEvents?.cancel());
     messagingRealtime.stop(lease: _realtimeLease);
     _unread.dispose();
     _favorites.dispose();
     _headerSearch.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_unread.refresh());
+    }
   }
 
   void _onMessageEvent(Map<String, dynamic> event) {
