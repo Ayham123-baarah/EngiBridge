@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { Role, Prisma } from '../generated/prisma/client.js';
 import type { AdminAuditEvent } from '../generated/prisma/client.js';
 
-const actions = ['listing.approved', 'listing.rejected', 'user.role', 'user.status', 'user.deleted', 'user.self_deleted',
+const actions = ['listing.approved', 'listing.rejected', 'project.approved', 'project.rejected', 'project.archived', 'user.role', 'user.status', 'user.deleted', 'user.self_deleted',
   'category.created', 'category.updated', 'category.deleted', 'subcategory.created',
   'subcategory.updated', 'subcategory.deleted', 'component.created', 'component.updated', 'component.deleted'];
 
@@ -50,7 +50,7 @@ export class AdminController {
     // Use the recorded name for new events. Older records fall back to the current
     // target name when still present. All user inputs are bound SQL parameters.
     const clauses: Prisma.Sql[] = [Prisma.sql`TRUE`];
-    if (kind === 'review') clauses.push(Prisma.sql`a.action IN ('listing.approved', 'listing.rejected')`);
+    if (kind === 'review') clauses.push(Prisma.sql`a.action IN ('listing.approved', 'listing.rejected', 'project.approved', 'project.rejected')`);
     if (action) clauses.push(Prisma.sql`a.action = ${action}`);
     if (actor) clauses.push(Prisma.sql`strpos(lower(coalesce(u.name, '')), lower(${actor})) > 0 OR a."actorId"::text = ${actor}`);
     if (start) clauses.push(Prisma.sql`a."createdAt" >= ${start}`);
