@@ -28,6 +28,25 @@ function fixture() {
 }
 
 describe('ProjectsService', () => {
+  it('returns a private cover path only in the authenticated owner list', async () => {
+    const { service, project } = fixture();
+    const coverId = '98a5b4b8-00a1-4510-87ba-f0e08060c300';
+    project.findMany.mockResolvedValue([{ ...draft, media: [{ id: coverId }] }]);
+    const result = await service.mine(ownerId, {});
+    expect(project.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ ownerId, archivedAt: null }),
+      select: expect.objectContaining({
+        media: { where: { type: 'IMAGE', isCover: true }, select: { id: true }, take: 1 },
+      }),
+    }));
+    expect(result.items[0]).toMatchObject({
+      id, coverImageUrl: '/projects/' + id + '/private-images/' + coverId,
+    });
+    expect(result.items[0]).not.toHaveProperty('media');
+    const published = await service.approved({});
+    expect(published.items[0].coverImageUrl).toBe('/projects/' + id + '/images/' + coverId);
+  });
+
   it('scopes saved projects to the current user and public visibility', async () => {
     const { service, project, projectReaction } = fixture();
     await service.approved({ page: 1, limit: 12 }, ownerId);
