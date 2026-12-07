@@ -12,17 +12,20 @@ import 'publish_hardware_project_screen.dart';
 import 'project_overview_sections.dart';
 import 'components_screen.dart';
 import '../services/favorites_store.dart';
+import '../services/project_favorites_store.dart';
+import '../design_system/widgets/project_save_button.dart';
 import 'public_profile_screen.dart';
 import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
-    this.refreshVersion = 0, this.displayName, this.favorites});
+    this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
   final FavoritesStore? favorites;
+  final bool enableSaved;
 
   @override
   State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
@@ -37,7 +40,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   int _request = 0, _page = 1;
   int? _category;
   String? _type;
-  bool _mine = false, _loading = true, _more = false, _loadingMore = false;
+  bool _mine = false, _saved = false, _loading = true, _more = false, _loadingMore = false;
+  late final _projectFavorites = ProjectFavoritesStore(widget.repository);
   String? _error, _categoryError;
 
   @override
@@ -45,6 +49,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     super.initState();
     unawaited(_loadCategories());
     unawaited(_load());
+    if (widget.enableSaved) unawaited(_projectFavorites.load());
   }
 
   @override
@@ -60,6 +65,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
+    _projectFavorites.dispose();
     super.dispose();
   }
 
@@ -84,8 +90,10 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       if (!append) { _items = []; _more = false; }
     });
     try {
-      final data = await widget.repository.page(mine: _mine, page: page,
-        query: _search.text, categoryId: _category, type: _type);
+      final data = _saved
+        ? await widget.repository.savedPage(page: page, query: _search.text, categoryId: _category, type: _type)
+        : await widget.repository.page(mine: _mine, page: page,
+          query: _search.text, categoryId: _category, type: _type);
       if (!mounted || request != _request) return;
       setState(() {
         _items = append ? [..._items, ...data.items.where((p) => !_items.any((old) => old.id == p.id))] : data.items;
@@ -98,9 +106,25 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   void _changeTab(bool mine) {
-    if (_mine == mine) return;
-    setState(() { _mine = mine; _search.clear(); _category = null; _type = null; });
+    if (_mine == mine && !_saved) return;
+    setState(() { _mine = mine; _saved = false; _search.clear(); _category = null; _type = null; });
     unawaited(_load());
+  }
+
+  void _showSaved() {
+    if (_saved) return;
+    setState(() { _mine = false; _saved = true; _search.clear(); _category = null; _type = null; });
+    unawaited(_projectFavorites.load());
+    unawaited(_load());
+  }
+
+  void _savedChanged() {
+    if (mounted && _saved) unawaited(_load());
+  }
+
+  Widget? _saveControl(HardwareProject project) {
+    if (!widget.enableSaved || (project.status != null && project.status != 'APPROVED')) return null;
+    return ProjectSaveButton(store: _projectFavorites, projectId: project.id, onChanged: _savedChanged);
   }
 
   void _searchChanged(String value) {
@@ -124,7 +148,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
       PublishHardwareProjectScreen(repository: widget.repository, categories: _categories)));
     if (!mounted || created != true) return;
-    setState(() { _mine = true; _search.clear(); _category = null; _type = null; });
+    setState(() { _mine = true; _saved = false; _search.clear(); _category = null; _type = null; });
     await _load();
   }
 
@@ -139,7 +163,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     }
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       _ProjectOverview(repository: widget.repository, project: project, mine: _mine,
-        favorites: widget.favorites)));
+        favorites: widget.favorites,
+        projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _savedChanged)));
   }
 
   void _resetFilters() {
@@ -229,6 +254,15 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     }
     if (_items.isEmpty && _error == null) {
       final filtered = _category != null || _type != null || _search.text.trim().isNotEmpty;
+      if (_saved) {
+        return Card(child: Padding(padding: const EdgeInsets.all(32), child: Center(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.bookmark_border, size: 40), const SizedBox(height: 12),
+            Text(filtered ? 'No matching saved projects.' : 'No saved projects yet.'),
+            TextButton(onPressed: filtered ? _resetFilters : () => _changeTab(false),
+              child: Text(filtered ? 'Reset filters' : 'Explore projects')),
+          ]))));
+      }
       return HardwareProjectsEmpty(
         mine: _mine, filtered: filtered, onCreate: _create, onReset: _resetFilters);
     }
@@ -241,7 +275,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
               crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 365 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180),
             itemBuilder: (context, index) => _ProjectCard(key: ValueKey(_items[index].id),
-              project: _items[index], repository: widget.repository, onTap: () => _open(_items[index])));
+              project: _items[index], repository: widget.repository, onTap: () => _open(_items[index]),
+              saveControl: _saveControl(_items[index])));
         }),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child:
         Column(children: [Text(_error!, textAlign: TextAlign.center),
@@ -260,19 +295,22 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     if (!wide) const SizedBox(height: 18),
     Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_mine ? 'Your projects' : 'Discover projects',
+        Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
         if (!_loading && _error == null)
           Text('${_items.length} projects shown${_more ? ' · more available' : ''}',
             style: Theme.of(context).textTheme.bodySmall),
       ])),
       if (_filtered) TextButton(onPressed: _resetFilters, child: const Text('Reset filters')),
-      IconButton(onPressed: _loading ? null : () => unawaited(_load()),
+      IconButton(onPressed: _loading ? null : () {
+        if (widget.enableSaved) unawaited(_projectFavorites.load());
+        unawaited(_load());
+      },
         tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
     ]),
     const SizedBox(height: 12),
     TweenAnimationBuilder<double>(
-      key: ValueKey((_mine, _loading)),
+      key: ValueKey((_mine, _saved, _loading)),
       tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .82, end: 1.0),
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeOut,
@@ -284,7 +322,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   @override
   Widget build(BuildContext context) => Column(children: [
     EngiWorkspaceHeader(controller: _search, displayName: widget.displayName,
-      hint: _mine ? 'Search my projects...' : 'Search hardware projects...',
+      hint: _saved ? 'Search saved projects...' : _mine ? 'Search my projects...' : 'Search hardware projects...',
       searchTooltip: 'Search projects', maxLength: 160,
       onChanged: _searchChanged, onSubmitted: _submitSearch,
       recentSearches: _recentSearches,
@@ -295,7 +333,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       HardwareProjectsHero(onCreate: _create),
       const SizedBox(height: 20),
-      HardwareProjectsTabs(mine: _mine, onChanged: _changeTab),
+      HardwareProjectsTabs(mine: _mine, onChanged: _changeTab, saved: _saved,
+        onSaved: widget.enableSaved ? _showSaved : null),
       const SizedBox(height: 22),
       LayoutBuilder(builder: (context, area) {
         if (area.maxWidth < 850) return _gallery(wide: false);
@@ -311,10 +350,11 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 }
 
 class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({super.key, required this.project, required this.repository, required this.onTap});
+  const _ProjectCard({super.key, required this.project, required this.repository, required this.onTap, this.saveControl});
   final HardwareProject project;
   final HardwareProjectsRepository repository;
   final VoidCallback onTap;
+  final Widget? saveControl;
 
   @override
   Widget build(BuildContext context) {
@@ -332,13 +372,14 @@ class _ProjectCard extends StatelessWidget {
           SizedBox(height: 170, child: Stack(fit: StackFit.expand, children: [
             url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
               errorBuilder: (_, _, _) => placeholder),
-            Positioned(left: 10, top: 10, right: 10, child: Align(alignment: Alignment.centerLeft,
+            Positioned(left: 10, top: 10, right: saveControl == null ? 10 : 56, child: Align(alignment: Alignment.centerLeft,
               child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(color: EngiColors.primary.withValues(alpha: .93),
                   borderRadius: BorderRadius.circular(6)),
                 child: Text(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: EngiColors.canvas, fontSize: 11, fontWeight: FontWeight.w700))))),
+            if (saveControl != null) Positioned(top: 8, right: 8, child: saveControl!),
           ])),
           Expanded(child: Padding(padding: const EdgeInsets.all(15), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -369,11 +410,13 @@ class _ProjectCard extends StatelessWidget {
 }
 
 class _ProjectOverview extends StatefulWidget {
-  const _ProjectOverview({required this.repository, required this.project, required this.mine, this.favorites});
+  const _ProjectOverview({required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged});
   final HardwareProjectsRepository repository;
   final HardwareProject project;
   final bool mine;
   final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final VoidCallback? onSavedChanged;
   @override
   State<_ProjectOverview> createState() => _ProjectOverviewState();
 }
@@ -468,6 +511,11 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
       ],
       const SizedBox(height: 18),
       _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId),
+      if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
+        const SizedBox(height: 14),
+        ProjectSaveButton(store: widget.projectFavorites!, projectId: p.id,
+          showLabel: true, onChanged: widget.onSavedChanged),
+      ],
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 16),
         Text('Review: ${p.rejectionReason}', style: TextStyle(
