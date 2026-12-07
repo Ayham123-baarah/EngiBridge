@@ -10,6 +10,9 @@ import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
 import 'publish_hardware_project_screen.dart';
 import 'project_overview_sections.dart';
+import 'public_profile_screen.dart';
+import '../models/profile_identity.dart';
+import '../services/profile_identity_repository.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
@@ -459,14 +462,7 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
       ],
       const SizedBox(height: 18),
-      Row(children: [
-        const CircleAvatar(radius: 20, child: Icon(Icons.person_outline)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(p.ownerName, style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('Project author', style: Theme.of(context).textTheme.bodySmall),
-        ])),
-      ]),
+      _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId),
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 16),
         Text('Review: ${p.rejectionReason}', style: TextStyle(
@@ -526,40 +522,40 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
 
   Widget _content(HardwareProject p) => LayoutBuilder(builder: (context, area) {
     final wide = area.maxWidth >= 860;
-    final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ProjectOverviewSections(key: ValueKey('images-${p.id}'), repository: widget.repository,
-        projectId: p.id, mine: widget.mine, section: 'images', fallback: _cover(p)),
-      const SizedBox(height: 18),
-      _description(p),
-      const SizedBox(height: 18),
-      ProjectOverviewSections(key: ValueKey('components-${p.id}'), repository: widget.repository,
-        projectId: p.id, mine: widget.mine, section: 'components'),
-      const SizedBox(height: 18),
-      ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
-        projectId: p.id, mine: widget.mine, section: 'resources'),
-    ]);
-    final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _intro(p),
-      const SizedBox(height: 18),
-      _technical(p),
+    final gallery = ProjectOverviewSections(key: ValueKey('images-${p.id}'), repository: widget.repository,
+      projectId: p.id, mine: widget.mine, section: 'images', fallback: _cover(p));
+    final parts = ProjectOverviewSections(key: ValueKey('components-${p.id}'), repository: widget.repository,
+      projectId: p.id, mine: widget.mine, section: 'components');
+    final resources = ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
+      projectId: p.id, mine: widget.mine, section: 'resources');
+    Widget pair(Widget left, Widget right) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(flex: 3, child: left),
+      const SizedBox(width: 20),
+      Expanded(flex: 2, child: right),
     ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('ENGINEERING COMMUNITY / PROJECT DETAILS',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
       const SizedBox(height: 16),
-      if (wide)
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: main),
-          const SizedBox(width: 20),
-          Expanded(flex: 2, child: side),
-        ])
-      else ...[
+      if (wide) ...[
+        pair(gallery, _intro(p)),
+        const SizedBox(height: 22),
+        pair(_description(p), _technical(p)),
+        const SizedBox(height: 22),
+        pair(parts, resources),
+      ] else ...[
         _intro(p),
         const SizedBox(height: 18),
-        main,
+        gallery,
+        const SizedBox(height: 18),
+        _description(p),
         const SizedBox(height: 18),
         _technical(p),
+        const SizedBox(height: 18),
+        parts,
+        const SizedBox(height: 18),
+        resources,
       ],
     ]);
   });
@@ -587,4 +583,53 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
       }),
     ),
   );
+}
+
+
+class _ProjectAuthor extends StatefulWidget {
+  const _ProjectAuthor({super.key, required this.name, this.userId});
+  final String name;
+  final String? userId;
+
+  @override
+  State<_ProjectAuthor> createState() => _ProjectAuthorState();
+}
+
+class _ProjectAuthorState extends State<_ProjectAuthor> {
+  late final Future<ProfileIdentity>? _profile = widget.userId == null
+    ? null : const ProfileIdentityRepository().view(widget.userId!);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ProfileIdentity>(
+    future: _profile, builder: (context, snapshot) {
+      final avatar = snapshot.data?.avatarUrl;
+      final userId = widget.userId;
+      final scheme = Theme.of(context).colorScheme;
+      return Material(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: userId == null ? null : () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId))),
+          child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+            ClipOval(child: SizedBox(width: 44, height: 44, child: ColoredBox(
+              color: EngiColors.accent.withValues(alpha: .15),
+              child: avatar == null
+                ? const Icon(Icons.person_outline, color: EngiColors.accentDark)
+                : Image.network(avatar, fit: BoxFit.cover, errorBuilder: (_, _, _) =>
+                    const Icon(Icons.person_outline, color: EngiColors.accentDark)),
+            ))),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(userId == null ? 'Project author' : 'Project author · View profile',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: EngiColors.accentDark)),
+            ])),
+            if (userId != null) const Icon(Icons.chevron_right, color: EngiColors.accentDark),
+          ])),
+        ),
+      );
+    });
 }
