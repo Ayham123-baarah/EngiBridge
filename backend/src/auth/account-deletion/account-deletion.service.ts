@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nest
 import * as argon2 from 'argon2';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { removeImages } from '../../marketplace/listing-images.js';
+import { removeProjectMedia } from '../../projects/project-image-storage.js';
 
 @Injectable()
 export class AccountDeletionService {
@@ -25,7 +26,7 @@ export class AccountDeletionService {
       throw new ForbiddenException('Current password is incorrect');
     }
 
-    const listingIds = await this.prisma.$transaction(async tx => {
+    const deleted = await this.prisma.$transaction(async tx => {
       for (const id of [...new Set([actorId, targetId])].sort()) {
         await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id}::uuid FOR UPDATE`;
       }
@@ -45,21 +46,29 @@ export class AccountDeletionService {
       const listings = await tx.marketplaceListing.findMany({
         where: { sellerId: targetId }, select: { id: true },
       });
+      const projects = await tx.project.findMany({ where: { ownerId: targetId }, select: { id: true } });
       await tx.marketplaceListing.deleteMany({ where: { sellerId: targetId } });
       await tx.user.delete({ where: { id: targetId } });
       await tx.adminAuditEvent.create({ data: {
         actorId, actorRole: current.role, action: administrative ? 'user.deleted' : 'user.self_deleted',
         targetId, detail: 'Account and ' + listings.length + ' marketplace listings deleted',
       } });
-      return listings.map(row => row.id);
+      return { listingIds: listings.map(row => row.id), projectIds: projects.map(row => row.id) };
     }, { isolationLevel: 'ReadCommitted' });
 
     let cleanupPending = 0;
-    for (const id of listingIds) {
+    for (const id of deleted.listingIds) {
       try { await removeImages(id); }
       catch {
         cleanupPending++;
         this.logger.warn('Listing image cleanup failed for deleted listing ' + id);
+      }
+    }
+    for (const id of deleted.projectIds) {
+      try { await removeProjectMedia(id); }
+      catch {
+        cleanupPending++;
+        this.logger.warn('Project media cleanup failed for deleted project ' + id);
       }
     }
     return { deleted: true, cleanupPending };
