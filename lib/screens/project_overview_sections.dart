@@ -263,7 +263,9 @@ class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
     final linkedId = projectPartProductId(part);
     return Dialog(
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760, maxHeight: 680),
-        child: Padding(padding: const EdgeInsets.all(22), child: Column(
+        child: SizedBox(width: 760, child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22), child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text('Find project components',
@@ -275,10 +277,11 @@ class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
             const SizedBox(height: 6),
             const Text('Explore catalog products and available student listings. Check specifications and stock before buying.'),
             const SizedBox(height: 16),
-            Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: _products,
+            FutureBuilder<List<Map<String, dynamic>>>(future: _products,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Padding(padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()));
                 }
                 if (snapshot.hasError || !snapshot.hasData) {
                   return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -288,7 +291,9 @@ class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
                   ]));
                 }
                 final matches = projectPartMatches(part, snapshot.data!, query: _search.text);
-                return ListView(children: [
+                final hasLinked = linkedId != null && matches.any((p) => projectPartProductId(p) == linkedId);
+                return Column(mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const Text('Choose a project component', style: TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 8, children: [
@@ -301,6 +306,16 @@ class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
                     decoration: const InputDecoration(labelText: 'Search similar products',
                       prefixIcon: Icon(Icons.search))),
                   const SizedBox(height: 16),
+                  Row(children: [
+                    Expanded(child: Text('Search results (${matches.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
+                  ]),
+                  if (!hasLinked) ...[
+                    const SizedBox(height: 6),
+                    Text('No linked product available. Name matches are not verified replacements.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                  const SizedBox(height: 10),
                   if (matches.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 18),
                     child: Text('No matching products found. Try a shorter or more general search.')),
                   for (final product in matches)
@@ -313,9 +328,9 @@ class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
                         onTap: () => Navigator.pop(context, (projectPartProductId(product)!, product['componentName'].toString())),
                       ))),
                 ]);
-              })),
+              }),
           ],
-        )),
+        ))),
       ),
     );
   }
