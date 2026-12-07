@@ -9,6 +9,7 @@ import '../design_system/widgets/hardware_project_visuals.dart';
 import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
 import 'publish_hardware_project_screen.dart';
+import 'project_overview_sections.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
@@ -526,9 +527,16 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
   Widget _content(HardwareProject p) => LayoutBuilder(builder: (context, area) {
     final wide = area.maxWidth >= 860;
     final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _cover(p),
+      ProjectOverviewSections(key: ValueKey('images-${p.id}'), repository: widget.repository,
+        projectId: p.id, mine: widget.mine, section: 'images', fallback: _cover(p)),
       const SizedBox(height: 18),
       _description(p),
+      const SizedBox(height: 18),
+      ProjectOverviewSections(key: ValueKey('components-${p.id}'), repository: widget.repository,
+        projectId: p.id, mine: widget.mine, section: 'components'),
+      const SizedBox(height: 18),
+      ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
+        projectId: p.id, mine: widget.mine, section: 'resources'),
     ]);
     final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _intro(p),
