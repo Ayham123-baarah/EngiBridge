@@ -35,13 +35,14 @@ export class ProjectsService {
     });
   }
 
-  async approved(query: ProjectListQuery) {
+  async approved(query: ProjectListQuery, savedBy?: string) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const q = query.q?.trim();
     const items = await this.prisma.project.findMany({
       where: {
         ...publicWhere,
+        ...(savedBy ? { reactions: { some: { userId: savedBy, type: 'SAVE' as const } } } : {}),
         ...(query.categoryId !== undefined ? { categoryId: query.categoryId } : {}),
         ...(query.type !== undefined ? { type: query.type } : {}),
         ...(q ? { OR: [
@@ -63,6 +64,32 @@ export class ProjectsService {
       })),
       page, limit, hasMore: items.length > limit,
     };
+  }
+
+  async savedIds(userId: string) {
+    const rows = await this.prisma.projectReaction.findMany({
+      where: { userId, type: 'SAVE', project: publicWhere },
+      select: { projectId: true },
+    });
+    return { items: rows.map(row => row.projectId) };
+  }
+
+  async setSaved(id: string, userId: string, saved: boolean) {
+    if (saved) {
+      const project = await this.prisma.project.findFirst({
+        where: { id, ...publicWhere }, select: { id: true },
+      });
+      if (!project) throw new NotFoundException('Project not found');
+      await this.prisma.projectReaction.upsert({
+        where: { projectId_userId_type: { projectId: id, userId, type: 'SAVE' } },
+        create: { projectId: id, userId, type: 'SAVE' }, update: {},
+      });
+    } else {
+      await this.prisma.projectReaction.deleteMany({
+        where: { projectId: id, userId, type: 'SAVE' },
+      });
+    }
+    return { saved };
   }
 
   async detail(id: string) {
