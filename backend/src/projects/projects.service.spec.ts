@@ -1,0 +1,135 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ProjectStatus, ProjectType } from '../generated/prisma/client.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { ProjectsService } from './projects.service.js';
+
+const ownerId = 'ada0e5be-a10e-4a51-9dc9-f6c1ce12a861';
+const id = 'b5e8ef02-5fc7-4b9d-9808-833c9454cb81';
+const body = {
+  title: '  CNC prototype  ', type: ProjectType.GRADUATION, categoryId: 1,
+  shortDescription: 'Dual head CNC', description: 'Hardware prototype',
+  technologies: ['Arduino', ' Arduino ', 'Python'],
+};
+const draft = { id, revision: 0, status: ProjectStatus.DRAFT,
+  shortDescription: 'Dual head CNC', description: 'Hardware prototype' };
+
+function fixture() {
+  const project = {
+    findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(draft),
+    create: vi.fn().mockResolvedValue(draft), updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+  };
+  const category = { findFirst: vi.fn().mockResolvedValue({ id: 1 }), findMany: vi.fn().mockResolvedValue([]) };
+  const service = new ProjectsService({ project, projectCategory: category } as unknown as PrismaService);
+  return { service, project, category };
+}
+
+describe('ProjectsService', () => {
+  it('returns only active hardware categories', async () => {
+    const { service, category } = fixture();
+    await service.categories();
+    expect(category.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { active: true } }));
+  });
+
+  it('creates a draft owned by the authenticated user and normalizes input', async () => {
+    const { service, project } = fixture();
+    await service.create(ownerId, body);
+    expect(project.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        ownerId, status: ProjectStatus.DRAFT, title: 'CNC prototype', technologies: ['Arduino', 'Python'],
+      }),
+    }));
+  });
+
+  it('rejects an inactive or missing category', async () => {
+    const { service, project, category } = fixture();
+    category.findFirst.mockResolvedValue(null);
+    await expect(service.create(ownerId, body)).rejects.toThrow('Select an active hardware category');
+    expect(project.create).not.toHaveBeenCalled();
+  });
+
+  it('restricts public reads to approved, published, non-archived projects', async () => {
+    const { service, project } = fixture();
+    await service.approved({ page: 2, limit: 5 });
+    expect(project.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: ProjectStatus.APPROVED, archivedAt: null, publishedAt: { not: null },
+        owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
+      }),
+      skip: 5, take: 6,
+    }));
+    await service.detail(id);
+    expect(project.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id, status: ProjectStatus.APPROVED, archivedAt: null }),
+    }));
+  });
+
+  it('does not expose private moderation or owner email fields in public results', async () => {
+    const { service, project } = fixture();
+    await service.approved({});
+    const select = project.findMany.mock.calls[0][0].select;
+    expect(select.rejectionReason).toBeUndefined();
+    expect(select.revision).toBeUndefined();
+    expect(select.owner.select).toEqual({ id: true, name: true });
+  });
+
+  it('blocks edits and archives for non-owners', async () => {
+    const { service, project } = fixture();
+    project.findFirst.mockResolvedValue(null);
+    await expect(service.edit(id, ownerId, { ...body, revision: 0 })).rejects.toThrow('Project not found');
+    await expect(service.archive(id, ownerId, 0)).rejects.toThrow('Project not found');
+    expect(project.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id, ownerId, archivedAt: null } }));
+    expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects stale revisions', async () => {
+    const { service, project } = fixture();
+    await expect(service.edit(id, ownerId, { ...body, revision: 1 })).rejects.toThrow('Project changed');
+    expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('unpublishes approved edits and uses atomic revision checks', async () => {
+    const { service, project } = fixture();
+    project.findFirst.mockResolvedValue({ ...draft, status: ProjectStatus.APPROVED });
+    await expect(service.edit(id, ownerId, { ...body, revision: 0 })).resolves.toMatchObject({ revision: 1, status: ProjectStatus.DRAFT });
+    expect(project.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id, ownerId, archivedAt: null, revision: 0 },
+      data: expect.objectContaining({ status: ProjectStatus.DRAFT, publishedAt: null, revision: { increment: 1 } }),
+    }));
+  });
+
+  it('requires descriptions before submission', async () => {
+    const { service, project } = fixture();
+    project.findFirst.mockResolvedValue({ ...draft, description: '' });
+    await expect(service.submit(id, ownerId, 0)).rejects.toThrow('Add a short and full project description');
+    expect(project.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('submits only with an active category, cover image and hardware component', async () => {
+    const { service, project } = fixture();
+    await expect(service.submit(id, ownerId, 0)).resolves.toMatchObject({ status: ProjectStatus.PENDING, revision: 1 });
+    expect(project.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id, ownerId, revision: 0, category: { active: true },
+        media: { some: { type: 'IMAGE', isCover: true } }, components: { some: {} },
+      }),
+      data: expect.objectContaining({ status: ProjectStatus.PENDING }),
+    }));
+    project.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.submit(id, ownerId, 0)).rejects.toThrow('cover image and at least one hardware component');
+  });
+
+  it('archives without deleting the project', async () => {
+    const { service, project } = fixture();
+    await expect(service.archive(id, ownerId, 0)).resolves.toMatchObject({ archived: true, revision: 1 });
+    expect(project.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id, ownerId, archivedAt: null, revision: 0 },
+      data: expect.objectContaining({ archivedAt: expect.any(Date), publishedAt: null }),
+    }));
+  });
+
+  it('rejects a concurrent edit when the revision predicate no longer matches', async () => {
+    const { service, project } = fixture();
+    project.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.edit(id, ownerId, { ...body, revision: 0 })).rejects.toThrow('Project changed');
+  });
+});

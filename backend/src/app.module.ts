@@ -9,9 +9,10 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { MarketplaceModule } from './marketplace/marketplace.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 
 @Module({
-  imports: [UsersModule, PrismaModule, AuthModule, CatalogModule, MarketplaceModule, AdminModule, MessagingModule],
+  imports: [UsersModule, PrismaModule, AuthModule, CatalogModule, MarketplaceModule, AdminModule, MessagingModule, ProjectsModule],
   controllers: [AppController],
   providers: [AppService],
 })
