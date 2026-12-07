@@ -8,11 +8,13 @@ import { ProjectComponentsController } from './project-components.controller.js'
 import { ProjectComponentsService } from './project-components.service.js';
 import { ProjectImagesController } from './project-images.controller.js';
 import { ProjectImagesService } from './project-images.service.js';
+import { ProjectResourcesController } from './project-resources.controller.js';
+import { ProjectResourcesService } from './project-resources.service.js';
 import { ProjectsService } from './projects.service.js';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [ProjectsController, ProjectModerationController, ProjectComponentsController, ProjectImagesController],
-  providers: [ProjectsService, ProjectModerationService, ProjectComponentsService, ProjectImagesService],
+  controllers: [ProjectsController, ProjectModerationController, ProjectComponentsController, ProjectImagesController, ProjectResourcesController],
+  providers: [ProjectsService, ProjectModerationService, ProjectComponentsService, ProjectImagesService, ProjectResourcesService],
 })
 export class ProjectsModule {}
