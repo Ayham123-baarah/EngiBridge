@@ -85,30 +85,33 @@ class HardwareProjectsHero extends StatelessWidget {
 }
 
 class HardwareProjectsTabs extends StatelessWidget {
-  const HardwareProjectsTabs({super.key, required this.mine, required this.onChanged});
+  const HardwareProjectsTabs({super.key, required this.mine, required this.onChanged, this.saved = false, this.onSaved});
   final bool mine;
   final ValueChanged<bool> onChanged;
+  final bool saved;
+  final VoidCallback? onSaved;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget tab(bool value, String text, IconData icon) => Expanded(child: Semantics(
-      selected: mine == value, button: true, child: Material(color: Colors.transparent,
-        child: InkWell(onTap: () => onChanged(value), child: AnimatedContainer(
+    Widget tab(bool selected, String text, IconData icon, VoidCallback tap) => Expanded(child: Semantics(
+      selected: selected, button: true, child: Material(color: Colors.transparent,
+        child: InkWell(onTap: tap, child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 13),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(
-            color: mine == value ? EngiColors.accentDark : Colors.transparent, width: 3))),
+            color: selected ? EngiColors.accentDark : Colors.transparent, width: 3))),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, size: 19, color: scheme.primary), const SizedBox(width: 6),
             Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: mine == value ? FontWeight.w800 : FontWeight.w500))),
+              style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w500))),
           ]))))));
     return DecoratedBox(decoration: BoxDecoration(border: Border(
       bottom: BorderSide(color: scheme.outlineVariant))),
       child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Row(children: [tab(false, 'Explore projects', Icons.explore_outlined),
-          tab(true, 'My projects', Icons.folder_open_outlined)]))));
+        constraints: BoxConstraints(maxWidth: onSaved == null ? 400 : 600),
+        child: Row(children: [tab(!mine && !saved, 'Explore projects', Icons.explore_outlined, () => onChanged(false)),
+          tab(mine && !saved, 'My projects', Icons.folder_open_outlined, () => onChanged(true)),
+          if (onSaved != null) tab(saved, 'Saved projects', Icons.bookmark_border, onSaved!)]))));
   }
 }
 
