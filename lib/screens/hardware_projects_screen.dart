@@ -165,27 +165,43 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         ]))),
   );
 
-  Widget _categoriesPanel() => LayoutBuilder(builder: (context, area) {
+  bool get _filtered => _category != null || _type != null || _search.text.trim().isNotEmpty;
+
+  Widget _categoriesPanel({required bool vertical}) {
     final entries = <HardwareProjectCategory?>[null, ..._categories];
     Widget tile(HardwareProjectCategory? category) => HardwareFieldTile(
-      label: category?.name ?? 'All fields',
-      icon: hardwareFieldIcon(category?.name),
+      label: category?.name ?? 'All fields', icon: hardwareFieldIcon(category?.name),
       selected: _category == category?.id,
       onTap: () { setState(() => _category = category?.id); unawaited(_load()); },
     );
-    if (area.maxWidth >= 840) {
-      final columns = area.maxWidth >= 1060 ? 6 : 5;
-      final width = (area.maxWidth - (columns - 1) * 8) / columns;
-      return Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final entry in entries) SizedBox(width: width, height: 55, child: tile(entry)),
+    if (vertical) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final entry in entries) Padding(padding: const EdgeInsets.only(bottom: 3),
+          child: SizedBox(height: 38, child: tile(entry))),
       ]);
     }
-    return SingleChildScrollView(scrollDirection: Axis.horizontal,
-      child: Row(children: [
-        for (final entry in entries) Padding(padding: const EdgeInsets.only(right: 8),
-          child: SizedBox(width: 148, height: 60, child: tile(entry))),
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+      for (final entry in entries) Padding(padding: const EdgeInsets.only(right: 8),
+        child: SizedBox(width: 150, height: 48, child: tile(entry))),
+    ]));
+  }
+
+  Widget _filters({required bool vertical}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
+      color: scheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.outlineVariant)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Engineering fields', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8), _categoriesPanel(vertical: vertical),
+        if (_categoryError != null)
+          TextButton.icon(onPressed: _loadCategories, icon: const Icon(Icons.refresh), label: Text(_categoryError!)),
+        if (vertical) ...[
+          const Divider(height: 24),
+          Text('Project type', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8), SizedBox(width: double.infinity, child: _typeFilter()),
+        ],
       ]));
-  });
+  }
 
   Widget _results() {
     if (_loading) {
@@ -200,7 +216,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     return Column(children: [
       if (_items.isNotEmpty)
         LayoutBuilder(builder: (context, area) {
-          final columns = area.maxWidth >= 990 ? 3 : area.maxWidth >= 610 ? 2 : 1;
+          final columns = area.maxWidth >= 920 ? 3 : area.maxWidth >= 540 ? 2 : 1;
           return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             primary: false, clipBehavior: Clip.none, itemCount: _items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
@@ -218,52 +234,52 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     ]);
   }
 
+  Widget _gallery({required bool wide}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _searchField(),
+    if (!wide) ...[
+      const SizedBox(height: 8), _typeFilter(), const SizedBox(height: 12), _filters(vertical: false),
+    ],
+    const SizedBox(height: 18),
+    Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_mine ? 'Your projects' : 'Discover projects',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
+        if (!_loading && _error == null)
+          Text('${_items.length} projects shown${_more ? ' · more available' : ''}',
+            style: Theme.of(context).textTheme.bodySmall),
+      ])),
+      if (_filtered) TextButton(onPressed: _resetFilters, child: const Text('Reset filters')),
+      IconButton(onPressed: _loading ? null : () => unawaited(_load()),
+        tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
+    ]),
+    const SizedBox(height: 12),
+    TweenAnimationBuilder<double>(
+      key: ValueKey((_mine, _loading)),
+      tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .82, end: 1.0),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      builder: (_, value, child) => Opacity(opacity: value, child: child),
+      child: _results(),
+    ),
+  ]);
+
   @override
   Widget build(BuildContext context) => EngiPageScroll(
     padding: EdgeInsets.all(EngiContent.insetFor(MediaQuery.sizeOf(context).width)),
     showBackToTop: true,
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       HardwareProjectsHero(onCreate: _create),
-      const SizedBox(height: 18),
-      HardwareProjectsTabs(mine: _mine, onChanged: _changeTab),
-      const SizedBox(height: 14),
-      LayoutBuilder(builder: (context, area) => area.maxWidth >= 600
-        ? Row(children: [Expanded(child: _searchField()), const SizedBox(width: 12), _typeFilter()])
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _searchField(), const SizedBox(height: 8), _typeFilter(),
-        ])),
-      const SizedBox(height: 16),
-      Row(children: [
-        Expanded(child: Text('Engineering fields', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
-        if (_category != null || _type != null || _search.text.isNotEmpty)
-          TextButton(onPressed: _resetFilters, child: const Text('Reset filters')),
-      ]),
-      const SizedBox(height: 8),
-      _categoriesPanel(),
-      if (_categoryError != null)
-        TextButton.icon(onPressed: _loadCategories, icon: const Icon(Icons.refresh), label: Text(_categoryError!)),
       const SizedBox(height: 20),
-      Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_mine ? 'Your projects' : 'Discover projects',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
-          if (!_loading && _error == null)
-            Text('${_items.length} projects shown${_more ? ' · more available' : ''}',
-              style: Theme.of(context).textTheme.bodySmall),
-        ])),
-        IconButton(onPressed: _loading ? null : () => unawaited(_load()),
-          tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
-      ]),
-      const SizedBox(height: 12),
-      TweenAnimationBuilder<double>(
-        key: ValueKey((_mine, _loading)),
-        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .72, end: 1.0),
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        builder: (_, value, child) => Opacity(opacity: value,
-          child: Transform.translate(offset: Offset(0, 5 * (1 - value)), child: child)),
-        child: _results(),
-      ),
+      HardwareProjectsTabs(mine: _mine, onChanged: _changeTab),
+      const SizedBox(height: 22),
+      LayoutBuilder(builder: (context, area) {
+        if (area.maxWidth < 850) return _gallery(wide: false);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 216, child: _filters(vertical: true)),
+          const SizedBox(width: 22),
+          Expanded(child: _gallery(wide: true)),
+        ]);
+      }),
     ]),
   );
 }
@@ -278,10 +294,10 @@ class _ProjectCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = repository.coverUrl(project);
     final scheme = Theme.of(context).colorScheme;
-    final placeholder = ColoredBox(color: EngiColors.primary, child: Stack(fit: StackFit.expand, children: [
-      const CustomPaint(painter: HardwareBlueprintPainter()),
-      Center(child: Icon(hardwareFieldIcon(project.category.name), color: EngiColors.canvas, size: 42)),
-    ]));
+    final placeholder = ColoredBox(color: scheme.surfaceContainerHighest, child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(hardwareFieldIcon(project.category.name), size: 42, color: scheme.primary),
+      const SizedBox(height: 8), const Text('No cover image'),
+    ])));
     return EngiHover(scale: 1.012, lift: .012, shadow: true, scrollAware: true,
       child: Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero,
         child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

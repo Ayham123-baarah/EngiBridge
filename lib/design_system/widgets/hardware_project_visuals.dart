@@ -71,53 +71,31 @@ class HardwareBlueprintPainter extends CustomPainter {
 class HardwareProjectsHero extends StatelessWidget {
   const HardwareProjectsHero({super.key, required this.onCreate});
   final VoidCallback onCreate;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
-    final wide = area.maxWidth >= 680;
-    final content = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      const Text('ENGIBRIDGE  /  PROJECT WORKSPACE', style: TextStyle(color: EngiColors.canvas,
-        fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('ENGINEERING COMMUNITY', style: theme.textTheme.labelSmall?.copyWith(
+        color: EngiColors.accentDark, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      Text('Hardware Projects', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-        fontFamily: 'EngiSerif', fontSize: wide ? 32 : 25, color: EngiColors.surface, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 6),
-      const Text('Discover real engineering builds and share what you create.',
-        style: TextStyle(color: EngiColors.canvas, height: 1.4)),
-      const SizedBox(height: 14),
-      EngiHover(scale: 1.025, child: FilledButton.icon(onPressed: onCreate, style: FilledButton.styleFrom(
-        backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
-        icon: const Icon(Icons.add_circle_outline, size: 19), label: const Text('Publish a project'))),
+      Text('Hardware Projects', style: theme.textTheme.headlineMedium?.copyWith(
+        fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? 38 : 28,
+        letterSpacing: -.7, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 5),
+      Text('Real builds. Shared knowledge. Better engineering.',
+        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
     ]);
-
-    // The banner fills the available width; text and artwork occupy distinct
-    // layout slots, rather than positioning art against a shrink-wrapped Stack.
-    return SizedBox(
-      width: double.infinity,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(EngiRadius.lg),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: LinearGradient(
-            colors: [EngiColors.primary, Color(0xFF744430)])),
-          child: Padding(
-            padding: EdgeInsets.all(wide ? 22 : 16),
-            child: wide
-              ? Row(children: [
-                Expanded(child: content),
-                const SizedBox(width: 24),
-                SizedBox(
-                  key: const ValueKey('hardware-hero-artwork'),
-                  width: area.maxWidth * .36,
-                  height: 145,
-                  child: const Center(child: AspectRatio(aspectRatio: 360 / 170,
-                    child: ExcludeSemantics(child: CustomPaint(painter: HardwareBlueprintPainter())))),
-                ),
-              ])
-              : content,
-          ),
-        ),
-      ),
-    );
+    final action = EngiHover(scale: 1.025, child: FilledButton.icon(
+      onPressed: onCreate, style: FilledButton.styleFrom(
+        backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16)),
+      icon: const Icon(Icons.add, size: 20), label: const Text('Publish a project')));
+    return SizedBox(width: double.infinity, child: area.maxWidth >= 680
+      ? Row(children: [Expanded(child: heading), const SizedBox(width: 24), action])
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        heading, const SizedBox(height: 14), action,
+      ]));
   });
 }
 
@@ -128,33 +106,24 @@ class HardwareProjectsTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
     Widget tab(bool value, String text, IconData icon) => Expanded(child: Semantics(
-      selected: mine == value, button: true,
-      child: Material(color: Colors.transparent, child: InkWell(
-        borderRadius: BorderRadius.circular(8), onTap: () => onChanged(value),
-        child: AnimatedContainer(duration: duration, curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-          decoration: BoxDecoration(
-            color: mine == value ? scheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(8)),
+      selected: mine == value, button: true, child: Material(color: Colors.transparent,
+        child: InkWell(onTap: () => onChanged(value), child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 13),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(
+            color: mine == value ? EngiColors.accentDark : Colors.transparent, width: 3))),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 18, color: mine == value ? scheme.onPrimary : scheme.onSurfaceVariant),
-            const SizedBox(width: 6),
+            Icon(icon, size: 19, color: scheme.primary), const SizedBox(width: 6),
             Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
-                color: mine == value ? scheme.onPrimary : scheme.onSurfaceVariant))),
-          ])),
-      )),
-    ));
-    return Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 410),
-      child: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(
-        color: scheme.surface, border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(12)),
+              style: TextStyle(fontWeight: mine == value ? FontWeight.w800 : FontWeight.w500))),
+          ]))))));
+    return DecoratedBox(decoration: BoxDecoration(border: Border(
+      bottom: BorderSide(color: scheme.outlineVariant))),
+      child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
         child: Row(children: [tab(false, 'Explore projects', Icons.explore_outlined),
-          tab(true, 'My projects', Icons.folder_open_outlined)])),
-    ));
+          tab(true, 'My projects', Icons.folder_open_outlined)]))));
   }
 }
 
@@ -174,9 +143,9 @@ class HardwareFieldTile extends StatelessWidget {
         child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? EngiColors.accent.withValues(alpha: .14) : scheme.surface,
+            color: selected ? EngiColors.accent.withValues(alpha: .14) : Colors.transparent,
             borderRadius: BorderRadius.circular(EngiRadius.md),
-            border: Border.all(color: selected ? EngiColors.accentDark : scheme.outlineVariant, width: selected ? 1.5 : 1)),
+            border: Border.all(color: selected ? EngiColors.accentDark : Colors.transparent)),
           child: Row(children: [
             Icon(icon, size: 21, color: selected ? EngiColors.accentDark : scheme.primary),
             const SizedBox(width: 8),
@@ -195,31 +164,39 @@ class HardwareProjectsEmpty extends StatelessWidget {
   final VoidCallback onCreate, onReset;
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(20),
-      child: LayoutBuilder(builder: (context, area) {
-        final artwork = Container(width: 94, height: 94, decoration: BoxDecoration(
-          color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(22)),
-          child: Icon(filtered ? Icons.search_off : mine ? Icons.folder_open_outlined : Icons.developer_board_outlined,
-            color: scheme.primary, size: 45));
-        final content = Column(crossAxisAlignment: area.maxWidth >= 520 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min, children: [
-            Text(filtered ? 'No matching projects' : mine ? 'No projects yet' : 'No published projects yet',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              textAlign: area.maxWidth >= 520 ? TextAlign.start : TextAlign.center),
-            const SizedBox(height: 6),
-            Text(filtered ? 'Try another search or clear the filters.'
-              : mine ? 'Start a private draft and build your project portfolio.'
-              : 'Approved hardware projects will appear here. Be among the first to share your work.',
-              textAlign: area.maxWidth >= 520 ? TextAlign.start : TextAlign.center),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(onPressed: filtered ? onReset : onCreate,
-              icon: Icon(filtered ? Icons.filter_alt_off_outlined : Icons.add, size: 17),
-              label: Text(filtered ? 'Clear filters' : 'Start a project')),
-          ]);
-        return area.maxWidth >= 520
-          ? Row(children: [artwork, const SizedBox(width: 22), Expanded(child: content)])
-          : Column(children: [artwork, const SizedBox(height: 12), content]);
-      })));
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final artwork = !mine && !filtered;
+    return Container(width: double.infinity, clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (artwork) SizedBox(height: 185, child: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/brand/workbench.webp', fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const ColoredBox(color: EngiColors.primary)),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Color(0xB8332219)]))),
+          const Positioned(left: 20, bottom: 18, right: 20, child: Text('FROM IDEA TO PROTOTYPE',
+            style: TextStyle(color: Colors.white, fontSize: 11, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
+        ])),
+        Padding(padding: const EdgeInsets.all(24), child: Column(children: [
+          if (!artwork) ...[
+            Icon(filtered ? Icons.search_off : Icons.folder_open_outlined, color: scheme.primary, size: 40),
+            const SizedBox(height: 12),
+          ],
+          Text(filtered ? 'No matching projects' : mine ? 'No projects yet' : 'No published projects yet',
+            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text(filtered ? 'Try another search or clear the filters.'
+            : mine ? 'Start a private draft and build your portfolio.'
+            : 'Be the first to share a real hardware build with the community.',
+            textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(onPressed: filtered ? onReset : onCreate,
+            icon: Icon(filtered ? Icons.filter_alt_off_outlined : Icons.add, size: 18),
+            label: Text(filtered ? 'Clear filters' : 'Start a project')),
+        ])),
+      ]));
   }
 }

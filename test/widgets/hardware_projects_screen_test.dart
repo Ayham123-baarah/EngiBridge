@@ -28,29 +28,27 @@ class FakeProjects extends HardwareProjectsRepository {
   Future<HardwareProject> detail(String id, {bool mine = false}) async => sample;
 }
 void main() {
-  testWidgets('wide project hero fills its slot and separates text from artwork', (tester) async {
+  testWidgets('wide heading fills its slot and action is separate', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
       child: SizedBox(width: 760, child: HardwareProjectsHero(onCreate: () {})),
     ))));
     await tester.pumpAndSettle();
-    final banner = tester.getRect(find.byType(HardwareProjectsHero));
-    final art = tester.getRect(find.byKey(const ValueKey('hardware-hero-artwork')));
+    final heading = tester.getRect(find.byType(HardwareProjectsHero));
     final title = tester.getRect(find.text('Hardware Projects'));
     final action = tester.getRect(find.text('Publish a project'));
-    expect(banner.width, 760);
-    expect(art.left, greaterThan(title.right));
-    expect(art.left, greaterThan(action.right));
-    expect(art.right, lessThanOrEqualTo(banner.right));
+    expect(heading.width, 760);
+    expect(action.left, greaterThan(title.right));
+    expect(action.right, lessThanOrEqualTo(heading.right));
     expect(tester.takeException(), isNull);
   });
-  testWidgets('narrow project hero fills its slot without artwork overlap', (tester) async {
+  testWidgets('narrow heading places action below title', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
       child: SizedBox(width: 300, child: HardwareProjectsHero(onCreate: () {})),
     ))));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(HardwareProjectsHero)).width, 300);
-    expect(find.byKey(const ValueKey('hardware-hero-artwork')), findsNothing);
-    expect(find.text('Publish a project'), findsOneWidget);
+    expect(tester.getRect(find.text('Publish a project')).top,
+      greaterThan(tester.getRect(find.text('Hardware Projects')).bottom));
     expect(tester.takeException(), isNull);
   });
   test('parses typed project data from backend', () {
@@ -87,6 +85,7 @@ void main() {
     await tester.tap(find.text('Embedded Systems'));
     await tester.pumpAndSettle();
     expect(repo.lastCategory, 1);
+    await tester.ensureVisible(find.text('Reset filters'));
     await tester.tap(find.text('Reset filters'));
     await tester.pumpAndSettle();
     expect(repo.lastCategory, isNull);
