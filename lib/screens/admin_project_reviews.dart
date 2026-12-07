@@ -202,10 +202,12 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
     body: EngiPageScroll(maxWidth: 1100, padding: const EdgeInsets.all(24), child:
       FutureBuilder<Map<String, dynamic>>(future: _detail, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError || !snapshot.hasData) return Column(children: [
-          Text('Project unavailable: ${snapshot.error ?? ''}'),
-          TextButton(onPressed: () => setState(() => _detail = _fetch()), child: const Text('Retry')),
-        ]);
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Column(children: [
+            Text('Project unavailable: ${snapshot.error ?? ''}'),
+            TextButton(onPressed: () => setState(() => _detail = _fetch()), child: const Text('Retry')),
+          ]);
+        }
         final row = snapshot.data!;
         final project = HardwareProject.fromJson(row);
         final images = _rows(row['media']).where((m) => m['type'] == 'IMAGE').toList();
@@ -278,11 +280,13 @@ class _ReviewImageState extends State<_ReviewImage> {
   late final Future<Uint8List> _bytes = authSession.privateProjectImage(widget.path);
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(future: _bytes, builder: (context, snapshot) {
-    if (snapshot.hasData) return InkWell(
-      onTap: () => showDialog<void>(context: context, builder: (_) => Dialog(
-        child: InteractiveViewer(child: Image.memory(snapshot.data!, fit: BoxFit.contain)))),
-      child: ClipRRect(borderRadius: BorderRadius.circular(8),
-        child: Image.memory(snapshot.data!, fit: BoxFit.cover)));
+    if (snapshot.hasData) {
+      return InkWell(
+        onTap: () => showDialog<void>(context: context, builder: (_) => Dialog(
+          child: InteractiveViewer(child: Image.memory(snapshot.data!, fit: BoxFit.contain)))),
+        child: ClipRRect(borderRadius: BorderRadius.circular(8),
+          child: Image.memory(snapshot.data!, fit: BoxFit.cover)));
+    }
     if (snapshot.hasError) return const Center(child: Text('Image unavailable'));
     return const Center(child: CircularProgressIndicator());
   });
