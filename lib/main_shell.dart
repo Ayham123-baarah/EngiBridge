@@ -310,6 +310,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         builder: (context, snapshot) => HardwareProjectsScreen(
           refreshVersion: _catalogRevision,
           favorites: _favorites,
+          enableSaved: true,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
       2 => FutureBuilder<UserProfile>(
