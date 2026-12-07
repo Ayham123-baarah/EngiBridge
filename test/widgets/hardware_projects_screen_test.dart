@@ -4,6 +4,7 @@ import 'package:engibridge/models/hardware_project.dart';
 import 'package:engibridge/design_system/widgets/hardware_project_visuals.dart';
 import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/screens/hardware_projects_screen.dart';
+import 'package:engibridge/screens/project_overview_sections.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
 const category = HardwareProjectCategory(id: 1, name: 'Embedded Systems');
@@ -29,6 +30,13 @@ class FakeProjects extends HardwareProjectsRepository {
   Future<HardwareProject> detail(String id, {bool mine = false}) async => sample;
 }
 void main() {
+  test('project parts navigate using the existing marketplace product IDs', () {
+    expect(projectPartProductId({'catalogComponentId': 42}), '42');
+    expect(projectPartProductId({'marketplaceListingId': 'listing-123'}), 'listing:listing-123');
+    expect(projectPartProductId({'componentName': 'Custom motor'}), isNull);
+    expect(projectPartProductId({'catalogComponentId': 42, 'marketplaceListingId': 'listing-123'}), isNull);
+  });
+
   testWidgets('wide heading fills its slot and action is separate', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
       child: SizedBox(width: 760, child: HardwareProjectsHero(onCreate: () {})),
