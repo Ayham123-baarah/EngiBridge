@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
+import 'package:engibridge/design_system/widgets/project_part_picker.dart';
 import 'package:engibridge/screens/publish_hardware_project_screen.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
@@ -20,6 +21,11 @@ class FakeDraftRepository extends HardwareProjectsRepository {
     shortDescription: 'Dual head build', description: 'Prototype with two synchronized heads',
     status: 'DRAFT', revision: revision);
 
+  @override
+  Future<List<Map<String, dynamic>>> availableParts() async => [
+    {'componentName': 'Arduino Uno', 'catalogComponentId': 'uno', 'source': 'Catalog'},
+    {'componentName': 'Raspberry Pi', 'catalogComponentId': 'pi', 'source': 'Catalog'},
+  ];
   @override
   Future<HardwareProject> createFullDraft(Map<String, dynamic> body) async {
     creates++; saved = body; return draft;
@@ -63,6 +69,23 @@ Future<void> tapVisible(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('part picker selects multiple real catalog rows in one operation', (tester) async {
+    final repo = FakeDraftRepository();
+    List<Map<String, dynamic>>? selected;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
+      TextButton(onPressed: () async {
+        selected = await showDialog<List<Map<String, dynamic>>>(context: context,
+          builder: (_) => ProjectPartPicker(repository: repo, capacity: 5));
+      }, child: const Text('Open picker'))))));
+    await tapVisible(tester, 'Open picker');
+    await tapVisible(tester, 'Arduino Uno');
+    await tapVisible(tester, 'Raspberry Pi');
+    await tapVisible(tester, 'Add selected (2)');
+    expect(selected!.map((row) => row['catalogComponentId']), ['uno', 'pi']);
+    expect(selected!.every((row) => row['quantity'] == 1), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('publish actions stay visible while the form scrolls', (tester) async {
     final repo = FakeDraftRepository();
     await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(
@@ -105,6 +128,7 @@ void main() {
     await tapVisible(tester, 'Save & continue');
     expect(repo.saved['description'], contains('synchronized'));
     await tapVisible(tester, 'Add hardware component');
+    await tapVisible(tester, 'Custom');
     await tester.enterText(find.widgetWithText(TextField, 'Component name'), 'Arduino Uno');
     await tester.enterText(find.widgetWithText(TextField, 'Quantity'), '2');
     await tapVisible(tester, 'Save component');

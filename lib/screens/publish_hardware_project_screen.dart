@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/project_part_picker.dart';
 import '../models/hardware_project.dart';
 import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
@@ -171,7 +172,12 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         },
       ]});
       _accept(response);
-      if (mounted) setState(() { _parts = projectRows(response['items']); _componentsDirty = false; });
+      if (mounted) setState(() {
+        final previews = {for (final row in _parts) if (projectPartKey(row) != null) projectPartKey(row): row['imageUrl']};
+        _parts = [for (final row in projectRows(response['items']))
+          {...row, 'imageUrl': previews[projectPartKey(row)]}];
+        _componentsDirty = false;
+      });
     }
   }
 
@@ -222,11 +228,24 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
 
   Future<void> _part({int? index}) async {
     if (_parts.length >= 100 && index == null) return;
-    final row = await showDialog<Map<String, dynamic>>(context: context,
-      builder: (_) => _PartDialog(repository: repo, initial: index == null ? null : _parts[index]));
-    if (!mounted || row == null) return;
+    final rows = await showDialog<List<Map<String, dynamic>>>(context: context,
+      builder: (_) => ProjectPartPicker(repository: repo,
+        initial: index == null ? null : _parts[index],
+        capacity: index == null ? 100 - _parts.length : 1,
+        existingKeys: {for (final row in _parts) if (projectPartKey(row) != null) projectPartKey(row)!}
+          ..remove(index == null ? null : projectPartKey(_parts[index]))));
+    if (!mounted || rows == null || rows.isEmpty) return;
     setState(() {
-      if (index == null) { _parts.add(row); } else { _parts[index] = row; }
+      if (index == null) { _parts.addAll(rows); } else { _parts[index] = rows.single; }
+      _componentsDirty = true;
+    });
+  }
+
+  void _quantity(int index, int delta) {
+    final next = (_parts[index]['quantity'] as int) + delta;
+    if (next < 1 || next > 100000) return;
+    setState(() {
+      _parts[index] = {..._parts[index], 'quantity': next};
       _componentsDirty = true;
     });
   }
@@ -322,22 +341,69 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     _field(_technologies, 'Technologies (comma-separated)', 2450, lines: 2, hint: 'Arduino, Raspberry Pi, GRBL'),
   ]);
 
-  Widget _components() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Text('${_parts.length}/100 components · Add from Catalog, Marketplace or enter a custom part.'),
-    const SizedBox(height: 12),
-    for (final (index, row) in _parts.indexed)
-      Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
-        leading: const Icon(Icons.memory),
-        title: Text('${row['componentName']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Text('Qty: ${row['quantity']} · ${row['catalogComponentId'] != null ? 'Catalog' : row['marketplaceListingId'] != null ? 'Marketplace' : 'Custom'}${(row['notes'] ?? '').toString().isNotEmpty ? '\n${row['notes']}' : ''}'),
-        trailing: Wrap(spacing: 2, children: [
-          IconButton(tooltip: 'Edit component', onPressed: _busy ? null : () => _part(index: index), icon: const Icon(Icons.edit_outlined)),
-          IconButton(tooltip: 'Remove component', onPressed: _busy ? null : () => setState(() { _parts.removeAt(index); _componentsDirty = true; }),
-            icon: const Icon(Icons.close)),
-        ]))),
-    OutlinedButton.icon(onPressed: _busy || _parts.length >= 100 ? null : () => _part(),
-      icon: const Icon(Icons.add), label: const Text('Add hardware component')),
-  ]);
+  Widget _components() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final total = _parts.fold<int>(0, (sum, row) => sum + (row['quantity'] as int));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${_parts.length} component types · $total units',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('Up to 100 component types', style: theme.textTheme.bodySmall),
+        ])),
+        FilledButton.icon(onPressed: _busy || _parts.length >= 100 ? null : () => _part(),
+          style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
+          icon: const Icon(Icons.add), label: const Text('Add hardware component')),
+      ]),
+      const SizedBox(height: 16),
+      if (_parts.isEmpty)
+        Container(padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14),
+            color: EngiColors.accent.withValues(alpha: .06), border: Border.all(color: scheme.outlineVariant)),
+          child: Column(children: [
+            const Icon(Icons.memory, size: 42, color: EngiColors.accentDark),
+            const SizedBox(height: 10),
+            Text('Build your parts list', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            const Text('Choose multiple parts from the catalog or marketplace, or enter your own.',
+              textAlign: TextAlign.center),
+          ])),
+      for (final (index, row) in _parts.indexed)
+        Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: scheme.surface, border: Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.circular(12)),
+          child: LayoutBuilder(builder: (context, area) {
+            final info = Row(children: [
+              ProjectPartPhoto(url: row['imageUrl'] as String?, size: 58),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${row['componentName']}', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(projectPartSource(row), style: theme.textTheme.labelSmall?.copyWith(color: EngiColors.accentDark)),
+                if ((row['notes'] ?? '').toString().isNotEmpty)
+                  Text(row['notes'].toString(), style: theme.textTheme.bodySmall),
+              ])),
+            ]);
+            final controls = Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: 'Decrease quantity', onPressed: _busy || row['quantity'] == 1 ? null : () => _quantity(index, -1),
+                icon: const Icon(Icons.remove_circle_outline)),
+              Text('${row['quantity']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              IconButton(tooltip: 'Increase quantity', onPressed: _busy || row['quantity'] == 100000 ? null : () => _quantity(index, 1),
+                icon: const Icon(Icons.add_circle_outline)),
+              IconButton(tooltip: 'Edit component', onPressed: _busy ? null : () => _part(index: index), icon: const Icon(Icons.edit_outlined)),
+              IconButton(tooltip: 'Remove component', onPressed: _busy ? null : () => setState(() { _parts.removeAt(index); _componentsDirty = true; }),
+                icon: const Icon(Icons.close)),
+            ]);
+            if (area.maxWidth < 440) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                info, const SizedBox(height: 8), Wrap(children: [controls]),
+              ]);
+            }
+            return Row(children: [Expanded(child: info), controls]);
+          })),
+    ]);
+  }
 
   Widget _media() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _section('Project images', '${_images.length}/8 · Up to 25 MiB each. A cover image is required.'),
@@ -546,81 +612,6 @@ class _PrivateProjectPhotoState extends State<_PrivateProjectPhoto> {
     if (snapshot.hasData) return Image.memory(snapshot.data!, fit: BoxFit.cover);
     return Center(child: Icon(snapshot.hasError ? Icons.broken_image_outlined : Icons.image_outlined));
   });
-}
-
-class _PartDialog extends StatefulWidget {
-  const _PartDialog({required this.repository, this.initial});
-  final HardwareProjectsRepository repository;
-  final Map<String, dynamic>? initial;
-  @override
-  State<_PartDialog> createState() => _PartDialogState();
-}
-class _PartDialogState extends State<_PartDialog> {
-  final _name = TextEditingController(), _quantity = TextEditingController(text: '1'),
-    _notes = TextEditingController(), _search = TextEditingController();
-  String _source = 'Custom';
-  Map<String, dynamic>? _selected;
-  Future<List<Map<String, dynamic>>>? _options;
-  String? _error;
-  @override
-  void initState() {
-    super.initState();
-    final row = widget.initial;
-    if (row != null) {
-      _name.text = row['componentName'].toString(); _quantity.text = row['quantity'].toString();
-      _notes.text = (row['notes'] ?? '').toString();
-      _source = row['catalogComponentId'] != null ? 'Catalog' : row['marketplaceListingId'] != null ? 'Marketplace' : 'Custom';
-      if (_source != 'Custom') _selected = row;
-    }
-    if (_source != 'Custom') _options = widget.repository.availableParts();
-  }
-  @override
-  void dispose() {
-    for (final c in [_name, _quantity, _notes, _search]) { c.dispose(); }
-    super.dispose();
-  }
-  void _save() {
-    final n = int.tryParse(_quantity.text);
-    final name = _source == 'Custom' ? _name.text.trim() : (_selected?['componentName'] ?? '').toString();
-    if (n == null || n < 1 || n > 100000 || name.isEmpty || name.length > 160) {
-      setState(() => _error = 'Choose a component and a quantity from 1 to 100000.'); return;
-    }
-    Navigator.pop(context, <String, dynamic>{
-      'componentName': name, 'quantity': n, 'notes': _notes.text.trim(),
-      if (_source == 'Catalog') 'catalogComponentId': _selected!['catalogComponentId'],
-      if (_source == 'Marketplace') 'marketplaceListingId': _selected!['marketplaceListingId'],
-    });
-  }
-  @override
-  Widget build(BuildContext context) => AlertDialog(title: const Text('Hardware component'),
-    content: SizedBox(width: 500, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      DropdownButtonFormField<String>(initialValue: _source, decoration: const InputDecoration(labelText: 'Source'),
-        items: ['Custom', 'Catalog', 'Marketplace'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
-        onChanged: (value) => setState(() { _source = value!; _selected = null; _search.clear();
-          if (_source != 'Custom') _options ??= widget.repository.availableParts(); })),
-      const SizedBox(height: 12),
-      if (_source == 'Custom') TextField(controller: _name, maxLength: 160, decoration: const InputDecoration(labelText: 'Component name'))
-      else ...[
-        TextField(controller: _search, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search available parts')),
-        if (_selected != null) Padding(padding: const EdgeInsets.all(8), child: Text('Selected: ${_selected!['componentName']}')),
-        SizedBox(height: 170, child: FutureBuilder<List<Map<String, dynamic>>>(future: _options, builder: (_, snapshot) {
-          if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() => _options = widget.repository.availableParts()), child: const Text('Retry parts search')));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-          final rows = snapshot.data!.where((row) => row['source'] == _source &&
-            row['componentName'].toString().toLowerCase().contains(_search.text.trim().toLowerCase())).toList();
-          if (rows.isEmpty) return const Center(child: Text('No available components'));
-          return ListView.builder(itemCount: rows.length, itemBuilder: (_, i) => ListTile(
-            title: Text(rows[i]['componentName'].toString()), dense: true, onTap: () => setState(() => _selected = rows[i])));
-        })),
-      ],
-      const SizedBox(height: 12),
-      TextField(controller: _quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
-      const SizedBox(height: 12),
-      TextField(controller: _notes, maxLength: 500, decoration: const InputDecoration(labelText: 'Notes (optional)')),
-      if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-    ]))),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _save, child: const Text('Save component'))]);
 }
 
 class _ResourceDialog extends StatefulWidget {

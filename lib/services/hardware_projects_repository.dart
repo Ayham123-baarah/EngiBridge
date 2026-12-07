@@ -69,12 +69,18 @@ class HardwareProjectsRepository {
     final responses = await Future.wait([
       publicRequest('/catalog/components'), publicRequest('/marketplace/approved'),
     ]);
-    return [
-      for (final row in projectRows(responses[0]['items']))
-        {'componentName': row['name'], 'catalogComponentId': row['id'], 'source': 'Catalog'},
-      for (final row in projectRows(responses[1]['items']))
-        {'componentName': row['title'], 'marketplaceListingId': row['id'], 'source': 'Marketplace'},
-    ];
+    final api = AuthApi();
+    try {
+      return [
+        for (final row in projectRows(responses[0]['items']))
+          {'componentName': row['name'], 'catalogComponentId': row['id'], 'source': 'Catalog',
+            'imageUrl': api.resolveCatalogImage(row['imageUrl']), 'supplier': row['supplierName']},
+        for (final row in projectRows(responses[1]['items']))
+          {'componentName': row['title'], 'marketplaceListingId': row['id'], 'source': 'Marketplace',
+            'imageUrl': (row['imageUrls'] as List? ?? []).map(api.resolveListingImage).whereType<String>().firstOrNull,
+            'supplier': (row['seller'] as Map?)?['name']},
+      ];
+    } finally { api.close(); }
   }
 
   // Only resolve the application's own public project image paths.
