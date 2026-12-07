@@ -37,7 +37,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     _cost = TextEditingController();
   String _type = 'GRADUATION';
   int? _category;
-  String? _id, _savedMetadata, _error;
+  String? _id, _savedMetadata, _error, _status;
   int _revision = 0, _step = 0;
   bool _busy = false, _initializing = false, _changed = false, _componentsDirty = false, _loadFailed = false;
   List<Map<String, dynamic>> _parts = [], _images = [], _videos = [], _resources = [];
@@ -62,7 +62,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   }
 
   void _fill(HardwareProject p) {
-    _id = p.id; _revision = p.revision!;
+    _id = p.id; _revision = p.revision!; _status = p.status;
     _title.text = p.title; _summary.text = p.shortDescription; _type = p.type;
     _category = p.category.id; _university.text = p.university; _description.text = p.description;
     _problem.text = p.problem; _solution.text = p.solution; _processor.text = p.processor;
@@ -157,7 +157,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   }
   void _accept(Map<String, dynamic> response) {
     if (!mounted) return;
-    setState(() { _revision = response['revision'] as int; _changed = true; });
+    setState(() {
+      _revision = response['revision'] as int;
+      _status = response['status'] as String? ?? 'DRAFT';
+      _changed = true;
+    });
   }
 
   Future<void> _save() async {
@@ -173,7 +177,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         throw AuthApiException('${_message(e)} Check My projects before creating another draft.');
       }
       if (!mounted) return;
-      setState(() { _id = p.id; _revision = p.revision!; _savedMetadata = encoded; _changed = true; });
+      setState(() { _id = p.id; _revision = p.revision!; _status = p.status ?? 'DRAFT'; _savedMetadata = encoded; _changed = true; });
     } else if (encoded != _savedMetadata) {
       final response = await repo.mutate(_id!, '', _revision, data: body);
       _accept(response);
@@ -226,6 +230,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   }
 
   Future<void> _submit() async {
+    if ((_status == 'APPROVED' || _status == 'PENDING') && !_unsaved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No changes to submit. Your project status is unchanged.')));
+      return;
+    }
     final validation = _validation(complete: true);
     if (validation != null) { setState(() => _error = validation); return; }
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
@@ -526,7 +535,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         onTap: !_busy && i < _step ? () => setState(() { _step = i; _error = null; }) : null,
       )),
     const Divider(),
-    Text(_id == null ? 'Not saved yet' : 'Draft workspace · revision $_revision',
+    Text(_id == null ? 'Not saved yet' : '${hardwareProjectStatusLabel(_status ?? 'DRAFT')} · revision $_revision',
       style: Theme.of(context).textTheme.bodySmall),
   ]);
 
@@ -581,7 +590,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             Text('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
               color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
             const SizedBox(height: 8),
-            Text(widget.initial == null ? 'Share your hardware project' : 'Continue your project',
+            Text(widget.initial == null ? 'Share your hardware project' : 'Edit your hardware project',
               style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text('Step ${_step + 1} of 5 · ${steps[_step]}'),
