@@ -189,12 +189,14 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         },
       ]});
       _accept(response);
-      if (mounted) setState(() {
-        final previews = {for (final row in _parts) if (projectPartKey(row) != null) projectPartKey(row): row['imageUrl']};
-        _parts = [for (final row in projectRows(response['items']))
-          {...row, 'imageUrl': previews[projectPartKey(row)]}];
-        _componentsDirty = false;
-      });
+      if (mounted) {
+        setState(() {
+          final previews = {for (final row in _parts) if (projectPartKey(row) != null) projectPartKey(row): row['imageUrl']};
+          _parts = [for (final row in projectRows(response['items']))
+            {...row, 'imageUrl': previews[projectPartKey(row)]}];
+          _componentsDirty = false;
+        });
+      }
     }
   }
 
