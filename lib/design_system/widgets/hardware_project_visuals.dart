@@ -71,34 +71,53 @@ class HardwareBlueprintPainter extends CustomPainter {
 class HardwareProjectsHero extends StatelessWidget {
   const HardwareProjectsHero({super.key, required this.onCreate});
   final VoidCallback onCreate;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
     final wide = area.maxWidth >= 680;
-    return ClipRRect(borderRadius: BorderRadius.circular(EngiRadius.lg), child: DecoratedBox(
-      decoration: const BoxDecoration(gradient: LinearGradient(
-        colors: [EngiColors.primary, Color(0xFF744430)])),
-      child: Stack(children: [
-        if (wide) Positioned(top: 0, bottom: 0, right: 0, width: area.maxWidth * .37,
-          child: const ExcludeSemantics(child: CustomPaint(painter: HardwareBlueprintPainter()))),
-        Padding(padding: EdgeInsets.all(wide ? 22 : 16), child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? area.maxWidth * .60 : area.maxWidth),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('ENGIBRIDGE  /  PROJECT WORKSPACE', style: TextStyle(color: EngiColors.canvas,
-              fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Text('Hardware Projects', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontFamily: 'EngiSerif', fontSize: wide ? 32 : 25, color: EngiColors.surface, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            const Text('Discover real engineering builds and share what you create.',
-              style: TextStyle(color: EngiColors.canvas, height: 1.4)),
-            const SizedBox(height: 14),
-            EngiHover(scale: 1.025, child: FilledButton.icon(onPressed: onCreate, style: FilledButton.styleFrom(
-              backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
-              icon: const Icon(Icons.add_circle_outline, size: 19), label: const Text('Publish a project'))),
-          ]),
-        )),
-      ]),
-    ));
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      const Text('ENGIBRIDGE  /  PROJECT WORKSPACE', style: TextStyle(color: EngiColors.canvas,
+        fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      Text('Hardware Projects', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+        fontFamily: 'EngiSerif', fontSize: wide ? 32 : 25, color: EngiColors.surface, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      const Text('Discover real engineering builds and share what you create.',
+        style: TextStyle(color: EngiColors.canvas, height: 1.4)),
+      const SizedBox(height: 14),
+      EngiHover(scale: 1.025, child: FilledButton.icon(onPressed: onCreate, style: FilledButton.styleFrom(
+        backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
+        icon: const Icon(Icons.add_circle_outline, size: 19), label: const Text('Publish a project'))),
+    ]);
+
+    // The banner fills the available width; text and artwork occupy distinct
+    // layout slots, rather than positioning art against a shrink-wrapped Stack.
+    return SizedBox(
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(EngiRadius.lg),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(gradient: LinearGradient(
+            colors: [EngiColors.primary, Color(0xFF744430)])),
+          child: Padding(
+            padding: EdgeInsets.all(wide ? 22 : 16),
+            child: wide
+              ? Row(children: [
+                Expanded(child: content),
+                const SizedBox(width: 24),
+                SizedBox(
+                  key: const ValueKey('hardware-hero-artwork'),
+                  width: area.maxWidth * .36,
+                  height: 145,
+                  child: const Center(child: AspectRatio(aspectRatio: 360 / 170,
+                    child: ExcludeSemantics(child: CustomPaint(painter: HardwareBlueprintPainter())))),
+                ),
+              ])
+              : content,
+          ),
+        ),
+      ),
+    );
   });
 }
 
@@ -185,7 +204,7 @@ class HardwareProjectsEmpty extends StatelessWidget {
             color: scheme.primary, size: 45));
         final content = Column(crossAxisAlignment: area.maxWidth >= 520 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min, children: [
-            Text(mine && !filtered ? 'No projects yet' : 'No matching projects',
+            Text(filtered ? 'No matching projects' : mine ? 'No projects yet' : 'No published projects yet',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               textAlign: area.maxWidth >= 520 ? TextAlign.start : TextAlign.center),
             const SizedBox(height: 6),

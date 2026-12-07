@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
+import 'package:engibridge/design_system/widgets/hardware_project_visuals.dart';
 import 'package:engibridge/screens/hardware_projects_screen.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
@@ -27,6 +28,31 @@ class FakeProjects extends HardwareProjectsRepository {
   Future<HardwareProject> detail(String id, {bool mine = false}) async => sample;
 }
 void main() {
+  testWidgets('wide project hero fills its slot and separates text from artwork', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+      child: SizedBox(width: 760, child: HardwareProjectsHero(onCreate: () {})),
+    ))));
+    await tester.pumpAndSettle();
+    final banner = tester.getRect(find.byType(HardwareProjectsHero));
+    final art = tester.getRect(find.byKey(const ValueKey('hardware-hero-artwork')));
+    final title = tester.getRect(find.text('Hardware Projects'));
+    final action = tester.getRect(find.text('Publish a project'));
+    expect(banner.width, 760);
+    expect(art.left, greaterThan(title.right));
+    expect(art.left, greaterThan(action.right));
+    expect(art.right, lessThanOrEqualTo(banner.right));
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('narrow project hero fills its slot without artwork overlap', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+      child: SizedBox(width: 300, child: HardwareProjectsHero(onCreate: () {})),
+    ))));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(HardwareProjectsHero)).width, 300);
+    expect(find.byKey(const ValueKey('hardware-hero-artwork')), findsNothing);
+    expect(find.text('Publish a project'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   test('parses typed project data from backend', () {
     final p = HardwareProject.fromJson({
       'id': 'p', 'title': 'Robot', 'type': 'COURSE', 'category': {'id': 1, 'name': 'Embedded Systems'},
@@ -70,11 +96,12 @@ void main() {
     final repo = FakeProjects(empty: true);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(repository: repo))));
     await tester.pumpAndSettle();
-    expect(find.text('No matching projects'), findsOneWidget);
+    expect(find.text('No published projects yet'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'CNC');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(repo.lastQuery, 'CNC');
+    expect(find.text('No matching projects'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
