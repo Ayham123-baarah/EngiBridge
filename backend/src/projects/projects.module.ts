@@ -4,11 +4,13 @@ import { AuthModule } from '../auth/auth.module.js';
 import { ProjectsController } from './projects.controller.js';
 import { ProjectModerationController } from './project-moderation.controller.js';
 import { ProjectModerationService } from './project-moderation.service.js';
+import { ProjectComponentsController } from './project-components.controller.js';
+import { ProjectComponentsService } from './project-components.service.js';
 import { ProjectsService } from './projects.service.js';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  controllers: [ProjectsController, ProjectModerationController],
-  providers: [ProjectsService, ProjectModerationService],
+  controllers: [ProjectsController, ProjectModerationController, ProjectComponentsController],
+  providers: [ProjectsService, ProjectModerationService, ProjectComponentsService],
 })
 export class ProjectsModule {}
