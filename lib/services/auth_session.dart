@@ -69,6 +69,37 @@ class AuthApi {
     return response.bodyBytes;
   }
 
+  Future<Map<String, dynamic>> uploadProjectFile(String path, String field, String filename,
+      Uint8List bytes, Map<String, String> fields, String token) {
+    if (!RegExp(r'^/projects/[a-f0-9-]{36}/(images|videos/upload|resources/pdf)$').hasMatch(path)) {
+      throw const AuthApiException('Invalid project upload path.');
+    }
+    final request = http.MultipartRequest('POST', _base.resolve(path))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token'
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename));
+    return _sendJson(request, timeout: const Duration(seconds: 120));
+  }
+
+  Future<Uint8List> privateProjectImage(String path, String token) async {
+    if (!RegExp(r'^/projects/[a-f0-9-]{36}/private-images/[a-f0-9-]{36}$').hasMatch(path)) {
+      throw const AuthApiException('Invalid project image path.');
+    }
+    final request = http.Request('GET', _base.resolve(path))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token';
+    final streamed = await _client.send(request).timeout(const Duration(seconds: 15));
+    final response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw AuthApiException('Image unavailable.', statusCode: response.statusCode);
+    }
+    if (response.headers['content-type']?.split(';').first != 'image/webp') {
+      throw const AuthApiException('Invalid image response.');
+    }
+    return response.bodyBytes;
+  }
+
   Future<Map<String, dynamic>> uploadProfilePhoto(String kind, Uint8List bytes, String token) {
     if (!const ['avatar', 'cover'].contains(kind)) throw const AuthApiException('Invalid photo kind.');
     final request = http.MultipartRequest('POST', _base.resolve('/profiles/me/photos/$kind'))
@@ -500,6 +531,30 @@ class AuthSession extends ChangeNotifier {
       if (error.statusCode == 401 && generation == _generation) await invalidate();
       rethrow;
     }
+  }
+
+  Future<Map<String, dynamic>> uploadProjectFile(String path, String field, String filename,
+      Uint8List bytes, Map<String, String> fields) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      final result = await _api.uploadProjectFile(path, field, filename, bytes, fields, token);
+      if (generation != _generation) throw const AuthApiException('Session changed.');
+      return result;
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> privateProjectImage(String path) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    final bytes = await _api.privateProjectImage(path, token);
+    if (generation != _generation) throw const AuthApiException('Session changed.');
+    return bytes;
   }
 
   Future<Map<String, dynamic>> uploadProfilePhoto(String kind, Uint8List bytes) async {

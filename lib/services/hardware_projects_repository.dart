@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../models/hardware_project.dart';
 import 'auth_session.dart';
 
@@ -43,6 +44,39 @@ class HardwareProjectsRepository {
     'shortDescription': shortDescription.trim(),
   }));
 
+  Future<HardwareProject> createFullDraft(Map<String, dynamic> body) async =>
+      HardwareProject.fromJson(await authSession.authorizedRequest('POST', '/projects', body: body));
+
+  Future<Map<String, dynamic>> mutate(String id, String suffix, int revision,
+      {String method = 'PATCH', Map<String, dynamic> data = const {}}) =>
+    authSession.authorizedRequest(method, '/projects/${Uri.encodeComponent(id)}$suffix',
+      body: {...data, 'revision': revision});
+
+  Future<Map<String, dynamic>> privateContent(String id, String suffix) =>
+    authSession.authorizedRequest('GET', '/projects/${Uri.encodeComponent(id)}$suffix');
+
+  Future<Map<String, dynamic>> upload(String id, String suffix, int revision,
+      String field, String filename, Uint8List bytes, {Map<String, String> fields = const {}}) =>
+    authSession.uploadProjectFile('/projects/${Uri.encodeComponent(id)}$suffix',
+      field, filename, bytes, {...fields, 'revision': '$revision'});
+
+  Future<List<Map<String, dynamic>>> ownerComponents(String id) async =>
+    projectRows((await authSession.authorizedRequest('GET', '/projects/mine/${Uri.encodeComponent(id)}/components'))['items']);
+
+  Future<Uint8List> privateImage(String path) => authSession.privateProjectImage(path);
+
+  Future<List<Map<String, dynamic>>> availableParts() async {
+    final responses = await Future.wait([
+      publicRequest('/catalog/components'), publicRequest('/marketplace/approved'),
+    ]);
+    return [
+      for (final row in projectRows(responses[0]['items']))
+        {'componentName': row['name'], 'catalogComponentId': row['id'], 'source': 'Catalog'},
+      for (final row in projectRows(responses[1]['items']))
+        {'componentName': row['title'], 'marketplaceListingId': row['id'], 'source': 'Marketplace'},
+    ];
+  }
+
   // Only resolve the application's own public project image paths.
   String? coverUrl(HardwareProject project) {
     final path = project.coverImageUrl;
@@ -57,3 +91,6 @@ class HardwareProjectsRepository {
       defaultValue: 'http://localhost:3000')).resolve(uri.path).toString();
   }
 }
+
+List<Map<String, dynamic>> projectRows(Object? value) =>
+    (value as List).map((row) => Map<String, dynamic>.from(row as Map)).toList();

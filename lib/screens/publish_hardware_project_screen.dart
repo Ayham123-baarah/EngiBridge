@@ -1,0 +1,607 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import '../design_system/design_tokens.dart';
+import '../design_system/widgets/engi_page_scroll.dart';
+import '../models/hardware_project.dart';
+import '../services/auth_session.dart';
+import '../services/hardware_projects_repository.dart';
+
+class PublishHardwareProjectScreen extends StatefulWidget {
+  const PublishHardwareProjectScreen({super.key, required this.repository,
+    required this.categories, this.initial});
+  final HardwareProjectsRepository repository;
+  final List<HardwareProjectCategory> categories;
+  final HardwareProject? initial;
+  @override
+  State<PublishHardwareProjectScreen> createState() => _PublishHardwareProjectScreenState();
+}
+
+class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScreen> {
+  static const steps = ['Basic information', 'Project details', 'Hardware components', 'Media & resources', 'Review & submit'];
+  static const descriptions = [
+    'Give your hardware build an identity.',
+    'Explain the engineering behind the build.',
+    'Document the parts that make it work.',
+    'Show the prototype and share supporting material.',
+    'Check your submission before sending it to moderation.',
+  ];
+  static const icons = [Icons.edit_note, Icons.description_outlined, Icons.memory,
+    Icons.perm_media_outlined, Icons.fact_check_outlined];
+  final _title = TextEditingController(), _summary = TextEditingController(),
+    _university = TextEditingController(), _description = TextEditingController(),
+    _problem = TextEditingController(), _solution = TextEditingController(),
+    _processor = TextEditingController(), _technologies = TextEditingController(),
+    _cost = TextEditingController();
+  String _type = 'GRADUATION';
+  int? _category;
+  String? _id, _savedMetadata, _error;
+  int _revision = 0, _step = 0;
+  bool _busy = false, _initializing = false, _changed = false, _componentsDirty = false, _loadFailed = false;
+  List<Map<String, dynamic>> _parts = [], _images = [], _videos = [], _resources = [];
+  HardwareProjectsRepository get repo => widget.repository;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    if (initial != null) {
+      _id = initial.id;
+      _initialize();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _summary, _university, _description, _problem, _solution, _processor, _technologies, _cost]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(HardwareProject p) {
+    _id = p.id; _revision = p.revision!;
+    _title.text = p.title; _summary.text = p.shortDescription; _type = p.type;
+    _category = p.category.id; _university.text = p.university; _description.text = p.description;
+    _problem.text = p.problem; _solution.text = p.solution; _processor.text = p.processor;
+    _technologies.text = p.technologies.join(', '); _cost.text = p.estimatedBuildCostIls?.toString() ?? '';
+    _savedMetadata = jsonEncode(_metadata());
+  }
+
+  Future<void> _initialize() async {
+    setState(() { _initializing = true; _loadFailed = false; _error = null; });
+    try {
+      final id = _id!;
+      final p = await repo.detail(id, mine: true);
+      final results = await Future.wait([
+        repo.privateContent(id, '/private-images'),
+        repo.privateContent(id, '/private-resources'),
+      ]);
+      // Components use the separate owner-only route.
+      final parts = await repo.ownerComponents(id);
+      if (!mounted) return;
+      setState(() {
+        _fill(p);
+        _images = projectRows(results[0]['items']);
+        _videos = projectRows(results[1]['videos']);
+        _resources = projectRows(results[1]['resources']);
+        _parts = parts; _componentsDirty = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { _loadFailed = true; _error = _message(e); });
+    } finally {
+      if (mounted) setState(() => _initializing = false);
+    }
+  }
+
+  List<String> get _tech => _technologies.text.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+  Map<String, dynamic> _metadata() => {
+    'title': _title.text.trim(), 'type': _type, 'categoryId': _category,
+    'shortDescription': _summary.text.trim(), 'university': _university.text.trim(),
+    'description': _description.text.trim(), 'problem': _problem.text.trim(),
+    'solution': _solution.text.trim(), 'processor': _processor.text.trim(),
+    'technologies': _tech, 'estimatedBuildCostIls': num.tryParse(_cost.text.trim()),
+  };
+  String? _validation({bool complete = false}) {
+    if (_title.text.trim().isEmpty) return 'Enter a project title.';
+    if (!widget.categories.any((c) => c.id == _category)) return 'Choose an active hardware category.';
+    if (_tech.length > 30 || _tech.any((x) => x.length > 80)) return 'Use up to 30 technologies, each up to 80 characters.';
+    final cost = _cost.text.trim();
+    if (cost.isNotEmpty && (!RegExp(r'^\d{1,10}(\.\d{1,2})?$').hasMatch(cost) ||
+        (num.tryParse(cost) ?? -1) > 9999999999.99)) return 'Enter a valid non-negative cost with up to two decimal places.';
+    if (complete && (_summary.text.trim().isEmpty || _description.text.trim().isEmpty)) {
+      return 'Add both a short summary and a full description.';
+    }
+    if (complete && _parts.isEmpty) return 'Add at least one hardware component.';
+    if (complete && !_images.any((x) => x['isCover'] == true)) return 'Upload at least one image and select a cover.';
+    return null;
+  }
+  String _message(Object e) => e is AuthApiException ? e.message : 'Could not complete the operation. Check your connection and retry.';
+  Future<bool> _run(Future<void> Function() action) async {
+    if (_busy || _initializing) return false;
+    setState(() { _busy = true; _error = null; });
+    try { await action(); return true; }
+    catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+  void _accept(Map<String, dynamic> response) {
+    if (!mounted) return;
+    setState(() { _revision = response['revision'] as int; _changed = true; });
+  }
+
+  Future<void> _save() async {
+    final validation = _validation();
+    if (validation != null) throw AuthApiException(validation);
+    final body = _metadata();
+    final encoded = jsonEncode(body);
+    if (_id == null) {
+      final p = await repo.createFullDraft(body);
+      if (!mounted) return;
+      setState(() { _id = p.id; _revision = p.revision!; _savedMetadata = encoded; _changed = true; });
+    } else if (encoded != _savedMetadata) {
+      final response = await repo.mutate(_id!, '', _revision, data: body);
+      _accept(response);
+      _savedMetadata = encoded;
+    }
+    if (_componentsDirty && mounted) {
+      final response = await repo.mutate(_id!, '/components', _revision, data: {'components': [
+        for (final part in _parts) {
+          'quantity': part['quantity'], 'notes': part['notes'] ?? '',
+          if (part['catalogComponentId'] != null) 'catalogComponentId': part['catalogComponentId']
+          else if (part['marketplaceListingId'] != null) 'marketplaceListingId': part['marketplaceListingId']
+          else 'componentName': part['componentName'],
+        },
+      ]});
+      _accept(response);
+      if (mounted) setState(() { _parts = projectRows(response['items']); _componentsDirty = false; });
+    }
+  }
+
+  bool get _unsaved => (_id == null ? _title.text.isNotEmpty || _summary.text.isNotEmpty || _category != null
+      : jsonEncode(_metadata()) != _savedMetadata) || _componentsDirty;
+
+  Future<void> _leave() async {
+    if (_busy || _initializing) return;
+    if (_unsaved) {
+      final choice = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Leave project editor?'),
+        content: const Text('Saved steps stay in My projects. Unsaved changes on this page will be discarded.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
+        ]));
+      if (choice != true || !mounted) return;
+    }
+    if (mounted) Navigator.pop(context, _changed);
+  }
+
+  Future<void> _next({bool exit = false}) async {
+    final ok = await _run(_save);
+    if (!mounted || !ok) return;
+    if (exit) { Navigator.pop(context, true); return; }
+    setState(() => _step++);
+  }
+
+  Future<void> _submit() async {
+    final validation = _validation(complete: true);
+    if (validation != null) { setState(() => _error = validation); return; }
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Submit for review?'),
+      content: const Text('Your project will remain private until a moderator approves it.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Submit')),
+      ]));
+    if (confirmed != true || !mounted) return;
+    final ok = await _run(() async {
+      await _save();
+      _accept(await repo.mutate(_id!, '/submit', _revision));
+    });
+    if (!mounted || !ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project submitted for review.')));
+    Navigator.pop(context, true);
+  }
+
+  Future<void> _part({int? index}) async {
+    if (_parts.length >= 100 && index == null) return;
+    final row = await showDialog<Map<String, dynamic>>(context: context,
+      builder: (_) => _PartDialog(repository: repo, initial: index == null ? null : _parts[index]));
+    if (!mounted || row == null) return;
+    setState(() {
+      if (index == null) { _parts.add(row); } else { _parts[index] = row; }
+      _componentsDirty = true;
+    });
+  }
+
+  Future<void> _upload(String kind, {String type = 'PDF', String title = ''}) async {
+    final extensions = kind == 'image' ? ['jpg', 'jpeg', 'png', 'webp'] : kind == 'video' ? ['mp4'] : ['pdf'];
+    final limit = (kind == 'image' ? 25 : kind == 'video' ? 50 : 15) * 1024 * 1024;
+    await _run(() async {
+      final file = await openFile(acceptedTypeGroups: [XTypeGroup(label: kind, extensions: extensions)]);
+      if (file == null) return;
+      if (await file.length() > limit) throw const AuthApiException('File exceeds the upload size limit.');
+      final bytes = await file.readAsBytes();
+      if (bytes.length > limit) throw const AuthApiException('File exceeds the upload size limit.');
+      if (!mounted) return;
+      final suffix = kind == 'image' ? '/images' : kind == 'video' ? '/videos/upload' : '/resources/pdf';
+      final response = await repo.upload(_id!, suffix, _revision, kind == 'image' ? 'image' : 'file',
+        file.name, bytes, fields: kind == 'pdf' ? {'title': title, 'type': type} : {});
+      _accept(response);
+      if (!mounted) return;
+      setState(() {
+        if (kind == 'image') { _images = projectRows(response['items']); }
+        else if (kind == 'video') { _videos.add(Map<String, dynamic>.from(response['item'] as Map)); }
+        else { _resources.add(Map<String, dynamic>.from(response['item'] as Map)); }
+      });
+    });
+  }
+
+  Future<void> _link({required bool youtube, bool pdf = false}) async {
+    final result = await showDialog<Map<String, String>>(context: context,
+      builder: (_) => _ResourceDialog(youtube: youtube, pdf: pdf));
+    if (!mounted || result == null) return;
+    if (pdf) {
+      await _upload('pdf', type: result['type']!, title: result['title']!);
+      return;
+    }
+    await _run(() async {
+      final response = await repo.mutate(_id!, youtube ? '/videos/youtube' : '/resources/link',
+        _revision, method: 'POST', data: result);
+      _accept(response);
+      if (mounted) setState(() => (youtube ? _videos : _resources).add(Map<String, dynamic>.from(response['item'] as Map)));
+    });
+  }
+
+  Future<void> _mediaAction(String kind, Map<String, dynamic> item, {bool cover = false}) async {
+    await _run(() async {
+      final response = await repo.mutate(_id!, '/$kind/${item['id']}/${cover ? 'cover' : 'remove'}', _revision);
+      _accept(response);
+      if (!mounted) return;
+      setState(() {
+        if (kind == 'images') { _images = projectRows(response['items']); }
+        else { (kind == 'videos' ? _videos : _resources).removeWhere((x) => x['id'] == item['id']); }
+      });
+    });
+  }
+
+  Widget _field(TextEditingController controller, String label, int length, {int lines = 1, String? hint}) =>
+    Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(controller: controller,
+      enabled: !_busy, maxLength: length, maxLines: lines,
+      decoration: InputDecoration(labelText: label, hintText: hint, alignLabelWithHint: lines > 1)));
+
+  Widget _basics() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _field(_title, 'Project title *', 160, hint: 'e.g. Dual head CNC machine'),
+    DropdownButtonFormField<String>(key: ValueKey(_type), initialValue: _type, isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Project type *'),
+      items: ['GRADUATION', 'COURSE', 'PERSONAL'].map((x) => DropdownMenuItem(value: x, child: Text(hardwareProjectTypeLabel(x)))).toList(),
+      onChanged: _busy ? null : (value) => setState(() => _type = value!)),
+    const SizedBox(height: 16),
+    DropdownButtonFormField<int>(key: ValueKey(_category), initialValue: widget.categories.any((c) => c.id == _category) ? _category : null,
+      isExpanded: true, decoration: const InputDecoration(labelText: 'Hardware category *'),
+      items: widget.categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis))).toList(),
+      onChanged: _busy ? null : (value) => setState(() => _category = value)),
+    const SizedBox(height: 16),
+    _field(_university, 'University (optional)', 120),
+    _field(_summary, 'Short description *', 300, lines: 3, hint: 'A brief introduction for the project card.'),
+  ]);
+
+  Widget _details() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _field(_description, 'Full description *', 12000, lines: 6),
+    _field(_problem, 'Problem (optional)', 5000, lines: 3),
+    _field(_solution, 'Solution (optional)', 5000, lines: 3),
+    _field(_processor, 'Controller / processor (optional)', 120),
+    _field(_technologies, 'Technologies (comma-separated)', 2450, lines: 2, hint: 'Arduino, Raspberry Pi, GRBL'),
+    _field(_cost, 'Estimated build cost (ILS)', 13),
+  ]);
+
+  Widget _components() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Text('${_parts.length}/100 components · Add from Catalog, Marketplace or enter a custom part.'),
+    const SizedBox(height: 12),
+    for (final (index, row) in _parts.indexed)
+      Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
+        leading: const Icon(Icons.memory),
+        title: Text('${row['componentName']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Text('Qty: ${row['quantity']} · ${row['catalogComponentId'] != null ? 'Catalog' : row['marketplaceListingId'] != null ? 'Marketplace' : 'Custom'}${(row['notes'] ?? '').toString().isNotEmpty ? '\n${row['notes']}' : ''}'),
+        trailing: Wrap(spacing: 2, children: [
+          IconButton(tooltip: 'Edit component', onPressed: _busy ? null : () => _part(index: index), icon: const Icon(Icons.edit_outlined)),
+          IconButton(tooltip: 'Remove component', onPressed: _busy ? null : () => setState(() { _parts.removeAt(index); _componentsDirty = true; }),
+            icon: const Icon(Icons.close)),
+        ]))),
+    OutlinedButton.icon(onPressed: _busy || _parts.length >= 100 ? null : () => _part(),
+      icon: const Icon(Icons.add), label: const Text('Add hardware component')),
+  ]);
+
+  Widget _media() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _section('Project images', '${_images.length}/8 · Up to 25 MiB each. A cover image is required.'),
+    if (_images.isNotEmpty) Wrap(spacing: 12, runSpacing: 12, children: [
+      for (final image in _images) SizedBox(width: 160, child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          SizedBox(height: 100, width: double.infinity, child: _PrivateProjectPhoto(repository: repo, path: image['url'] as String)),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            IconButton(tooltip: image['isCover'] == true ? 'Cover image' : 'Set as cover',
+              onPressed: _busy || image['isCover'] == true ? null : () => _mediaAction('images', image, cover: true),
+              icon: Icon(image['isCover'] == true ? Icons.star : Icons.star_border, color: EngiColors.accentDark)),
+            IconButton(tooltip: 'Remove image', onPressed: _busy ? null : () => _mediaAction('images', image),
+              icon: const Icon(Icons.close)),
+          ]),
+          if (image['isCover'] == true) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Cover')),
+        ]))),
+    ]),
+    const SizedBox(height: 12),
+    OutlinedButton.icon(onPressed: _busy || _images.length >= 8 ? null : () => _upload('image'),
+      icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Upload image')),
+    const Divider(height: 32),
+    _section('Demo videos', '${_videos.length}/2 · MP4 up to 50 MiB or YouTube. Optional.'),
+    for (final item in _videos) _resourceTile('videos', item),
+    Wrap(spacing: 8, runSpacing: 8, children: [
+      OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _upload('video'),
+        icon: const Icon(Icons.video_file_outlined), label: const Text('Upload MP4')),
+      OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _link(youtube: true),
+        icon: const Icon(Icons.link), label: const Text('YouTube link')),
+    ]),
+    const Divider(height: 32),
+    _section('Reports & resources', '${_resources.length}/10 · PDF up to 15 MiB or HTTPS links. Optional.'),
+    for (final item in _resources) _resourceTile('resources', item),
+    Wrap(spacing: 8, runSpacing: 8, children: [
+      OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false, pdf: true),
+        icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Upload PDF')),
+      OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false),
+        icon: const Icon(Icons.link), label: const Text('Add resource link')),
+    ]),
+  ]);
+
+  Widget _resourceTile(String kind, Map<String, dynamic> row) => ListTile(
+    contentPadding: EdgeInsets.zero, leading: Icon(kind == 'videos' ? Icons.play_circle_outline : Icons.description_outlined),
+    title: Text((row['title'] ?? (row['type'] == 'YOUTUBE' ? 'YouTube video' : 'Uploaded MP4')).toString()),
+    subtitle: Text((row['externalUrl'] ?? row['type']).toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+    trailing: IconButton(tooltip: 'Remove resource', onPressed: _busy ? null : () => _mediaAction(kind, row), icon: const Icon(Icons.close)));
+
+  Widget _section(String title, String description) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4), Text(description, style: Theme.of(context).textTheme.bodySmall),
+    ]));
+
+  Widget _review() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Text(_title.text, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
+    const SizedBox(height: 6),
+    Text('${hardwareProjectTypeLabel(_type)} · ${widget.categories.where((c) => c.id == _category).firstOrNull?.name ?? 'No category'}'),
+    const SizedBox(height: 16),
+    for (final pair in [('Summary', _summary.text), ('Description', _description.text), ('Problem', _problem.text),
+      ('Solution', _solution.text), ('University', _university.text), ('Processor', _processor.text),
+      ('Technologies', _technologies.text), ('Estimated cost (ILS)', _cost.text)])
+      if (pair.$2.trim().isNotEmpty) _section(pair.$1, pair.$2),
+    const Divider(),
+    for (final (label, valid) in [
+      ('Short and full descriptions', _summary.text.trim().isNotEmpty && _description.text.trim().isNotEmpty),
+      ('Hardware components (${_parts.length})', _parts.isNotEmpty),
+      ('Cover image', _images.any((row) => row['isCover'] == true)),
+    ]) ListTile(contentPadding: EdgeInsets.zero,
+      leading: Icon(valid ? Icons.check_circle_outline : Icons.error_outline,
+        color: valid ? EngiColors.accentDark : Theme.of(context).colorScheme.error), title: Text(label)),
+    Text('${_videos.length} videos · ${_resources.length} resources'),
+    const SizedBox(height: 12),
+    const Text('A moderator will verify the hardware nature of your project before publication.'),
+  ]);
+
+  Widget _navigation() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    for (var i = 0; i < steps.length; i++)
+      Padding(padding: const EdgeInsets.only(bottom: 6), child: ListTile(
+        dense: true, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        selected: i == _step, selectedTileColor: EngiColors.accent.withValues(alpha: .12),
+        leading: CircleAvatar(radius: 16, backgroundColor: i <= _step ? EngiColors.accentDark : EngiColors.surface,
+          foregroundColor: i <= _step ? Colors.white : EngiColors.primary,
+          child: Icon(i < _step ? Icons.check : icons[i], size: 17)),
+        title: Text(steps[i], style: TextStyle(fontWeight: i == _step ? FontWeight.w800 : FontWeight.w500)),
+        onTap: !_busy && i < _step ? () => setState(() { _step = i; _error = null; }) : null,
+      )),
+    const Divider(),
+    Text(_id == null ? 'Not saved yet' : 'Draft workspace · revision $_revision',
+      style: Theme.of(context).textTheme.bodySmall),
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return PopScope(canPop: false,
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) _leave(); },
+      child: Scaffold(
+        appBar: AppBar(automaticallyImplyLeading: false,
+          leading: IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
+            icon: const Icon(Icons.arrow_back)),
+          title: const Text('Project workspace')),
+        body: _initializing ? const Center(child: CircularProgressIndicator()) :
+          _loadFailed ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const Text('Retry')),
+          ])) : EngiPageScroll(
+          maxWidth: 1100, padding: const EdgeInsets.all(24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
+              color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+            const SizedBox(height: 8),
+            Text(widget.initial == null ? 'Share your hardware project' : 'Continue your project',
+              style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text('Step ${_step + 1} of 5 · ${steps[_step]}'),
+            const SizedBox(height: 10),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+              value: (_step + 1) / 5, minHeight: 7, color: EngiColors.accentDark)),
+            const SizedBox(height: 24),
+            LayoutBuilder(builder: (context, area) {
+              final form = Card(elevation: 0, margin: EdgeInsets.zero, color: scheme.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant)),
+                child: Padding(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(steps[_step], style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
+                  const SizedBox(height: 6), Text(descriptions[_step]),
+                  const SizedBox(height: 22),
+                  TweenAnimationBuilder<double>(key: ValueKey(_step), tween: Tween(begin: .85, end: 1),
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+                    builder: (_, value, child) => Opacity(opacity: value, child: child),
+                    child: switch (_step) { 0 => _basics(), 1 => _details(), 2 => _components(), 3 => _media(), _ => _review() }),
+                  if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: scheme.error))),
+                  if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+                  const Divider(height: 32),
+                  Wrap(alignment: WrapAlignment.spaceBetween, spacing: 10, runSpacing: 10, children: [
+                    OutlinedButton(onPressed: _busy ? null : () => _next(exit: true), child: const Text('Save & exit')),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      if (_step > 0) TextButton(onPressed: _busy ? null : () => setState(() { _step--; _error = null; }), child: const Text('Back')),
+                      FilledButton.icon(onPressed: _busy ? null : _step == 4 ? _submit : () => _next(),
+                        style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
+                        icon: Icon(_step == 4 ? Icons.send_outlined : Icons.arrow_forward),
+                        label: Text(_step == 4 ? 'Submit for review' : 'Save & continue')),
+                    ]),
+                  ]),
+                ])));
+              if (area.maxWidth < 730) return form;
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 240, child: _navigation()), const SizedBox(width: 22), Expanded(child: form),
+              ]);
+            }),
+          ]),
+        ),
+      ));
+  }
+}
+
+class _PrivateProjectPhoto extends StatefulWidget {
+  const _PrivateProjectPhoto({required this.repository, required this.path});
+  final HardwareProjectsRepository repository;
+  final String path;
+  @override
+  State<_PrivateProjectPhoto> createState() => _PrivateProjectPhotoState();
+}
+class _PrivateProjectPhotoState extends State<_PrivateProjectPhoto> {
+  late Future<Uint8List> _photo = widget.repository.privateImage(widget.path);
+  @override
+  void didUpdateWidget(covariant _PrivateProjectPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) _photo = widget.repository.privateImage(widget.path);
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(future: _photo, builder: (_, snapshot) {
+    if (snapshot.hasData) return Image.memory(snapshot.data!, fit: BoxFit.cover);
+    return Center(child: Icon(snapshot.hasError ? Icons.broken_image_outlined : Icons.image_outlined));
+  });
+}
+
+class _PartDialog extends StatefulWidget {
+  const _PartDialog({required this.repository, this.initial});
+  final HardwareProjectsRepository repository;
+  final Map<String, dynamic>? initial;
+  @override
+  State<_PartDialog> createState() => _PartDialogState();
+}
+class _PartDialogState extends State<_PartDialog> {
+  final _name = TextEditingController(), _quantity = TextEditingController(text: '1'),
+    _notes = TextEditingController(), _search = TextEditingController();
+  String _source = 'Custom';
+  Map<String, dynamic>? _selected;
+  Future<List<Map<String, dynamic>>>? _options;
+  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    final row = widget.initial;
+    if (row != null) {
+      _name.text = row['componentName'].toString(); _quantity.text = row['quantity'].toString();
+      _notes.text = (row['notes'] ?? '').toString();
+      _source = row['catalogComponentId'] != null ? 'Catalog' : row['marketplaceListingId'] != null ? 'Marketplace' : 'Custom';
+      if (_source != 'Custom') _selected = row;
+    }
+    if (_source != 'Custom') _options = widget.repository.availableParts();
+  }
+  @override
+  void dispose() {
+    for (final c in [_name, _quantity, _notes, _search]) { c.dispose(); }
+    super.dispose();
+  }
+  void _save() {
+    final n = int.tryParse(_quantity.text);
+    final name = _source == 'Custom' ? _name.text.trim() : (_selected?['componentName'] ?? '').toString();
+    if (n == null || n < 1 || n > 100000 || name.isEmpty || name.length > 160) {
+      setState(() => _error = 'Choose a component and a quantity from 1 to 100000.'); return;
+    }
+    Navigator.pop(context, <String, dynamic>{
+      'componentName': name, 'quantity': n, 'notes': _notes.text.trim(),
+      if (_source == 'Catalog') 'catalogComponentId': _selected!['catalogComponentId'],
+      if (_source == 'Marketplace') 'marketplaceListingId': _selected!['marketplaceListingId'],
+    });
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(title: const Text('Hardware component'),
+    content: SizedBox(width: 500, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButtonFormField<String>(initialValue: _source, decoration: const InputDecoration(labelText: 'Source'),
+        items: ['Custom', 'Catalog', 'Marketplace'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
+        onChanged: (value) => setState(() { _source = value!; _selected = null; _search.clear();
+          if (_source != 'Custom') _options ??= widget.repository.availableParts(); })),
+      const SizedBox(height: 12),
+      if (_source == 'Custom') TextField(controller: _name, maxLength: 160, decoration: const InputDecoration(labelText: 'Component name'))
+      else ...[
+        TextField(controller: _search, onChanged: (_) => setState(() {}), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search available parts')),
+        if (_selected != null) Padding(padding: const EdgeInsets.all(8), child: Text('Selected: ${_selected!['componentName']}')),
+        SizedBox(height: 170, child: FutureBuilder<List<Map<String, dynamic>>>(future: _options, builder: (_, snapshot) {
+          if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() => _options = widget.repository.availableParts()), child: const Text('Retry parts search')));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final rows = snapshot.data!.where((row) => row['source'] == _source &&
+            row['componentName'].toString().toLowerCase().contains(_search.text.trim().toLowerCase())).toList();
+          if (rows.isEmpty) return const Center(child: Text('No available components'));
+          return ListView.builder(itemCount: rows.length, itemBuilder: (_, i) => ListTile(
+            title: Text(rows[i]['componentName'].toString()), dense: true, onTap: () => setState(() => _selected = rows[i])));
+        })),
+      ],
+      const SizedBox(height: 12),
+      TextField(controller: _quantity, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
+      const SizedBox(height: 12),
+      TextField(controller: _notes, maxLength: 500, decoration: const InputDecoration(labelText: 'Notes (optional)')),
+      if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    ]))),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _save, child: const Text('Save component'))]);
+}
+
+class _ResourceDialog extends StatefulWidget {
+  const _ResourceDialog({required this.youtube, required this.pdf});
+  final bool youtube, pdf;
+  @override
+  State<_ResourceDialog> createState() => _ResourceDialogState();
+}
+class _ResourceDialogState extends State<_ResourceDialog> {
+  final _title = TextEditingController(), _url = TextEditingController();
+  String _type = 'PDF';
+  String? _error;
+  @override
+  void dispose() { _title.dispose(); _url.dispose(); super.dispose(); }
+  void _save() {
+    final uri = Uri.tryParse(_url.text.trim());
+    if ((!widget.youtube && _title.text.trim().isEmpty) ||
+        (!widget.pdf && (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty))) {
+      setState(() => _error = 'Enter a title and valid HTTPS link where required.'); return;
+    }
+    Navigator.pop(context, <String, String>{
+      if (!widget.youtube) ...{'title': _title.text.trim(), 'type': _type},
+      if (!widget.pdf) 'url': _url.text.trim(),
+    });
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(title: Text(widget.youtube ? 'YouTube video' : widget.pdf ? 'PDF resource' : 'External resource'),
+    content: SizedBox(width: 450, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (!widget.youtube) ...[
+        TextField(controller: _title, maxLength: 160, decoration: const InputDecoration(labelText: 'Resource title')),
+        DropdownButtonFormField<String>(initialValue: _type, isExpanded: true, decoration: const InputDecoration(labelText: 'Resource type'),
+          items: [for (final type in ['PDF', 'CIRCUIT_DIAGRAM', 'PCB_DESIGN', if (!widget.pdf) ...['SOURCE_CODE', 'LINK']])
+            DropdownMenuItem(value: type, child: Text(type.replaceAll('_', ' ')))],
+          onChanged: (value) => setState(() => _type = value!)),
+        const SizedBox(height: 12),
+      ],
+      if (!widget.pdf) TextField(controller: _url, maxLength: 2048, decoration: const InputDecoration(labelText: 'HTTPS URL')),
+      if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    ]))),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _save, child: Text(widget.pdf ? 'Choose file' : 'Add link'))]);
+}

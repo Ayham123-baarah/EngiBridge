@@ -8,6 +8,7 @@ import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
 import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
+import 'publish_hardware_project_screen.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
@@ -113,14 +114,22 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         return;
       }
     }
-    final created = await showDialog<bool>(context: context, barrierDismissible: false,
-      builder: (_) => _DraftDialog(repository: widget.repository, categories: _categories));
+    final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
+      PublishHardwareProjectScreen(repository: widget.repository, categories: _categories)));
     if (!mounted || created != true) return;
     setState(() { _mine = true; _search.clear(); _category = null; _type = null; });
     await _load();
   }
 
   Future<void> _open(HardwareProject project) async {
+    if (_mine && (project.status == 'DRAFT' || project.status == 'REJECTED')) {
+      if (_categories.isEmpty) await _loadCategories();
+      if (!mounted) return;
+      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
+        PublishHardwareProjectScreen(repository: widget.repository, categories: _categories, initial: project)));
+      if (mounted) await _load();
+      return;
+    }
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       _ProjectOverview(repository: widget.repository, project: project, mine: _mine)));
   }
@@ -349,69 +358,6 @@ class _ProjectCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DraftDialog extends StatefulWidget {
-  const _DraftDialog({required this.repository, required this.categories});
-  final HardwareProjectsRepository repository;
-  final List<HardwareProjectCategory> categories;
-  @override
-  State<_DraftDialog> createState() => _DraftDialogState();
-}
-class _DraftDialogState extends State<_DraftDialog> {
-  final _form = GlobalKey<FormState>();
-  final _title = TextEditingController(), _description = TextEditingController();
-  String _type = 'GRADUATION';
-  int? _category;
-  bool _busy = false;
-  String? _error;
-  @override
-  void dispose() { _title.dispose(); _description.dispose(); super.dispose(); }
-
-  Future<void> _save() async {
-    if (_busy || !_form.currentState!.validate()) return;
-    setState(() { _busy = true; _error = null; });
-    try {
-      await widget.repository.createDraft(title: _title.text, type: _type,
-        categoryId: _category!, shortDescription: _description.text);
-      if (mounted) Navigator.pop(context, true);
-    } catch (_) {
-      if (mounted) setState(() { _busy = false; _error = 'Could not save the draft. Check My projects before retrying.'; });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(canPop: !_busy, child: AlertDialog(
-    title: const Text('Create hardware project draft'),
-    content: SizedBox(width: 460, child: SingleChildScrollView(child: Form(key: _form,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Your draft stays private. Add the remaining content before submitting for review.'),
-        const SizedBox(height: 16),
-        TextFormField(controller: _title, enabled: !_busy, maxLength: 160,
-          decoration: const InputDecoration(labelText: 'Project title'),
-          validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a title' : null),
-        DropdownButtonFormField<String>(initialValue: _type, isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Project type'),
-          items: ['GRADUATION', 'COURSE', 'PERSONAL'].map((t) =>
-            DropdownMenuItem(value: t, child: Text(hardwareProjectTypeLabel(t)))).toList(),
-          onChanged: _busy ? null : (v) => setState(() => _type = v!)),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(initialValue: _category, isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Hardware category'),
-          items: widget.categories.map((c) => DropdownMenuItem(value: c.id,
-            child: Text(c.name, overflow: TextOverflow.ellipsis))).toList(),
-          onChanged: _busy ? null : (v) => setState(() => _category = v),
-          validator: (v) => v == null ? 'Choose a category' : null),
-        const SizedBox(height: 12),
-        TextFormField(controller: _description, enabled: !_busy, maxLength: 300, maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Short description')),
-        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      ])))),
-    actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Save draft')),
-    ],
-  ));
 }
 
 class _ProjectOverview extends StatefulWidget {
