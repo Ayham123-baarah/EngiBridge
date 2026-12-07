@@ -16,7 +16,9 @@ String? projectPublicMediaUrl(String id, Object? value, String kind) {
   final uuid = RegExp(r'^[a-f0-9-]{36}$');
   if (segments.length != 5 || segments[0].isNotEmpty || segments[1] != 'projects' ||
       segments[2] != id || segments[3] != kind ||
-      !uuid.hasMatch(id) || !uuid.hasMatch(segments[4])) return null;
+      !uuid.hasMatch(id) || !uuid.hasMatch(segments[4])) {
+    return null;
+  }
   return Uri.parse(const String.fromEnvironment('API_BASE_URL',
     defaultValue: 'http://localhost:3000')).resolve(value).toString();
 }
