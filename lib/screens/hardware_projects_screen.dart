@@ -100,8 +100,10 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     if (_categories.isEmpty) {
       await _loadCategories();
       if (!mounted || _categories.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
+        }
         return;
       }
     }
@@ -344,11 +346,13 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
     appBar: AppBar(title: const Text('Project overview')),
     body: EngiPageScroll(child: FutureBuilder<HardwareProject>(future: _detail, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (!snapshot.hasData || snapshot.hasError) return Center(child: Column(children: [
-        const Text('Project unavailable.'),
-        TextButton(onPressed: () => setState(() => _detail = widget.repository.detail(widget.project.id, mine: widget.mine)),
-          child: const Text('Retry')),
-      ]));
+      if (!snapshot.hasData || snapshot.hasError) {
+        return Center(child: Column(children: [
+          const Text('Project unavailable.'),
+          TextButton(onPressed: () => setState(() => _detail = widget.repository.detail(widget.project.id, mine: widget.mine)),
+            child: const Text('Retry')),
+        ]));
+      }
       final p = snapshot.data!;
       final cover = widget.repository.coverUrl(widget.project);
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

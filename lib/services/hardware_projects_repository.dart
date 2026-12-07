@@ -23,7 +23,7 @@ class HardwareProjectsRepository {
       'page': '$page', 'limit': '12',
       if (query.trim().isNotEmpty) 'q': query.trim(),
       if (categoryId != null) 'categoryId': '$categoryId',
-      if (type != null) 'type': type,
+      'type': ?type,
     }).toString();
     final data = mine ? await authSession.authorizedRequest('GET', route) : await publicRequest(route);
     return HardwareProjectPage.fromJson(data);
@@ -50,7 +50,9 @@ class HardwareProjectsRepository {
     final uri = Uri.tryParse(path);
     if (uri == null || uri.hasAuthority || uri.hasScheme || uri.hasQuery || uri.hasFragment ||
         !RegExp(r'^/projects/[a-f0-9-]{36}/images/[a-f0-9-]{36}$').hasMatch(uri.path) ||
-        !uri.path.startsWith('/projects/${project.id}/images/')) return null;
+        !uri.path.startsWith('/projects/${project.id}/images/')) {
+      return null;
+    }
     return Uri.parse(const String.fromEnvironment('API_BASE_URL',
       defaultValue: 'http://localhost:3000')).resolve(uri.path).toString();
   }
