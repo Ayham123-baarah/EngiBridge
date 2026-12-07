@@ -83,9 +83,15 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(repository: repo, categories: const [cat])));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Project title *'), 'CNC prototype');
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    final category = find.byType(DropdownButtonFormField<int>);
+    await tester.ensureVisible(category);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(cat.name).last);
+    expect(category.hitTestable(), findsOneWidget);
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    final option = find.text(cat.name).last;
+    expect(option.hitTestable(), findsOneWidget);
+    await tester.tap(option);
     await tester.pumpAndSettle();
     final summary = find.widgetWithText(TextField, 'Short description *');
     await tester.ensureVisible(summary);
