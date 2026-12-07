@@ -152,15 +152,115 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     await _load();
   }
 
-  Future<void> _open(HardwareProject project) async {
-    if (_mine && (project.status == 'DRAFT' || project.status == 'REJECTED')) {
+  final _managing = <String>{};
+
+  Future<void> _editProject(HardwareProject project) async {
+    if (!_mine || !_managing.add(project.id)) return;
+    setState(() {});
+    try {
+      if (project.status == 'APPROVED' || project.status == 'PENDING') {
+        final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+          title: const Text('Edit project?'),
+          content: Text(project.status == 'APPROVED'
+            ? 'Saving changes will temporarily unpublish this project. Submit it for review again to make it public.'
+            : 'Saving changes will return this project to a draft. Submit it again when you are ready.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Edit project')),
+          ],
+        ));
+        if (confirmed != true || !mounted) return;
+      }
       if (_categories.isEmpty) await _loadCategories();
       if (!mounted) return;
+      if (_categories.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
+        return;
+      }
       await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
         PublishHardwareProjectScreen(repository: widget.repository, categories: _categories, initial: project)));
-      if (mounted) await _load();
+      if (mounted) {
+        await _load();
+        if (widget.enableSaved) unawaited(_projectFavorites.load());
+      }
+    } finally {
+      if (mounted) setState(() => _managing.remove(project.id));
+    }
+  }
+
+  Future<void> _archiveProject(HardwareProject project) async {
+    final revision = project.revision;
+    if (!_mine || revision == null || !_managing.add(project.id)) return;
+    setState(() {});
+    try {
+      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Remove project?'),
+        content: Text('Remove "${project.title}" from My projects and public discovery? '
+          'It will no longer be accessible to other users. This cannot be undone in the app.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError),
+            onPressed: () => Navigator.pop(context, true), child: const Text('Remove project')),
+        ],
+      ));
+      if (confirmed != true || !mounted) return;
+      await widget.repository.mutate(project.id, '/archive', revision);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project removed.')));
+      await _load();
+      if (widget.enableSaved) unawaited(_projectFavorites.load());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not remove project. Refresh and try again.')));
+      await _load();
+    } finally {
+      if (mounted) setState(() => _managing.remove(project.id));
+    }
+  }
+
+  Widget? _manageControl(HardwareProject project) {
+    if (!_mine || project.revision == null) return null;
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      shape: const CircleBorder(),
+      child: PopupMenuButton<String>(
+        tooltip: 'Manage project',
+        enabled: !_managing.contains(project.id),
+        icon: const Icon(Icons.more_horiz),
+        onSelected: (action) {
+          if (action == 'preview') {
+            unawaited(_previewProject(project));
+          } else if (action == 'edit') {
+            unawaited(_editProject(project));
+          } else if (action == 'archive') {
+            unawaited(_archiveProject(project));
+          }
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'preview', child: Text('Preview project')),
+          PopupMenuItem(value: 'edit', child: Text(project.status == 'DRAFT'
+            ? 'Continue editing' : 'Edit project')),
+          const PopupMenuDivider(),
+          PopupMenuItem(value: 'archive', child: Text('Remove project',
+            style: TextStyle(color: scheme.error))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _open(HardwareProject project) async {
+    if (_mine && (project.status == 'DRAFT' || project.status == 'REJECTED')) {
+      await _editProject(project);
       return;
     }
+    await _previewProject(project);
+  }
+
+  Future<void> _previewProject(HardwareProject project) async {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       _ProjectOverview(repository: widget.repository, project: project, mine: _mine,
         favorites: widget.favorites,
@@ -276,7 +376,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
               crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 365 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180),
             itemBuilder: (context, index) => _ProjectCard(key: ValueKey(_items[index].id),
               project: _items[index], repository: widget.repository, onTap: () => _open(_items[index]),
-              saveControl: _saveControl(_items[index])));
+              saveControl: _mine ? _manageControl(_items[index]) : _saveControl(_items[index])));
         }),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child:
         Column(children: [Text(_error!, textAlign: TextAlign.center),
