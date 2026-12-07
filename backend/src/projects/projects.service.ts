@@ -112,9 +112,19 @@ export class ProjectsService {
         ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      skip: (page - 1) * limit, take: limit + 1, select: privateSelect,
+      skip: (page - 1) * limit, take: limit + 1,
+      select: {
+        ...privateSelect,
+        media: { where: { type: 'IMAGE', isCover: true }, select: { id: true }, take: 1 },
+      },
     });
-    return { items: items.slice(0, limit), page, limit, hasMore: items.length > limit };
+    return {
+      items: items.slice(0, limit).map(({ media, ...project }) => ({
+        ...project,
+        coverImageUrl: media[0] ? '/projects/' + project.id + '/private-images/' + media[0].id : null,
+      })),
+      page, limit, hasMore: items.length > limit,
+    };
   }
 
   async mineDetail(id: string, ownerId: string) {
