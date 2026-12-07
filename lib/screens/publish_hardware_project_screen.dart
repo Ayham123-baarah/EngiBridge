@@ -117,7 +117,13 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     if (complete && !_images.any((x) => x['isCover'] == true)) return 'Upload at least one image and select a cover.';
     return null;
   }
-  String _message(Object e) => e is AuthApiException ? e.message : 'Could not complete the operation. Check your connection and retry.';
+  String _message(Object e) {
+    if (e is AuthApiException) {
+      if (e.statusCode == 409) return '${e.message} Reopen the draft from My projects before editing again.';
+      return e.message;
+    }
+    return 'Could not complete the operation. Check your connection and retry.';
+  }
   Future<bool> _run(Future<void> Function() action) async {
     if (_busy || _initializing) return false;
     setState(() { _busy = true; _error = null; });
@@ -140,7 +146,12 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     final body = _metadata();
     final encoded = jsonEncode(body);
     if (_id == null) {
-      final p = await repo.createFullDraft(body);
+      HardwareProject p;
+      try {
+        p = await repo.createFullDraft(body);
+      } catch (e) {
+        throw AuthApiException('${_message(e)} Check My projects before creating another draft.');
+      }
       if (!mounted) return;
       setState(() { _id = p.id; _revision = p.revision!; _savedMetadata = encoded; _changed = true; });
     } else if (encoded != _savedMetadata) {
@@ -384,7 +395,23 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     ]) ListTile(contentPadding: EdgeInsets.zero,
       leading: Icon(valid ? Icons.check_circle_outline : Icons.error_outline,
         color: valid ? EngiColors.accentDark : Theme.of(context).colorScheme.error), title: Text(label)),
+    if (_parts.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      for (final row in _parts) Text('${row['componentName']} × ${row['quantity']}'),
+    ],
+    if (_images.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final image in _images) SizedBox(width: 110, height: 80,
+          child: ClipRRect(borderRadius: BorderRadius.circular(8),
+            child: _PrivateProjectPhoto(repository: repo, path: image['url'] as String))),
+      ]),
+    ],
+    const SizedBox(height: 12),
     Text('${_videos.length} videos · ${_resources.length} resources'),
+    for (final item in [..._videos, ..._resources])
+      Text((item['title'] ?? item['externalUrl'] ?? item['type']).toString(),
+        maxLines: 2, overflow: TextOverflow.ellipsis),
     const SizedBox(height: 12),
     const Text('A moderator will verify the hardware nature of your project before publication.'),
   ]);

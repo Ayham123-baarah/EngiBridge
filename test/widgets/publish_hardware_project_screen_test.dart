@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:engibridge/models/hardware_project.dart';
+import 'package:engibridge/screens/publish_hardware_project_screen.dart';
+import 'package:engibridge/services/hardware_projects_repository.dart';
+
+const cat = HardwareProjectCategory(id: 1, name: 'Embedded Systems');
+
+class FakeDraftRepository extends HardwareProjectsRepository {
+  FakeDraftRepository({this.withCover = false});
+  final bool withCover;
+  int creates = 0, revision = 0, submissions = 0, componentWrites = 0;
+  Map<String, dynamic> saved = {};
+  final List<Map<String, dynamic>> parts = [];
+
+  HardwareProject get draft => HardwareProject(id: 'draft', title: 'CNC prototype',
+    type: 'GRADUATION', category: cat, ownerName: 'Student',
+    shortDescription: 'Dual head build', description: 'Prototype with two synchronized heads',
+    status: 'DRAFT', revision: revision);
+
+  @override
+  Future<HardwareProject> createFullDraft(Map<String, dynamic> body) async {
+    creates++; saved = body; return draft;
+  }
+  @override
+  Future<HardwareProject> detail(String id, {bool mine = false}) async => draft;
+  @override
+  Future<List<Map<String, dynamic>>> ownerComponents(String id) async =>
+    withCover ? [{'componentName': 'Arduino Uno', 'quantity': 2, 'notes': ''}] : [];
+  @override
+  Future<Map<String, dynamic>> privateContent(String id, String suffix) async =>
+    suffix == '/private-images' ? {'items': withCover ? [
+      {'id': 'image', 'url': '/private-image', 'isCover': true},
+    ] : []} : {'videos': [], 'resources': []};
+  @override
+  Future<Uint8List> privateImage(String path) async => base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=');
+  @override
+  Future<Map<String, dynamic>> mutate(String id, String suffix, int revision,
+      {String method = 'PATCH', Map<String, dynamic> data = const {}}) async {
+    expect(revision, this.revision);
+    this.revision++;
+    if (suffix.isEmpty) saved = data;
+    if (suffix == '/components') {
+      componentWrites++;
+      parts
+        ..clear()
+        ..addAll(projectRows(data['components']));
+      return {'revision': this.revision, 'items': parts};
+    }
+    if (suffix == '/submit') submissions++;
+    return {'revision': this.revision};
+  }
+}
+
+Future<void> tapVisible(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('creates one draft, saves details and custom components, blocks incomplete submission', (tester) async {
+    final repo = FakeDraftRepository();
+    await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(repository: repo, categories: const [cat])));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Project title *'), 'CNC prototype');
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(cat.name).last);
+    await tester.pumpAndSettle();
+    final summary = find.widgetWithText(TextField, 'Short description *');
+    await tester.ensureVisible(summary);
+    await tester.enterText(summary, 'Dual head build');
+    await tapVisible(tester, 'Save & continue');
+    expect(repo.creates, 1);
+    expect(repo.saved['title'], 'CNC prototype');
+    final description = find.widgetWithText(TextField, 'Full description *');
+    await tester.ensureVisible(description);
+    await tester.enterText(description, 'Prototype with two synchronized heads');
+    await tapVisible(tester, 'Save & continue');
+    expect(repo.saved['description'], contains('synchronized'));
+    await tapVisible(tester, 'Add hardware component');
+    await tester.enterText(find.widgetWithText(TextField, 'Component name'), 'Arduino Uno');
+    await tester.enterText(find.widgetWithText(TextField, 'Quantity'), '2');
+    await tapVisible(tester, 'Save component');
+    await tapVisible(tester, 'Save & continue');
+    expect(repo.componentWrites, 1);
+    expect(repo.parts.single['quantity'], 2);
+    await tapVisible(tester, 'Save & continue');
+    await tapVisible(tester, 'Submit for review');
+    expect(find.text('Upload at least one image and select a cover.'), findsOneWidget);
+    expect(repo.submissions, 0);
+    expect(repo.creates, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resumes a complete draft and submits its existing revision', (tester) async {
+    final repo = FakeDraftRepository(withCover: true);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
+      TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) =>
+        PublishHardwareProjectScreen(repository: repo, categories: const [cat], initial: repo.draft))),
+        child: const Text('Resume draft'))))));
+    await tapVisible(tester, 'Resume draft');
+    for (var i = 0; i < 4; i++) {
+      await tapVisible(tester, 'Save & continue');
+    }
+    await tapVisible(tester, 'Submit for review');
+    await tapVisible(tester, 'Submit');
+    expect(repo.creates, 0);
+    expect(repo.submissions, 1);
+    expect(repo.componentWrites, 0);
+    expect(find.text('Resume draft'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
