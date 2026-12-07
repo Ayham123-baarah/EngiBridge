@@ -29,7 +29,54 @@ class FakeProjects extends HardwareProjectsRepository {
   @override
   Future<HardwareProject> detail(String id, {bool mine = false}) async => sample;
 }
+class FakeProjectParts extends HardwareProjectsRepository {
+  @override
+  Future<List<Map<String, dynamic>>> ownerComponents(String id) async => [
+    {'componentName': 'Raspberry Pi', 'quantity': 1},
+    {'componentName': 'Arduino Uno', 'quantity': 2, 'catalogComponentId': 42},
+  ];
+
+  @override
+  Future<List<Map<String, dynamic>>> availableParts() async => [
+    {'componentName': 'Arduino Uno', 'catalogComponentId': 42},
+    {'componentName': 'Raspberry Pi Pico', 'catalogComponentId': 7},
+    {'componentName': 'Arduino Uno compatible board', 'marketplaceListingId': 'listing-123'},
+    {'componentName': 'Unrelated motor', 'catalogComponentId': 99},
+  ];
+}
+
 void main() {
+  test('project finder ranks stored links first and omits unrelated products', () async {
+    final products = await FakeProjectParts().availableParts();
+    final matches = projectPartMatches(
+      {'componentName': 'Arduino Uno', 'catalogComponentId': 42}, products);
+    expect(matches.map(projectPartProductId), ['42', 'listing:listing-123']);
+    final custom = projectPartMatches({'componentName': 'Raspberry Pi'}, products);
+    expect(custom.map(projectPartProductId), ['7']);
+    expect(projectPartMatches({'componentName': 'Unknown part'}, products), isEmpty);
+  });
+
+  testWidgets('project parts use one finder button and return the selected product', (tester) async {
+    String? selected;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: ProjectOverviewSections(repository: FakeProjectParts(), projectId: 'p',
+        mine: true, section: 'components', onOpenProduct: (id, name) => selected = id),
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('Find components in Marketplace'), findsOneWidget);
+    expect(find.textContaining('View product'), findsNothing);
+    await tester.tap(find.text('Arduino Uno'));
+    await tester.pumpAndSettle();
+    expect(selected, isNull);
+    await tester.tap(find.text('Find components in Marketplace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find project components'), findsOneWidget);
+    await tester.tap(find.text('Raspberry Pi Pico'));
+    await tester.pumpAndSettle();
+    expect(selected, '7');
+    expect(tester.takeException(), isNull);
+  });
+
   test('project parts navigate using the existing marketplace product IDs', () {
     expect(projectPartProductId({'catalogComponentId': 42}), '42');
     expect(projectPartProductId({'marketplaceListingId': 'listing-123'}), 'listing:listing-123');
