@@ -42,6 +42,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final width in [190.0, 300.0]) {
+    testWidgets('editorial marketplace card preserves price and actions at $width', (tester) async {
+      var opened = 0;
+      await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: Scaffold(body: Center(
+        child: SizedBox(width: width, height: 382, child: EngiProductCard(
+          name: 'LM8UU Linear Ball Bearing', category: 'Mechanical Components',
+          supplier: 'TechnoLab', price: 18, imageUrl: null,
+          marketplace: true, reserveTitleSpace: true, isStudentListing: false,
+          onDetails: () => opened++,
+        )),
+      ))));
+      expect(find.byKey(const ValueKey('marketplace-editorial-card')), findsOneWidget);
+      expect(find.text('Store product'), findsOneWidget);
+      expect(find.text('₪18'), findsOneWidget);
+      await tester.tap(find.text('Details'));
+      expect(opened, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final width in [170.0, 300.0]) {
     testWidgets('product card fits width $width and opens details', (tester) async {
       var opened = 0;

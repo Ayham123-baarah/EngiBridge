@@ -377,31 +377,35 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   }
 
   Widget _marketHeader() {
-    final actions = Wrap(spacing: 8, runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (widget.onOpenFavorites != null)
-          EngiHover(child: OutlinedButton.icon(
-            onPressed: widget.onOpenFavorites,
-            icon: const Icon(Icons.favorite_border, size: 18),
-            label: const Text('Favorites'))),
-        EngiHover(child: OutlinedButton.icon(
-          onPressed: () => _manageMyListings(),
-          icon: const Icon(Icons.inventory_2_outlined, size: 18),
-          label: const Text('My listings'))),
-        EngiHover(child: FilledButton.icon(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
+        subtitle: 'Find, buy, and share engineering components.',
+        actions: EngiHover(scale: 1.025, child: FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
             foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16)),
           onPressed: () => _manageMyListings(create: true),
-          icon: const Icon(Icons.add, size: 18),
-          label: const Text('Sell a component'))),
-        IconButton(tooltip: 'Refresh marketplace',
-          onPressed: _refresh, icon: const Icon(Icons.refresh)),
-      ]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
-        subtitle: 'Find, buy, and share engineering components.', actions: actions, inlineAt: 1000),
-      const SizedBox(height: 12),
-
+          icon: const Icon(Icons.add, size: 20), label: const Text('Sell a component')))),
+      const SizedBox(height: 20),
+      DecoratedBox(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
+        child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Semantics(selected: true, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.accentDark, width: 3))),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.explore_outlined, size: 19), SizedBox(width: 7),
+              Text('Explore components', style: TextStyle(fontWeight: FontWeight.w800)),
+            ]))),
+          TextButton.icon(onPressed: () => _manageMyListings(),
+            icon: const Icon(Icons.folder_open_outlined, size: 19),
+            label: const Text('My listings')),
+          if (widget.onOpenFavorites != null)
+            TextButton.icon(onPressed: widget.onOpenFavorites,
+              icon: const Icon(Icons.favorite_border, size: 19),
+              label: const Text('Favorites')),
+        ])),
+      const SizedBox(height: 22),
     ]);
   }
 
@@ -572,8 +576,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         side: BorderSide(color: theme.colorScheme.outlineVariant)), child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Expanded(child: Text('Categories', style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
+          Row(children: [Expanded(child: Text('Categories', style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface))),
             Icon(Icons.grid_view, size: 18, color: theme.colorScheme.onSurfaceVariant)]),
           const SizedBox(height: 10),
           categoryTile('All components', null, Icons.grid_view, data.products.length),
@@ -605,7 +609,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final productWidth = desktop ? contentWidth - sidebarWidth - 20 : contentWidth;
       final mobile = productWidth < 440;
       final cols = productWidth >= 680 ? 3 : 2;
-      final cardWidth = (productWidth - (cols - 1) * 16) / cols;
+      final cardWidth = (productWidth - (cols - 1) * 18) / cols;
       final textTheme = Theme.of(context).textTheme;
       final slivers = <Widget>[
         if (!desktop)
@@ -620,7 +624,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ],
             const SizedBox(height: 12),
           ])),
-        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 8),
+        SliverToBoxAdapter(child: Padding(padding: EdgeInsets.zero,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
@@ -633,6 +637,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   Text(' items', style: textTheme.bodySmall),
                 ]),
               ]),
+              Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 176, child: _filterField<MarketplaceSort>(
                 label: 'Sort by', value: _effectiveSort,
                 items: [for (final order in MarketplaceSort.values)
@@ -641,6 +646,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   if (value != null) setState(() => _sort = value);
                 },
               )),
+              const SizedBox(width: 4),
+              IconButton(tooltip: 'Refresh marketplace', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+              ]),
             ]),
           _activeFilters(data),
           const SizedBox(height: 14),
@@ -673,8 +681,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               },
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols, mainAxisSpacing: 16, crossAxisSpacing: 16,
-              mainAxisExtent: EngiProductCard.previewHeight(context, cardWidth),
+              crossAxisCount: cols, mainAxisSpacing: 18, crossAxisSpacing: 18,
+              mainAxisExtent: EngiProductCard.marketplaceHeight(context, cardWidth),
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -688,7 +696,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               SizedBox(width: sidebarWidth, child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: SingleChildScrollView(controller: _sidebarScroll,
-                  primary: false, padding: const EdgeInsets.only(bottom: 20, right: 6),
+                  primary: false, padding: const EdgeInsets.only(bottom: 20),
                   child: _sidebar(data, validCategory, validSub, subs)),
               )),
               const SizedBox(width: 20),
