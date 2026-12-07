@@ -29,6 +29,27 @@ class FakeProjects extends HardwareProjectsRepository {
   @override
   Future<HardwareProject> detail(String id, {bool mine = false}) async => sample;
 }
+class FakeSavedProjects extends FakeProjects {
+  final bookmarks = <String>{};
+
+  @override
+  Future<Set<String>> savedIds() async => Set.of(bookmarks);
+
+  @override
+  Future<void> setSaved(String id, bool saved) async {
+    if (saved) {
+      bookmarks.add(id);
+    } else {
+      bookmarks.remove(id);
+    }
+  }
+
+  @override
+  Future<HardwareProjectPage> savedPage({int page = 1, String query = '',
+      int? categoryId, String? type}) async => HardwareProjectPage(
+    items: bookmarks.contains(sample.id) ? [sample] : [], hasMore: false);
+}
+
 class FakeProjectParts extends HardwareProjectsRepository {
   @override
   Future<List<Map<String, dynamic>>> ownerComponents(String id) async => [
@@ -46,6 +67,31 @@ class FakeProjectParts extends HardwareProjectsRepository {
 }
 
 void main() {
+  testWidgets('saved project cards persist and can be removed from the saved tab', (tester) async {
+    final repo = FakeSavedProjects();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
+      repository: repo, enableSaved: true))));
+    await tester.pumpAndSettle();
+    final save = find.byTooltip('Save project');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repo.bookmarks, {sample.id});
+    expect(find.byTooltip('Remove saved project'), findsOneWidget);
+    final tab = find.text('Saved projects').first;
+    await tester.ensureVisible(tab);
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino robot'), findsOneWidget);
+    final remove = find.byTooltip('Remove saved project');
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(repo.bookmarks, isEmpty);
+    expect(find.text('No saved projects yet.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('project YouTube embeds accept only canonical video links', () {
     expect(projectYouTubeEmbedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
