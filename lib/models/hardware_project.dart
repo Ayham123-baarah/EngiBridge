@@ -25,7 +25,7 @@ String hardwareProjectStatusLabel(String status) => switch (status) {
 class HardwareProject {
   const HardwareProject({
     required this.id, required this.title, required this.type,
-    required this.category, required this.ownerName,
+    required this.category, required this.ownerName, this.ownerId,
     this.shortDescription = '', this.description = '', this.problem = '',
     this.solution = '', this.university = '', this.processor = '',
     this.technologies = const [], this.coverImageUrl, this.status,
@@ -36,7 +36,7 @@ class HardwareProject {
       problem, solution, university, processor;
   final HardwareProjectCategory category;
   final List<String> technologies;
-  final String? coverImageUrl, status, rejectionReason;
+  final String? coverImageUrl, status, rejectionReason, ownerId;
   final int? revision;
   final DateTime? publishedAt;
   final num? estimatedBuildCostIls;
@@ -47,6 +47,7 @@ class HardwareProject {
     return HardwareProject(
       id: json['id'] as String, title: json['title'] as String,
       type: json['type'] as String, ownerName: owner['name'] as String,
+      ownerId: owner['id'] as String?,
       category: HardwareProjectCategory.fromJson(Map<String, dynamic>.from(json['category'] as Map)),
       shortDescription: json['shortDescription'] as String? ?? '',
       description: json['description'] as String? ?? '',
