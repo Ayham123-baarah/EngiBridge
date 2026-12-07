@@ -9,6 +9,7 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/project_part_picker.dart';
 import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
+import '../utils/marketplace_search.dart';
 
 String? projectPublicMediaUrl(String id, Object? value, String kind) {
   if (value is! String || !const ['images', 'videos', 'resources'].contains(kind)) return null;
@@ -29,6 +30,29 @@ String? projectPartProductId(Map<String, dynamic> row) {
   if (catalogId != null && listingId == null) return catalogId.toString();
   if (listingId is String && listingId.isNotEmpty && catalogId == null) return 'listing:$listingId';
   return null;
+}
+
+/// Rank real products by their stored identity first, then by name.
+List<Map<String, dynamic>> projectPartMatches(Map<String, dynamic> part,
+    List<Map<String, dynamic>> products, {String? query}) {
+  final linkedId = projectPartProductId(part);
+  final search = query ?? (part['componentName'] ?? '').toString();
+  final matches = <(Map<String, dynamic>, int)>[];
+  final seen = <String>{};
+  for (final product in products) {
+    final id = projectPartProductId(product);
+    if (id == null || !seen.add(id)) continue;
+    final score = id == linkedId ? -1
+      : marketplaceNameScore((product['componentName'] ?? '').toString(), search);
+    if (score != null) matches.add((product, score));
+  }
+  matches.sort((a, b) {
+    final rank = a.$2.compareTo(b.$2);
+    if (rank != 0) return rank;
+    return (a.$1['componentName'] ?? '').toString().compareTo(
+      (b.$1['componentName'] ?? '').toString());
+  });
+  return matches.take(5).map((match) => match.$1).toList();
 }
 
 class ProjectOverviewSections extends StatefulWidget {
@@ -122,39 +146,13 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
     }
   }
 
-  Widget _partRow(Map<String, dynamic> row) {
-    final id = projectPartProductId(row);
-    final name = row['componentName'].toString();
+  Future<void> _findParts(List<Map<String, dynamic>> rows) async {
     final open = widget.onOpenProduct;
-    final linked = id != null && open != null;
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(padding: const EdgeInsets.only(bottom: 9),
-      child: Material(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .30),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: linked ? () => open(id, name) : null,
-          child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
-            ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 3),
-              Text(linked ? '${projectPartSource(row)} · View product' : projectPartSource(row),
-                style: const TextStyle(color: EngiColors.accentDark, fontSize: 12)),
-              if ((row['notes'] ?? '').toString().isNotEmpty) Text('${row['notes']}'),
-            ])),
-            const SizedBox(width: 8),
-            Chip(label: Text('×${row['quantity']}')),
-            if (linked) ...[
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, color: EngiColors.accentDark, size: 20),
-            ],
-          ])),
-        ),
-      ));
+    if (open == null) return;
+    final selection = await showDialog<(String, String)>(context: context,
+      builder: (_) => _ProjectPartsFinder(repository: widget.repository, parts: rows));
+    if (!mounted || selection == null) return;
+    open(selection.$1, selection.$2);
   }
 
   Widget _parts(List<Map<String, dynamic>> rows) => _panel('Hardware components', Icons.memory,
@@ -162,7 +160,27 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       Text('${rows.length} component types · ${rows.fold<int>(0, (sum, row) => sum + (row['quantity'] as int))} units'),
       const SizedBox(height: 12),
       if (rows.isEmpty) const Text('No components documented.'),
-      for (final row in rows) _partRow(row),
+      for (final row in rows) Padding(padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${row['componentName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(projectPartSource(row), style: const TextStyle(color: EngiColors.accentDark, fontSize: 12)),
+            if ((row['notes'] ?? '').toString().isNotEmpty) Text('${row['notes']}'),
+          ])),
+          const SizedBox(width: 8),
+          Chip(label: Text('×${row['quantity']}')),
+        ])),
+      if (rows.isNotEmpty && widget.onOpenProduct != null) ...[
+        const Divider(),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: () => _findParts(rows),
+          icon: const Icon(Icons.storefront_outlined),
+          label: const Text('Find components in Marketplace'),
+        ),
+      ],
     ]));
 
   Widget _resources(Map<String, dynamic> data) {
@@ -211,6 +229,96 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       }
       return widget.section == 'components' ? _parts(projectRows(data['items'])) : _resources(data);
     });
+}
+
+class _ProjectPartsFinder extends StatefulWidget {
+  const _ProjectPartsFinder({required this.repository, required this.parts});
+  final HardwareProjectsRepository repository;
+  final List<Map<String, dynamic>> parts;
+
+  @override
+  State<_ProjectPartsFinder> createState() => _ProjectPartsFinderState();
+}
+
+class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
+  late Future<List<Map<String, dynamic>>> _products = widget.repository.availableParts();
+  int _selected = 0;
+  late final TextEditingController _search = TextEditingController(
+    text: (widget.parts.first['componentName'] ?? '').toString());
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _select(int index) => setState(() {
+    _selected = index;
+    _search.text = (widget.parts[index]['componentName'] ?? '').toString();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final part = widget.parts[_selected];
+    final linkedId = projectPartProductId(part);
+    return Dialog(
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760, maxHeight: 680),
+        child: Padding(padding: const EdgeInsets.all(22), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text('Find project components',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+              IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close)),
+            ]),
+            const SizedBox(height: 6),
+            const Text('Explore catalog products and available student listings. Check specifications and stock before buying.'),
+            const SizedBox(height: 16),
+            Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: _products,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('Could not load marketplace products.'),
+                    TextButton(onPressed: () => setState(() => _products = widget.repository.availableParts()),
+                      child: const Text('Retry')),
+                  ]));
+                }
+                final matches = projectPartMatches(part, snapshot.data!, query: _search.text);
+                return ListView(children: [
+                  const Text('Choose a project component', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (var i = 0; i < widget.parts.length; i++)
+                      ChoiceChip(label: Text('${widget.parts[i]['componentName']} ×${widget.parts[i]['quantity']}'),
+                        selected: i == _selected, onSelected: (_) => _select(i)),
+                  ]),
+                  const SizedBox(height: 18),
+                  TextField(controller: _search, onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(labelText: 'Search similar products',
+                      prefixIcon: Icon(Icons.search))),
+                  const SizedBox(height: 16),
+                  if (matches.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Text('No matching products found. Try a shorter or more general search.')),
+                  for (final product in matches)
+                    Padding(padding: const EdgeInsets.only(bottom: 8),
+                      child: Card(margin: EdgeInsets.zero, child: ListTile(
+                        leading: ProjectPartPhoto(url: product['imageUrl'] as String?, size: 48),
+                        title: Text('${product['componentName']}'),
+                        subtitle: Text('${projectPartSource(product)} · ${projectPartProductId(product) == linkedId ? 'Linked product' : 'Similar name — verify compatibility'}'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.pop(context, (projectPartProductId(product)!, product['componentName'].toString())),
+                      ))),
+                ]);
+              })),
+          ],
+        )),
+      ),
+    );
+  }
 }
 
 class _ProjectGallery extends StatefulWidget {
