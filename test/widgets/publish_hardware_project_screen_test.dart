@@ -63,6 +63,21 @@ Future<void> tapVisible(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('publish actions stay visible while the form scrolls', (tester) async {
+    final repo = FakeDraftRepository();
+    await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(
+      repository: repo, categories: const [cat])));
+    await tester.pumpAndSettle();
+    final next = find.text('Save & continue');
+    final before = tester.getRect(next);
+    expect(before.bottom, lessThanOrEqualTo(600));
+    final summary = find.widgetWithText(TextField, 'Short description *');
+    await tester.ensureVisible(summary);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(next), before);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('creates one draft, saves details and custom components, blocks incomplete submission', (tester) async {
     final repo = FakeDraftRepository();
     await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(repository: repo, categories: const [cat])));

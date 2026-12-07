@@ -109,7 +109,9 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     if (_tech.length > 30 || _tech.any((x) => x.length > 80)) return 'Use up to 30 technologies, each up to 80 characters.';
     final cost = _cost.text.trim();
     if (cost.isNotEmpty && (!RegExp(r'^\d{1,10}(\.\d{1,2})?$').hasMatch(cost) ||
-        (num.tryParse(cost) ?? -1) > 9999999999.99)) return 'Enter a valid non-negative cost with up to two decimal places.';
+        (num.tryParse(cost) ?? -1) > 9999999999.99)) {
+      return 'Enter a valid non-negative cost with up to two decimal places.';
+    }
     if (complete && (_summary.text.trim().isEmpty || _description.text.trim().isEmpty)) {
       return 'Add both a short summary and a full description.';
     }
@@ -285,17 +287,27 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       enabled: !_busy, maxLength: length, maxLines: lines,
       decoration: InputDecoration(labelText: label, hintText: hint, alignLabelWithHint: lines > 1)));
 
+  Widget _pair(Widget left, Widget right) => LayoutBuilder(builder: (context, area) {
+    if (area.maxWidth < 540) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        left, const SizedBox(height: 12), right,
+      ]);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: left), const SizedBox(width: 16), Expanded(child: right),
+    ]);
+  });
+
   Widget _basics() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _field(_title, 'Project title *', 160, hint: 'e.g. Dual head CNC machine'),
-    DropdownButtonFormField<String>(key: ValueKey(_type), initialValue: _type, isExpanded: true,
+    _pair(DropdownButtonFormField<String>(key: ValueKey(_type), initialValue: _type, isExpanded: true,
       decoration: const InputDecoration(labelText: 'Project type *'),
       items: ['GRADUATION', 'COURSE', 'PERSONAL'].map((x) => DropdownMenuItem(value: x, child: Text(hardwareProjectTypeLabel(x)))).toList(),
       onChanged: _busy ? null : (value) => setState(() => _type = value!)),
-    const SizedBox(height: 16),
     DropdownButtonFormField<int>(key: ValueKey(_category), initialValue: widget.categories.any((c) => c.id == _category) ? _category : null,
       isExpanded: true, decoration: const InputDecoration(labelText: 'Hardware category *'),
       items: widget.categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: _busy ? null : (value) => setState(() => _category = value)),
+      onChanged: _busy ? null : (value) => setState(() => _category = value))),
     const SizedBox(height: 16),
     _field(_university, 'University (optional)', 120),
     _field(_summary, 'Short description *', 300, lines: 3, hint: 'A brief introduction for the project card.'),
@@ -303,11 +315,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
 
   Widget _details() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _field(_description, 'Full description *', 12000, lines: 6),
-    _field(_problem, 'Problem (optional)', 5000, lines: 3),
-    _field(_solution, 'Solution (optional)', 5000, lines: 3),
-    _field(_processor, 'Controller / processor (optional)', 120),
+    _pair(_field(_problem, 'Problem (optional)', 5000, lines: 4),
+      _field(_solution, 'Solution (optional)', 5000, lines: 4)),
+    _pair(_field(_processor, 'Controller / processor (optional)', 120),
+      _field(_cost, 'Estimated build cost (ILS)', 13)),
     _field(_technologies, 'Technologies (comma-separated)', 2450, lines: 2, hint: 'Arduino, Raspberry Pi, GRBL'),
-    _field(_cost, 'Estimated build cost (ILS)', 13),
   ]);
 
   Widget _components() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -443,11 +455,42 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           leading: IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
             icon: const Icon(Icons.arrow_back)),
           title: const Text('Project workspace')),
+        bottomNavigationBar: _initializing || _loadFailed ? null : SafeArea(top: false,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: scheme.surface,
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05),
+                blurRadius: 12, offset: const Offset(0, -3))]),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              child: Center(heightFactor: 1, child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(_error!, maxLines: 3, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: scheme.error))),
+                  if (_busy) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
+                  Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10, runSpacing: 8, children: [
+                    OutlinedButton.icon(onPressed: _busy ? null : () => _next(exit: true),
+                      icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Save & exit')),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      if (_step > 0) TextButton.icon(onPressed: _busy ? null : () => setState(() { _step--; _error = null; }),
+                        icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back')),
+                      FilledButton.icon(onPressed: _busy ? null : _step == 4 ? _submit : () => _next(),
+                        style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
+                        icon: Icon(_step == 4 ? Icons.send_outlined : Icons.arrow_forward),
+                        label: Text(_step == 4 ? 'Submit for review' : 'Save & continue')),
+                    ]),
+                  ]),
+                ]),
+              )),
+            ),
+          )),
         body: _initializing ? const Center(child: CircularProgressIndicator()) :
           _loadFailed ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const Text('Retry')),
           ])) : EngiPageScroll(
-          maxWidth: 1100, padding: const EdgeInsets.all(24),
+          key: ValueKey(_step), maxWidth: 1100, padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
               color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
@@ -458,12 +501,13 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             Text('Step ${_step + 1} of 5 · ${steps[_step]}'),
             const SizedBox(height: 10),
             ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
-              value: (_step + 1) / 5, minHeight: 7, color: EngiColors.accentDark)),
-            const SizedBox(height: 24),
+              value: (_step + 1) / 5, minHeight: 6, color: EngiColors.accentDark,
+              backgroundColor: scheme.outlineVariant.withValues(alpha: .45))),
+            const SizedBox(height: 18),
             LayoutBuilder(builder: (context, area) {
               final form = Card(elevation: 0, margin: EdgeInsets.zero, color: scheme.surface,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant)),
-                child: Padding(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(steps[_step], style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
                   const SizedBox(height: 6), Text(descriptions[_step]),
                   const SizedBox(height: 22),
@@ -471,19 +515,6 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
                     builder: (_, value, child) => Opacity(opacity: value, child: child),
                     child: switch (_step) { 0 => _basics(), 1 => _details(), 2 => _components(), 3 => _media(), _ => _review() }),
-                  if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: scheme.error))),
-                  if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
-                  const Divider(height: 32),
-                  Wrap(alignment: WrapAlignment.spaceBetween, spacing: 10, runSpacing: 10, children: [
-                    OutlinedButton(onPressed: _busy ? null : () => _next(exit: true), child: const Text('Save & exit')),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      if (_step > 0) TextButton(onPressed: _busy ? null : () => setState(() { _step--; _error = null; }), child: const Text('Back')),
-                      FilledButton.icon(onPressed: _busy ? null : _step == 4 ? _submit : () => _next(),
-                        style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
-                        icon: Icon(_step == 4 ? Icons.send_outlined : Icons.arrow_forward),
-                        label: Text(_step == 4 ? 'Submit for review' : 'Save & continue')),
-                    ]),
-                  ]),
                 ])));
               if (area.maxWidth < 730) return form;
               return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
