@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsEnum, IsInt, IsNumber, IsString,
+  ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsNumber, IsString,
   Matches, Max, MaxLength, Min, ValidateIf,
 } from 'class-validator';
 import { ProjectType } from '../../generated/prisma/client.js';
@@ -80,4 +80,9 @@ export class ProjectListQuery {
   @ValidateIf((_object, value) => value !== undefined)
   @IsString() @MaxLength(160)
   q?: string;
+}
+
+export class SaveProjectDto {
+  @IsBoolean()
+  saved!: boolean;
 }
