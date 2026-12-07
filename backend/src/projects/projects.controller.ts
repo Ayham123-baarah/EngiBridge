@@ -1,9 +1,9 @@
 import {
-  Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards,
+  Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto } from './dto/project.dto.js';
+import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto } from './dto/project.dto.js';
 import { ProjectsService } from './projects.service.js';
 
 type AuthRequest = Request & { user: { sub: string; role: string } };
@@ -31,6 +31,26 @@ export class ProjectsController {
   @Header('Cache-Control', 'private, no-store')
   mineDetail(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.projects.mineDetail(id, req.user.sub);
+  }
+
+  @Get('saved')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  saved(@Req() req: AuthRequest, @Query() query: ProjectListQuery) {
+    return this.projects.approved(query, req.user.sub);
+  }
+
+  @Get('saved/ids')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  savedIds(@Req() req: AuthRequest) {
+    return this.projects.savedIds(req.user.sub);
+  }
+
+  @Put(':id/save')
+  @UseGuards(JwtAuthGuard)
+  save(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: SaveProjectDto) {
+    return this.projects.setSaved(id, req.user.sub, body.saved);
   }
 
   @Get(':id')
