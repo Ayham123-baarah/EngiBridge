@@ -30,6 +30,27 @@ class HardwareProjectsRepository {
     return HardwareProjectPage.fromJson(data);
   }
 
+  Future<HardwareProjectPage> savedPage({int page = 1, String query = '',
+      int? categoryId, String? type}) async {
+    final route = Uri(path: '/projects/saved', queryParameters: {
+      'page': '$page', 'limit': '12',
+      if (query.trim().isNotEmpty) 'q': query.trim(),
+      if (categoryId != null) 'categoryId': '$categoryId',
+      'type': ?type,
+    }).toString();
+    return HardwareProjectPage.fromJson(await authSession.authorizedRequest('GET', route));
+  }
+
+  Future<Set<String>> savedIds() async {
+    final data = await authSession.authorizedRequest('GET', '/projects/saved/ids');
+    return (data['items'] as List).cast<String>().toSet();
+  }
+
+  Future<void> setSaved(String id, bool saved) async {
+    await authSession.authorizedRequest('PUT', '/projects/${Uri.encodeComponent(id)}/save',
+      body: {'saved': saved});
+  }
+
   Future<HardwareProject> detail(String id, {bool mine = false}) async {
     final route = '/projects/${mine ? 'mine/' : ''}${Uri.encodeComponent(id)}';
     final data = mine ? await authSession.authorizedRequest('GET', route) : await publicRequest(route);
