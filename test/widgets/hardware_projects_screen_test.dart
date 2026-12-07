@@ -46,6 +46,24 @@ class FakeProjectParts extends HardwareProjectsRepository {
 }
 
 void main() {
+  test('project YouTube embeds accept only canonical video links', () {
+    expect(projectYouTubeEmbedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(projectYouTubeEmbedUrl('https://example.org/watch?v=dQw4w9WgXcQ'), isNull);
+    expect(projectYouTubeEmbedUrl('https://www.youtube.com/watch?v=bad'), isNull);
+    expect(projectYouTubeEmbedUrl('https://user@www.youtube.com/watch?v=dQw4w9WgXcQ'), isNull);
+    expect(projectYouTubeEmbedUrl('https://www.youtube.com:8443/watch?v=dQw4w9WgXcQ'), isNull);
+  });
+
+  test('public video playback cannot resolve private or another project media paths', () {
+    const project = '12345678-1234-1234-1234-123456789abc';
+    const media = 'abcdef12-1234-1234-1234-123456789abc';
+    expect(projectPublicMediaUrl(project, '/projects/$project/videos/$media', 'videos'), isNotNull);
+    expect(projectPublicMediaUrl(project, '/projects/$project/private-videos/$media', 'videos'), isNull);
+    expect(projectPublicMediaUrl(project, '/projects/$media/videos/$media', 'videos'), isNull);
+    expect(projectPublicMediaUrl(project, 'https://example.org/video.mp4', 'videos'), isNull);
+  });
+
   test('project finder ranks stored links first and omits unrelated products', () async {
     final products = await FakeProjectParts().availableParts();
     final matches = projectPartMatches(
