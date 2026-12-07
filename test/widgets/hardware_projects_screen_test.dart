@@ -71,6 +71,15 @@ void main() {
     await tester.tap(find.text('Find components in Marketplace'));
     await tester.pumpAndSettle();
     expect(find.text('Find project components'), findsOneWidget);
+    expect(find.text('Search results (1)'), findsOneWidget);
+    expect(find.textContaining('Name matches are not verified replacements'), findsOneWidget);
+    await tester.tap(find.text('Arduino Uno ×2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search results (2)'), findsOneWidget);
+    expect(find.textContaining('Name matches are not verified replacements'), findsNothing);
+    await tester.tap(find.text('Raspberry Pi ×1'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Raspberry Pi Pico'));
     await tester.tap(find.text('Raspberry Pi Pico'));
     await tester.pumpAndSettle();
     expect(selected, '7');
