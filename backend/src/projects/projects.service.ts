@@ -51,9 +51,18 @@ export class ProjectsService {
       },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit, take: limit + 1,
-      select: publicSelect,
+      select: {
+        ...publicSelect,
+        media: { where: { type: 'IMAGE', isCover: true }, select: { id: true }, take: 1 },
+      },
     });
-    return { items: items.slice(0, limit), page, limit, hasMore: items.length > limit };
+    return {
+      items: items.slice(0, limit).map(({ media, ...project }) => ({
+        ...project,
+        coverImageUrl: media[0] ? '/projects/' + project.id + '/images/' + media[0].id : null,
+      })),
+      page, limit, hasMore: items.length > limit,
+    };
   }
 
   async detail(id: string) {

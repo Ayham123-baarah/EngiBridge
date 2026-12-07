@@ -27,6 +27,7 @@ import 'screens/components_screen.dart';
 import 'design_system/widgets/engi_workspace_header.dart';
 import 'screens/nest_administration_screen.dart';
 import 'screens/messages_screen.dart';
+import 'screens/hardware_projects_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
 /// from the content of each feature screen.
@@ -300,34 +301,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _legacyFeatureNotice(String title) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.construction_outlined, size: 46),
-            const SizedBox(height: 12),
-            Text(title, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            const Text(
-              'Engineering Projects is under development. Project creation and '
-              'sharing will be available in a future release.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
   Widget _activePage() {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent,
         onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites),
-      1 => _legacyFeatureNotice('Engineering Projects'),
+      1 => HardwareProjectsScreen(refreshVersion: _catalogRevision),
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(

@@ -1,0 +1,75 @@
+class HardwareProjectCategory {
+  const HardwareProjectCategory({required this.id, required this.name});
+  final int id;
+  final String name;
+
+  factory HardwareProjectCategory.fromJson(Map<String, dynamic> json) =>
+      HardwareProjectCategory(id: json['id'] as int, name: json['name'] as String);
+}
+
+String hardwareProjectTypeLabel(String type) => switch (type) {
+  'GRADUATION' => 'Graduation project',
+  'COURSE' => 'Course project',
+  'PERSONAL' => 'Personal project',
+  _ => type,
+};
+
+String hardwareProjectStatusLabel(String status) => switch (status) {
+  'DRAFT' => 'Draft',
+  'PENDING' => 'Pending review',
+  'APPROVED' => 'Published',
+  'REJECTED' => 'Rejected',
+  _ => status,
+};
+
+class HardwareProject {
+  const HardwareProject({
+    required this.id, required this.title, required this.type,
+    required this.category, required this.ownerName,
+    this.shortDescription = '', this.description = '', this.problem = '',
+    this.solution = '', this.university = '', this.processor = '',
+    this.technologies = const [], this.coverImageUrl, this.status,
+    this.rejectionReason, this.revision, this.publishedAt,
+    this.estimatedBuildCostIls,
+  });
+  final String id, title, type, ownerName, shortDescription, description,
+      problem, solution, university, processor;
+  final HardwareProjectCategory category;
+  final List<String> technologies;
+  final String? coverImageUrl, status, rejectionReason;
+  final int? revision;
+  final DateTime? publishedAt;
+  final num? estimatedBuildCostIls;
+
+  factory HardwareProject.fromJson(Map<String, dynamic> json) {
+    final owner = Map<String, dynamic>.from(json['owner'] as Map);
+    final rawCost = json['estimatedBuildCostIls'];
+    return HardwareProject(
+      id: json['id'] as String, title: json['title'] as String,
+      type: json['type'] as String, ownerName: owner['name'] as String,
+      category: HardwareProjectCategory.fromJson(Map<String, dynamic>.from(json['category'] as Map)),
+      shortDescription: json['shortDescription'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      problem: json['problem'] as String? ?? '', solution: json['solution'] as String? ?? '',
+      university: json['university'] as String? ?? '', processor: json['processor'] as String? ?? '',
+      technologies: List<String>.unmodifiable((json['technologies'] as List? ?? []).cast<String>()),
+      coverImageUrl: json['coverImageUrl'] as String?,
+      status: json['status'] as String?, rejectionReason: json['rejectionReason'] as String?,
+      revision: json['revision'] as int?,
+      publishedAt: DateTime.tryParse(json['publishedAt'] as String? ?? ''),
+      estimatedBuildCostIls: rawCost == null ? null : num.tryParse(rawCost.toString()),
+    );
+  }
+}
+
+class HardwareProjectPage {
+  const HardwareProjectPage({required this.items, required this.hasMore});
+  final List<HardwareProject> items;
+  final bool hasMore;
+
+  factory HardwareProjectPage.fromJson(Map<String, dynamic> json) => HardwareProjectPage(
+    items: List<HardwareProject>.unmodifiable((json['items'] as List).map((row) =>
+      HardwareProject.fromJson(Map<String, dynamic>.from(row as Map)))),
+    hasMore: json['hasMore'] as bool,
+  );
+}
