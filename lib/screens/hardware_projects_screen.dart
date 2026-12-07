@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
@@ -449,6 +450,42 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   ]);
 }
 
+String? privateProjectCoverPath(HardwareProject project) {
+  final path = project.coverImageUrl;
+  if (path == null || project.status == null) return null;
+  if (!RegExp(r'^/projects/[a-f0-9-]{36}/private-images/[a-f0-9-]{36}$').hasMatch(path) ||
+      !path.startsWith('/projects/${project.id}/private-images/')) {
+    return null;
+  }
+  return path;
+}
+
+class _PrivateProjectCover extends StatefulWidget {
+  const _PrivateProjectCover({super.key, required this.repository, required this.path,
+    required this.placeholder});
+  final HardwareProjectsRepository repository;
+  final String path;
+  final Widget placeholder;
+
+  @override
+  State<_PrivateProjectCover> createState() => _PrivateProjectCoverState();
+}
+
+class _PrivateProjectCoverState extends State<_PrivateProjectCover> {
+  late final Future<Uint8List> _image = widget.repository.privateImage(widget.path);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+    future: _image, builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        return Image.memory(snapshot.data!, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => widget.placeholder);
+      }
+      if (snapshot.hasError) return widget.placeholder;
+      return const Center(child: CircularProgressIndicator());
+    });
+}
+
 class _ProjectCard extends StatelessWidget {
   const _ProjectCard({super.key, required this.project, required this.repository, required this.onTap, this.saveControl});
   final HardwareProject project;
@@ -470,8 +507,12 @@ class _ProjectCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.outlineVariant)),
         child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(height: 170, child: Stack(fit: StackFit.expand, children: [
-            url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => placeholder),
+            if (project.status != null && privateProjectCoverPath(project) != null)
+              _PrivateProjectCover(key: ValueKey((project.id, project.revision, project.coverImageUrl)),
+                repository: repository, path: privateProjectCoverPath(project)!, placeholder: placeholder)
+            else
+              url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => placeholder),
             Positioned(left: 10, top: 10, right: saveControl == null ? 10 : 56, child: Align(alignment: Alignment.centerLeft,
               child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(color: EngiColors.primary.withValues(alpha: .93),
