@@ -1,0 +1,261 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../design_system/design_tokens.dart';
+import '../design_system/widgets/project_part_picker.dart';
+import '../services/auth_session.dart';
+import '../services/hardware_projects_repository.dart';
+
+String? projectPublicMediaUrl(String id, Object? value, String kind) {
+  if (value is! String || !const ['images', 'videos', 'resources'].contains(kind)) return null;
+  final segments = value.split('/');
+  final uuid = RegExp(r'^[a-f0-9-]{36}$');
+  if (segments.length != 5 || segments[0].isNotEmpty || segments[1] != 'projects' ||
+      segments[2] != id || segments[3] != kind ||
+      !uuid.hasMatch(id) || !uuid.hasMatch(segments[4])) return null;
+  return Uri.parse(const String.fromEnvironment('API_BASE_URL',
+    defaultValue: 'http://localhost:3000')).resolve(value).toString();
+}
+
+class ProjectOverviewSections extends StatefulWidget {
+  const ProjectOverviewSections({super.key, required this.repository,
+    required this.projectId, required this.mine, required this.section, this.fallback});
+  final HardwareProjectsRepository repository;
+  final String projectId;
+  final bool mine;
+  final String section;
+  final Widget? fallback;
+
+  @override
+  State<ProjectOverviewSections> createState() => _ProjectOverviewSectionsState();
+}
+
+class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
+  late Future<Map<String, dynamic>> _data = _load();
+  bool _busy = false;
+
+  Future<Map<String, dynamic>> _load() async {
+    final id = widget.projectId;
+    final repo = widget.repository;
+    if (widget.section == 'components') {
+      final parts = widget.mine ? await repo.ownerComponents(id)
+        : projectRows((await repo.publicRequest('/projects/${Uri.encodeComponent(id)}/components'))['items']);
+      if (parts.any((p) => projectPartKey(p) != null)) {
+        try {
+          final options = await repo.availableParts();
+          final photos = {for (final p in options) projectPartKey(p): p['imageUrl']};
+          return {'items': [for (final p in parts) {...p, 'imageUrl': photos[projectPartKey(p)]}]};
+        } catch (_) {
+          // A catalog outage must not hide the documented parts.
+        }
+      }
+      return {'items': parts};
+    }
+    final suffix = widget.mine ? '/private-${widget.section}' : '/${widget.section}';
+    return widget.mine ? repo.privateContent(id, suffix)
+      : repo.publicRequest('/projects/${Uri.encodeComponent(id)}$suffix');
+  }
+
+  Widget _panel(String title, IconData icon, Widget child) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(width: double.infinity, padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(icon, color: EngiColors.accentDark), const SizedBox(width: 10),
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 14), child,
+      ]));
+  }
+
+  Future<void> _openFile(Map<String, dynamic> row, {required bool video}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final external = row['externalUrl'];
+      if (external is String && external.isNotEmpty) {
+        final uri = Uri.tryParse(external);
+        if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty ||
+            !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+          throw const AuthApiException('Could not open resource link.');
+        }
+      } else if (widget.mine) {
+        final kind = video ? 'private-videos' : 'private-resources';
+        final bytes = await authSession.privateProjectFile('/projects/${widget.projectId}/$kind/${row['id']}');
+        if (!mounted) return;
+        final name = video ? 'project-video.mp4' : 'project-resource.pdf';
+        final file = XFile.fromData(bytes, name: name, mimeType: video ? 'video/mp4' : 'application/pdf');
+        if (kIsWeb) {
+          await file.saveTo(name);
+        } else {
+          final location = await getSaveLocation(suggestedName: name);
+          if (location != null && mounted) await file.saveTo(location.path);
+        }
+      } else {
+        final url = projectPublicMediaUrl(widget.projectId, row['url'], video ? 'videos' : 'resources');
+        if (url == null || !await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+          throw const AuthApiException('Could not open project file.');
+        }
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _parts(List<Map<String, dynamic>> rows) => _panel('Hardware components', Icons.memory,
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('${rows.length} component types · ${rows.fold<int>(0, (sum, row) => sum + (row['quantity'] as int))} units'),
+      const SizedBox(height: 12),
+      if (rows.isEmpty) const Text('No components documented.'),
+      for (final row in rows) Padding(padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${row['componentName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(projectPartSource(row), style: const TextStyle(color: EngiColors.accentDark, fontSize: 12)),
+            if ((row['notes'] ?? '').toString().isNotEmpty) Text('${row['notes']}'),
+          ])),
+          const SizedBox(width: 8),
+          Chip(label: Text('×${row['quantity']}')),
+        ])),
+    ]));
+
+  Widget _resources(Map<String, dynamic> data) {
+    final videos = projectRows(data['videos']);
+    final resources = projectRows(data['resources']);
+    Widget tile(Map<String, dynamic> row, bool video) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(video ? Icons.play_circle_outline : Icons.description_outlined, color: EngiColors.accentDark),
+      title: Text('${row['title'] ?? (row['type'] == 'YOUTUBE' ? 'YouTube video' : 'Project demo')}'),
+      subtitle: Text(row['type'] == 'VIDEO' ? 'MP4 video' : '${row['type']}'),
+      trailing: Icon(row['externalUrl'] != null || (video && !widget.mine) ? Icons.open_in_new : Icons.download),
+      onTap: _busy ? null : () => _openFile(row, video: video));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _panel('Demo videos', Icons.play_circle_outline, Column(children: [
+        if (_busy) const LinearProgressIndicator(),
+        if (videos.isEmpty) const Text('No demo videos uploaded.'),
+        for (final row in videos) tile(row, true),
+      ])),
+      const SizedBox(height: 18),
+      _panel('Reports & resources', Icons.folder_open, Column(children: [
+        if (resources.isEmpty) const Text('No supporting resources uploaded.'),
+        for (final row in resources) tile(row, false),
+      ])),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(future: _data,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return widget.fallback ?? const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
+      }
+      if (snapshot.hasError || !snapshot.hasData) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.fallback != null) widget.fallback!,
+          TextButton.icon(onPressed: () => setState(() => _data = _load()),
+            icon: const Icon(Icons.refresh), label: Text('Retry loading ${widget.section}')),
+        ]);
+      }
+      final data = snapshot.data!;
+      if (widget.section == 'images') {
+        final rows = projectRows(data['items']);
+        final ordered = [...rows.where((r) => r['isCover'] == true), ...rows.where((r) => r['isCover'] != true)];
+        if (ordered.isEmpty) return widget.fallback ?? const Text('No images.');
+        return _ProjectGallery(repository: widget.repository, id: widget.projectId, mine: widget.mine, rows: ordered);
+      }
+      return widget.section == 'components' ? _parts(projectRows(data['items'])) : _resources(data);
+    });
+}
+
+class _ProjectGallery extends StatefulWidget {
+  const _ProjectGallery({required this.repository, required this.id, required this.mine, required this.rows});
+  final HardwareProjectsRepository repository;
+  final String id;
+  final bool mine;
+  final List<Map<String, dynamic>> rows;
+  @override
+  State<_ProjectGallery> createState() => _ProjectGalleryState();
+}
+
+class _ProjectGalleryState extends State<_ProjectGallery> {
+  int _index = 0;
+  final _private = <String, Future<Uint8List>>{};
+  Widget _photo(int index, BoxFit fit) {
+    final row = widget.rows[index];
+    const error = Center(child: Icon(Icons.broken_image_outlined));
+    if (widget.mine) {
+      final path = '/projects/${widget.id}/private-images/${row['id']}';
+      return FutureBuilder<Uint8List>(future: _private.putIfAbsent(path, () => widget.repository.privateImage(path)),
+        builder: (_, snapshot) {
+          if (snapshot.hasData) return Image.memory(snapshot.data!, fit: fit);
+          return snapshot.hasError ? error : const Center(child: CircularProgressIndicator());
+        });
+    }
+    final url = projectPublicMediaUrl(widget.id, row['url'], 'images');
+    return url == null ? error : Image.network(url, fit: fit, errorBuilder: (_, _, _) => error);
+  }
+
+  Future<void> _expand() async {
+    var index = _index;
+    await showDialog<void>(context: context, builder: (context) => Dialog.fullscreen(
+      child: StatefulBuilder(builder: (context, update) => Scaffold(
+        appBar: AppBar(title: Text('Photo ${index + 1} of ${widget.rows.length}')),
+        body: Column(children: [
+          Expanded(child: SizedBox.expand(child: InteractiveViewer(key: ValueKey(index), maxScale: 5,
+            child: _photo(index, BoxFit.contain)))),
+          SafeArea(top: false, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconButton(tooltip: 'Previous photo', onPressed: index == 0 ? null : () => update(() => index--),
+              icon: const Icon(Icons.chevron_left)),
+            Text('${index + 1} / ${widget.rows.length}'),
+            IconButton(tooltip: 'Next photo', onPressed: index == widget.rows.length - 1 ? null : () => update(() => index++),
+              icon: const Icon(Icons.chevron_right)),
+          ])),
+        ]),
+      )),
+    ));
+    if (mounted) setState(() => _index = index);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: 16 / 9,
+      child: Stack(fit: StackFit.expand, children: [
+        ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: InkWell(onTap: _expand, child: _photo(_index, BoxFit.contain))),
+        Positioned(top: 10, right: 10, child: IconButton.filledTonal(
+          tooltip: 'Enlarge project photo', onPressed: _expand, icon: const Icon(Icons.fullscreen))),
+        if (_index > 0) Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
+          tooltip: 'Previous image', onPressed: () => setState(() => _index--), icon: const Icon(Icons.chevron_left)))),
+        if (_index < widget.rows.length - 1) Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
+          tooltip: 'Next image', onPressed: () => setState(() => _index++), icon: const Icon(Icons.chevron_right)))),
+      ]))),
+    const SizedBox(height: 8),
+    Row(children: [
+      Text('${_index + 1} / ${widget.rows.length} photos'),
+      const Spacer(),
+      if (widget.rows[_index]['isCover'] == true) const Text('Cover image'),
+    ]),
+    const SizedBox(height: 8),
+    Wrap(spacing: 8, runSpacing: 8, children: [
+      for (var i = 0; i < widget.rows.length; i++) Semantics(
+        label: 'Project photo ${i + 1}', selected: i == _index, button: true,
+        child: InkWell(onTap: () => setState(() => _index = i),
+          child: Container(width: 88, height: 60, padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: i == _index ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant,
+                width: i == _index ? 2 : 1)),
+            child: ClipRRect(borderRadius: BorderRadius.circular(5), child: _photo(i, BoxFit.cover))))),
+    ]),
+  ]);
+}
