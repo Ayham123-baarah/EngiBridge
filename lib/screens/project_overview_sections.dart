@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/project_part_picker.dart';
+import '../design_system/widgets/project_video_player.dart';
 import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
 import '../utils/marketplace_search.dart';
@@ -22,6 +23,19 @@ String? projectPublicMediaUrl(String id, Object? value, String kind) {
   }
   return Uri.parse(const String.fromEnvironment('API_BASE_URL',
     defaultValue: 'http://localhost:3000')).resolve(value).toString();
+}
+
+/// Only embed the canonical YouTube links accepted by the backend.
+String? projectYouTubeEmbedUrl(Object? value) {
+  if (value is! String) return null;
+  final uri = Uri.tryParse(value);
+  if (uri == null || uri.scheme != 'https' || uri.host != 'www.youtube.com' ||
+      uri.userInfo.isNotEmpty || uri.hasPort || uri.path != '/watch') {
+    return null;
+  }
+  final id = uri.queryParameters['v'];
+  if (id == null || !RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id)) return null;
+  return 'https://www.youtube-nocookie.com/embed/$id';
 }
 
 String? projectPartProductId(Map<String, dynamic> row) {
@@ -183,6 +197,76 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       ],
     ]));
 
+  String? _videoPlayerUrl(Map<String, dynamic> row) {
+    if (!kIsWeb) return null;
+    if (row['type'] == 'YOUTUBE') return projectYouTubeEmbedUrl(row['externalUrl']);
+    if (row['type'] == 'VIDEO' && !widget.mine) {
+      return projectPublicMediaUrl(widget.projectId, row['url'], 'videos');
+    }
+    return null;
+  }
+
+  Future<void> _watchVideo(Map<String, dynamic> row) async {
+    final url = _videoPlayerUrl(row);
+    if (url == null) {
+      await _openFile(row, video: true);
+      return;
+    }
+    final youtube = row['type'] == 'YOUTUBE';
+    await showDialog<void>(context: context, builder: (dialogContext) => Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900),
+        child: SingleChildScrollView(padding: const EdgeInsets.all(18), child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text(youtube ? 'YouTube demo' : 'Project demo',
+                style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
+                  fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+              IconButton(tooltip: 'Close video', onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.close)),
+            ]),
+            const SizedBox(height: 12),
+            AspectRatio(aspectRatio: 16 / 9, child: ColoredBox(color: Colors.black,
+              child: ProjectVideoPlayer(url: url, youtube: youtube))),
+            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              onPressed: () => _openFile(row, video: true),
+              icon: const Icon(Icons.open_in_new),
+              label: Text(youtube ? 'Watch on YouTube' : 'Open in browser'),
+            )),
+          ],
+        )),
+      ),
+    ));
+  }
+
+  Widget _videoTile(Map<String, dynamic> row, int index) {
+    final inline = _videoPlayerUrl(row) != null;
+    final youtube = row['type'] == 'YOUTUBE';
+    final label = youtube ? 'YouTube video' : 'MP4 video';
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: Material(
+      color: scheme.surfaceContainerHighest.withValues(alpha: .35),
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: _busy ? null : () => _watchVideo(row), child: Padding(
+        padding: const EdgeInsets.all(12), child: Row(children: [
+          Container(width: 72, height: 48,
+            decoration: BoxDecoration(color: EngiColors.primary, borderRadius: BorderRadius.circular(8)),
+            child: const Icon(Icons.play_circle_outline, color: Colors.white, size: 30)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Project demo ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(inline ? '$label · Watch video' : label, style: Theme.of(context).textTheme.bodySmall),
+          ])),
+          Icon(inline ? Icons.play_arrow_rounded : (widget.mine && !youtube ? Icons.download : Icons.open_in_new),
+            color: EngiColors.accentDark),
+        ]),
+      )),
+    ));
+  }
+
   Widget _resources(Map<String, dynamic> data) {
     final videos = projectRows(data['videos']);
     final resources = projectRows(data['resources']);
@@ -197,7 +281,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       _panel('Demo videos', Icons.play_circle_outline, Column(children: [
         if (_busy) const LinearProgressIndicator(),
         if (videos.isEmpty) const Text('No demo videos uploaded.'),
-        for (final row in videos) tile(row, true),
+        for (var i = 0; i < videos.length; i++) _videoTile(videos[i], i),
       ])),
       const SizedBox(height: 18),
       _panel('Reports & resources', Icons.folder_open, Column(children: [
