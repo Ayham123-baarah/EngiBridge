@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
 import 'package:engibridge/design_system/widgets/hardware_project_visuals.dart';
+import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/screens/hardware_projects_screen.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
@@ -89,6 +90,23 @@ void main() {
     await tester.tap(find.text('Reset filters'));
     await tester.pumpAndSettle();
     expect(repo.lastCategory, isNull);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('projects use the shared workspace search and clear live filters', (tester) async {
+    final repo = FakeProjects(empty: true);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
+      repository: repo, displayName: 'Test Student'))));
+    await tester.pumpAndSettle();
+    expect(find.byType(EngiWorkspaceHeader), findsOneWidget);
+    expect(find.text('Welcome, Test'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'CNC');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(repo.lastQuery, 'CNC');
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(repo.lastQuery, '');
     expect(tester.takeException(), isNull);
   });
   testWidgets('search is debounced and empty response is honest', (tester) async {

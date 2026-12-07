@@ -23,6 +23,7 @@ class EngiWorkspaceHeader extends StatefulWidget {
   const EngiWorkspaceHeader({super.key, required this.controller,
     required this.onSubmitted, this.onChanged, this.onClear, this.displayName,
     this.hint = 'Search components...', this.showWelcome = true,
+    this.searchTooltip = 'Search marketplace', this.maxLength,
     this.suggestions, this.onSuggestionSelected, this.recentSearches = const []});
 
   final TextEditingController controller;
@@ -32,6 +33,8 @@ class EngiWorkspaceHeader extends StatefulWidget {
   final String? displayName;
   final String hint;
   final bool showWelcome;
+  final String searchTooltip;
+  final int? maxLength;
   final List<EngiSearchSuggestion> Function(String)? suggestions;
   final ValueChanged<EngiSearchSuggestion>? onSuggestionSelected;
   final List<String> recentSearches;
@@ -84,11 +87,13 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       controller: widget.controller,
       focusNode: _focus,
       textInputAction: TextInputAction.search,
+      maxLength: widget.maxLength,
       onChanged: widget.onChanged,
       onSubmitted: (_) => submit(),
       onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
         isDense: true, hintText: widget.hint,
+        counterText: widget.maxLength == null ? null : '',
         prefixIcon: const Icon(Icons.search, size: 20),
         suffixIcon: ListenableBuilder(listenable: widget.controller, builder: (context, _) {
           final canClear = widget.onClear != null && widget.controller.text.isNotEmpty;
@@ -107,7 +112,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
                 ],
               ),
             IconButton(
-              tooltip: canClear ? 'Clear search' : 'Search marketplace',
+              tooltip: canClear ? 'Clear search' : widget.searchTooltip,
               onPressed: canClear ? widget.onClear : () => widget.onSubmitted(widget.controller.text),
               icon: Icon(canClear ? Icons.close : Icons.arrow_forward, size: 18),
             ),

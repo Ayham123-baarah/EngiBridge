@@ -305,7 +305,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final Widget page = switch (currentIndex) {
       0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent,
         onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites),
-      1 => HardwareProjectsScreen(refreshVersion: _catalogRevision),
+      1 => FutureBuilder<UserProfile>(
+        future: _profileFuture,
+        builder: (context, snapshot) => HardwareProjectsScreen(
+          refreshVersion: _catalogRevision,
+          displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
+      ),
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(

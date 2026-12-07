@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
+import 'engi_browse_layout.dart';
 
 IconData hardwareFieldIcon(String? name) {
   final n = name?.toLowerCase() ?? '';
@@ -72,31 +73,15 @@ class HardwareProjectsHero extends StatelessWidget {
   const HardwareProjectsHero({super.key, required this.onCreate});
   final VoidCallback onCreate;
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('ENGINEERING COMMUNITY', style: theme.textTheme.labelSmall?.copyWith(
-        color: EngiColors.accentDark, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 8),
-      Text('Hardware Projects', style: theme.textTheme.headlineMedium?.copyWith(
-        fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? 38 : 28,
-        letterSpacing: -.7, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 5),
-      Text('Real builds. Shared knowledge. Better engineering.',
-        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-    ]);
-    final action = EngiHover(scale: 1.025, child: FilledButton.icon(
+  Widget build(BuildContext context) => EngiBrowseHeading(
+    eyebrow: 'ENGINEERING COMMUNITY', title: 'Hardware Projects',
+    subtitle: 'Real builds. Shared knowledge. Better engineering.',
+    actions: EngiHover(scale: 1.025, child: FilledButton.icon(
       onPressed: onCreate, style: FilledButton.styleFrom(
         backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16)),
-      icon: const Icon(Icons.add, size: 20), label: const Text('Publish a project')));
-    return SizedBox(width: double.infinity, child: area.maxWidth >= 680
-      ? Row(children: [Expanded(child: heading), const SizedBox(width: 24), action])
-      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        heading, const SizedBox(height: 14), action,
-      ]));
-  });
+      icon: const Icon(Icons.add, size: 20), label: const Text('Publish a project'))),
+  );
 }
 
 class HardwareProjectsTabs extends StatelessWidget {
@@ -124,36 +109,6 @@ class HardwareProjectsTabs extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 400),
         child: Row(children: [tab(false, 'Explore projects', Icons.explore_outlined),
           tab(true, 'My projects', Icons.folder_open_outlined)]))));
-  }
-}
-
-class HardwareFieldTile extends StatelessWidget {
-  const HardwareFieldTile({super.key, required this.label, required this.icon,
-    required this.selected, required this.onTap});
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(selected: selected, button: true, child: EngiHover(scale: 1.02,
-      child: Material(color: Colors.transparent, child: InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(EngiRadius.md),
-        child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected ? EngiColors.accent.withValues(alpha: .14) : Colors.transparent,
-            borderRadius: BorderRadius.circular(EngiRadius.md),
-            border: Border.all(color: selected ? EngiColors.accentDark : Colors.transparent)),
-          child: Row(children: [
-            Icon(icon, size: 21, color: selected ? EngiColors.accentDark : scheme.primary),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, height: 1.15, fontWeight: selected ? FontWeight.w800 : FontWeight.w500))),
-          ])),
-      )),
-    ));
   }
 }
 

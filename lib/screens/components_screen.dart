@@ -6,6 +6,7 @@ import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
+import '../design_system/widgets/engi_browse_layout.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../services/favorites_store.dart';
@@ -388,8 +389,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           icon: const Icon(Icons.inventory_2_outlined, size: 18),
           label: const Text('My listings'))),
         EngiHover(child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
-            foregroundColor: EngiColors.accentInk),
+          style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
+            foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16)),
           onPressed: () => _manageMyListings(create: true),
           icon: const Icon(Icons.add, size: 18),
           label: const Text('Sell a component'))),
@@ -397,21 +398,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           onPressed: _refresh, icon: const Icon(Icons.refresh)),
       ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      LayoutBuilder(builder: (context, area) {
-        final title = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Marketplace', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
-          const SizedBox(height: 4),
-          Text('Find, buy, and share engineering components.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant)),
-        ]);
-        return area.maxWidth >= 1000
-          ? Row(children: [Expanded(child: title), const SizedBox(width: 16), actions])
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              title, const SizedBox(height: 10), actions,
-            ]);
-      }),
+      EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
+        subtitle: 'Find, buy, and share engineering components.', actions: actions, inlineAt: 1000),
       const SizedBox(height: 12),
 
     ]);
@@ -575,38 +563,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _sidebar(_Catalog data, int? category, int? subcategory,
       List<Map<String, dynamic>> subs) {
     final theme = Theme.of(context);
-    Widget categoryTile(String name, int? id, IconData icon, int count) {
-      final selected = category == id;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 1),
-        child: Semantics(selected: selected, button: true, child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
-          decoration: BoxDecoration(color: selected ? EngiColors.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(EngiRadius.sm)),
-          child: Material(type: MaterialType.transparency, child: InkWell(
-            borderRadius: BorderRadius.circular(EngiRadius.sm),
-            onTap: () => _selectCategory(id),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(children: [
-                Icon(icon, size: 19, color: selected ? EngiColors.accentInk : theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Expanded(child: Text(name, style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 13, color: selected ? EngiColors.accentInk : theme.colorScheme.onSurface,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
-                const SizedBox(width: 5),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  constraints: const BoxConstraints(minWidth: 23),
-                  decoration: BoxDecoration(color: selected ? Colors.white.withValues(alpha: .35)
-                    : theme.colorScheme.onSurface.withValues(alpha: .06),
-                    borderRadius: BorderRadius.circular(20)),
-                  child: Text('$count', textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall?.copyWith(color: selected ? EngiColors.accentInk : null))),
-              ])),
-          ),
-        ))),
-      );
-    }
-    return Card(elevation: 0, margin: EdgeInsets.zero, child: Padding(
+    Widget categoryTile(String name, int? id, IconData icon, int count) =>
+      EngiBrowseCategoryTile(label: name, icon: icon, count: count,
+        selected: category == id, onTap: () => _selectCategory(id));
+    return Card(elevation: 0, margin: EdgeInsets.zero,
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.colorScheme.outlineVariant)), child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [Expanded(child: Text('Categories', style: theme.textTheme.titleMedium?.copyWith(

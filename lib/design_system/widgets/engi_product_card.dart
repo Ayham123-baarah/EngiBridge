@@ -325,6 +325,8 @@ class EngiProductCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Card(
       color: marketplace ? const Color(0xFFFFFBF3) : null,
+      shape: marketplace ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: scheme.outlineVariant)) : null,
       margin: marketplace ? EdgeInsets.zero : null,
       clipBehavior: Clip.antiAlias,
       child: Column(

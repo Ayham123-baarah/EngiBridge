@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_workspace_header.dart';
+import '../design_system/widgets/engi_browse_layout.dart';
 import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
 import '../models/hardware_project.dart';
@@ -9,9 +11,10 @@ import '../services/hardware_projects_repository.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
-    this.refreshVersion = 0});
+    this.refreshVersion = 0, this.displayName});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
+  final String? displayName;
 
   @override
   State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
@@ -19,6 +22,7 @@ class HardwareProjectsScreen extends StatefulWidget {
 
 class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   final _search = TextEditingController();
+  final _recentSearches = <String>[];
   List<HardwareProjectCategory> _categories = [];
   List<HardwareProject> _items = [];
   Timer? _debounce;
@@ -126,19 +130,18 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     unawaited(_load());
   }
 
-  Widget _searchField() => TextField(
-    controller: _search, maxLength: 160, onChanged: _searchChanged,
-    textInputAction: TextInputAction.search,
-    onSubmitted: (_) => unawaited(_load()),
-    decoration: InputDecoration(
-      isDense: true, counterText: '', prefixIcon: const Icon(Icons.search, size: 21),
-      hintText: _mine ? 'Search my projects' : 'Search hardware projects',
-      suffixIcon: ListenableBuilder(listenable: _search, builder: (_, _) =>
-        _search.text.isEmpty ? const SizedBox.shrink() : IconButton(
-          tooltip: 'Clear search', onPressed: () { _search.clear(); unawaited(_load()); },
-          icon: const Icon(Icons.close, size: 18))),
-    ),
-  );
+  void _submitSearch(String value) {
+    final query = value.trim();
+    if (query.isNotEmpty) {
+      setState(() {
+        _recentSearches.remove(query);
+        _recentSearches.insert(0, query);
+        if (_recentSearches.length > 8) _recentSearches.removeLast();
+      });
+    }
+    FocusScope.of(context).unfocus();
+    unawaited(_load());
+  }
 
   Widget _typeFilter() => PopupMenuButton<String>(
     tooltip: 'Filter by project type',
@@ -169,15 +172,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   Widget _categoriesPanel({required bool vertical}) {
     final entries = <HardwareProjectCategory?>[null, ..._categories];
-    Widget tile(HardwareProjectCategory? category) => HardwareFieldTile(
+    Widget tile(HardwareProjectCategory? category) => EngiBrowseCategoryTile(
       label: category?.name ?? 'All fields', icon: hardwareFieldIcon(category?.name),
       selected: _category == category?.id,
       onTap: () { setState(() => _category = category?.id); unawaited(_load()); },
     );
     if (vertical) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final entry in entries) Padding(padding: const EdgeInsets.only(bottom: 3),
-          child: SizedBox(height: 38, child: tile(entry))),
+        for (final entry in entries) tile(entry),
       ]);
     }
     return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
@@ -216,11 +218,11 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     return Column(children: [
       if (_items.isNotEmpty)
         LayoutBuilder(builder: (context, area) {
-          final columns = area.maxWidth >= 920 ? 3 : area.maxWidth >= 540 ? 2 : 1;
+          final columns = area.maxWidth >= 680 ? 3 : area.maxWidth >= 440 ? 2 : 1;
           return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             primary: false, clipBehavior: Clip.none, itemCount: _items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
-              crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 365),
+              crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 365 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180),
             itemBuilder: (context, index) => _ProjectCard(key: ValueKey(_items[index].id),
               project: _items[index], repository: widget.repository, onTap: () => _open(_items[index])));
         }),
@@ -235,11 +237,10 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   Widget _gallery({required bool wide}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _searchField(),
     if (!wide) ...[
-      const SizedBox(height: 8), _typeFilter(), const SizedBox(height: 12), _filters(vertical: false),
+      _typeFilter(), const SizedBox(height: 12), _filters(vertical: false),
     ],
-    const SizedBox(height: 18),
+    if (!wide) const SizedBox(height: 18),
     Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(_mine ? 'Your projects' : 'Discover projects',
@@ -264,7 +265,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   ]);
 
   @override
-  Widget build(BuildContext context) => EngiPageScroll(
+  Widget build(BuildContext context) => Column(children: [
+    EngiWorkspaceHeader(controller: _search, displayName: widget.displayName,
+      hint: _mine ? 'Search my projects...' : 'Search hardware projects...',
+      searchTooltip: 'Search projects', maxLength: 160,
+      onChanged: _searchChanged, onSubmitted: _submitSearch,
+      recentSearches: _recentSearches,
+      onClear: () { _search.clear(); unawaited(_load()); }),
+    Expanded(child: EngiPageScroll(
     padding: EdgeInsets.all(EngiContent.insetFor(MediaQuery.sizeOf(context).width)),
     showBackToTop: true,
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -275,13 +283,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       LayoutBuilder(builder: (context, area) {
         if (area.maxWidth < 850) return _gallery(wide: false);
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 216, child: _filters(vertical: true)),
-          const SizedBox(width: 22),
+          SizedBox(width: area.maxWidth >= 1050 ? 240 : 220, child: _filters(vertical: true)),
+          const SizedBox(width: 20),
           Expanded(child: _gallery(wide: true)),
         ]);
       }),
     ]),
-  );
+    )),
+  ]);
 }
 
 class _ProjectCard extends StatelessWidget {
@@ -300,6 +309,8 @@ class _ProjectCard extends StatelessWidget {
     ])));
     return EngiHover(scale: 1.012, lift: .012, shadow: true, scrollAware: true,
       child: Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero,
+        color: const Color(0xFFFFFBF3), shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.outlineVariant)),
         child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(height: 170, child: Stack(fit: StackFit.expand, children: [
             url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
