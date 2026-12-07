@@ -132,9 +132,13 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Component name'), 'Arduino Uno');
     await tester.enterText(find.widgetWithText(TextField, 'Quantity'), '2');
     await tapVisible(tester, 'Save component');
+    final plus = find.byTooltip('Increase quantity');
+    await tester.ensureVisible(plus);
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
     await tapVisible(tester, 'Save & continue');
     expect(repo.componentWrites, 1);
-    expect(repo.parts.single['quantity'], 2);
+    expect(repo.parts.single['quantity'], 3);
     await tapVisible(tester, 'Save & continue');
     await tapVisible(tester, 'Submit for review');
     expect(find.text('Upload at least one image and select a cover.'), findsOneWidget);

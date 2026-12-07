@@ -89,10 +89,27 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         _resources = projectRows(results[1]['resources']);
         _parts = parts; _componentsDirty = false;
       });
+      if (parts.any((row) => projectPartKey(row) != null)) {
+        _restorePartPhotos();
+      }
     } catch (e) {
       if (mounted) setState(() { _loadFailed = true; _error = _message(e); });
     } finally {
       if (mounted) setState(() => _initializing = false);
+    }
+  }
+
+  Future<void> _restorePartPhotos() async {
+    try {
+      final options = await repo.availableParts();
+      if (!mounted) return;
+      final photos = {for (final row in options) projectPartKey(row): row['imageUrl']};
+      setState(() {
+        _parts = [for (final row in _parts)
+          {...row, 'imageUrl': row['imageUrl'] ?? photos[projectPartKey(row)]}];
+      });
+    } catch (_) {
+      // A temporary catalog failure must not prevent editing a saved draft.
     }
   }
 
@@ -346,13 +363,14 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     final scheme = theme.colorScheme;
     final total = _parts.fold<int>(0, (sum, row) => sum + (row['quantity'] as int));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${_parts.length} component types · $total units',
+      Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: 10, spacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${_parts.length} component entries · $total units',
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('Up to 100 component types', style: theme.textTheme.bodySmall),
-        ])),
+          Text('Up to 100 component entries', style: theme.textTheme.bodySmall),
+        ]),
         FilledButton.icon(onPressed: _busy || _parts.length >= 100 ? null : () => _part(),
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
           icon: const Icon(Icons.add), label: const Text('Add hardware component')),
@@ -385,7 +403,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                   Text(row['notes'].toString(), style: theme.textTheme.bodySmall),
               ])),
             ]);
-            final controls = Row(mainAxisSize: MainAxisSize.min, children: [
+            final controls = Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
               IconButton(tooltip: 'Decrease quantity', onPressed: _busy || row['quantity'] == 1 ? null : () => _quantity(index, -1),
                 icon: const Icon(Icons.remove_circle_outline)),
               Text('${row['quantity']}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -397,7 +415,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             ]);
             if (area.maxWidth < 440) {
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                info, const SizedBox(height: 8), Wrap(children: [controls]),
+                info, const SizedBox(height: 8), controls,
               ]);
             }
             return Row(children: [Expanded(child: info), controls]);

@@ -68,6 +68,7 @@ class _ProjectPartPickerState extends State<ProjectPartPicker> {
   }
 
   void _switch(String source) {
+    if (source == _source) return;
     setState(() {
       if (editing) _selected.clear();
       _source = source; _search.clear(); _error = null;
@@ -110,7 +111,13 @@ class _ProjectPartPickerState extends State<ProjectPartPicker> {
       setState(() => _error = 'Choose a component and a quantity from 1 to 100000.');
       return;
     }
+    if (!editing && _source == 'Custom' && _selected.length >= widget.capacity) {
+      setState(() => _error = 'Remove a selected component before adding a custom part.');
+      return;
+    }
     Navigator.pop(context, <Map<String, dynamic>>[
+      if (!editing && _source == 'Custom')
+        for (final part in _selected.values) {...part, 'quantity': 1, 'notes': ''},
       {if (_source != 'Custom' && row != null) ...row,
         'componentName': name, 'quantity': n, 'notes': _notes.text.trim()},
     ]);
@@ -171,6 +178,8 @@ class _ProjectPartPickerState extends State<ProjectPartPicker> {
           const SizedBox(height: 14),
           if (custom) ...[
             Text('Add a part that is not available in EngiBridge.', style: theme.textTheme.bodySmall),
+            if (!editing && _selected.isNotEmpty)
+              Text('${_selected.length} linked components will also be added.', style: theme.textTheme.bodySmall),
             const SizedBox(height: 10),
             TextField(controller: _name, maxLength: 160, decoration: const InputDecoration(labelText: 'Component name')),
             _quantityFields(),
