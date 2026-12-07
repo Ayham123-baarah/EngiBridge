@@ -10,16 +10,19 @@ import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
 import 'publish_hardware_project_screen.dart';
 import 'project_overview_sections.dart';
+import 'components_screen.dart';
+import '../services/favorites_store.dart';
 import 'public_profile_screen.dart';
 import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
-    this.refreshVersion = 0, this.displayName});
+    this.refreshVersion = 0, this.displayName, this.favorites});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
+  final FavoritesStore? favorites;
 
   @override
   State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
@@ -135,7 +138,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       return;
     }
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-      _ProjectOverview(repository: widget.repository, project: project, mine: _mine)));
+      _ProjectOverview(repository: widget.repository, project: project, mine: _mine,
+        favorites: widget.favorites)));
   }
 
   void _resetFilters() {
@@ -365,10 +369,11 @@ class _ProjectCard extends StatelessWidget {
 }
 
 class _ProjectOverview extends StatefulWidget {
-  const _ProjectOverview({required this.repository, required this.project, required this.mine});
+  const _ProjectOverview({required this.repository, required this.project, required this.mine, this.favorites});
   final HardwareProjectsRepository repository;
   final HardwareProject project;
   final bool mine;
+  final FavoritesStore? favorites;
   @override
   State<_ProjectOverview> createState() => _ProjectOverviewState();
 }
@@ -520,12 +525,19 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
     ],
   ));
 
+  void _openProduct(String id, String name) {
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => Scaffold(
+      appBar: AppBar(title: const Text('Marketplace product')),
+      body: ComponentsScreen(initialComponentId: id, initialSearch: name, favorites: widget.favorites),
+    )));
+  }
+
   Widget _content(HardwareProject p) => LayoutBuilder(builder: (context, area) {
     final wide = area.maxWidth >= 860;
     final gallery = ProjectOverviewSections(key: ValueKey('images-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'images', fallback: _cover(p));
     final parts = ProjectOverviewSections(key: ValueKey('components-${p.id}'), repository: widget.repository,
-      projectId: p.id, mine: widget.mine, section: 'components');
+      projectId: p.id, mine: widget.mine, section: 'components', onOpenProduct: _openProduct);
     final resources = ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'resources');
     Widget pair(Widget left, Widget right) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
