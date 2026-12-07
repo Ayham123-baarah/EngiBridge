@@ -12,6 +12,7 @@ class FakeProjects extends HardwareProjectsRepository {
   final bool empty;
   bool lastMine = false;
   String lastQuery = '';
+  int? lastCategory;
   @override
   Future<List<HardwareProjectCategory>> categories() async => [category];
   @override
@@ -19,6 +20,7 @@ class FakeProjects extends HardwareProjectsRepository {
     int? categoryId, String? type}) async {
     lastMine = mine;
     lastQuery = query;
+    lastCategory = categoryId;
     return HardwareProjectPage(items: empty || mine ? [] : [sample], hasMore: false);
   }
   @override
@@ -49,6 +51,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastMine, isTrue);
     expect(find.text('No projects yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('engineering field tiles filter and reset the live query', (tester) async {
+    final repo = FakeProjects();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(repository: repo))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Embedded Systems'));
+    await tester.tap(find.text('Embedded Systems'));
+    await tester.pumpAndSettle();
+    expect(repo.lastCategory, 1);
+    await tester.tap(find.text('Reset filters'));
+    await tester.pumpAndSettle();
+    expect(repo.lastCategory, isNull);
     expect(tester.takeException(), isNull);
   });
   testWidgets('search is debounced and empty response is honest', (tester) async {

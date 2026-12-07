@@ -545,7 +545,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       _desktopNavigation(context),
                       Expanded(child: Column(
                         children: [
-                          if (currentIndex != 2 && currentIndex != 4 && currentIndex != 5 && currentIndex != 6) _desktopHeader(context),
+                          if (currentIndex != 1 && currentIndex != 2 && currentIndex != 4 && currentIndex != 5 && currentIndex != 6) _desktopHeader(context),
                           Expanded(child: _activePage()),
                         ],
                       )),
