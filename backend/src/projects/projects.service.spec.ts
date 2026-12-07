@@ -19,11 +19,48 @@ function fixture() {
     create: vi.fn().mockResolvedValue(draft), updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const category = { findFirst: vi.fn().mockResolvedValue({ id: 1 }), findMany: vi.fn().mockResolvedValue([]) };
-  const service = new ProjectsService({ project, projectCategory: category } as unknown as PrismaService);
-  return { service, project, category };
+  const projectReaction = {
+    findMany: vi.fn().mockResolvedValue([{ projectId: id }]),
+    upsert: vi.fn().mockResolvedValue({}), deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+  };
+  const service = new ProjectsService({ project, projectCategory: category, projectReaction } as unknown as PrismaService);
+  return { service, project, category, projectReaction };
 }
 
 describe('ProjectsService', () => {
+  it('scopes saved projects to the current user and public visibility', async () => {
+    const { service, project, projectReaction } = fixture();
+    await service.approved({ page: 1, limit: 12 }, ownerId);
+    expect(project.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: ProjectStatus.APPROVED, archivedAt: null, publishedAt: { not: null },
+        reactions: { some: { userId: ownerId, type: 'SAVE' } },
+      }),
+    }));
+    await expect(service.savedIds(ownerId)).resolves.toEqual({ items: [id] });
+    expect(projectReaction.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ userId: ownerId, type: 'SAVE',
+        project: expect.objectContaining({ status: ProjectStatus.APPROVED, archivedAt: null }) }),
+    }));
+  });
+
+  it('saves only public projects and removes only the authenticated user bookmark', async () => {
+    const { service, project, projectReaction } = fixture();
+    project.findFirst.mockResolvedValue(null);
+    await expect(service.setSaved(id, ownerId, true)).rejects.toThrow('Project not found');
+    expect(projectReaction.upsert).not.toHaveBeenCalled();
+    project.findFirst.mockResolvedValue(draft);
+    await expect(service.setSaved(id, ownerId, true)).resolves.toEqual({ saved: true });
+    expect(projectReaction.upsert).toHaveBeenCalledWith({
+      where: { projectId_userId_type: { projectId: id, userId: ownerId, type: 'SAVE' } },
+      create: { projectId: id, userId: ownerId, type: 'SAVE' }, update: {},
+    });
+    await expect(service.setSaved(id, ownerId, false)).resolves.toEqual({ saved: false });
+    expect(projectReaction.deleteMany).toHaveBeenCalledWith({
+      where: { projectId: id, userId: ownerId, type: 'SAVE' },
+    });
+  });
+
   it('returns only active hardware categories', async () => {
     const { service, category } = fixture();
     await service.categories();
