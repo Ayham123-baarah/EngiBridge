@@ -29,6 +29,29 @@ class FakeProjects extends HardwareProjectsRepository {
   @override
   Future<HardwareProject> detail(String id, {bool mine = false}) async => sample;
 }
+const ownedProject = HardwareProject(id: 'owned-project', title: 'Owned CNC', type: 'PERSONAL',
+  category: category, ownerName: 'Student', status: 'APPROVED', revision: 4);
+
+class FakeManagedProjects extends FakeProjects {
+  bool archived = false;
+  int? archivedRevision;
+
+  @override
+  Future<HardwareProjectPage> page({bool mine = false, int page = 1, String query = '',
+    int? categoryId, String? type}) async =>
+    HardwareProjectPage(items: mine ? (archived ? [] : [ownedProject]) : [sample], hasMore: false);
+
+  @override
+  Future<Map<String, dynamic>> mutate(String id, String suffix, int revision,
+    {String method = 'PATCH', Map<String, dynamic> data = const {}}) async {
+    expect(id, ownedProject.id);
+    expect(suffix, '/archive');
+    archived = true;
+    archivedRevision = revision;
+    return {'archived': true, 'revision': revision + 1};
+  }
+}
+
 class FakeSavedProjects extends FakeProjects {
   final bookmarks = <String>{};
 
@@ -67,6 +90,46 @@ class FakeProjectParts extends HardwareProjectsRepository {
 }
 
 void main() {
+  test('private cover paths require the owner project and never resolve publicly', () {
+    const id = '12345678-1234-1234-1234-123456789abc';
+    const media = 'abcdef12-1234-1234-1234-123456789abc';
+    const privatePath = '/projects/$id/private-images/$media';
+    const owned = HardwareProject(id: id, title: 'CNC', type: 'PERSONAL',
+      category: category, ownerName: 'Student', status: 'DRAFT', coverImageUrl: privatePath);
+    const public = HardwareProject(id: id, title: 'CNC', type: 'PERSONAL',
+      category: category, ownerName: 'Student', coverImageUrl: privatePath);
+    expect(privateProjectCoverPath(owned), privatePath);
+    expect(privateProjectCoverPath(public), isNull);
+    expect(const HardwareProjectsRepository().coverUrl(owned), isNull);
+  });
+
+  testWidgets('only My projects shows management and removal requires confirmation', (tester) async {
+    final repo = FakeManagedProjects();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(repository: repo))));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Manage project'), findsNothing);
+    await tester.tap(find.text('My projects'));
+    await tester.pumpAndSettle();
+    final menu = find.byTooltip('Manage project');
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.archived, isFalse);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove project'));
+    await tester.pumpAndSettle();
+    expect(repo.archivedRevision, 4);
+    expect(find.text('Owned CNC'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('saved project cards persist and can be removed from the saved tab', (tester) async {
     final repo = FakeSavedProjects();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
