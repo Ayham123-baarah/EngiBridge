@@ -370,48 +370,213 @@ class _ProjectOverview extends StatefulWidget {
 }
 class _ProjectOverviewState extends State<_ProjectOverview> {
   late Future<HardwareProject> _detail;
+
   @override
   void initState() {
     super.initState();
     _detail = widget.repository.detail(widget.project.id, mine: widget.mine);
   }
+
+  Widget _panel({required Widget child}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _heading(String label, IconData icon) => Row(children: [
+    Icon(icon, color: EngiColors.accentDark, size: 22),
+    const SizedBox(width: 10),
+    Expanded(child: Text(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
+      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+  ]);
+
+  Widget _tag(String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+    decoration: BoxDecoration(
+      color: EngiColors.accent.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(label, style: const TextStyle(
+      color: EngiColors.accentDark, fontWeight: FontWeight.w700, fontSize: 12)),
+  );
+
+  Widget _fact(IconData icon, String label, String value) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: EngiColors.accentDark, size: 21),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Text(value, style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w700)),
+      ])),
+    ]),
+  );
+
+  Widget _cover(HardwareProject p) {
+    final url = widget.repository.coverUrl(p) ?? widget.repository.coverUrl(widget.project);
+    final placeholder = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(hardwareFieldIcon(p.category.name), size: 64, color: EngiColors.primary),
+        const SizedBox(height: 12),
+        const Text('No cover image'),
+      ])),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: url == null ? placeholder : Image.network(url, fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => placeholder,
+          loadingBuilder: (_, child, progress) => progress == null
+            ? child : const Center(child: CircularProgressIndicator())),
+      ),
+    );
+  }
+
+  Widget _intro(HardwareProject p) => _panel(child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        _tag(p.category.name), _tag(hardwareProjectTypeLabel(p.type)),
+        if (p.status != null) _tag(hardwareProjectStatusLabel(p.status!)),
+      ]),
+      const SizedBox(height: 16),
+      Text(p.title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
+      if (p.shortDescription.trim().isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
+      ],
+      const SizedBox(height: 18),
+      Row(children: [
+        const CircleAvatar(radius: 20, child: Icon(Icons.person_outline)),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.ownerName, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text('Project author', style: Theme.of(context).textTheme.bodySmall),
+        ])),
+      ]),
+      if (p.rejectionReason?.trim().isNotEmpty == true) ...[
+        const SizedBox(height: 16),
+        Text('Review: ${p.rejectionReason}', style: TextStyle(
+          color: Theme.of(context).colorScheme.error)),
+      ],
+    ],
+  ));
+
+  Widget _technical(HardwareProject p) => _panel(child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _heading('Technical information', Icons.memory_outlined),
+      _fact(Icons.category_outlined, 'Engineering field', p.category.name),
+      if (p.processor.trim().isNotEmpty)
+        _fact(Icons.developer_board_outlined, 'Controller / processor', p.processor),
+      if (p.university.trim().isNotEmpty)
+        _fact(Icons.school_outlined, 'University', p.university),
+      if (p.estimatedBuildCostIls != null)
+        _fact(Icons.payments_outlined, 'Estimated build cost', '₪${p.estimatedBuildCostIls}'),
+      if (p.publishedAt != null)
+        _fact(Icons.calendar_today_outlined, 'Published',
+          MaterialLocalizations.of(context).formatMediumDate(p.publishedAt!.toLocal())),
+      if (p.technologies.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        const Divider(),
+        const SizedBox(height: 8),
+        Text('Technologies', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final technology in p.technologies) _tag(technology),
+        ]),
+      ],
+    ],
+  ));
+
+  Widget _description(HardwareProject p) => _panel(child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _heading('About the project', Icons.description_outlined),
+      const SizedBox(height: 16),
+      if (p.description.trim().isEmpty && p.problem.trim().isEmpty && p.solution.trim().isEmpty)
+        const Text('No further project details have been added.'),
+      if (p.description.trim().isNotEmpty)
+        SelectableText(p.description, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65)),
+      for (final (label, value, icon) in [
+        ('Problem', p.problem, Icons.lightbulb_outline),
+        ('Solution', p.solution, Icons.task_alt),
+      ])
+        if (value.trim().isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 12),
+          _heading(label, icon),
+          const SizedBox(height: 10),
+          SelectableText(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65)),
+        ],
+    ],
+  ));
+
+  Widget _content(HardwareProject p) => LayoutBuilder(builder: (context, area) {
+    final wide = area.maxWidth >= 860;
+    final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _cover(p),
+      const SizedBox(height: 18),
+      _description(p),
+    ]);
+    final side = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _intro(p),
+      const SizedBox(height: 18),
+      _technical(p),
+    ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('ENGINEERING COMMUNITY / PROJECT DETAILS',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+      const SizedBox(height: 16),
+      if (wide)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 3, child: main),
+          const SizedBox(width: 20),
+          Expanded(flex: 2, child: side),
+        ])
+      else ...[
+        _intro(p),
+        const SizedBox(height: 18),
+        main,
+        const SizedBox(height: 18),
+        _technical(p),
+      ],
+    ]);
+  });
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Project overview')),
-    body: EngiPageScroll(child: FutureBuilder<HardwareProject>(future: _detail, builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      if (!snapshot.hasData || snapshot.hasError) {
-        return Center(child: Column(children: [
-          const Text('Project unavailable.'),
-          TextButton(onPressed: () => setState(() => _detail = widget.repository.detail(widget.project.id, mine: widget.mine)),
-            child: const Text('Retry')),
-        ]));
-      }
-      final p = snapshot.data!;
-      final cover = widget.repository.coverUrl(widget.project);
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (cover != null) ClipRRect(borderRadius: BorderRadius.circular(EngiRadius.lg),
-          child: SizedBox(height: 250, width: double.infinity, child: Image.network(cover, fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)))),
-        const SizedBox(height: 16),
-        Text(p.category.name, style: const TextStyle(color: EngiColors.accentDark, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Text(p.title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif')),
-        const SizedBox(height: 8),
-        Text('${hardwareProjectTypeLabel(p.type)} · ${p.ownerName}'),
-        if (p.status != null) Text(hardwareProjectStatusLabel(p.status!)),
-        if (p.rejectionReason?.isNotEmpty == true) Text('Review: ${p.rejectionReason}'),
-        const SizedBox(height: 20),
-        for (final section in [('Summary', p.shortDescription), ('Description', p.description),
-          ('Problem', p.problem), ('Solution', p.solution), ('University', p.university),
-          ('Processor', p.processor), ('Technologies', p.technologies.join(', ')),
-          ('Estimated cost', p.estimatedBuildCostIls == null ? '' : '₪${p.estimatedBuildCostIls}')])
-          if (section.$2.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(section.$1, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 6), Text(section.$2),
-            ])),
-      ]);
-    })),
+    body: EngiPageScroll(
+      maxWidth: 1200,
+      padding: EdgeInsets.all(EngiContent.insetFor(MediaQuery.sizeOf(context).width)),
+      showBackToTop: true,
+      child: FutureBuilder<HardwareProject>(future: _detail, builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (!snapshot.hasData || snapshot.hasError) {
+          return Center(child: Column(children: [
+            const Text('Project unavailable.'),
+            TextButton(onPressed: () => setState(() => _detail =
+              widget.repository.detail(widget.project.id, mine: widget.mine)),
+              child: const Text('Retry')),
+          ]));
+        }
+        return _content(snapshot.data!);
+      }),
+    ),
   );
 }
