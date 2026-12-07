@@ -23,14 +23,23 @@ String? projectPublicMediaUrl(String id, Object? value, String kind) {
     defaultValue: 'http://localhost:3000')).resolve(value).toString();
 }
 
+String? projectPartProductId(Map<String, dynamic> row) {
+  final catalogId = row['catalogComponentId'];
+  final listingId = row['marketplaceListingId'];
+  if (catalogId != null && listingId == null) return catalogId.toString();
+  if (listingId is String && listingId.isNotEmpty && catalogId == null) return 'listing:$listingId';
+  return null;
+}
+
 class ProjectOverviewSections extends StatefulWidget {
   const ProjectOverviewSections({super.key, required this.repository,
-    required this.projectId, required this.mine, required this.section, this.fallback});
+    required this.projectId, required this.mine, required this.section, this.fallback, this.onOpenProduct});
   final HardwareProjectsRepository repository;
   final String projectId;
   final bool mine;
   final String section;
   final Widget? fallback;
+  final void Function(String id, String name)? onOpenProduct;
 
   @override
   State<ProjectOverviewSections> createState() => _ProjectOverviewSectionsState();
@@ -113,23 +122,47 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
     }
   }
 
+  Widget _partRow(Map<String, dynamic> row) {
+    final id = projectPartProductId(row);
+    final name = row['componentName'].toString();
+    final open = widget.onOpenProduct;
+    final linked = id != null && open != null;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .30),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: linked ? () => open(id, name) : null,
+          child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+            ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(linked ? '${projectPartSource(row)} · View product' : projectPartSource(row),
+                style: const TextStyle(color: EngiColors.accentDark, fontSize: 12)),
+              if ((row['notes'] ?? '').toString().isNotEmpty) Text('${row['notes']}'),
+            ])),
+            const SizedBox(width: 8),
+            Chip(label: Text('×${row['quantity']}')),
+            if (linked) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, color: EngiColors.accentDark, size: 20),
+            ],
+          ])),
+        ),
+      ));
+  }
+
   Widget _parts(List<Map<String, dynamic>> rows) => _panel('Hardware components', Icons.memory,
     Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('${rows.length} component types · ${rows.fold<int>(0, (sum, row) => sum + (row['quantity'] as int))} units'),
       const SizedBox(height: 12),
       if (rows.isEmpty) const Text('No components documented.'),
-      for (final row in rows) Padding(padding: const EdgeInsets.only(bottom: 10),
-        child: Row(children: [
-          ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${row['componentName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(projectPartSource(row), style: const TextStyle(color: EngiColors.accentDark, fontSize: 12)),
-            if ((row['notes'] ?? '').toString().isNotEmpty) Text('${row['notes']}'),
-          ])),
-          const SizedBox(width: 8),
-          Chip(label: Text('×${row['quantity']}')),
-        ])),
+      for (final row in rows) _partRow(row),
     ]));
 
   Widget _resources(Map<String, dynamic> data) {
