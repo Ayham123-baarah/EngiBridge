@@ -40,6 +40,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   final _recentSearches = <String>[];
   List<HardwareProjectCategory> _categories = [];
   List<HardwareProject> _items = [];
+  Map<int, int>? _categoryCounts;
   Timer? _debounce;
   int _request = 0, _page = 1;
   int? _category;
@@ -93,7 +94,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       _error = null;
       _loadingMore = append;
       _loading = !append;
-      if (!append) { _items = []; _more = false; }
+      if (!append) { _items = []; _more = false; _categoryCounts = null; }
     });
     try {
       final data = _saved
@@ -103,6 +104,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       if (!mounted || request != _request) return;
       setState(() {
         _items = append ? [..._items, ...data.items.where((p) => !_items.any((old) => old.id == p.id))] : data.items;
+        if (!append) _categoryCounts = data.categoryCounts;
         _page = page; _more = data.hasMore; _loading = false; _loadingMore = false;
       });
     } catch (_) {
@@ -316,6 +318,9 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     Widget tile(HardwareProjectCategory? category) => EngiBrowseCategoryTile(
       label: category?.name ?? 'All fields', icon: hardwareFieldIcon(category?.name),
       selected: _category == category?.id,
+      count: _categoryCounts == null ? null : category == null
+        ? _categoryCounts!.values.fold<int>(0, (sum, count) => sum + count)
+        : _categoryCounts![category.id] ?? 0,
       onTap: () { setState(() => _category = category?.id); unawaited(_load()); },
     );
     if (vertical) {
