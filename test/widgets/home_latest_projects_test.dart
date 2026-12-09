@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,22 @@ void main() {
     expect(find.byKey(const ValueKey('home-project-project-1')), findsOneWidget);
     expect(find.text('Dual Head CNC'), findsOneWidget);
     expect(find.byTooltip('Next project'), findsNothing);
+    // A single project still has visual hover motion even without autoplay.
+    final showcase = find.byKey(const ValueKey('home-project-showcase-hover'));
+    final lift = find.descendant(of: showcase, matching: find.byWidgetPredicate(
+      (widget) => widget is Transform && !widget.transformHitTests,
+    ));
+    expect(tester.widget<Transform>(lift).transform.storage[13], 0);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 850));
+    await mouse.moveTo(tester.getCenter(find.text('Dual Head CNC')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Transform>(lift).transform.storage[13], closeTo(-4, .01));
+    await mouse.moveTo(const Offset(10, 850));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Transform>(lift).transform.storage[13], closeTo(0, .01));
+    await mouse.removePointer();
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Save project'));
     await tester.pumpAndSettle();
     expect(store.contains(_project.id), isTrue);
