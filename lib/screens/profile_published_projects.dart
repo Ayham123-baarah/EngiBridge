@@ -62,7 +62,11 @@ class _ProfilePublishedProjectsState extends State<ProfilePublishedProjects> {
     try {
       final result = await widget.repository.ownerPublishedPage(owner, page: page);
       if (!mounted || request != _request) return;
-      final items = result.items.where((p) => p.ownerId == owner &&
+      // The public portfolio endpoint includes projects owned by this member
+      // and projects where they are an accepted co-author. Its members list
+      // contains only accepted, active users; retain the publication guard.
+      final items = result.items.where((p) =>
+        (p.ownerId == owner || p.members.any((member) => member.id == owner)) &&
         (p.status == null || p.status == 'APPROVED'));
       setState(() {
         _items = {for (final p in [...(append ? _items : <HardwareProject>[]), ...items]) p.id: p}.values.toList();

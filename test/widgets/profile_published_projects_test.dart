@@ -29,7 +29,66 @@ class _PortfolioRepository extends HardwareProjectsRepository {
   }
 }
 
+class _CoauthorPortfolioRepository extends HardwareProjectsRepository {
+  bool accepted = true;
+
+  HardwareProject get shared => HardwareProject.fromJson({
+    'id': 'shared-cnc',
+    'title': 'Shared CNC machine',
+    'type': 'GRADUATION',
+    'category': {'id': 1, 'name': 'Robotics'},
+    'owner': {'id': 'primary-owner', 'name': 'Project owner'},
+    'members': [
+      if (accepted) {'user': {'id': 'member', 'name': 'Co-author'}},
+    ],
+  });
+
+  @override
+  Future<HardwareProjectPage> ownerPublishedPage(String ownerId, {int page = 1}) async {
+    expect(ownerId, 'member');
+    return HardwareProjectPage(
+      items: [
+        shared,
+        _project('unrelated', 'Unrelated project', owner: 'other'),
+        const HardwareProject(id: 'draft-shared', title: 'Unpublished team project',
+          type: 'GRADUATION', category: _category, ownerName: 'Engineer',
+          ownerId: 'primary-owner', status: 'DRAFT',
+          members: [ProjectTeamMember(id: 'member', name: 'Co-author')]),
+      ],
+      hasMore: false, categoryCounts: {1: accepted ? 1 : 0},
+    );
+  }
+}
+
 void main() {
+  testWidgets('accepted co-author sees the original published project and refresh removes ended membership',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 1050));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repository = _CoauthorPortfolioRepository();
+      HardwareProject? opened;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: ProfilePublishedProjects(ownerId: 'member', repository: repository,
+          onOpen: (p) => opened = p)))));
+      await tester.pumpAndSettle();
+      expect(find.text('Published projects (1)'), findsOneWidget);
+      expect(find.text('Shared CNC machine'), findsOneWidget);
+      expect(find.text('No published projects yet.'), findsNothing);
+      expect(find.text('Unrelated project'), findsNothing);
+      expect(find.text('Unpublished team project'), findsNothing);
+      await tester.tap(find.text('Shared CNC machine'));
+      await tester.pumpAndSettle();
+      expect(opened?.id, 'shared-cnc');
+      expect(opened?.ownerId, 'primary-owner');
+      repository.accepted = false;
+      await tester.tap(find.byTooltip('Refresh published projects'));
+      await tester.pumpAndSettle();
+      expect(find.text('Published projects (0)'), findsOneWidget);
+      expect(find.text('Shared CNC machine'), findsNothing);
+      expect(find.text('No published projects yet.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
   testWidgets('portfolio tabs retain the loaded projects and show real totals and listing cards', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1100, 1050));
     addTearDown(() => tester.binding.setSurfaceSize(null));
