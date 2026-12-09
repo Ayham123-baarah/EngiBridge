@@ -24,7 +24,7 @@ import '../services/profile_identity_repository.dart';
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
     this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true,
-    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.mineVersion = 0, this.onProjectsChanged, this.onPreview});
+    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.mineVersion = 0, this.onProjectsChanged, this.onPreview, this.embedded = false, this.onProjectSavedChanged});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
@@ -34,6 +34,8 @@ class HardwareProjectsScreen extends StatefulWidget {
   final ProjectFavoritesStore? projectFavorites;
   final int savedVersion, exploreVersion, mineVersion;
   final VoidCallback? onProjectsChanged;
+  final bool embedded;
+  final VoidCallback? onProjectSavedChanged;
   final void Function(HardwareProject project, bool mine)? onPreview;
 
   @override
@@ -68,7 +70,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   @override
   void initState() {
     super.initState();
-    _mine = widget.mineVersion > 0;
+    _mine = widget.embedded || widget.mineVersion > 0;
     unawaited(_loadCategories());
     unawaited(_load());
     if (widget.enableSaved) unawaited(_projectFavorites.load());
@@ -82,18 +84,20 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     }
     final exploreRequested = oldWidget.exploreVersion != widget.exploreVersion;
     final mineRequested = oldWidget.mineVersion != widget.mineVersion;
-    if (exploreRequested || mineRequested) {
+    if (!widget.embedded && (exploreRequested || mineRequested)) {
       _mine = mineRequested; _saved = false; _search.clear(); _category = null; _type = null;
       _debounce?.cancel();
       if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     }
     if (oldWidget.refreshVersion != widget.refreshVersion) {
       _invalidateCache();
-      unawaited(_loadCategories());
+      if (widget.active) {
+        unawaited(_loadCategories());
+        unawaited(_load());
+      }
+    } else if (mineRequested && !widget.embedded) {
       unawaited(_load());
-    } else if (mineRequested) {
-      unawaited(_load());
-    } else if (exploreRequested) {
+    } else if (exploreRequested && !widget.embedded) {
       unawaited(_load(useFreshCache: true));
     } else if (!oldWidget.active && widget.active) {
       final cached = _cache[_queryKey];
@@ -213,9 +217,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     }
   }
 
+  void _notifySavedChanged() {
+    _savedChanged();
+    widget.onProjectSavedChanged?.call();
+  }
+
   Widget? _saveControl(HardwareProject project) {
     if (!widget.enableSaved || (project.status != null && project.status != 'APPROVED')) return null;
-    return ProjectSaveButton(store: _projectFavorites, projectId: project.id, onChanged: _savedChanged);
+    return ProjectSaveButton(store: _projectFavorites, projectId: project.id, onChanged: _notifySavedChanged);
   }
 
   void _searchChanged(String value) {
@@ -387,7 +396,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       HardwareProjectOverview(repository: widget.repository, project: project, mine: _mine && project.canManage,
         favorites: widget.favorites,
-        projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _savedChanged)));
+        projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _notifySavedChanged)));
   }
 
   void _resetFilters() {
@@ -487,7 +496,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
                 project: project, repository: widget.repository, onTap: () => _open(project),
                 onAuthor: project.ownerId == null ? null : () => Navigator.of(context).push<void>(
                   MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: project.ownerId!, favorites: widget.favorites,
-                     projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _savedChanged))),
+                     projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _notifySavedChanged))),
                 saveControl: _mine ? _manageControl(project) : _saveControl(project));
             });
         }),
@@ -516,7 +525,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12, runSpacing: 8, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
+          if (!widget.embedded) Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
           if (_hasResults && _error == null)
@@ -549,8 +558,47 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     ),
   ]);
 
+  Widget _embeddedContent() => EngiPageScroll(
+    maxWidth: 1180, showBackToTop: true,
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutBuilder(builder: (context, area) {
+        final title = Text('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary));
+        final description = Text('Manage your projects and collaborations.',
+          style: Theme.of(context).textTheme.bodyMedium);
+        final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          title, const SizedBox(height: 4), description,
+        ]);
+        final action = EngiBrowseAction(label: 'Publish a project', onPressed: _create);
+        return area.maxWidth >= 560
+          ? Row(children: [Expanded(child: heading), const SizedBox(width: 12), action])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              heading, const SizedBox(height: 12), action,
+            ]);
+      }),
+      const SizedBox(height: 18),
+      TextField(controller: _search,
+        decoration: InputDecoration(
+          hintText: 'Search my projects...',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: IconButton(tooltip: 'Clear project search', onPressed: () {
+            _search.clear();
+            unawaited(_load());
+          }, icon: const Icon(Icons.close)),
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+        onChanged: _searchChanged, onSubmitted: _submitSearch,
+      ),
+      const SizedBox(height: 10),
+      // Use the shared results, filter, refresh, invitations and management
+      // controls without a second workspace header or category sidebar.
+      _gallery(wide: true),
+    ]),
+  );
+
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => widget.embedded ? _embeddedContent() : Column(children: [
     EngiWorkspaceHeader(controller: _search, displayName: widget.displayName,
       hint: _saved ? 'Search saved projects...' : _mine ? 'Search my projects...' : 'Search hardware projects...',
       searchTooltip: 'Search projects', maxLength: 160,

@@ -14,6 +14,7 @@ import 'profile_identity_editor.dart';
 import 'public_profile_screen.dart';
 import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
+import '../services/hardware_projects_repository.dart';
 import 'favorites_screen.dart';
 import 'hardware_projects_screen.dart';
 import '../services/auth_session.dart';
@@ -39,12 +40,16 @@ class AccountScreen extends StatefulWidget {
     required this.onSignOut,
     this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
     this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false, this.onCatalogChanged,
-    this.projectFavorites, this.onProjectSavedChanged, this.onOpenMyProjects});
+    this.projectFavorites, this.onProjectSavedChanged,
+    this.projectsRepository = const HardwareProjectsRepository(), this.projectRevision = 0,
+    this.onProjectsChanged});
 
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onProjectSavedChanged;
-  final VoidCallback? onOpenMyProjects;
+  final HardwareProjectsRepository projectsRepository;
+  final int projectRevision;
+  final VoidCallback? onProjectsChanged;
   final bool initialFavorites;
   final VoidCallback? onCatalogChanged;
   final ValueChanged<String>? onProductDetails;
@@ -67,6 +72,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   _AccountSection _section = _AccountSection.overview;
   late Future<List<MarketplaceListing>> _listings;
+  bool _projectsVisited = false;
 
   @override
   void initState() {
@@ -78,14 +84,10 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   void _select(_AccountSection section) {
-    final openProjects = widget.onOpenMyProjects;
-    if (section == _AccountSection.projects && openProjects != null) {
-      openProjects();
-      return;
-    }
     if (_section == section) return;
     setState(() {
       _section = section;
+      if (section == _AccountSection.projects) _projectsVisited = true;
       if (section == _AccountSection.overview) _listings = widget.repository.getMyListings();
     });
   }
@@ -292,11 +294,6 @@ class _AccountScreenState extends State<AccountScreen> {
     if (_section == _AccountSection.favorites && widget.favorites != null) {
       return FavoritesScreen(store: widget.favorites!, onDetails: widget.onProductDetails);
     }
-    if (_section == _AccountSection.projects) {
-      return HardwareProjectsScreen(mineVersion: 1, displayName: widget.displayName,
-        favorites: widget.favorites, projectFavorites: widget.projectFavorites,
-        enableSaved: widget.projectFavorites != null);
-    }
     if (_section == _AccountSection.contact) {
       return SellerContactPage(displayName: widget.displayName, embedded: true);
     }
@@ -312,6 +309,27 @@ class _AccountScreenState extends State<AccountScreen> {
     return EngiPageScroll(maxWidth: 1180, showBackToTop: true, child: body);
   }
 
+  // Keep the project workspace mounted after the first visit so its query,
+  // scroll position and cached results survive switches within the profile.
+  Widget _workspaceContent(BuildContext context) {
+    final showProjects = _section == _AccountSection.projects;
+    return IndexedStack(index: showProjects ? 1 : 0, sizing: StackFit.expand, children: [
+      showProjects ? const SizedBox.shrink() : _content(context),
+      if (_projectsVisited)
+        TickerMode(enabled: showProjects, child: ExcludeFocus(excluding: !showProjects,
+          child: HardwareProjectsScreen(
+            embedded: true, active: showProjects,
+            repository: widget.projectsRepository, refreshVersion: widget.projectRevision,
+            displayName: widget.displayName, favorites: widget.favorites,
+            projectFavorites: widget.projectFavorites, enableSaved: widget.projectFavorites != null,
+            onProjectsChanged: widget.onProjectsChanged,
+            onProjectSavedChanged: widget.onProjectSavedChanged,
+          ),
+        ))
+      else const SizedBox.shrink(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, viewport) {
     final wide = viewport.maxWidth >= 900;
@@ -325,11 +343,11 @@ class _AccountScreenState extends State<AccountScreen> {
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
               child: SingleChildScrollView(primary: false,
                 padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: _menu(context, wide: true)))),
-            Expanded(child: _content(context)),
+            Expanded(child: _workspaceContent(context)),
           ]))
         else ...[
           _menu(context, wide: false),
-          Expanded(child: _content(context)),
+          Expanded(child: _workspaceContent(context)),
         ],
       ],
     );
