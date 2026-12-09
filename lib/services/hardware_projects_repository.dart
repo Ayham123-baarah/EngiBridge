@@ -30,6 +30,12 @@ class HardwareProjectsRepository {
     return HardwareProjectPage.fromJson(data);
   }
 
+  Future<HardwareProjectPage> ownerPublishedPage(String ownerId, {int page = 1}) async {
+    final route = Uri(path: '/projects/by-owner/${Uri.encodeComponent(ownerId)}',
+      queryParameters: {'page': '$page', 'limit': '3'}).toString();
+    return HardwareProjectPage.fromJson(await publicRequest(route));
+  }
+
   Future<HardwareProjectPage> savedPage({int page = 1, String query = '',
       int? categoryId, String? type}) async {
     final route = Uri(path: '/projects/saved', queryParameters: {

@@ -8,6 +8,7 @@ import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import 'messages_screen.dart';
+import 'profile_published_projects.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -108,6 +109,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 label: const Text('Contact via WhatsApp')),
           ]),
           const SizedBox(height: 24),
+          ProfilePublishedProjects(key: ValueKey(p.id), ownerId: p.id),
+          const SizedBox(height: 32),
           Text('Published listings (${p.listings.length})', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
           if (p.listings.isEmpty) const Text('No available listings.')

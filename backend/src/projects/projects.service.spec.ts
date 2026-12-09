@@ -72,6 +72,25 @@ describe('ProjectsService', () => {
     expect(published.items[0].coverImageUrl).toBe('/projects/' + id + '/images/' + coverId);
   });
 
+  it('scopes public portfolio pages and counts to the requested owner', async () => {
+    const { service, project } = fixture();
+    await service.approved({ page: 1, limit: 3 }, undefined, ownerId);
+    const scope = {
+      ownerId, status: ProjectStatus.APPROVED, archivedAt: null,
+      publishedAt: { not: null },
+      owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
+    };
+    expect(project.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: scope, skip: 0, take: 4,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+    }));
+    expect(project.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: scope }));
+    await service.approved({ page: 2, limit: 3 }, undefined, ownerId);
+    expect(project.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: scope, skip: 3, take: 4,
+    }));
+  });
+
   it('scopes saved projects to the current user and public visibility', async () => {
     const { service, project, projectReaction } = fixture();
     await service.approved({ page: 1, limit: 12 }, ownerId);

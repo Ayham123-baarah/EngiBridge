@@ -43,12 +43,13 @@ export class ProjectsService {
     return Object.fromEntries(rows.map(row => [row.categoryId, row._count._all]));
   }
 
-  async approved(query: ProjectListQuery, savedBy?: string) {
+  async approved(query: ProjectListQuery, savedBy?: string, ownerId?: string) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const q = query.q?.trim();
     const scope: Prisma.ProjectWhereInput = {
       ...publicWhere,
+      ...(ownerId !== undefined ? { ownerId } : {}),
       ...(savedBy ? { reactions: { some: { userId: savedBy, type: 'SAVE' as const } } } : {}),
     };
     const items = await this.prisma.project.findMany({

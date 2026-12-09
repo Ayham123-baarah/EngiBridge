@@ -19,6 +19,12 @@ export class ProjectsController {
   @Header('Cache-Control', 'no-store')
   approved(@Query() query: ProjectListQuery) { return this.projects.approved(query); }
 
+  @Get('by-owner/:ownerId')
+  @Header('Cache-Control', 'no-store')
+  byOwner(@Param('ownerId', ParseUUIDPipe) ownerId: string, @Query() query: ProjectListQuery) {
+    return this.projects.approved(query, undefined, ownerId);
+  }
+
   @Get('mine')
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'private, no-store')
