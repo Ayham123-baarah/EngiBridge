@@ -112,11 +112,15 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
   Widget _panel(String title, IconData icon, Widget child) {
     final scheme = Theme.of(context).colorScheme;
     return Container(width: double.infinity, padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.outlineVariant)),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .8)),
+        boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .09),
+          blurRadius: 18, offset: const Offset(0, 5))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(icon, color: EngiColors.accentDark), const SizedBox(width: 10),
+          Container(width: 38, height: 38, decoration: BoxDecoration(
+            color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: EngiColors.accentDark, size: 21)), const SizedBox(width: 10),
           Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(
             fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
         ]),
@@ -175,7 +179,10 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       const SizedBox(height: 12),
       if (rows.isEmpty) const Text('No components documented.'),
       for (final row in rows) Padding(padding: const EdgeInsets.only(bottom: 10),
-        child: Row(children: [
+        child: Container(padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .22),
+            borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
           ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -185,7 +192,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
           ])),
           const SizedBox(width: 8),
           Chip(label: Text('×${row['quantity']}')),
-        ])),
+        ]))),
       if (rows.isNotEmpty && widget.onOpenProduct != null) ...[
         const Divider(),
         const SizedBox(height: 10),
@@ -471,7 +478,10 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    ClipRRect(borderRadius: BorderRadius.circular(18), child: AspectRatio(aspectRatio: 16 / 9,
+    Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(20),
+      boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.shadow.withValues(alpha: .14),
+        blurRadius: 20, offset: const Offset(0, 6))]),
+      child: ClipRRect(borderRadius: BorderRadius.circular(20), child: AspectRatio(aspectRatio: 16 / 9,
       child: Stack(fit: StackFit.expand, children: [
         ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest,
           child: InkWell(onTap: _expand, child: _photo(_index, BoxFit.contain))),
@@ -481,9 +491,11 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
           tooltip: 'Previous image', onPressed: () => setState(() => _index--), icon: const Icon(Icons.chevron_left)))),
         if (_index < widget.rows.length - 1) Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
           tooltip: 'Next image', onPressed: () => setState(() => _index++), icon: const Icon(Icons.chevron_right)))),
-      ]))),
-    const SizedBox(height: 8),
+      ])))),
+    const SizedBox(height: 12),
     Row(children: [
+      const Icon(Icons.photo_library_outlined, size: 16, color: EngiColors.accentDark),
+      const SizedBox(width: 6),
       Text('${_index + 1} / ${widget.rows.length} photos'),
       const Spacer(),
       if (widget.rows[_index]['isCover'] == true) const Text('Cover image'),
@@ -493,7 +505,8 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
       for (var i = 0; i < widget.rows.length; i++) Semantics(
         label: 'Project photo ${i + 1}', selected: i == _index, button: true,
         child: InkWell(onTap: () => setState(() => _index = i),
-          child: Container(width: 88, height: 60, padding: const EdgeInsets.all(3),
+          child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+            curve: Curves.easeOut, width: 88, height: 60, padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
               border: Border.all(color: i == _index ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant,
                 width: i == _index ? 2 : 1)),
