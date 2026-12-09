@@ -355,7 +355,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
           ),
           if (count > 1) ...[
             const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
               IconButton(tooltip: 'Previous project', onPressed: () => _move(-1),
                 icon: const Icon(Icons.chevron_left)),
               for (var i = 0; i < count; i++)
