@@ -2,8 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/engi_theme.dart';
 import 'package:engibridge/design_system/widgets/engi_product_card.dart';
+import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
 
 void main() {
+  testWidgets('browse header actions use the same dimensions', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
+      home: Scaffold(body: Column(children: [
+        EngiBrowseAction(label: 'Sell a component', onPressed: () {}),
+        EngiBrowseAction(label: 'Publish a project', onPressed: () {}),
+      ]))));
+    final buttons = find.byType(FilledButton);
+    expect(buttons, findsNWidgets(2));
+    expect(tester.getSize(buttons.at(0)), tester.getSize(buttons.at(1)));
+    expect(tester.takeException(), isNull);
+  });
+
+
   test('API photos prefer Flutter rendering with HTML fallback; external photos keep HTML', () {
     expect(EngiProductCard.imageStrategy('http://localhost:3000/media/catalog/photo.webp'),
       WebHtmlElementStrategy.fallback);
@@ -39,6 +53,23 @@ void main() {
     expect(details, 0);
     await tester.tap(find.text('Arduino'));
     expect(details, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact home cards retain a useful photo area and footer', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
+      home: Scaffold(body: Center(child: SizedBox(width: 280, height: 286,
+        child: EngiProductCard(
+          name: 'Arduino Uno R4 WiFi', category: 'Microcontrollers & Boards',
+          supplier: 'Student A', price: 50, imageUrl: null,
+          marketplace: true, reserveTitleSpace: true, isStudentListing: true,
+          onDetails: () {}, onQuickView: () {},
+        ),
+      )))));
+    expect(tester.getSize(find.byKey(const ValueKey('browse-card-media'))).height,
+      greaterThanOrEqualTo(110));
+    expect(find.text('₪50').hitTestable(), findsOneWidget);
+    expect(find.text('Details').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
