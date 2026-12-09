@@ -69,6 +69,28 @@ Future<void> tapVisible(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('review distinguishes visited steps from completed requirements', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repo = FakeDraftRepository();
+    await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(
+      repository: repo, categories: const [cat], initial: repo.draft)));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tapVisible(tester, 'Save & continue');
+    }
+    expect(find.byTooltip('Basic information: Complete'), findsOneWidget);
+    expect(find.byTooltip('Project details: Complete'), findsOneWidget);
+    expect(find.byTooltip('Hardware components: Incomplete'), findsOneWidget);
+    expect(find.byTooltip('Media & resources: Incomplete'), findsOneWidget);
+    expect(find.text('Required information is missing'), findsOneWidget);
+    await tapVisible(tester, 'Submit for review');
+    expect(find.text('Add at least one hardware component.'), findsOneWidget);
+    expect(repo.submissions, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+
   testWidgets('changing editor steps returns to the top and preserves entered data', (tester) async {
     final repo = FakeDraftRepository(withCover: true);
     await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(
@@ -194,6 +216,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tapVisible(tester, 'Save & continue');
     }
+    expect(find.text('Ready for review'), findsOneWidget);
     await tapVisible(tester, 'Submit for review');
     await tapVisible(tester, 'Submit');
     expect(repo.creates, 0);
