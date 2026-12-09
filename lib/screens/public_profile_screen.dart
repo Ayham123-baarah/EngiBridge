@@ -37,11 +37,31 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final viewer = authSession.user;
     setState(() => _refreshing = true);
     try {
-      final profile = await const ProfileIdentityRepository().view(widget.userId);
+      final repository = const ProfileIdentityRepository();
+      final profile = await retryPublicProfileRead(() {
+        if (!mounted || !identical(viewer, authSession.user)) {
+          throw const AuthApiException('Session changed.');
+        }
+        return repository.view(widget.userId);
+      });
       if (!mounted || !identical(viewer, authSession.user)) return;
       setState(() => _profile = Future.value(profile));
-    } catch (_) {
-      if (mounted) EngiNotice.show(context, 'Could not refresh listings. Please retry.', kind: EngiNoticeKind.error);
+    } on AuthApiException catch (error) {
+      if (mounted && identical(viewer, authSession.user)) {
+        final status = error.statusCode;
+        final message = status == null
+          ? error.message
+          : status == 403 ? 'Access denied (HTTP 403).'
+          : status == 404 ? 'Member profile unavailable (HTTP 404).'
+          : 'Server request failed (HTTP $status).';
+        EngiNotice.show(context, 'Could not refresh listings. $message', kind: EngiNoticeKind.error);
+      }
+    } catch (error, stack) {
+      debugPrint('Public profile refresh failed: ${error.runtimeType}');
+      debugPrintStack(stackTrace: stack);
+      if (mounted && identical(viewer, authSession.user)) {
+        EngiNotice.show(context, 'Could not refresh listings. Invalid profile response. Please retry.', kind: EngiNoticeKind.error);
+      }
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
