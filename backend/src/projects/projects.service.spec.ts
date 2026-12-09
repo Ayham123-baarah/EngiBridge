@@ -24,11 +24,45 @@ function fixture() {
     findMany: vi.fn().mockResolvedValue([{ projectId: id }]),
     upsert: vi.fn().mockResolvedValue({}), deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
-  const service = new ProjectsService({ project, projectCategory: category, projectReaction } as unknown as PrismaService);
-  return { service, project, category, projectReaction };
+  const projectMember = { create: vi.fn().mockResolvedValue({}), findMany: vi.fn().mockResolvedValue([]),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }), deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
+  const user = { findFirst: vi.fn().mockResolvedValue({ id: 'other-user' }) };
+  const service = new ProjectsService({ project, projectCategory: category, projectReaction, projectMember, user } as unknown as PrismaService);
+  return { service, project, category, projectReaction, projectMember, user };
 }
 
 describe('ProjectsService', () => {
+  it('invites a verified member only as the owner and never auto-accepts', async () => {
+    const { service, project, projectMember, user } = fixture();
+    await service.invite(id, ownerId, 'student@example.com');
+    expect(projectMember.create).toHaveBeenCalledWith({ data: { projectId: id, userId: 'other-user', status: 'PENDING' } });
+    user.findFirst.mockResolvedValue({ id: ownerId });
+    await expect(service.invite(id, ownerId, 'student@example.com')).rejects.toThrow('another active');
+    project.findFirst.mockResolvedValue(null);
+    await expect(service.invite(id, ownerId, 'student@example.com')).rejects.toThrow('Project not found');
+    expect(projectMember.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('only changes pending invitations belonging to the authenticated recipient', async () => {
+    const { service, projectMember } = fixture();
+    await service.respond(id, ownerId, true);
+    expect(projectMember.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id, userId: ownerId, status: 'PENDING' }),
+      data: expect.objectContaining({ status: 'ACCEPTED' }),
+    }));
+    projectMember.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.respond(id, ownerId, false)).rejects.toThrow('no longer available');
+  });
+
+  it('returns accepted collaborators with a public cover and no management revision', async () => {
+    const { service, project } = fixture();
+    project.findMany.mockResolvedValue([{ ...draft, owner: { id: 'other-user' },
+      media: [{ id: 'cover' }], status: ProjectStatus.APPROVED, rejectionReason: 'private' }]);
+    const result = await service.mine(ownerId, {});
+    expect(result.items[0]).toMatchObject({ canManage: false, revision: null, rejectionReason: null,
+      coverImageUrl: '/projects/' + id + '/images/cover' });
+  });
+
   it('counts the entire visible tab independently of pagination and filters', async () => {
     const { service, project } = fixture();
     project.groupBy.mockResolvedValue([{ categoryId: 1, _count: { _all: 24 } }]);
@@ -46,7 +80,7 @@ describe('ProjectsService', () => {
     }));
     await service.mine(ownerId, {});
     expect(project.groupBy).toHaveBeenLastCalledWith(expect.objectContaining({
-      where: { ownerId, archivedAt: null },
+      where: expect.objectContaining({ archivedAt: null, OR: expect.arrayContaining([{ ownerId }]) }),
     }));
     project.groupBy.mockClear();
     await service.approved({ page: 2 });
@@ -56,10 +90,10 @@ describe('ProjectsService', () => {
   it('returns a private cover path only in the authenticated owner list', async () => {
     const { service, project } = fixture();
     const coverId = '98a5b4b8-00a1-4510-87ba-f0e08060c300';
-    project.findMany.mockResolvedValue([{ ...draft, media: [{ id: coverId }] }]);
+    project.findMany.mockResolvedValue([{ ...draft, owner: { id: ownerId }, media: [{ id: coverId }] }]);
     const result = await service.mine(ownerId, {});
     expect(project.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ ownerId, archivedAt: null }),
+      where: expect.objectContaining({ archivedAt: null, OR: expect.arrayContaining([{ ownerId }]) }),
       select: expect.objectContaining({
         media: { where: { type: 'IMAGE', isCover: true }, select: { id: true }, take: 1 },
       }),
@@ -76,7 +110,8 @@ describe('ProjectsService', () => {
     const { service, project } = fixture();
     await service.approved({ page: 1, limit: 3 }, undefined, ownerId);
     const scope = {
-      ownerId, status: ProjectStatus.APPROVED, archivedAt: null,
+      AND: [{ OR: [{ ownerId }, { members: { some: { userId: ownerId, status: 'ACCEPTED', user: { status: 'ACTIVE', emailVerifiedAt: { not: null } } } } }] }],
+      status: ProjectStatus.APPROVED, archivedAt: null,
       publishedAt: { not: null },
       owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
     };

@@ -5,12 +5,19 @@ import { Prisma, ProjectStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateProjectDto, EditProjectDto, ProjectListQuery } from './dto/project.dto.js';
 
+const activeMemberUser = { status: 'ACTIVE' as const, emailVerifiedAt: { not: null } };
+const memberIdentity = { id: true, name: true } as const;
+const acceptedMember = (userId: string): Prisma.ProjectWhereInput => ({
+  members: { some: { userId, status: 'ACCEPTED', user: activeMemberUser } },
+});
 const publicSelect = {
   id: true, title: true, shortDescription: true, description: true,
   problem: true, solution: true, type: true, university: true,
   technologies: true, processor: true, estimatedBuildCostIls: true,
   publishedAt: true, category: { select: { id: true, name: true } },
-  owner: { select: { id: true, name: true } },
+  owner: { select: memberIdentity },
+  members: { where: { status: 'ACCEPTED', user: activeMemberUser },
+    select: { user: { select: memberIdentity } }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.ProjectSelect;
 
 const privateSelect = {
@@ -49,7 +56,7 @@ export class ProjectsService {
     const q = query.q?.trim();
     const scope: Prisma.ProjectWhereInput = {
       ...publicWhere,
-      ...(ownerId !== undefined ? { ownerId } : {}),
+      ...(ownerId !== undefined ? { AND: [{ OR: [{ ownerId }, acceptedMember(ownerId)] }] } : {}),
       ...(savedBy ? { reactions: { some: { userId: savedBy, type: 'SAVE' as const } } } : {}),
     };
     const items = await this.prisma.project.findMany({
@@ -117,7 +124,9 @@ export class ProjectsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const q = query.q?.trim();
-    const scope: Prisma.ProjectWhereInput = { ownerId, archivedAt: null };
+    const scope: Prisma.ProjectWhereInput = { archivedAt: null, OR: [
+      { ownerId }, { ...publicWhere, ...acceptedMember(ownerId) },
+    ] };
     const items = await this.prisma.project.findMany({
       where: {
         ...scope,
@@ -133,10 +142,16 @@ export class ProjectsService {
       },
     });
     return {
-      items: items.slice(0, limit).map(({ media, ...project }) => ({
-        ...project,
-        coverImageUrl: media[0] ? '/projects/' + project.id + '/private-images/' + media[0].id : null,
-      })),
+      items: items.slice(0, limit).map(({ media, ...project }) => {
+        const canManage = project.owner.id === ownerId;
+        return {
+          ...project, canManage,
+          revision: canManage ? project.revision : null,
+          rejectionReason: canManage ? project.rejectionReason : null,
+          coverImageUrl: media[0] ? '/projects/' + project.id +
+            (canManage ? '/private-images/' : '/images/') + media[0].id : null,
+        };
+      }),
       page, limit, hasMore: items.length > limit,
       ...(page === 1 ? { categoryCounts: await this.categoryCounts(scope) } : {}),
     };
@@ -148,6 +163,81 @@ export class ProjectsService {
     });
     if (!project) throw new NotFoundException('Project not found');
     return project;
+  }
+
+  private async teamOwner(id: string, ownerId: string) {
+    const project = await this.prisma.project.findFirst({
+      where: { id, ownerId, archivedAt: null }, select: { id: true },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+  }
+
+  async team(id: string, ownerId: string) {
+    await this.teamOwner(id, ownerId);
+    return { items: await this.prisma.projectMember.findMany({
+      where: { projectId: id, userId: { not: null }, status: { in: ['PENDING', 'ACCEPTED', 'DECLINED'] } },
+      select: { id: true, status: true, user: { select: memberIdentity } },
+      orderBy: { createdAt: 'asc' },
+    }) };
+  }
+
+  async invite(id: string, ownerId: string, email: string) {
+    await this.teamOwner(id, ownerId);
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email.trim(), mode: 'insensitive' }, ...activeMemberUser },
+      select: { id: true },
+    });
+    if (!user || user.id === ownerId) throw new BadRequestException('Enter the email of another active, verified member');
+    try {
+      await this.prisma.projectMember.create({
+        data: { projectId: id, userId: user.id, status: 'PENDING' },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('This member already has an invitation or membership');
+      }
+      throw error;
+    }
+    return { invited: true };
+  }
+
+  async invitations(userId: string) {
+    return { items: await this.prisma.projectMember.findMany({
+      where: { userId, status: { in: ['PENDING', 'ACCEPTED'] },
+        project: { archivedAt: null, owner: activeMemberUser } },
+      select: { id: true, status: true, project: { select: {
+        id: true, title: true, status: true, owner: { select: memberIdentity },
+      } } },
+      orderBy: { createdAt: 'desc' },
+    }) };
+  }
+
+  async respond(memberId: string, userId: string, accept: boolean) {
+    const changed = await this.prisma.projectMember.updateMany({
+      where: { id: memberId, userId, status: 'PENDING',
+        project: { archivedAt: null, owner: activeMemberUser } },
+      data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new NotFoundException('Invitation is no longer available');
+    return { accepted: accept };
+  }
+
+  async leave(memberId: string, userId: string) {
+    const changed = await this.prisma.projectMember.updateMany({
+      where: { id: memberId, userId, status: 'ACCEPTED', project: { archivedAt: null } },
+      data: { status: 'DECLINED', respondedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new NotFoundException('Membership is no longer available');
+    return { left: true };
+  }
+
+  async cancelInvite(id: string, memberId: string, ownerId: string) {
+    await this.teamOwner(id, ownerId);
+    const removed = await this.prisma.projectMember.deleteMany({
+      where: { id: memberId, projectId: id, status: 'PENDING', project: { ownerId, archivedAt: null } },
+    });
+    if (removed.count !== 1) throw new NotFoundException('Pending invitation is no longer available');
+    return { cancelled: true };
   }
 
   private async details(body: CreateProjectDto) {

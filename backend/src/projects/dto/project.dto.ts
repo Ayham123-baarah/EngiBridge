@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsNumber, IsString,
+  ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsEnum, IsInt, IsNumber, IsString,
   Matches, Max, MaxLength, Min, ValidateIf,
 } from 'class-validator';
 import { ProjectType } from '../../generated/prisma/client.js';
@@ -85,4 +85,14 @@ export class ProjectListQuery {
 export class SaveProjectDto {
   @IsBoolean()
   saved!: boolean;
+}
+
+export class InviteProjectMemberDto {
+  @IsEmail() @MaxLength(254)
+  email!: string;
+}
+
+export class RespondProjectInvitationDto {
+  @IsBoolean()
+  accept!: boolean;
 }

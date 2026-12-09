@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto } from './dto/project.dto.js';
+import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto, InviteProjectMemberDto, RespondProjectInvitationDto } from './dto/project.dto.js';
 import { ProjectsService } from './projects.service.js';
 
 type AuthRequest = Request & { user: { sub: string; role: string } };
@@ -57,6 +57,44 @@ export class ProjectsController {
   @UseGuards(JwtAuthGuard)
   save(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: SaveProjectDto) {
     return this.projects.setSaved(id, req.user.sub, body.saved);
+  }
+
+  @Get('invitations')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  invitations(@Req() req: AuthRequest) { return this.projects.invitations(req.user.sub); }
+
+  @Patch('invitations/:memberId/respond')
+  @UseGuards(JwtAuthGuard)
+  respond(@Req() req: AuthRequest, @Param('memberId', ParseUUIDPipe) memberId: string,
+    @Body() body: RespondProjectInvitationDto) {
+    return this.projects.respond(memberId, req.user.sub, body.accept);
+  }
+
+  @Patch('invitations/:memberId/leave')
+  @UseGuards(JwtAuthGuard)
+  leave(@Req() req: AuthRequest, @Param('memberId', ParseUUIDPipe) memberId: string) {
+    return this.projects.leave(memberId, req.user.sub);
+  }
+
+  @Get(':id/team')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  team(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.projects.team(id, req.user.sub);
+  }
+
+  @Post(':id/team')
+  @UseGuards(JwtAuthGuard)
+  invite(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: InviteProjectMemberDto) {
+    return this.projects.invite(id, req.user.sub, body.email);
+  }
+
+  @Patch(':id/team/:memberId/cancel')
+  @UseGuards(JwtAuthGuard)
+  cancel(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string) {
+    return this.projects.cancelInvite(id, memberId, req.user.sub);
   }
 
   @Get(':id')
