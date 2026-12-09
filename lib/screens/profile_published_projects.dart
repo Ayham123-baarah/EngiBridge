@@ -97,7 +97,7 @@ class _ProfilePublishedProjectsState extends State<ProfilePublishedProjects> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
       HardwareProjectOverview(repository: widget.repository, project: project, mine: false,
         favorites: widget.favorites, projectFavorites: widget.projectFavorites,
-        onSavedChanged: widget.onSavedChanged)));
+        backLabel: 'Back to profile', onSavedChanged: widget.onSavedChanged)));
   }
 
   @override

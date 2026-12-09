@@ -22,7 +22,7 @@ class HomeLatestProjects extends StatefulWidget {
   const HomeLatestProjects({super.key, required this.onBrowse,
     this.repository = const HardwareProjectsRepository(),
     this.projectFavorites, this.favorites, this.onSavedChanged,
-    this.active = true, this.refreshVersion = 0});
+    this.active = true, this.refreshVersion = 0, this.onOpenProject});
 
   final VoidCallback onBrowse;
   final HardwareProjectsRepository repository;
@@ -31,6 +31,7 @@ class HomeLatestProjects extends StatefulWidget {
   final VoidCallback? onSavedChanged;
   final bool active;
   final int refreshVersion;
+  final ValueChanged<HardwareProject>? onOpenProject;
 
   @override
   State<HomeLatestProjects> createState() => _HomeLatestProjectsState();
@@ -81,6 +82,11 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
   }
 
   Future<void> _open(HardwareProject project) async {
+    final open = widget.onOpenProject;
+    if (open != null) {
+      open(project);
+      return;
+    }
     await Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (_) => HardwareProjectOverview(
         repository: widget.repository, project: project, mine: false,

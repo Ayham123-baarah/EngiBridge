@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_details_layout.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
 import '../design_system/widgets/engi_back_to_top.dart';
@@ -22,7 +23,7 @@ import '../services/profile_identity_repository.dart';
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
     this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true,
-    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.onProjectsChanged});
+    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.onProjectsChanged, this.onPreview});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
@@ -32,6 +33,7 @@ class HardwareProjectsScreen extends StatefulWidget {
   final ProjectFavoritesStore? projectFavorites;
   final int savedVersion, exploreVersion;
   final VoidCallback? onProjectsChanged;
+  final void Function(HardwareProject project, bool mine)? onPreview;
 
   @override
   State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
@@ -353,6 +355,11 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   Future<void> _previewProject(HardwareProject project) async {
+    final preview = widget.onPreview;
+    if (preview != null) {
+      preview(project, _mine);
+      return;
+    }
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       HardwareProjectOverview(repository: widget.repository, project: project, mine: _mine,
         favorites: widget.favorites,
@@ -714,13 +721,16 @@ class HardwareProjectCard extends StatelessWidget {
 
 
 class HardwareProjectOverview extends StatefulWidget {
-  const HardwareProjectOverview({super.key, required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged});
+  const HardwareProjectOverview({super.key, required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged,
+    this.onBack, this.backLabel = 'Back to projects'});
   final HardwareProjectsRepository repository;
   final HardwareProject project;
   final bool mine;
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onSavedChanged;
+  final VoidCallback? onBack;
+  final String backLabel;
   @override
   State<HardwareProjectOverview> createState() => _HardwareProjectOverviewState();
 }
@@ -733,21 +743,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     _detail = widget.repository.detail(widget.project.id, mine: widget.mine);
   }
 
-  Widget _panel({required Widget child}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .8)),
-        boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .09),
-          blurRadius: 18, offset: const Offset(0, 5))],
-      ),
-      child: child,
-    );
-  }
+  Widget _panel({required Widget child}) => EngiDetailsPanel(padding: const EdgeInsets.all(24), child: child);
 
   Widget _heading(String label, IconData icon) => Row(children: [
     Container(width: 38, height: 38, decoration: BoxDecoration(
@@ -794,10 +790,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         const Text('No cover image'),
       ])),
     );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+    return EngiDetailsPanel(color: Colors.white,
       child: AspectRatio(
-        aspectRatio: 16 / 9,
+        aspectRatio: 5 / 4,
         child: url == null ? placeholder : Image.network(url, fit: BoxFit.contain,
           errorBuilder: (_, _, _) => placeholder,
           loadingBuilder: (_, child, progress) => progress == null
@@ -808,13 +803,20 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
 
   Widget _intro(HardwareProject p) => _panel(child: Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        _tag(p.category.name), _tag(hardwareProjectTypeLabel(p.type)),
-        if (p.status != null) _tag(hardwareProjectStatusLabel(p.status!)),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
+          _tag(p.category.name), _tag(hardwareProjectTypeLabel(p.type)),
+          if (p.status != null) _tag(hardwareProjectStatusLabel(p.status!)),
+        ])),
+        if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
+          const SizedBox(width: 8),
+          ProjectSaveButton(store: widget.projectFavorites!, projectId: p.id,
+            onChanged: widget.onSavedChanged),
+        ],
       ]),
       const SizedBox(height: 16),
       Text(p.title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
+        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
       if (p.shortDescription.trim().isNotEmpty) ...[
         const SizedBox(height: 10),
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
@@ -824,11 +826,6 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       const SizedBox(height: 8),
       _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId,
          favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
-      if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
-        const SizedBox(height: 14),
-        ProjectSaveButton(store: widget.projectFavorites!, projectId: p.id,
-          showLabel: true, onChanged: widget.onSavedChanged),
-      ],
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 16),
         Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
@@ -903,51 +900,36 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
   }
 
   Widget _content(HardwareProject p) => LayoutBuilder(builder: (context, area) {
-    final wide = area.maxWidth >= 860;
+    final wide = area.maxWidth >= 740;
     final gallery = ProjectOverviewSections(key: ValueKey('images-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'images', fallback: _cover(p));
     final parts = ProjectOverviewSections(key: ValueKey('components-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'components', onOpenProduct: _openProduct);
     final resources = ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'resources');
-    Widget pair(Widget left, Widget right) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(flex: 3, child: left),
-      const SizedBox(width: 20),
-      Expanded(flex: 2, child: right),
-    ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('ENGINEERING COMMUNITY / PROJECT DETAILS',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
-      const SizedBox(height: 16),
-      if (wide) ...[
-        pair(gallery, _intro(p)),
-        const SizedBox(height: 22),
-        pair(_description(p), _technical(p)),
-        const SizedBox(height: 22),
-        pair(parts, resources),
-      ] else ...[
-        _intro(p),
-        const SizedBox(height: 18),
-        gallery,
-        const SizedBox(height: 18),
-        _description(p),
-        const SizedBox(height: 18),
-        _technical(p),
-        const SizedBox(height: 18),
-        parts,
-        const SizedBox(height: 18),
-        resources,
-      ],
+      EngiDetailsPair(left: gallery, right: _intro(p), wide: wide),
+      const SizedBox(height: 20),
+      EngiDetailsPair(left: _description(p), right: _technical(p), wide: wide),
+      const SizedBox(height: 20),
+      EngiDetailsPair(left: parts, right: resources, wide: wide),
     ]);
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Project overview')),
-    body: EngiPageScroll(
-      maxWidth: 1200,
-      padding: EdgeInsets.all(EngiContent.insetFor(MediaQuery.sizeOf(context).width)),
+  Widget build(BuildContext context) {
+    final page = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      EngiDetailsBreadcrumb(children: [
+        TextButton.icon(onPressed: widget.onBack ?? () => Navigator.maybePop(context),
+          icon: const Icon(Icons.arrow_back), label: Text(widget.backLabel)),
+        const Icon(Icons.chevron_right, size: 16),
+        Text(widget.project.category.name),
+        const SizedBox(width: 8),
+        const Icon(Icons.chevron_right, size: 16),
+        Text(hardwareProjectTypeLabel(widget.project.type)),
+      ]),
+      Expanded(child: EngiPageScroll(
+      key: ValueKey('project-details-${widget.project.id}'),
       showBackToTop: true,
       child: FutureBuilder<HardwareProject>(future: _detail, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -956,8 +938,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         if (!snapshot.hasData || snapshot.hasError) {
           return Center(child: Column(children: [
             const Text('Project unavailable.'),
-            TextButton(onPressed: () => setState(() => _detail =
-              widget.repository.detail(widget.project.id, mine: widget.mine)),
+            TextButton(onPressed: () => setState(() {
+              _detail = widget.repository.detail(widget.project.id, mine: widget.mine);
+            }),
               child: const Text('Retry')),
           ]));
         }
@@ -969,8 +952,10 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
           child: _content(snapshot.data!),
         );
       }),
-    ),
-  );
+    )),
+    ]);
+    return widget.onBack == null ? Scaffold(body: SafeArea(child: page)) : page;
+  }
 }
 
 
@@ -996,9 +981,8 @@ class _ProjectAuthorState extends State<_ProjectAuthor> {
     future: _profile, builder: (context, snapshot) {
       final avatar = snapshot.data?.avatarUrl;
       final userId = widget.userId;
-      final scheme = Theme.of(context).colorScheme;
       return Material(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .55),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),

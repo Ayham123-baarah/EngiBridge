@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_details_layout.dart';
 import '../design_system/widgets/engi_back_to_top.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_notice.dart';
@@ -977,8 +978,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               : _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error)),
           ])),
           if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          EngiDetailsBreadcrumb(children: [
               TextButton.icon(onPressed: () => setState(() => _details = null),
                 icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')),
               if (_details!['category_id'] != null) ...[
@@ -995,7 +995,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   _clearFilters(); _selectCategory(id); setState(() { _subcategoryId = sub; _details = null; });
                 }, child: Text(data.subcategory(_id(_details!['subcategory_id'])))),
               ],
-            ])),
+            ]),
           Expanded(child: _productDetails(data)),
         ]),
         ]);

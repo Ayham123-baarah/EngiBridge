@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import 'engi_product_card.dart';
+import 'engi_details_layout.dart';
 
 /// Displays catalog data without inventing specifications or seller services.
 class EngiProductDetails extends StatefulWidget {
@@ -56,12 +57,7 @@ class EngiProductDetails extends StatefulWidget {
 class _EngiProductDetailsState extends State<EngiProductDetails> {
   bool _showSpecs = false;
 
-  Widget _panel(Widget child) => Card(
-    margin: EdgeInsets.zero,
-    color: const Color(0xFFFFFBF3),
-    clipBehavior: Clip.antiAlias,
-    child: child,
-  );
+  Widget _panel(Widget child) => EngiDetailsPanel(child: child);
 
   TextStyle? _heading(BuildContext context, {bool large = false}) {
     final theme = Theme.of(context).textTheme;
@@ -215,20 +211,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (wide)
-            IntrinsicHeight(child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(flex: 5, child: photo),
-                const SizedBox(width: 20),
-                Expanded(flex: 6, child: summary),
-              ],
-            ))
-          else ...[
-            photo,
-            const SizedBox(height: 16),
-            summary,
-          ],
+          EngiDetailsPair(left: photo, right: summary, wide: wide, equalHeight: wide),
           const SizedBox(height: 20),
           _panel(Padding(
             padding: const EdgeInsets.all(24),

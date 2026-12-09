@@ -12,6 +12,7 @@ import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_hero_slider.dart';
 import 'home_latest_projects.dart';
 import '../services/project_favorites_store.dart';
+import '../models/hardware_project.dart';
 import '../design_system/widgets/engi_home_ai_tools.dart';
 import 'ai_tools_screen.dart';
 import '../utils/latest_components.dart';
@@ -20,12 +21,13 @@ import '../services/home_products.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0, this.favorites, this.active = true,
-    this.projectFavorites, this.projectRevision = 0, this.onProjectSavedChanged, this.onBrowseProjects});
+    this.projectFavorites, this.projectRevision = 0, this.onProjectSavedChanged, this.onBrowseProjects, this.onOpenProject});
 
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final int projectRevision;
   final VoidCallback? onProjectSavedChanged, onBrowseProjects;
+  final ValueChanged<HardwareProject>? onOpenProject;
   final int catalogRevision;
   final bool active;
   final ValueChanged<int> onNavigate;
@@ -162,6 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 28),
                     EngiReveal(child: HomeLatestProjects(
                       onBrowse: widget.onBrowseProjects ?? () => widget.onNavigate(1),
+                       onOpenProject: widget.onOpenProject,
                       favorites: widget.favorites, projectFavorites: widget.projectFavorites,
                       onSavedChanged: widget.onProjectSavedChanged,
                       refreshVersion: widget.projectRevision, active: widget.active)),

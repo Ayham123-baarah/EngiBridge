@@ -5,6 +5,7 @@ import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
 import 'services/hardware_projects_repository.dart';
+import 'models/hardware_project.dart';
 import 'services/project_favorites_store.dart';
 import 'services/messaging_repository.dart';
 import 'services/messaging_realtime.dart';
@@ -67,6 +68,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int currentIndex = 0;
   int navigationVersion = 0;
   final _workspaceKey = GlobalKey();
+  (HardwareProject, bool)? _projectDetail;
+
+  void _openProjectDetail(HardwareProject project, bool mine) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      currentIndex = 1;
+      _projectDetail = (project, mine);
+    });
+  }
+
+  void _closeProjectDetail() => setState(() { _projectDetail = null; });
   int _catalogRevision = 0;
   int _catalogNavigation = 0;
   int _projectRevision = 0, _homeSavedRevision = 0, _exploreProjectsVersion = 0;
@@ -179,7 +191,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
       setState(() {
         _initialChat = chat;
-        currentIndex = 5;
+        _projectDetail = null;
+      currentIndex = 5;
         navigationVersion++;
       });
     } catch (_) {
@@ -236,9 +249,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void changePage(int index) {
-    if (index == currentIndex && index != 3) return;
+    if (index == currentIndex && index != 3 && _projectDetail == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _projectDetail = null;
       currentIndex = index;
       _initialChat = null;
       _initialFavorites = false;
@@ -256,6 +270,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _catalogQuery = '';
       _catalogComponentId = null;
       _headerSearch.clear();
+      _projectDetail = null;
       currentIndex = 3;
       navigationVersion++;
     });
@@ -267,6 +282,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _catalogQuery = '';
       _catalogComponentId = null;
       _headerSearch.clear();
+      _projectDetail = null;
       currentIndex = 4;
       navigationVersion++;
     });
@@ -278,6 +294,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _headerSearch.clear();
       _catalogComponentId = id;
       _catalogNavigation++;
+      _projectDetail = null;
       currentIndex = 2;
       navigationVersion++;
     });
@@ -291,6 +308,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _catalogQuery = query;
       _catalogComponentId = null;
       _catalogNavigation++;
+      _projectDetail = null;
       currentIndex = 2;
       navigationVersion++;
     });
@@ -326,9 +344,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _activePage() => EngiWorkspaceStack(
-    key: _workspaceKey, index: currentIndex, pageCount: _titles.length,
-    retainedIndices: const {0, 1, 2}, pageBuilder: _page);
+  Widget _activePage() {
+    final detail = _projectDetail;
+    return IndexedStack(index: detail == null ? 0 : 1, sizing: StackFit.expand, children: [
+      TickerMode(enabled: detail == null, child: ExcludeFocus(excluding: detail != null,
+        child: EngiWorkspaceStack(
+          key: _workspaceKey, index: currentIndex, pageCount: _titles.length,
+          retainedIndices: const {0, 1, 2}, pageBuilder: _page))),
+      if (detail != null) HardwareProjectOverview(
+        key: ValueKey('shell-project-${detail.$1.id}-${detail.$2}'),
+        repository: const HardwareProjectsRepository(), project: detail.$1, mine: detail.$2,
+        favorites: _favorites, projectFavorites: _projectFavorites,
+        onSavedChanged: _homeProjectSaved, onBack: _closeProjectDetail)
+      else const SizedBox.shrink(),
+    ]);
+  }
 
   Widget _page(int index) {
     final Widget page = switch (index) {
@@ -336,6 +366,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites,
         projectFavorites: _projectFavorites, projectRevision: _projectRevision + _catalogRevision,
         onProjectSavedChanged: _homeProjectSaved, onBrowseProjects: _browseProjects,
+         onOpenProject: (project) => _openProjectDetail(project, false),
         active: currentIndex == 0),
       1 => FutureBuilder<UserProfile>(
         future: _profileFuture,
@@ -344,7 +375,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           favorites: _favorites,
           enableSaved: true, projectFavorites: _projectFavorites,
           savedVersion: _homeSavedRevision, exploreVersion: _exploreProjectsVersion,
-          onProjectsChanged: _projectsChanged,
+          onProjectsChanged: _projectsChanged, onPreview: _openProjectDetail,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
       2 => FutureBuilder<UserProfile>(

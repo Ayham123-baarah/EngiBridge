@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design_system/design_tokens.dart';
+import '../design_system/widgets/engi_details_layout.dart';
 import '../design_system/widgets/project_part_picker.dart';
 import '../design_system/widgets/project_video_player.dart';
 import '../services/auth_session.dart';
@@ -110,12 +111,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
   }
 
   Widget _panel(String title, IconData icon, Widget child) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(width: double.infinity, padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .8)),
-        boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .09),
-          blurRadius: 18, offset: const Offset(0, 5))]),
+    return EngiDetailsPanel(padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(width: 38, height: 38, decoration: BoxDecoration(
@@ -480,20 +476,19 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(20),
-      boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.shadow.withValues(alpha: .14),
-        blurRadius: 20, offset: const Offset(0, 6))]),
-      child: ClipRRect(borderRadius: BorderRadius.circular(20), child: AspectRatio(aspectRatio: 16 / 9,
+    EngiDetailsPanel(color: Colors.white,
+      child: AspectRatio(aspectRatio: 5 / 4,
       child: Stack(fit: StackFit.expand, children: [
-        ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: InkWell(onTap: _expand, child: _photo(_index, BoxFit.contain))),
+        Material(color: Colors.white,
+          child: InkWell(onTap: _expand, child: Padding(padding: const EdgeInsets.all(18),
+            child: _photo(_index, BoxFit.contain)))),
         Positioned(top: 10, right: 10, child: IconButton.filledTonal(
           tooltip: 'Enlarge project photo', onPressed: _expand, icon: const Icon(Icons.fullscreen))),
         if (_index > 0) Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
           tooltip: 'Previous image', onPressed: () => setState(() => _index--), icon: const Icon(Icons.chevron_left)))),
         if (_index < widget.rows.length - 1) Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
           tooltip: 'Next image', onPressed: () => setState(() => _index++), icon: const Icon(Icons.chevron_right)))),
-      ])))),
+      ]))),
     const SizedBox(height: 12),
     Row(children: [
       const Icon(Icons.photo_library_outlined, size: 16, color: EngiColors.accentDark),
