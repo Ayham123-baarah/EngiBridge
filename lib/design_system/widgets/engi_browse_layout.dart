@@ -32,7 +32,7 @@ class EngiBrowseHeading extends StatelessWidget {
   });
 }
 
-/// The count is optional: projects do not currently expose category totals.
+/// Counts are optional until the corresponding browse data has loaded.
 /// Content determines the height so two-line labels never get clipped.
 class EngiBrowseCategoryTile extends StatelessWidget {
   const EngiBrowseCategoryTile({super.key, required this.label, required this.icon,
@@ -99,7 +99,7 @@ abstract final class EngiBrowseMetrics {
   static double cardWidth(double width) => (width - (columns(width) - 1) * gap) / columns(width);
   static double cardHeight(BuildContext context, double width) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    return (width < 214 ? 418.0 : 366.0) + (scale > 1 ? (scale - 1) * 220 : 0);
+    return (width < 214 ? 418.0 : 370.0) + (scale > 1 ? (scale - 1) * 220 : 0);
   }
 
   static double horizontalInset(double width) {
@@ -271,7 +271,8 @@ class EngiBrowseCard extends StatelessWidget {
   static Widget details(VoidCallback onTap) => TextButton(
     onPressed: onTap,
     style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark,
-      padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 36)),
+      padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 44),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
     child: const Row(mainAxisSize: MainAxisSize.min, children: [
       Text('Details'), SizedBox(width: 4), Icon(Icons.arrow_outward, size: 17),
     ]));
