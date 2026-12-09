@@ -272,7 +272,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
     final videos = projectRows(data['videos']);
     final resources = projectRows(data['resources']);
     Widget tile(Map<String, dynamic> row, bool video) => Material(
-      color: Colors.transparent,
+      type: MaterialType.transparency,
       borderRadius: BorderRadius.circular(10),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
