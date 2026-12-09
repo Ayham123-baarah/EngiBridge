@@ -297,7 +297,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
               child: InkWell(
                 key: ValueKey('home-project-cover-${p.id}'),
                 onTap: () => _open(() => widget.onOpen(p)),
-                hoverColor: EngiColors.accent.withValues(alpha: .06),
+                hoverColor: EngiColors.accent.withValues(alpha: .12),
               ),
             )),
           ]),
@@ -379,19 +379,46 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   Widget build(BuildContext context) {
     final count = widget.projects.length;
     final scheme = Theme.of(context).colorScheme;
+    final lift = _hovered && widget.active && !_reduced;
+    final motionDuration = _reduced ? Duration.zero : const Duration(milliseconds: 180);
     return MouseRegion(
-      onEnter: (_) { _hovered = true; _syncTimer(); },
-      onExit: (_) { _hovered = false; _syncTimer(); },
+      onEnter: (_) {
+        if (_hovered) return;
+        setState(() => _hovered = true);
+        _syncTimer();
+      },
+      onExit: (_) {
+        if (!_hovered) return;
+        setState(() => _hovered = false);
+        _syncTimer();
+      },
       child: Focus(
         onFocusChange: (value) { _focused = value; _syncTimer(); },
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
+          TweenAnimationBuilder<double>(
+            key: const ValueKey('home-project-showcase-hover'),
+            tween: Tween<double>(begin: 0, end: lift ? 1 : 0),
+            duration: motionDuration,
+            curve: Curves.easeOut,
+            builder: (context, progress, child) => Transform.translate(
+              offset: Offset(0, -4 * progress),
+              transformHitTests: false,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(EngiRadius.lg),
+                  boxShadow: [BoxShadow(
+                    color: scheme.shadow.withValues(alpha: .09 + .10 * progress),
+                    blurRadius: 18 + 8 * progress,
+                    offset: Offset(0, 5 + 5 * progress))],
+                ),
+                child: child,
+              ),
+            ),
+            child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(color: scheme.surface,
               border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(EngiRadius.lg),
-              boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .09),
-                blurRadius: 18, offset: const Offset(0, 5))]),
+              borderRadius: BorderRadius.circular(EngiRadius.lg)),
             child: LayoutBuilder(builder: (context, area) => ClipRect(
               child: AnimatedSwitcher(
                 duration: _reduced ? Duration.zero : const Duration(milliseconds: 450),
@@ -416,6 +443,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
                 child: _slide(context, area.maxWidth),
               ),
             )),
+            ),
           ),
           if (count > 1) ...[
             const SizedBox(height: 8),
