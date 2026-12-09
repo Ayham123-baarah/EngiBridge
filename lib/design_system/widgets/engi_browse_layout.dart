@@ -253,3 +253,29 @@ class EngiBrowseCard extends StatelessWidget {
       Text('Details'), SizedBox(width: 4), Icon(Icons.arrow_outward, size: 17),
     ]));
 }
+
+class EngiBrowseSelect<T> extends StatelessWidget {
+  const EngiBrowseSelect({super.key, required this.label, required this.value,
+    required this.items, required this.onChanged});
+  final String label;
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InputDecorator(
+      decoration: InputDecoration(labelText: label, isDense: true, enabled: onChanged != null,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        constraints: const BoxConstraints(minHeight: 48),
+        filled: true,
+        fillColor: onChanged == null || theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
+      child: DropdownButtonHideUnderline(child: DropdownButton<T>(
+        value: value, isExpanded: true, isDense: true, items: items, onChanged: onChanged,
+      )),
+    );
+  }
+}
