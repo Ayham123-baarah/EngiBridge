@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
-import 'package:engibridge/screens/hardware_projects_screen.dart';
 import 'package:engibridge/screens/home_latest_projects.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 import 'package:engibridge/services/project_favorites_store.dart';
@@ -61,8 +60,9 @@ void main() {
     expect(find.textContaining('No published projects yet'), findsNothing);
     repository.pending.complete(const HardwareProjectPage(items: [_project], hasMore: false));
     await tester.pumpAndSettle();
-    expect(find.byType(HardwareProjectCard), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-project-project-1')), findsOneWidget);
     expect(find.text('Dual Head CNC'), findsOneWidget);
+    expect(find.byTooltip('Next project'), findsNothing);
     await tester.tap(find.byTooltip('Save project'));
     await tester.pumpAndSettle();
     expect(store.contains(_project.id), isTrue);
@@ -93,6 +93,48 @@ void main() {
     repository.pending.complete(const HardwareProjectPage(items: [_project], hasMore: false));
     await tester.pumpAndSettle();
     expect(find.text('Dual Head CNC'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('showcase rotates only five projects and pauses when Home is inactive', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _Repository();
+    Widget app(bool active) => MaterialApp(home: Scaffold(
+      body: SingleChildScrollView(child: HomeLatestProjects(
+        repository: repository, active: active, onBrowse: () {},
+      )),
+    ));
+    await tester.pumpWidget(app(true));
+    repository.pending.complete(HardwareProjectPage(
+      items: List.generate(6, (i) => HardwareProject(
+        id: 'slide-$i', title: 'Prototype $i', type: 'GRADUATION',
+        ownerName: 'Engineer', category: const HardwareProjectCategory(id: 1, name: 'Robotics'),
+        shortDescription: 'Project summary',
+      )), hasMore: false,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Prototype 0'), findsOneWidget);
+    expect(find.byTooltip('Show project 5'), findsOneWidget);
+    expect(find.byTooltip('Show project 6'), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('Prototype 1'), findsOneWidget);
+    await tester.pumpWidget(app(false));
+    await tester.pump(const Duration(seconds: 12));
+    await tester.pumpAndSettle();
+    expect(find.text('Prototype 1'), findsOneWidget);
+    await tester.pumpWidget(app(true));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('Prototype 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show project 5'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prototype 4'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prototype 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
