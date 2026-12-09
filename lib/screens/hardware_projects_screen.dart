@@ -21,12 +21,13 @@ import '../services/profile_identity_repository.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
-    this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false});
+    this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
   final FavoritesStore? favorites;
   final bool enableSaved;
+  final bool active;
 
   @override
   State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
@@ -42,6 +43,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   List<HardwareProject> _items = [];
   Map<int, int>? _categoryCounts;
   Timer? _debounce;
+  // Exact query keys prevent owner/draft or saved results from leaking into
+  // public browsing while a different request is loading.
+  final _cache = <(bool, bool, String, int?, String?), ({List<HardwareProject> items,
+    Map<int, int>? counts, int page, bool more, DateTime loadedAt})>{};
+  (bool, bool, String, int?, String?) get _queryKey =>
+      (_mine, _saved, _search.text.trim(), _category, _type);
+  bool _hasResults = false;
+  bool _failedAppend = false;
   int _request = 0, _page = 1;
   int? _category;
   String? _type;
@@ -61,8 +70,16 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   void didUpdateWidget(covariant HardwareProjectsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshVersion != widget.refreshVersion) {
+      _cache.clear();
       unawaited(_loadCategories());
       unawaited(_load());
+    } else if (!oldWidget.active && widget.active) {
+      final cached = _cache[_queryKey];
+      if (cached == null || DateTime.now().difference(cached.loadedAt) >= const Duration(minutes: 1)) {
+        unawaited(_loadCategories());
+        unawaited(_load());
+        if (widget.enableSaved) unawaited(_projectFavorites.load());
+      }
     }
   }
 
@@ -86,16 +103,28 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     }
   }
 
-  Future<void> _load({bool append = false}) async {
+  Future<void> _load({bool append = false, bool useFreshCache = false}) async {
     _debounce?.cancel();
     final request = ++_request;
+    final key = _queryKey;
+    final cached = _cache[key];
+    final fresh = !append && useFreshCache && cached != null &&
+        DateTime.now().difference(cached.loadedAt) < const Duration(minutes: 1);
     final page = append ? _page + 1 : 1;
     setState(() {
       _error = null;
+      _failedAppend = false;
       _loadingMore = append;
-      _loading = !append;
-      if (!append) { _items = []; _more = false; _categoryCounts = null; }
+      _loading = !append && !fresh;
+      if (!append) {
+        _items = cached?.items ?? [];
+        _hasResults = cached != null;
+        _more = cached?.more ?? false;
+        _page = cached?.page ?? 1;
+        _categoryCounts = cached?.counts;
+      }
     });
+    if (fresh) return;
     try {
       final data = _saved
         ? await widget.repository.savedPage(page: page, query: _search.text, categoryId: _category, type: _type)
@@ -106,10 +135,15 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         _items = append ? [..._items, ...data.items.where((p) => !_items.any((old) => old.id == p.id))] : data.items;
         if (!append) _categoryCounts = data.categoryCounts;
         _page = page; _more = data.hasMore; _loading = false; _loadingMore = false;
+        _hasResults = true;
+        _cache.remove(key);
+        _cache[key] = (items: _items, counts: _categoryCounts, page: _page,
+          more: _more, loadedAt: DateTime.now());
+        if (_cache.length > 12) _cache.remove(_cache.keys.first);
       });
     } catch (_) {
       if (!mounted || request != _request) return;
-      setState(() { _error = 'Could not load projects. Please try again.'; _loading = false; _loadingMore = false; });
+      setState(() { _error = 'Could not load projects. Please try again.'; _loading = false; _loadingMore = false; _failedAppend = append; });
     }
   }
 
@@ -117,7 +151,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     if (_mine == mine && !_saved) return;
     if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     setState(() { _mine = mine; _saved = false; _search.clear(); _category = null; _type = null; });
-    unawaited(_load());
+    unawaited(_load(useFreshCache: true));
   }
 
   void _showSaved() {
@@ -125,10 +159,11 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     setState(() { _mine = false; _saved = true; _search.clear(); _category = null; _type = null; });
     unawaited(_projectFavorites.load());
-    unawaited(_load());
+    unawaited(_load(useFreshCache: true));
   }
 
   void _savedChanged() {
+    _cache.removeWhere((key, _) => key.$2);
     if (mounted && _saved) unawaited(_load());
   }
 
@@ -140,8 +175,9 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   void _searchChanged(String value) {
     _debounce?.cancel();
     ++_request;
-    setState(() { _loading = true; _loadingMore = false; _more = false; _error = null; });
-    _debounce = Timer(const Duration(milliseconds: 350), () => unawaited(_load()));
+    setState(() { _loading = true; _loadingMore = false; _more = false; _error = null;
+      _items = []; _hasResults = false; _categoryCounts = null; });
+    _debounce = Timer(const Duration(milliseconds: 350), () => unawaited(_load(useFreshCache: true)));
   }
 
   Future<void> _create() async {
@@ -158,6 +194,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
       PublishHardwareProjectScreen(repository: widget.repository, categories: _categories)));
     if (!mounted || created != true) return;
+    _cache.clear();
     setState(() { _mine = true; _saved = false; _search.clear(); _category = null; _type = null; });
     await _load();
   }
@@ -191,6 +228,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
         PublishHardwareProjectScreen(repository: widget.repository, categories: _categories, initial: project)));
       if (mounted) {
+        _cache.clear();
         await _load();
         if (widget.enableSaved) unawaited(_projectFavorites.load());
       }
@@ -219,6 +257,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       await widget.repository.mutate(project.id, '/archive', revision);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project removed.')));
+      _cache.clear();
       await _load();
       if (widget.enableSaved) unawaited(_projectFavorites.load());
     } catch (_) {
@@ -343,7 +382,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   );
 
   Widget _results() {
-    if (_loading) {
+    if (_loading && !_hasResults) {
       return const _ProjectLoadingGrid();
     }
     if (_items.isEmpty && _error == null) {
@@ -375,9 +414,9 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         }),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child:
         Column(children: [Text(_error!, textAlign: TextAlign.center),
-          TextButton.icon(onPressed: () => unawaited(_load(append: _items.isNotEmpty)),
+          TextButton.icon(onPressed: () => unawaited(_load(append: _failedAppend)),
             icon: const Icon(Icons.refresh), label: const Text('Retry'))]))),
-      if (_more && _error == null) Padding(padding: const EdgeInsets.only(top: 20), child: Center(
+      if (_more && _error == null && !_loading) Padding(padding: const EdgeInsets.only(top: 20), child: Center(
         child: OutlinedButton(onPressed: _loadingMore ? null : () => unawaited(_load(append: true)),
           child: Text(_loadingMore ? 'Loading…' : 'Load more')))),
     ]);
@@ -401,7 +440,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
-          if (!_loading && _error == null)
+          if (_hasResults && _error == null)
             Text('${_items.length} ${_items.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
               style: Theme.of(context).textTheme.bodySmall),
         ]),
@@ -417,8 +456,10 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     if (_filtered) Align(alignment: Alignment.centerLeft,
       child: TextButton(onPressed: _resetFilters, child: const Text('Reset filters'))),
     const SizedBox(height: 12),
+    if (_loading && _hasResults)
+      const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2)),
     TweenAnimationBuilder<double>(
-      key: ValueKey((_mine, _saved, _loading)),
+      key: ValueKey((_mine, _saved)),
       tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .82, end: 1.0),
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeOut,
