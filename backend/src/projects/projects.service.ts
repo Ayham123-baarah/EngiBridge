@@ -35,14 +35,25 @@ export class ProjectsService {
     });
   }
 
+  // Count the entire visible tab, not the current page or active filters.
+  private async categoryCounts(where: Prisma.ProjectWhereInput) {
+    const rows = await this.prisma.project.groupBy({
+      by: ['categoryId'], where, _count: { _all: true },
+    });
+    return Object.fromEntries(rows.map(row => [row.categoryId, row._count._all]));
+  }
+
   async approved(query: ProjectListQuery, savedBy?: string) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const q = query.q?.trim();
+    const scope: Prisma.ProjectWhereInput = {
+      ...publicWhere,
+      ...(savedBy ? { reactions: { some: { userId: savedBy, type: 'SAVE' as const } } } : {}),
+    };
     const items = await this.prisma.project.findMany({
       where: {
-        ...publicWhere,
-        ...(savedBy ? { reactions: { some: { userId: savedBy, type: 'SAVE' as const } } } : {}),
+        ...scope,
         ...(query.categoryId !== undefined ? { categoryId: query.categoryId } : {}),
         ...(query.type !== undefined ? { type: query.type } : {}),
         ...(q ? { OR: [
@@ -63,6 +74,7 @@ export class ProjectsService {
         coverImageUrl: media[0] ? '/projects/' + project.id + '/images/' + media[0].id : null,
       })),
       page, limit, hasMore: items.length > limit,
+      ...(page === 1 ? { categoryCounts: await this.categoryCounts(scope) } : {}),
     };
   }
 
@@ -104,9 +116,10 @@ export class ProjectsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const q = query.q?.trim();
+    const scope: Prisma.ProjectWhereInput = { ownerId, archivedAt: null };
     const items = await this.prisma.project.findMany({
       where: {
-        ownerId, archivedAt: null,
+        ...scope,
         ...(query.categoryId !== undefined ? { categoryId: query.categoryId } : {}),
         ...(query.type !== undefined ? { type: query.type } : {}),
         ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
@@ -124,6 +137,7 @@ export class ProjectsService {
         coverImageUrl: media[0] ? '/projects/' + project.id + '/private-images/' + media[0].id : null,
       })),
       page, limit, hasMore: items.length > limit,
+      ...(page === 1 ? { categoryCounts: await this.categoryCounts(scope) } : {}),
     };
   }
 
