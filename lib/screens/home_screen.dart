@@ -18,10 +18,11 @@ import '../services/auth_session.dart';
 import '../services/home_products.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0, this.favorites});
+  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0, this.favorites, this.active = true});
 
   final FavoritesStore? favorites;
   final int catalogRevision;
+  final bool active;
   final ValueChanged<int> onNavigate;
   final ValueChanged<String> onProductDetails;
   final ValueChanged<AiToolsView> onAiTool;
@@ -33,6 +34,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _api = AuthApi();
   late Future<List<Map<String, dynamic>>> _catalog;
+  List<Map<String, dynamic>>? _cached;
+  DateTime? _loadedAt;
+  int _request = 0;
 
   @override
   void initState() {
@@ -49,12 +53,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.catalogRevision != widget.catalogRevision) {
+    if (oldWidget.catalogRevision != widget.catalogRevision ||
+        (!oldWidget.active && widget.active && (_loadedAt == null ||
+          DateTime.now().difference(_loadedAt!) >= const Duration(minutes: 1)))) {
       _catalog = _loadCatalog();
     }
   }
 
-  Future<List<Map<String, dynamic>>> _loadCatalog() => loadHomeProducts(_api);
+  Future<List<Map<String, dynamic>>> _loadCatalog() async {
+    final request = ++_request;
+    final rows = await loadHomeProducts(_api);
+    if (mounted && request == _request) {
+      _cached = rows;
+      _loadedAt = DateTime.now();
+    }
+    return rows;
+  }
 
   Widget _product(Map<String, dynamic> product) {
     final student = product['isStudentListing'] == true;
@@ -99,7 +113,9 @@ class _HomeScreenState extends State<HomeScreen> {
         child: FutureBuilder<List<Map<String, dynamic>>>(
               future: _catalog,
               builder: (context, snapshot) {
-                final items = snapshot.data ?? [];
+                final cached = _cached ?? snapshot.data;
+                final loading = snapshot.connectionState != ConnectionState.done;
+                final items = cached ?? [];
                 final preview = latestComponents(items, limit: 12);
                 final header = Row(children: [
                       Expanded(child: Text('Recently added',
@@ -120,18 +136,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     EngiHeroSlider(onNavigate: widget.onNavigate),
                     const SizedBox(height: 24),
-                    if (snapshot.connectionState != ConnectionState.done || snapshot.hasError || preview.isEmpty)
+                    if (preview.isEmpty)
                       header,
-                    if (snapshot.connectionState != ConnectionState.done || snapshot.hasError || preview.isEmpty)
+                    if (preview.isEmpty)
                       const SizedBox(height: 12),
-                    if (snapshot.connectionState != ConnectionState.done)
-                      const EngiLoadingCards()
-                    else if (snapshot.hasError)
+                    if (loading && cached != null)
+                      const LinearProgressIndicator(minHeight: 2),
+                    if (snapshot.hasError)
                       TextButton(onPressed: () => setState(() => _catalog = _loadCatalog()),
-                        child: const Text('Catalog unavailable. Retry'))
-                    else if (preview.isEmpty)
+                        child: const Text('Catalog unavailable. Retry')),
+                    if (loading && cached == null)
+                      const EngiLoadingCards()
+                    else if (preview.isEmpty && !snapshot.hasError)
                       const Text('No marketplace products yet.')
-                    else
+                    else if (preview.isNotEmpty)
                       EngiRecentProductsSlider(header: header,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 28,
                         cards: [for (final product in preview) _product(product)]),
