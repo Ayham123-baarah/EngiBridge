@@ -237,13 +237,13 @@ class EngiBrowseCard extends StatelessWidget {
             );
             final content = Padding(
               padding: const EdgeInsets.fromLTRB(
-                EngiBrowseMetrics.bodyPadding, 12, EngiBrowseMetrics.bodyPadding, 9),
+                EngiBrowseMetrics.bodyPadding, 10, EngiBrowseMetrics.bodyPadding, 8),
               child: Column(
                 mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (compact) body else Expanded(child: body),
-                  const Divider(height: 18),
+                  const Divider(height: 12),
                   footer,
                 ],
               ),
