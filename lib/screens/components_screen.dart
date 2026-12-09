@@ -26,13 +26,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites, this.marketplaceRepository = const MarketplaceRepository()});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites, this.marketplaceRepository = const MarketplaceRepository(), this.active = true,
+    this.navigationRequest = 0, this.onCatalogChanged});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
   final FavoritesStore? favorites;
   final VoidCallback? onOpenFavorites;
   final MarketplaceRepository marketplaceRepository;
+  final bool active;
+  final int navigationRequest;
+  final VoidCallback? onCatalogChanged;
 
   final int catalogRevision;
   final String? displayName;
@@ -46,6 +50,10 @@ class ComponentsScreen extends StatefulWidget {
 
 class _ComponentsScreenState extends State<ComponentsScreen> {
   late Future<_Catalog> _future;
+  _Catalog? _cachedCatalog;
+  DateTime? _loadedAt;
+  int _fetchVersion = 0;
+  bool _visitedListings = false;
   final _searchController = TextEditingController();
   String _search = '';
   bool _mine = false;
@@ -92,9 +100,20 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   @override
   void didUpdateWidget(covariant ComponentsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.catalogRevision != widget.catalogRevision) {
-      _pendingComponentId = _details?['catalog_id']?.toString() ?? _pendingComponentId;
+    if (oldWidget.navigationRequest != widget.navigationRequest) {
+      _mine = false;
+      _saved = false;
       _details = null;
+      _resetBrowseFilters();
+      _search = widget.initialSearch.trim();
+      _searchController.text = _search;
+      _pendingComponentId = widget.initialComponentId;
+      final cached = _cachedCatalog;
+      if (cached != null) _resolvePending(cached);
+    }
+    if (oldWidget.catalogRevision != widget.catalogRevision ||
+        (!oldWidget.active && widget.active && _isStale) ||
+        _pendingComponentId != null) {
       _future = _fetch();
     }
   }
@@ -122,7 +141,21 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     return items.map((value) => Map<String, dynamic>.from(value as Map)).toList();
   }
 
+  bool get _isStale => _loadedAt == null ||
+      DateTime.now().difference(_loadedAt!) >= const Duration(minutes: 1);
+
+  void _resolvePending(_Catalog data) {
+    final requestedId = _pendingComponentId;
+    if (requestedId == null) return;
+    final match = data.products.where((p) => p['catalog_id']?.toString() == requestedId).firstOrNull;
+    if (match == null) return;
+    _details = match;
+    _remember(match);
+    _pendingComponentId = null;
+  }
+
   Future<_Catalog> _fetch() async {
+    final version = ++_fetchVersion;
     final results = await Future.wait([
       _rows('/catalog/categories'),
       _rows('/catalog/subcategories'),
@@ -175,13 +208,18 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       });
     }
     products.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
-    final requestedId = _pendingComponentId;
-    if (mounted && requestedId != null) {
-      _details = products.where((p) => p['catalog_id']?.toString() == requestedId).firstOrNull;
-      if (_details != null) _remember(_details!);
+    final data = _Catalog(cats, subs, products);
+    if (mounted && version == _fetchVersion) {
+      _cachedCatalog = data;
+      _loadedAt = DateTime.now();
+      if (_details != null) {
+        final id = _details!['catalog_id'];
+        _details = products.where((p) => p['catalog_id'] == id).firstOrNull;
+      }
+      _resolvePending(data);
       _pendingComponentId = null;
     }
-    return _Catalog(cats, subs, products);
+    return data;
   }
 
   void _refresh() {
@@ -232,17 +270,16 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       _resetBrowseFilters();
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    store.load();
+    if (!store.ready) store.load();
   }
 
   void _showExplore() {
     if (!_mine && !_saved) return;
-    final wasMine = _mine;
     setState(() {
       _mine = false;
       _saved = false;
       _resetBrowseFilters();
-      if (wasMine) _future = _fetch();
+      if (_isStale) _future = _fetch();
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -262,12 +299,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (_mine && !create && _details == null) return;
     setState(() {
       _mine = true;
+      _visitedListings = true;
       _saved = false;
       _details = null;
       _resetBrowseFilters();
       if (create) _listingRevision++;
     });
     if (create) {
+      widget.onCatalogChanged?.call();
       EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
     }
   }
@@ -614,7 +653,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     ]);
   }
 
-  Widget _grid(_Catalog data) {
+  Widget _grid(_Catalog data, {bool initialLoading = false, bool refreshing = false, Object? error}) {
     final browse = _browseCatalog(data);
     final items = _filtered(browse);
     final favorites = widget.favorites;
@@ -631,8 +670,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final horizontalInset = EngiBrowseMetrics.horizontalInset(size.maxWidth);
       final contentWidth = size.maxWidth - 2 * horizontalInset;
       final desktop = EngiBrowseMetrics.desktop(contentWidth);
-      if (_mine) {
-        return Padding(
+      Widget listings() => Padding(
           padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
@@ -640,7 +678,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               key: ValueKey(_listingRevision),
               repository: widget.marketplaceRepository,
               workspaceRightInset: horizontalInset,
-              searchQuery: _search,
+              searchQuery: _mine ? _search : '',
+              active: widget.active && _mine,
+              refreshVersion: widget.catalogRevision,
+              onListingsChanged: widget.onCatalogChanged,
               onClearWorkspaceSearch: () {
                 _searchController.clear();
                 _updateSearch('');
@@ -652,7 +693,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             )),
           ]),
         );
-      }
       final sidebarWidth = EngiBrowseMetrics.sidebarWidth(contentWidth);
       final productWidth = desktop ? contentWidth - sidebarWidth - EngiBrowseMetrics.sidebarGap : contentWidth;
       final cols = EngiBrowseMetrics.columns(productWidth);
@@ -680,8 +720,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 Text(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleLarge?.copyWith(
                   fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
-                  Text(_saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
+                  if (!initialLoading) EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
+                  Text(initialLoading ? 'Loading components…' : _saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
                 ]),
               ]),
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -694,13 +734,23 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 },
               )),
               const SizedBox(width: 4),
-              IconButton(tooltip: _saved ? 'Refresh favorites' : 'Refresh marketplace', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+              IconButton(tooltip: _saved ? 'Refresh favorites' : 'Refresh marketplace', onPressed: refreshing ? null : _refresh, icon: const Icon(Icons.refresh)),
               ]),
             ]),
           _activeFilters(data),
           const SizedBox(height: 12),
         ]))),
-        if (waitingForFavorites)
+        if (refreshing && !initialLoading)
+          const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2))),
+        if (error != null)
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 12),
+            child: Row(children: [
+              const Expanded(child: Text('Could not refresh components.')),
+              TextButton(onPressed: _refresh, child: const Text('Try again')),
+            ]))),
+        if (initialLoading)
+          const SliverToBoxAdapter(child: EngiLoadingCards())
+        else if (waitingForFavorites)
           const SliverToBoxAdapter(child: EngiLoadingCards())
         else if (favoritesError != null)
           SliverToBoxAdapter(child: Card(child: Padding(
@@ -719,7 +769,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   child: Text(browse.products.isEmpty ? 'Explore components' : 'Reset filters')),
               ],
             )))))
-        else if (items.isEmpty)
+        else if (items.isEmpty && error == null)
           SliverToBoxAdapter(child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(child: Column(children: [
@@ -728,7 +778,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               Text(_priceError ?? 'No matching components.'),
               TextButton(onPressed: _clearFilters, child: const Text('Reset search and filters')),
             ]))))
-        else
+        else if (items.isNotEmpty)
           SliverGrid(
             delegate: SliverChildBuilderDelegate(
               (context, index) => _card(items[index], data),
@@ -746,7 +796,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ];
-      return Padding(
+      final explore = Padding(
         padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
@@ -772,6 +822,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ])),
         ]),
       );
+      return IndexedStack(index: _mine ? 1 : 0, sizing: StackFit.expand, children: [
+        TickerMode(enabled: !_mine, child: ExcludeFocus(excluding: _mine, child: explore)),
+        if (_visitedListings)
+          TickerMode(enabled: _mine, child: ExcludeFocus(excluding: !_mine, child: listings()))
+        else const SizedBox.shrink(),
+      ]);
     });
   }
 
@@ -890,22 +946,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget build(BuildContext context) {
     return FutureBuilder<_Catalog>(future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: EngiPageScroll(child: EngiLoadingCards()));
-        }
-        if (snapshot.hasError) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Marketplace')),
-            body: Center(child: Column(mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Failed to load catalog'),
-                const SizedBox(height: 12),
-                SelectableText('${snapshot.error}', textAlign: TextAlign.center),
-                TextButton(onPressed: _refresh, child: const Text('Try Again')),
-              ])),
-          );
-        }
-        final data = snapshot.data!;
+        final cached = _cachedCatalog ?? snapshot.data;
+        final data = cached ?? const _Catalog([], [], []);
+        final refreshing = snapshot.connectionState != ConnectionState.done;
+        final initialLoading = refreshing && cached == null;
+        final error = snapshot.hasError ? snapshot.error : null;
         return Stack(fit: StackFit.expand, children: [
           Visibility(visible: _details == null, maintainState: true, child: Column(children: [
             EngiWorkspaceHeader(controller: _searchController,
@@ -929,9 +974,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 _searchController.clear();
                 _updateSearch('');
               }),
-            Expanded(child: _saved && widget.favorites != null
-              ? ListenableBuilder(listenable: widget.favorites!, builder: (_, _) => _grid(data))
-              : _grid(data)),
+            Expanded(child: widget.favorites != null
+              ? ListenableBuilder(listenable: widget.favorites!, builder: (_, _) => _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error))
+              : _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error)),
           ])),
           if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
