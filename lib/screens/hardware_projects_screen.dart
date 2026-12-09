@@ -21,13 +21,17 @@ import '../services/profile_identity_repository.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
-    this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true});
+    this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true,
+    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.onProjectsChanged});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
   final FavoritesStore? favorites;
   final bool enableSaved;
   final bool active;
+  final ProjectFavoritesStore? projectFavorites;
+  final int savedVersion, exploreVersion;
+  final VoidCallback? onProjectsChanged;
 
   @override
   State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
@@ -55,7 +59,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   int? _category;
   String? _type;
   bool _mine = false, _saved = false, _loading = true, _more = false, _loadingMore = false;
-  late final _projectFavorites = ProjectFavoritesStore(widget.repository);
+  late final _projectFavorites = widget.projectFavorites ?? ProjectFavoritesStore(widget.repository);
   String? _error, _categoryError;
 
   @override
@@ -69,10 +73,21 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   @override
   void didUpdateWidget(covariant HardwareProjectsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.savedVersion != widget.savedVersion) {
+      _savedChanged();
+    }
+    final exploreRequested = oldWidget.exploreVersion != widget.exploreVersion;
+    if (exploreRequested) {
+      _mine = false; _saved = false; _search.clear(); _category = null; _type = null;
+      _debounce?.cancel();
+      if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
+    }
     if (oldWidget.refreshVersion != widget.refreshVersion) {
       _invalidateCache();
       unawaited(_loadCategories());
       unawaited(_load());
+    } else if (exploreRequested) {
+      unawaited(_load(useFreshCache: true));
     } else if (!oldWidget.active && widget.active) {
       final cached = _cache[_queryKey];
       if (cached == null || DateTime.now().difference(cached.loadedAt) >= const Duration(minutes: 1)) {
@@ -89,7 +104,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     _search.dispose();
     _browseScroll.dispose();
     _sidebarScroll.dispose();
-    _projectFavorites.dispose();
+    if (widget.projectFavorites == null) _projectFavorites.dispose();
     super.dispose();
   }
 
@@ -181,7 +196,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     final key = _queryKey;
     final current = _saved ? _cache[key] : null;
     _cache.removeWhere((key, _) => key.$2);
-    if (_saved) {
+    if (_saved && widget.active) {
       if (current != null && _projectFavorites.ready) {
         _cache[key] = (items: current.items.where((p) => _projectFavorites.contains(p.id)).toList(),
           counts: current.counts, page: current.page, more: current.more,
@@ -218,6 +233,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
       PublishHardwareProjectScreen(repository: widget.repository, categories: _categories)));
     if (!mounted || created != true) return;
+    widget.onProjectsChanged?.call();
     _cache.clear();
     setState(() { _mine = true; _saved = false; _search.clear(); _category = null; _type = null; });
     await _load();
@@ -252,6 +268,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
         PublishHardwareProjectScreen(repository: widget.repository, categories: _categories, initial: project)));
       if (mounted) {
+        widget.onProjectsChanged?.call();
         _invalidateCache();
         await _load();
         if (widget.enableSaved) unawaited(_projectFavorites.load());
@@ -281,6 +298,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       await widget.repository.mutate(project.id, '/archive', revision);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project removed.')));
+      widget.onProjectsChanged?.call();
       _invalidateCache(removedId: project.id);
       await _load();
       if (widget.enableSaved) unawaited(_projectFavorites.load());
@@ -336,7 +354,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   Future<void> _previewProject(HardwareProject project) async {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-      _ProjectOverview(repository: widget.repository, project: project, mine: _mine,
+      HardwareProjectOverview(repository: widget.repository, project: project, mine: _mine,
         favorites: widget.favorites,
         projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _savedChanged)));
   }
@@ -432,9 +450,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
               crossAxisSpacing: EngiBrowseMetrics.gap, mainAxisSpacing: EngiBrowseMetrics.gap,
               mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(area.maxWidth))),
-            itemBuilder: (context, index) => _ProjectCard(key: ValueKey(_items[index].id),
-              project: _items[index], repository: widget.repository, onTap: () => _open(_items[index]),
-              saveControl: _mine ? _manageControl(_items[index]) : _saveControl(_items[index])));
+            itemBuilder: (context, index) {
+              final project = _items[index];
+              return HardwareProjectCard(key: ValueKey(project.id),
+                project: project, repository: widget.repository, onTap: () => _open(project),
+                onAuthor: project.ownerId == null ? null : () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: project.ownerId!))),
+                saveControl: _mine ? _manageControl(project) : _saveControl(project));
+            });
         }),
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child:
         Column(children: [Text(_error!, textAlign: TextAlign.center),
@@ -614,12 +637,13 @@ class _ProjectLoadingGrid extends StatelessWidget {
   });
 }
 
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({super.key, required this.project, required this.repository, required this.onTap, this.saveControl});
+class HardwareProjectCard extends StatelessWidget {
+  const HardwareProjectCard({super.key, required this.project, required this.repository, required this.onTap, this.saveControl, this.onAuthor});
   final HardwareProject project;
   final HardwareProjectsRepository repository;
   final VoidCallback onTap;
   final Widget? saveControl;
+  final VoidCallback? onAuthor;
 
   @override
   Widget build(BuildContext context) {
@@ -666,12 +690,15 @@ class _ProjectCard extends StatelessWidget {
           maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
       ]),
       footer: LayoutBuilder(builder: (context, area) {
-        final author = Row(children: [
+        final authorContent = Row(children: [
           Icon(Icons.person_outline, size: 17, color: scheme.primary),
           const SizedBox(width: 5),
           Expanded(child: Text(project.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
         ]);
+        final author = onAuthor == null ? authorContent : InkWell(
+          onTap: onAuthor, mouseCursor: SystemMouseCursors.click,
+          child: authorContent);
         final action = EngiBrowseCard.details(onTap);
         if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -685,8 +712,8 @@ class _ProjectCard extends StatelessWidget {
 }
 
 
-class _ProjectOverview extends StatefulWidget {
-  const _ProjectOverview({required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged});
+class HardwareProjectOverview extends StatefulWidget {
+  const HardwareProjectOverview({super.key, required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged});
   final HardwareProjectsRepository repository;
   final HardwareProject project;
   final bool mine;
@@ -694,9 +721,9 @@ class _ProjectOverview extends StatefulWidget {
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onSavedChanged;
   @override
-  State<_ProjectOverview> createState() => _ProjectOverviewState();
+  State<HardwareProjectOverview> createState() => _HardwareProjectOverviewState();
 }
-class _ProjectOverviewState extends State<_ProjectOverview> {
+class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
   late Future<HardwareProject> _detail;
 
   @override
