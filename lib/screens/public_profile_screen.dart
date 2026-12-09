@@ -9,6 +9,8 @@ import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import 'messages_screen.dart';
 import 'profile_published_projects.dart';
+import 'profile_portfolio_listings.dart';
+import 'components_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -92,40 +94,36 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             _profile = const ProfileIdentityRepository().view(widget.userId)), child: const Text('Profile unavailable. Retry')));
         }
         final p = snapshot.data!;
-        final api = AuthApi();
-        final photos = {for (final item in p.listings) item['id']: api.resolveListingImage((item['imageUrls'] as List?)?.firstOrNull)};
-        api.close();
-        return EngiPageScroll(maxWidth: 1050, showBackToTop: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          ProfileIdentityHeader(name: p.name, identity: p, actions: [
-            if (p.githubUsername.isNotEmpty) OutlinedButton.icon(icon: const Icon(Icons.code),
-              label: const Text('GitHub'), onPressed: () async {
-                await launchUrl(Uri.https('github.com', '/${p.githubUsername}'), mode: LaunchMode.externalApplication);
-              }),
-            if (p.id != authSession.user?.id)
-              FilledButton.icon(onPressed: _openingChat ? null : _message,
-                icon: const Icon(Icons.chat_bubble_outline), label: const Text('Send message')),
-            if (p.id != authSession.user?.id && p.listings.isNotEmpty)
-              OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
-                label: const Text('Contact via WhatsApp')),
-          ]),
-          const SizedBox(height: 24),
-          ProfilePublishedProjects(key: ValueKey(p.id), ownerId: p.id),
-          const SizedBox(height: 32),
-          Text('Published listings (${p.listings.length})', style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 12),
-          if (p.listings.isEmpty) const Text('No available listings.')
-          else for (final item in p.listings) Card(child: ListTile(
-            leading: SizedBox(width: 56, height: 56, child: photos[item['id']] == null ? const Icon(Icons.memory)
-              : Image.network(photos[item['id']]!, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Icon(Icons.memory))),
-            title: Text(item['title']?.toString() ?? 'Component'),
-            subtitle: Text('${item['categoryName']} · ${item['itemCondition']}'),
-            trailing: Text('₪${item['priceIls']}'),
-            onTap: widget.onListing == null ? null : () {
-              Navigator.pop(context);
-              widget.onListing!(item['id'].toString());
-            },
-          )),
-        ]));
+        return EngiPageScroll(maxWidth: 1050, showBackToTop: true,
+          child: ProfilePublishedProjects(
+            key: ValueKey(p.id), ownerId: p.id, listingCount: p.listings.length,
+            headerBuilder: (count) => ProfileIdentityHeader(
+              name: p.name, identity: p,
+              portfolioStats: ProfilePortfolioStats(projectCount: count, listingCount: p.listings.length),
+              actions: [
+                if (p.githubUsername.isNotEmpty) OutlinedButton.icon(icon: const Icon(Icons.code),
+                  label: const Text('GitHub'), onPressed: () async {
+                    await launchUrl(Uri.https('github.com', '/${p.githubUsername}'), mode: LaunchMode.externalApplication);
+                  }),
+                if (p.id != authSession.user?.id)
+                  FilledButton.icon(onPressed: _openingChat ? null : _message,
+                    icon: const Icon(Icons.chat_bubble_outline), label: const Text('Send message')),
+                if (p.id != authSession.user?.id && p.listings.isNotEmpty)
+                  OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
+                    label: const Text('Contact via WhatsApp')),
+              ]),
+            listings: ProfilePortfolioListings(profile: p, onOpen: (id) {
+              if (widget.onListing != null) {
+                Navigator.pop(context);
+                widget.onListing!(id);
+              } else {
+                Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Marketplace product')),
+                  body: ComponentsScreen(initialComponentId: 'listing:$id'),
+                )));
+              }
+            }),
+          ));
       });
     }),
   );

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
+import 'package:engibridge/models/profile_identity.dart';
+import 'package:engibridge/screens/profile_portfolio_listings.dart';
+import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 import 'package:engibridge/screens/profile_published_projects.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
@@ -22,11 +25,42 @@ class _PortfolioRepository extends HardwareProjectsRepository {
       _project('first', 'CNC machine'),
       _project('other', 'Other member project', owner: 'other'),
       _project('draft', 'Private draft', status: 'DRAFT'),
-    ] : [_project('second', 'Robot arm')], hasMore: !empty && page == 1);
+    ] : [_project('second', 'Robot arm')], hasMore: !empty && page == 1, categoryCounts: page == 1 ? {1: empty ? 0 : 2} : null);
   }
 }
 
 void main() {
+  testWidgets('portfolio tabs retain the loaded projects and show real totals and listing cards', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 1050));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _PortfolioRepository();
+    String? opened;
+    const profile = ProfileIdentity(id: 'member', name: 'Engineer', listings: [
+      {'id': 'listing1', 'title': 'Motor driver', 'categoryName': 'Motor Drivers',
+        'priceIls': 50, 'itemCondition': 'used'},
+    ]);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: ProfilePublishedProjects(ownerId: 'member', repository: repository,
+        listingCount: 1, headerBuilder: (count) => ProfilePortfolioStats(
+          projectCount: count, listingCount: 1),
+        listings: ProfilePortfolioListings(profile: profile, onOpen: (id) => opened = id),
+      )))));
+    await tester.pumpAndSettle();
+    expect(find.text('Projects (2)'), findsOneWidget);
+    expect(find.text('CNC machine'), findsOneWidget);
+    await tester.tap(find.text('Listings (1)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EngiProductCard), findsOneWidget);
+    expect(find.text('CNC machine'), findsNothing);
+    await tester.tap(find.text('Motor driver'));
+    await tester.pumpAndSettle();
+    expect(opened, 'listing1');
+    await tester.tap(find.text('Projects (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('CNC machine'), findsOneWidget);
+    expect(repository.pages, [1]);
+  });
+
   testWidgets('portfolio shows only public owner projects and can open and paginate', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1100, 1050));
     addTearDown(() => tester.binding.setSurfaceSize(null));
