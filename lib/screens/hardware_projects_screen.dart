@@ -5,7 +5,7 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
-import '../design_system/widgets/engi_hover.dart';
+import '../design_system/widgets/engi_back_to_top.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
 import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
@@ -34,6 +34,9 @@ class HardwareProjectsScreen extends StatefulWidget {
 
 class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   final _search = TextEditingController();
+  final _browseScroll = ScrollController();
+  final _sidebarScroll = ScrollController();
+  bool _showMobileSidebar = false;
   final _recentSearches = <String>[];
   List<HardwareProjectCategory> _categories = [];
   List<HardwareProject> _items = [];
@@ -66,6 +69,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
+    _browseScroll.dispose();
+    _sidebarScroll.dispose();
     _projectFavorites.dispose();
     super.dispose();
   }
@@ -331,23 +336,13 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     ]));
   }
 
-  Widget _filters({required bool vertical}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
-      color: scheme.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant),
-      boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .07), blurRadius: 18, offset: const Offset(0, 5))]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Engineering fields', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8), _categoriesPanel(vertical: vertical),
-        if (_categoryError != null)
-          TextButton.icon(onPressed: _loadCategories, icon: const Icon(Icons.refresh), label: Text(_categoryError!)),
-        if (vertical) ...[
-          const Divider(height: 24),
-          Text('Project type', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8), SizedBox(width: double.infinity, child: _typeFilter()),
-        ],
-      ]));
-  }
+  Widget _filters({required bool vertical}) => EngiBrowseSidebar(
+    title: 'Engineering fields', children: [
+      _categoriesPanel(vertical: vertical),
+      if (_categoryError != null)
+        TextButton.icon(onPressed: _loadCategories, icon: const Icon(Icons.refresh), label: Text(_categoryError!)),
+    ],
+  );
 
   Widget _results() {
     if (_loading) {
@@ -370,11 +365,12 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     return Column(children: [
       if (_items.isNotEmpty)
         LayoutBuilder(builder: (context, area) {
-          final columns = area.maxWidth >= 680 ? 3 : area.maxWidth >= 440 ? 2 : 1;
+          final columns = EngiBrowseMetrics.columns(area.maxWidth);
           return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             primary: false, clipBehavior: Clip.none, itemCount: _items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
-              crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 378 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180),
+              crossAxisSpacing: EngiBrowseMetrics.gap, mainAxisSpacing: EngiBrowseMetrics.gap,
+              mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(area.maxWidth))),
             itemBuilder: (context, index) => _ProjectCard(key: ValueKey(_items[index].id),
               project: _items[index], repository: widget.repository, onTap: () => _open(_items[index]),
               saveControl: _mine ? _manageControl(_items[index]) : _saveControl(_items[index])));
@@ -389,26 +385,38 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     ]);
   }
 
-  Widget _gallery({required bool wide}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _gallery({required bool wide}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     if (!wide) ...[
-      _typeFilter(), const SizedBox(height: 12), _filters(vertical: false),
+      OutlinedButton.icon(
+        onPressed: () => setState(() => _showMobileSidebar = !_showMobileSidebar),
+        icon: const Icon(Icons.tune),
+        label: Text(_showMobileSidebar ? 'Hide categories & filters' : 'Categories & filters')),
+      if (_showMobileSidebar) ...[
+        const SizedBox(height: 8), _filters(vertical: true),
+      ],
+      const SizedBox(height: 12),
     ],
-    if (!wide) const SizedBox(height: 18),
-    Row(children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
-        if (!_loading && _error == null)
-          Text('${_items.length} ${_items.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
-            style: Theme.of(context).textTheme.bodySmall),
-      ])),
-      if (_filtered) TextButton(onPressed: _resetFilters, child: const Text('Reset filters')),
-      IconButton(onPressed: _loading ? null : () {
-        if (widget.enableSaved) unawaited(_projectFavorites.load());
-        unawaited(_load());
-      },
-        tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
-    ]),
+    Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12, runSpacing: 8, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+          if (!_loading && _error == null)
+            Text('${_items.length} ${_items.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
+              style: Theme.of(context).textTheme.bodySmall),
+        ]),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(width: 176, child: _typeFilter()),
+          const SizedBox(width: 4),
+          IconButton(onPressed: _loading ? null : () {
+            if (widget.enableSaved) unawaited(_projectFavorites.load());
+            unawaited(_load());
+          }, tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
+        ]),
+      ]),
+    if (_filtered) Align(alignment: Alignment.centerLeft,
+      child: TextButton(onPressed: _resetFilters, child: const Text('Reset filters'))),
     const SizedBox(height: 12),
     TweenAnimationBuilder<double>(
       key: ValueKey((_mine, _saved, _loading)),
@@ -428,25 +436,44 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       onChanged: _searchChanged, onSubmitted: _submitSearch,
       recentSearches: _recentSearches,
       onClear: () { _search.clear(); unawaited(_load()); }),
-    Expanded(child: EngiPageScroll(
-    padding: EdgeInsets.all(EngiContent.insetFor(MediaQuery.sizeOf(context).width)),
-    showBackToTop: true,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      HardwareProjectsHero(onCreate: _create),
-      const SizedBox(height: 20),
-      HardwareProjectsTabs(mine: _mine, onChanged: _changeTab, saved: _saved,
-        onSaved: widget.enableSaved ? _showSaved : null),
-      const SizedBox(height: 22),
-      LayoutBuilder(builder: (context, area) {
-        if (area.maxWidth < 850) return _gallery(wide: false);
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: area.maxWidth >= 1050 ? 240 : 220, child: _filters(vertical: true)),
-          const SizedBox(width: 20),
-          Expanded(child: _gallery(wide: true)),
-        ]);
-      }),
-    ]),
-    )),
+    Expanded(child: LayoutBuilder(builder: (context, area) {
+      final inset = EngiContent.insetFor(area.maxWidth);
+      final horizontalInset = EngiBrowseMetrics.horizontalInset(area.maxWidth);
+      final contentWidth = area.maxWidth - 2 * horizontalInset;
+      final desktop = EngiBrowseMetrics.desktop(contentWidth);
+      return Padding(padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: EdgeInsets.only(right: horizontalInset), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              HardwareProjectsHero(onCreate: _create),
+              const SizedBox(height: 20),
+              HardwareProjectsTabs(mine: _mine, onChanged: _changeTab, saved: _saved,
+                onSaved: widget.enableSaved ? _showSaved : null),
+              const SizedBox(height: 22),
+            ],
+          )),
+          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (desktop) ...[
+              SizedBox(width: EngiBrowseMetrics.sidebarWidth(contentWidth), child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: SingleChildScrollView(controller: _sidebarScroll, primary: false,
+                  padding: const EdgeInsets.only(bottom: 20), child: _filters(vertical: true)),
+              )),
+              const SizedBox(width: EngiBrowseMetrics.sidebarGap),
+            ],
+            Expanded(child: EngiBackToTop(controller: _browseScroll, child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: Scrollbar(controller: _browseScroll, scrollbarOrientation: ScrollbarOrientation.right,
+                thumbVisibility: desktop, child: SingleChildScrollView(
+                  controller: _browseScroll, primary: false,
+                  padding: EdgeInsets.only(right: horizontalInset, bottom: 24),
+                  child: _gallery(wide: desktop),
+                )),
+            ))),
+          ])),
+        ]),
+      );
+    })),
   ]);
 }
 
@@ -492,7 +519,7 @@ class _ProjectLoadingGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
-    final columns = area.maxWidth >= 680 ? 3 : area.maxWidth >= 440 ? 2 : 1;
+    final columns = EngiBrowseMetrics.columns(area.maxWidth);
     final scheme = Theme.of(context).colorScheme;
     Widget line(double width) => FractionallySizedBox(widthFactor: width,
       alignment: Alignment.centerLeft, child: Container(height: 12,
@@ -500,14 +527,14 @@ class _ProjectLoadingGrid extends StatelessWidget {
           borderRadius: BorderRadius.circular(6))));
     return Semantics(label: 'Loading projects', child: ExcludeSemantics(
       child: GridView.count(crossAxisCount: columns, shrinkWrap: true, primary: false,
-        physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 18, crossAxisSpacing: 18,
-        mainAxisExtent: 378 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180,
+        physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: EngiBrowseMetrics.gap, crossAxisSpacing: EngiBrowseMetrics.gap,
+        mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(area.maxWidth)),
         children: List.generate(columns, (_) => Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(18),
             border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(height: 180, color: scheme.onSurface.withValues(alpha: .07)),
+            Container(height: EngiBrowseMetrics.mediaHeight, color: scheme.onSurface.withValues(alpha: .07)),
             Expanded(child: Padding(padding: const EdgeInsets.all(15), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 line(.44), const SizedBox(height: 14), line(.9),
@@ -545,60 +572,52 @@ class _ProjectCard extends StatelessWidget {
       'DRAFT' => EngiColors.muted,
       _ => EngiColors.primary,
     };
-    return EngiHover(scale: 1.018, lift: .012, shadow: true, scrollAware: true,
-      child: Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero,
-        elevation: 3, shadowColor: scheme.shadow.withValues(alpha: .20),
-        surfaceTintColor: Colors.transparent,
-        color: Theme.of(context).brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .75))),
-        child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: 180, child: Stack(fit: StackFit.expand, children: [
-            if (project.status != null && privateProjectCoverPath(project) != null)
-              _PrivateProjectCover(key: ValueKey((project.id, project.revision, project.coverImageUrl)),
-                repository: repository, path: privateProjectCoverPath(project)!, placeholder: placeholder)
-            else
-              url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => placeholder),
-            Positioned(left: 10, top: 10, right: saveControl == null ? 10 : 56, child: Align(alignment: Alignment.centerLeft,
-              child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(color: statusColor,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 6, offset: const Offset(0, 2))]),
-                child: Text(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))))),
-            if (saveControl != null) Positioned(top: 8, right: 8, child: saveControl!),
-          ])),
-          Expanded(child: Padding(padding: const EdgeInsets.all(15), child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(project.category.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .6, color: scheme.primary)),
-              const SizedBox(height: 6),
-              Text(project.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
-              Text(project.shortDescription.isEmpty ? 'No summary added yet.' : project.shortDescription,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
-              const Spacer(),
-              const Divider(height: 16),
-              Row(children: [
-                CircleAvatar(radius: 14, backgroundColor: scheme.primary.withValues(alpha: .12),
-                  child: Icon(Icons.person_outline, size: 17, color: scheme.primary)),
-                const SizedBox(width: 7),
-                Expanded(child: Text(project.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                Container(width: 30, height: 30, decoration: BoxDecoration(
-                  color: EngiColors.accent.withValues(alpha: .13), shape: BoxShape.circle),
-                  child: const Icon(Icons.arrow_forward, color: EngiColors.accentDark, size: 16)),
-              ]),
-            ],
-          ))),
-        ])),
-      ),
+    return EngiBrowseCard(
+      onTap: onTap,
+      media: Stack(fit: StackFit.expand, children: [
+        if (project.status != null && privateProjectCoverPath(project) != null)
+          _PrivateProjectCover(key: ValueKey((project.id, project.revision, project.coverImageUrl)),
+            repository: repository, path: privateProjectCoverPath(project)!, placeholder: placeholder)
+        else
+          url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => placeholder),
+        Positioned(left: 7, top: 8, right: saveControl == null ? 7 : 48, child: Align(alignment: Alignment.centerLeft,
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(6)),
+            child: Text(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
+        if (saveControl != null) Positioned(top: 2, right: 2, child: saveControl!),
+      ]),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(project.category.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: EngiBrowseCard.categoryStyle(context)),
+        const SizedBox(height: 5),
+        Text(project.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: EngiBrowseCard.titleStyle(context)),
+        const SizedBox(height: 4),
+        Text(project.shortDescription.isEmpty ? 'No summary added yet.' : project.shortDescription,
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+      ]),
+      footer: LayoutBuilder(builder: (context, area) {
+        final author = Row(children: [
+          Icon(Icons.person_outline, size: 17, color: scheme.primary),
+          const SizedBox(width: 5),
+          Expanded(child: Text(project.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
+        ]);
+        final action = EngiBrowseCard.details(onTap);
+        if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            author, Align(alignment: Alignment.centerRight, child: action),
+          ]);
+        }
+        return Row(children: [Expanded(child: author), const SizedBox(width: 6), action]);
+      }),
     );
   }
 }
+
 
 class _ProjectOverview extends StatefulWidget {
   const _ProjectOverview({required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged});
