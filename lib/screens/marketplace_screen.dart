@@ -32,12 +32,13 @@ Widget _panel(Widget child) => Card(
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
     this.repository = const MarketplaceRepository(), this.embedded = false,
-    this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}});
+    this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}, this.onClearWorkspaceSearch});
 
   final bool openCreate;
   final bool embedded;
   final double? workspaceRightInset;
   final String searchQuery;
+  final VoidCallback? onClearWorkspaceSearch;
   final Map<int, (String, IconData)> workspaceCategories;
   final MarketplaceRepository repository;
 
@@ -66,8 +67,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   @override
   void didUpdateWidget(covariant MarketplaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.searchQuery != widget.searchQuery && _workspaceScroll.hasClients) {
-      _workspaceScroll.jumpTo(0);
+    if (oldWidget.searchQuery != widget.searchQuery) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _workspaceScroll.hasClients) _workspaceScroll.jumpTo(0);
+      });
     }
   }
 
@@ -463,9 +466,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                       ]),
                     ],
                   )),
-                  if (category != null || _filter != 'all')
+                  if (category != null || _filter != 'all' || query.isNotEmpty)
                     Align(alignment: Alignment.centerLeft, child: TextButton(
-                      onPressed: () => setState(() { _filter = 'all'; _workspaceCategory = null; }),
+                      onPressed: () {
+                        setState(() { _filter = 'all'; _workspaceCategory = null; });
+                        widget.onClearWorkspaceSearch?.call();
+                      },
                       child: const Text('Reset filters'))),
                   const SizedBox(height: 12),
                   if (loading) const EngiSkeletonRows()
