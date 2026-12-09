@@ -90,6 +90,16 @@ class FakeProjectParts extends HardwareProjectsRepository {
 }
 
 void main() {
+  testWidgets('project browse uses singular count and keeps management off public cards', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body:
+      HardwareProjectsScreen(repository: FakeProjects()))));
+    await tester.pumpAndSettle();
+    expect(find.text('1 project shown'), findsOneWidget);
+    expect(find.text('Arduino robot'), findsOneWidget);
+    expect(find.byTooltip('Manage project'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test('private cover paths require the owner project and never resolve publicly', () {
     const id = '12345678-1234-1234-1234-123456789abc';
     const media = 'abcdef12-1234-1234-1234-123456789abc';
