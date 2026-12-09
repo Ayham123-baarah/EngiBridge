@@ -277,13 +277,15 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
   Widget _resources(Map<String, dynamic> data) {
     final videos = projectRows(data['videos']);
     final resources = projectRows(data['resources']);
-    Widget tile(Map<String, dynamic> row, bool video) => ListTile(
+    Widget tile(Map<String, dynamic> row, bool video) => Material(
+      type: MaterialType.transparency,
+      child: ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(video ? Icons.play_circle_outline : Icons.description_outlined, color: EngiColors.accentDark),
       title: Text('${row['title'] ?? (row['type'] == 'YOUTUBE' ? 'YouTube video' : 'Project demo')}'),
       subtitle: Text(row['type'] == 'VIDEO' ? 'MP4 video' : '${row['type']}'),
       trailing: Icon(row['externalUrl'] != null || (video && !widget.mine) ? Icons.open_in_new : Icons.download),
-      onTap: _busy ? null : () => _openFile(row, video: video));
+      onTap: _busy ? null : () => _openFile(row, video: video)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _panel('Demo videos', Icons.play_circle_outline, Column(children: [
         if (_busy) const LinearProgressIndicator(),
@@ -307,7 +309,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       if (snapshot.hasError || !snapshot.hasData) {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.fallback != null) widget.fallback!,
-          TextButton.icon(onPressed: () => setState(() => _data = _load()),
+          TextButton.icon(onPressed: () => setState(() { _data = _load(); }),
             icon: const Icon(Icons.refresh), label: Text('Retry loading ${widget.section}')),
         ]);
       }
@@ -377,7 +379,7 @@ class _ProjectPartsFinderState extends State<_ProjectPartsFinder> {
                 if (snapshot.hasError || !snapshot.hasData) {
                   return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                     const Text('Could not load marketplace products.'),
-                    TextButton(onPressed: () => setState(() => _products = widget.repository.availableParts()),
+                    TextButton(onPressed: () => setState(() { _products = widget.repository.availableParts(); }),
                       child: const Text('Retry')),
                   ]));
                 }

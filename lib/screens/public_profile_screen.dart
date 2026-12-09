@@ -4,6 +4,7 @@ import '../design_system/widgets/engi_skeleton_rows.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/profile_identity.dart';
 import '../services/profile_identity_repository.dart';
+import '../services/hardware_projects_repository.dart';
 import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
@@ -17,37 +18,41 @@ import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
 class PublicProfileScreen extends StatefulWidget {
-  const PublicProfileScreen({super.key, required this.userId, this.onListing, this.favorites, this.projectFavorites, this.onSavedChanged});
+  const PublicProfileScreen({super.key, required this.userId, this.onListing, this.favorites, this.projectFavorites, this.onSavedChanged,
+    this.session, this.repository = const ProfileIdentityRepository(),
+    this.projectsRepository = const HardwareProjectsRepository()});
   final String userId;
   final ValueChanged<String>? onListing;
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onSavedChanged;
+  final AuthSession? session;
+  final ProfileIdentityRepository repository;
+  final HardwareProjectsRepository projectsRepository;
   @override
   State<PublicProfileScreen> createState() => _PublicProfileScreenState();
 }
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
-  late Future<ProfileIdentity> _profile = const ProfileIdentityRepository().view(widget.userId);
+  AuthSession get _session => widget.session ?? authSession;
+  late Future<ProfileIdentity> _profile = widget.repository.view(widget.userId);
   bool _contacting = false;
   bool _openingChat = false;
   bool _refreshing = false;
 
   Future<void> _refreshListings() async {
     if (_refreshing) return;
-    final viewer = authSession.user;
+    final viewer = _session.user;
     setState(() => _refreshing = true);
+    ProfileIdentity? refreshed;
     try {
-      final repository = const ProfileIdentityRepository();
-      final profile = await retryPublicProfileRead(() {
-        if (!mounted || !identical(viewer, authSession.user)) {
+      refreshed = await retryPublicProfileRead(() {
+        if (!mounted || !identical(viewer, _session.user)) {
           throw const AuthApiException('Session changed.');
         }
-        return repository.view(widget.userId);
+        return widget.repository.view(widget.userId);
       });
-      if (!mounted || !identical(viewer, authSession.user)) return;
-      setState(() => _profile = Future.value(profile));
     } on AuthApiException catch (error) {
-      if (mounted && identical(viewer, authSession.user)) {
+      if (mounted && identical(viewer, _session.user)) {
         final status = error.statusCode;
         final message = status == null
           ? error.message
@@ -56,30 +61,45 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           : 'Server request failed (HTTP $status).';
         EngiNotice.show(context, 'Could not refresh listings. $message', kind: EngiNoticeKind.error);
       }
-    } catch (error, stack) {
-      debugPrint('Public profile refresh failed: ${error.runtimeType}');
+    } on TypeError catch (error, stack) {
+      debugPrint('Public profile response type mismatch: ${error.runtimeType}');
       debugPrintStack(stackTrace: stack);
-      if (mounted && identical(viewer, authSession.user)) {
+      if (mounted && identical(viewer, _session.user)) {
         EngiNotice.show(context, 'Could not refresh listings. Invalid profile response. Please retry.', kind: EngiNoticeKind.error);
       }
+    } on Exception catch (error, stack) {
+      debugPrint('Public profile refresh failed: ${error.runtimeType}');
+      debugPrintStack(stackTrace: stack);
+      if (mounted && identical(viewer, _session.user)) {
+        EngiNotice.show(context, 'Could not refresh listings. Please retry.', kind: EngiNoticeKind.error);
+      }
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted) {
+        // A setState callback must return void, not the Future being assigned.
+        setState(() {
+          _refreshing = false;
+          final profile = refreshed;
+          if (profile != null && identical(viewer, _session.user)) {
+            _profile = Future<ProfileIdentity>.value(profile);
+          }
+        });
+      }
     }
   }
 
   Future<void> _message() async {
     if (_openingChat) return;
-    final user = authSession.user;
+    final user = _session.user;
     if (user == null || user.id == widget.userId) return;
     setState(() => _openingChat = true);
     try {
       final repository = MessagingRepository();
       final chat = await repository.open(widget.userId);
-      if (!mounted || !identical(authSession.user, user)) return;
+      if (!mounted || !identical(_session.user, user)) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
         appBar: AppBar(title: const Text('Messages')),
-        body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
-          identical(authSession.user, user)
+        body: ListenableBuilder(listenable: _session, builder: (_, _) =>
+          identical(_session.user, user)
             ? MessagesScreen(viewerId: user.id, repository: repository, initialConversation: chat, realtime: messagingRealtime)
             : const Center(child: Text('Session changed. Return to sign in.'))),
       )));
@@ -95,7 +115,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     setState(() => _contacting = true);
     try {
       final path = '/profiles/${widget.userId}/contact';
-      final result = await authSession.authorizedRequest('GET', path);
+      final result = await _session.authorizedRequest('GET', path);
       if (!mounted) return;
       final number = result['whatsappNumber'];
       if (number is! String || !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(number)) {
@@ -108,7 +128,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continue'))],
       ));
       if (!mounted || confirmed != true) return;
-      final latest = await authSession.authorizedRequest('GET', path);
+      final latest = await _session.authorizedRequest('GET', path);
       if (!mounted) return;
       if (latest['whatsappNumber'] != number) throw const AuthApiException('Contact settings changed.');
       if (!await launchUrl(Uri.https('wa.me', '/${number.substring(1)}'), mode: LaunchMode.externalApplication)) {
@@ -126,18 +146,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Member profile')),
-    body: ListenableBuilder(listenable: authSession, builder: (context, _) {
-      if (!authSession.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
+    body: ListenableBuilder(listenable: _session, builder: (context, _) {
+      if (!_session.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
       return FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
         if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) return const EngiPageScroll(child: EngiSkeletonRows());
         if (!snapshot.hasData) {
-          return Center(child: TextButton(onPressed: () => setState(() =>
-            _profile = const ProfileIdentityRepository().view(widget.userId)), child: const Text('Profile unavailable. Retry')));
+          return Center(child: TextButton(onPressed: () => setState(() {
+            _profile = widget.repository.view(widget.userId);
+          }), child: const Text('Profile unavailable. Retry')));
         }
         final p = snapshot.data!;
         return EngiPageScroll(maxWidth: 1050, showBackToTop: true,
           child: ProfilePublishedProjects(
             key: ValueKey(p.id), ownerId: p.id, listingCount: p.listings.length,
+            repository: widget.projectsRepository,
             favorites: widget.favorites, projectFavorites: widget.projectFavorites,
             onSavedChanged: widget.onSavedChanged,
             headerBuilder: (count, selectTab) => ProfileIdentityHeader(
@@ -149,10 +171,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   label: const Text('GitHub'), onPressed: () async {
                     await launchUrl(Uri.https('github.com', '/${p.githubUsername}'), mode: LaunchMode.externalApplication);
                   }),
-                if (p.id != authSession.user?.id)
+                if (p.id != _session.user?.id)
                   FilledButton.icon(onPressed: _openingChat ? null : _message,
                     icon: const Icon(Icons.chat_bubble_outline), label: const Text('Send message')),
-                if (p.id != authSession.user?.id && p.listings.isNotEmpty)
+                if (p.id != _session.user?.id && p.listings.isNotEmpty)
                   OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
                     label: const Text('Contact via WhatsApp')),
               ]),
