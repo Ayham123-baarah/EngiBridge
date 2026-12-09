@@ -69,6 +69,43 @@ Future<void> tapVisible(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('changing editor steps returns to the top and preserves entered data', (tester) async {
+    final repo = FakeDraftRepository(withCover: true);
+    await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(
+      repository: repo, categories: const [cat], initial: repo.draft)));
+    await tester.pumpAndSettle();
+    final title = find.widgetWithText(TextField, 'Project title *');
+    await tester.enterText(title, 'Updated CNC prototype');
+    await tester.ensureVisible(find.widgetWithText(TextField, 'Short description *'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, 'Save & continue');
+    expect(find.text('Step 2 of 5 · Project details').hitTestable(), findsOneWidget);
+    expect(find.text('2 / 5'), findsOneWidget);
+    await tapVisible(tester, 'Back');
+    expect(find.text('Step 1 of 5 · Basic information').hitTestable(), findsOneWidget);
+    expect(tester.widget<TextField>(title).controller!.text, 'Updated CNC prototype');
+    expect(repo.saved['title'], 'Updated CNC prototype');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('media step shows the existing cover and multi-image upload action', (tester) async {
+    final repo = FakeDraftRepository(withCover: true);
+    await tester.pumpWidget(MaterialApp(home: PublishHardwareProjectScreen(
+      repository: repo, categories: const [cat], initial: repo.draft)));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tapVisible(tester, 'Save & continue');
+    }
+    expect(find.text('4 / 5'), findsOneWidget);
+    expect(find.text('Cover'), findsOneWidget);
+    expect(find.text('Upload images'), findsOneWidget);
+    expect(find.textContaining('Select multiple images at once'), findsOneWidget);
+    expect(find.text('Upload MP4'), findsOneWidget);
+    expect(find.text('Upload PDF'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
   testWidgets('part picker selects multiple real catalog rows in one operation', (tester) async {
     final repo = FakeDraftRepository();
     List<Map<String, dynamic>>? selected;
