@@ -499,7 +499,7 @@ class _PrivateProjectCoverState extends State<_PrivateProjectCover> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _image, builder: (context, snapshot) {
       if (snapshot.hasData) {
-        return Image.memory(snapshot.data!, fit: BoxFit.cover,
+        return Image.memory(snapshot.data!, fit: BoxFit.contain,
           errorBuilder: (_, _, _) => widget.placeholder);
       }
       if (snapshot.hasError) return widget.placeholder;
@@ -569,11 +569,12 @@ class _ProjectCard extends StatelessWidget {
     return EngiBrowseCard(
       onTap: onTap,
       media: Stack(fit: StackFit.expand, children: [
+        ColoredBox(color: scheme.surfaceContainerHighest),
         if (project.status != null && privateProjectCoverPath(project) != null)
           _PrivateProjectCover(key: ValueKey((project.id, project.revision, project.coverImageUrl)),
             repository: repository, path: privateProjectCoverPath(project)!, placeholder: placeholder)
         else
-          url == null ? placeholder : Image.network(url, fit: BoxFit.cover,
+          url == null ? placeholder : Image.network(url, fit: BoxFit.contain,
             errorBuilder: (_, _, _) => placeholder),
         Positioned(left: 7, top: 8, right: saveControl == null ? 7 : 48, child: Align(alignment: Alignment.centerLeft,
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
