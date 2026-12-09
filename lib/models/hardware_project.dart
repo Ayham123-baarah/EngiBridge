@@ -64,13 +64,18 @@ class HardwareProject {
 }
 
 class HardwareProjectPage {
-  const HardwareProjectPage({required this.items, required this.hasMore});
+  const HardwareProjectPage({required this.items, required this.hasMore, this.categoryCounts});
   final List<HardwareProject> items;
   final bool hasMore;
+  final Map<int, int>? categoryCounts;
 
   factory HardwareProjectPage.fromJson(Map<String, dynamic> json) => HardwareProjectPage(
     items: List<HardwareProject>.unmodifiable((json['items'] as List).map((row) =>
       HardwareProject.fromJson(Map<String, dynamic>.from(row as Map)))),
     hasMore: json['hasMore'] as bool,
+    categoryCounts: json['categoryCounts'] is Map ? Map<int, int>.unmodifiable({
+      for (final entry in (json['categoryCounts'] as Map).entries)
+        int.parse(entry.key.toString()): entry.value as int,
+    }) : null,
   );
 }
