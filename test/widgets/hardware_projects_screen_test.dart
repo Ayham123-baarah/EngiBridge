@@ -4,6 +4,7 @@ import 'package:engibridge/models/hardware_project.dart';
 import 'package:engibridge/design_system/widgets/hardware_project_visuals.dart';
 import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/screens/hardware_projects_screen.dart';
+import 'package:engibridge/screens/admin_project_reviews.dart';
 import 'package:engibridge/screens/project_overview_sections.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
@@ -90,6 +91,21 @@ class FakeProjectParts extends HardwareProjectsRepository {
 }
 
 void main() {
+  testWidgets('moderation status chips show meaningful labels and distinct icons', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Column(children: [
+      AdminProjectStatusChip(status: 'PENDING'),
+      AdminProjectStatusChip(status: 'APPROVED'),
+      AdminProjectStatusChip(status: 'REJECTED'),
+    ]))));
+    expect(find.text('Pending review'), findsOneWidget);
+    expect(find.text('Published'), findsOneWidget);
+    expect(find.text('Rejected'), findsOneWidget);
+    expect(find.byIcon(Icons.schedule), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+    expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('project browse uses singular count and keeps management off public cards', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body:
       HardwareProjectsScreen(repository: FakeProjects()))));
@@ -201,6 +217,8 @@ void main() {
     ))));
     await tester.pumpAndSettle();
     expect(find.text('Find components in Marketplace'), findsOneWidget);
+    expect(find.text('2 component types · 3 units'), findsOneWidget);
+    expect(find.text('×2'), findsOneWidget);
     expect(find.textContaining('View product'), findsNothing);
     await tester.tap(find.text('Arduino Uno'));
     await tester.pumpAndSettle();
