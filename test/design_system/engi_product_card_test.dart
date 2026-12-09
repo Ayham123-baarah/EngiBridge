@@ -3,8 +3,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/engi_theme.dart';
 import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
+import 'package:engibridge/models/marketplace_listing.dart';
+import 'package:engibridge/screens/marketplace_screen.dart';
+import 'package:engibridge/services/marketplace_repository.dart';
+
+class _ManagedListings extends MarketplaceRepository {
+  int removed = 0;
+
+  @override
+  Future<List<MarketplaceListing>> getMyListings() async => const [
+    MarketplaceListing(id: 'listing-1', title: 'Arduino Uno', priceIls: 50,
+      quantityAvailable: 2, status: 'rejected', rejectionReason: 'Provide a clear photo.'),
+  ];
+
+  @override
+  Future<void> archiveListing(MarketplaceListing listing) async {
+    removed++;
+  }
+}
 
 void main() {
+  testWidgets('my listings uses shared cards and keeps feedback and confirmation', (tester) async {
+    final repo = _ManagedListings();
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
+      home: MarketplaceScreen(repository: repo)));
+    await tester.pumpAndSettle();
+    expect(find.byType(EngiBrowseCard), findsOneWidget);
+    expect(find.byTooltip('Manage listing'), findsOneWidget);
+    await tester.ensureVisible(find.text('Details'));
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Provide a clear photo.'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove listing?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.removed, 0);
+    expect(find.byType(EngiBrowseCard), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('browse header actions use the same dimensions', (tester) async {
     await tester.pumpWidget(MaterialApp(theme: EngiTheme.light,
       home: Scaffold(body: Column(children: [
