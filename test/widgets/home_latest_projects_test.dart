@@ -156,6 +156,56 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('carousel keeps the next section and actions fixed with longer projects',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repository = _Repository();
+      final store = ProjectFavoritesStore(repository);
+      await store.load();
+      addTearDown(store.dispose);
+      const longProject = HardwareProject(id: 'long-project',
+        title: 'Echo Vision - AI-Powered Automated Recycling Sorting System',
+        type: 'GRADUATION', ownerName: 'Another engineer',
+        university: 'An-Najah National University',
+        category: HardwareProjectCategory(id: 2, name: 'AI with Hardware'),
+        shortDescription: 'An automated recycling system that uses a custom-trained '
+          'AI model, camera, conveyor belt and robotic arm to recognize and sort '
+          'plastic, metal and cardboard containers without human intervention.');
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: SingleChildScrollView(child: Column(children: [
+          HomeLatestProjects(repository: repository, projectFavorites: store, onBrowse: () {}),
+          const Text('Following section'),
+        ])),
+      )));
+      repository.pending.complete(const HardwareProjectPage(
+        items: [_project, longProject], hasMore: false));
+      await tester.pumpAndSettle();
+      final section = find.text('Following section');
+      final action = find.text('Explore project');
+      final save = find.byTooltip('Save project');
+      final controls = find.byKey(const ValueKey('home-project-overlay-controls'));
+      final beforeSection = tester.getTopLeft(section);
+      final beforeAction = tester.getCenter(action);
+      final beforeSave = tester.getCenter(save);
+      final beforeControls = tester.getRect(controls);
+      final next = find.byTooltip('Next project');
+      expect(beforeControls.contains(tester.getCenter(next)), isTrue);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.text(longProject.title), findsOneWidget);
+      expect(tester.getTopLeft(section).dy, closeTo(beforeSection.dy, .01));
+      expect(tester.getCenter(action).dy, closeTo(beforeAction.dy, .01));
+      expect(tester.getCenter(save).dy, closeTo(beforeSave.dy, .01));
+      expect(tester.getRect(controls), beforeControls);
+      await tester.tap(find.byTooltip('Pause project autoplay'));
+      await tester.pump(const Duration(seconds: 12));
+      await tester.pumpAndSettle();
+      expect(find.text(longProject.title), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
   testWidgets('failed feed is not presented as an empty project list', (tester) async {
     final repository = _Repository();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: HomeLatestProjects(
