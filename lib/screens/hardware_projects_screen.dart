@@ -455,7 +455,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
               return HardwareProjectCard(key: ValueKey(project.id),
                 project: project, repository: widget.repository, onTap: () => _open(project),
                 onAuthor: project.ownerId == null ? null : () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: project.ownerId!))),
+                  MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: project.ownerId!, favorites: widget.favorites,
+                     projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _savedChanged))),
                 saveControl: _mine ? _manageControl(project) : _saveControl(project));
             });
         }),
@@ -821,7 +822,8 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       const SizedBox(height: 18),
       const Divider(),
       const SizedBox(height: 8),
-      _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId),
+      _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId,
+         favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
       if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
         const SizedBox(height: 14),
         ProjectSaveButton(store: widget.projectFavorites!, projectId: p.id,
@@ -895,7 +897,8 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
   void _openProduct(String id, String name) {
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => Scaffold(
       appBar: AppBar(title: const Text('Marketplace product')),
-      body: ComponentsScreen(initialComponentId: id, initialSearch: name, favorites: widget.favorites),
+      body: ComponentsScreen(initialComponentId: id, initialSearch: name, favorites: widget.favorites,
+         projectFavorites: widget.projectFavorites, onProjectSavedChanged: widget.onSavedChanged),
     )));
   }
 
@@ -972,7 +975,11 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
 
 
 class _ProjectAuthor extends StatefulWidget {
-  const _ProjectAuthor({super.key, required this.name, this.userId});
+  const _ProjectAuthor({super.key, required this.name, this.userId,
+    this.favorites, this.projectFavorites, this.onSavedChanged});
+  final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final VoidCallback? onSavedChanged;
   final String name;
   final String? userId;
 
@@ -996,7 +1003,8 @@ class _ProjectAuthorState extends State<_ProjectAuthor> {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: userId == null ? null : () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId))),
+            MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId, favorites: widget.favorites,
+               projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged))),
           child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
             ClipOval(child: SizedBox(width: 44, height: 44, child: ColoredBox(
               color: EngiColors.accent.withValues(alpha: .15),

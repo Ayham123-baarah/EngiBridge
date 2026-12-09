@@ -4,17 +4,24 @@ import '../design_system/widgets/engi_browse_layout.dart';
 import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
 import 'hardware_projects_screen.dart';
+import '../services/favorites_store.dart';
+import '../services/project_favorites_store.dart';
+import '../design_system/widgets/project_save_button.dart';
 
 /// Public portfolio, independently loaded so a project request cannot hide
 /// the member identity or the existing marketplace listings.
 class ProfilePublishedProjects extends StatefulWidget {
   const ProfilePublishedProjects({super.key, required this.ownerId,
     this.repository = const HardwareProjectsRepository(), this.onOpen,
-    this.headerBuilder, this.listings, this.listingCount = 0});
+    this.headerBuilder, this.listings, this.listingCount = 0,
+    this.favorites, this.projectFavorites, this.onSavedChanged});
   final String ownerId;
   final HardwareProjectsRepository repository;
   final ValueChanged<HardwareProject>? onOpen;
-  final Widget Function(int? projectCount)? headerBuilder;
+  final Widget Function(int? projectCount, ValueChanged<int> selectTab)? headerBuilder;
+  final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final VoidCallback? onSavedChanged;
   final Widget? listings;
   final int listingCount;
 
@@ -77,13 +84,20 @@ class _ProfilePublishedProjectsState extends State<ProfilePublishedProjects> {
     }
   }
 
+  void _selectTab(int tab) {
+    if (tab == _tab || (tab == 1 && widget.listings == null)) return;
+    setState(() => _tab = tab);
+  }
+
   void _open(HardwareProject project) {
     if (widget.onOpen != null) {
       widget.onOpen!(project);
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-      HardwareProjectOverview(repository: widget.repository, project: project, mine: false)));
+      HardwareProjectOverview(repository: widget.repository, project: project, mine: false,
+        favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+        onSavedChanged: widget.onSavedChanged)));
   }
 
   @override
@@ -108,7 +122,9 @@ class _ProfilePublishedProjectsState extends State<ProfilePublishedProjects> {
           children: [for (final project in _items) SizedBox(
             width: width, height: height,
             child: HardwareProjectCard(key: ValueKey(project.id), project: project,
-              repository: widget.repository, onTap: () => _open(project)),
+              repository: widget.repository, onTap: () => _open(project),
+              saveControl: widget.projectFavorites == null ? null : ProjectSaveButton(
+                store: widget.projectFavorites!, projectId: project.id, onChanged: widget.onSavedChanged)),
           )]);
       }),
       if (_loading) const Padding(padding: EdgeInsets.all(24),
@@ -134,14 +150,14 @@ class _ProfilePublishedProjectsState extends State<ProfilePublishedProjects> {
     final listings = widget.listings;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.headerBuilder != null) ...[
-        widget.headerBuilder!(_total), const SizedBox(height: 24),
+        widget.headerBuilder!(_total, _selectTab), const SizedBox(height: 24),
       ],
       if (listings != null) ...[
         EngiBrowseTabs(selectedIndex: _tab, items: [
           EngiBrowseTabItem(_total == null ? 'Projects' : 'Projects ($_total)',
-            Icons.folder_outlined, () => setState(() => _tab = 0)),
+            Icons.folder_outlined, () => _selectTab(0)),
           EngiBrowseTabItem('Listings (${widget.listingCount})', Icons.storefront_outlined,
-            () => setState(() => _tab = 1)),
+            () => _selectTab(1)),
         ]),
         const SizedBox(height: 24),
       ],

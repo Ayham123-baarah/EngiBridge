@@ -95,7 +95,8 @@ class _HomeScreenState extends State<HomeScreen> {
       isStudentListing: student, condition: condition,
       onSeller: student && seller is String ? () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
-          userId: seller, onListing: (id) {
+          userId: seller, favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+           onSavedChanged: widget.onProjectSavedChanged, onListing: (id) {
             if (mounted) widget.onProductDetails('listing:$id');
           },
         ))) : null,

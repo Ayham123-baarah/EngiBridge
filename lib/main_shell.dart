@@ -351,6 +351,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(
           favorites: _favorites, onOpenFavorites: _openFavorites,
+           projectFavorites: _projectFavorites, onProjectSavedChanged: _homeProjectSaved,
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
           catalogRevision: _catalogRevision, active: currentIndex == 2,
           navigationRequest: _catalogNavigation, onCatalogChanged: _catalogChanged,
@@ -363,6 +364,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           email: authSession.user?.email ?? '',
           role: authSession.user?.role ?? 'USER',
           favorites: _favorites, onProductDetails: _openCatalogComponent,
+          projectFavorites: _projectFavorites, onProjectSavedChanged: _homeProjectSaved,
           initialFavorites: _initialFavorites,
           onEditName: _editProfile,
           identity: _identity, identityLoading: _identityLoading,

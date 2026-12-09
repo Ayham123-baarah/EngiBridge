@@ -11,13 +11,18 @@ import 'messages_screen.dart';
 import 'profile_published_projects.dart';
 import 'profile_portfolio_listings.dart';
 import 'components_screen.dart';
+import '../services/favorites_store.dart';
+import '../services/project_favorites_store.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
 class PublicProfileScreen extends StatefulWidget {
-  const PublicProfileScreen({super.key, required this.userId, this.onListing});
+  const PublicProfileScreen({super.key, required this.userId, this.onListing, this.favorites, this.projectFavorites, this.onSavedChanged});
   final String userId;
   final ValueChanged<String>? onListing;
+  final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final VoidCallback? onSavedChanged;
   @override
   State<PublicProfileScreen> createState() => _PublicProfileScreenState();
 }
@@ -25,6 +30,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   late Future<ProfileIdentity> _profile = const ProfileIdentityRepository().view(widget.userId);
   bool _contacting = false;
   bool _openingChat = false;
+  bool _refreshing = false;
+
+  Future<void> _refreshListings() async {
+    if (_refreshing) return;
+    final viewer = authSession.user;
+    setState(() => _refreshing = true);
+    try {
+      final profile = await const ProfileIdentityRepository().view(widget.userId);
+      if (!mounted || !identical(viewer, authSession.user)) return;
+      setState(() => _profile = Future.value(profile));
+    } catch (_) {
+      if (mounted) EngiNotice.show(context, 'Could not refresh listings. Please retry.', kind: EngiNoticeKind.error);
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
 
   Future<void> _message() async {
     if (_openingChat) return;
@@ -88,7 +109,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     body: ListenableBuilder(listenable: authSession, builder: (context, _) {
       if (!authSession.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
       return FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const EngiPageScroll(child: EngiSkeletonRows());
+        if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) return const EngiPageScroll(child: EngiSkeletonRows());
         if (!snapshot.hasData) {
           return Center(child: TextButton(onPressed: () => setState(() =>
             _profile = const ProfileIdentityRepository().view(widget.userId)), child: const Text('Profile unavailable. Retry')));
@@ -97,9 +118,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         return EngiPageScroll(maxWidth: 1050, showBackToTop: true,
           child: ProfilePublishedProjects(
             key: ValueKey(p.id), ownerId: p.id, listingCount: p.listings.length,
-            headerBuilder: (count) => ProfileIdentityHeader(
+            favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+            onSavedChanged: widget.onSavedChanged,
+            headerBuilder: (count, selectTab) => ProfileIdentityHeader(
               name: p.name, identity: p,
-              portfolioStats: ProfilePortfolioStats(projectCount: count, listingCount: p.listings.length),
+              portfolioStats: ProfilePortfolioStats(projectCount: count, listingCount: p.listings.length,
+                onProjects: () => selectTab(0), onListings: () => selectTab(1)),
               actions: [
                 if (p.githubUsername.isNotEmpty) OutlinedButton.icon(icon: const Icon(Icons.code),
                   label: const Text('GitHub'), onPressed: () async {
@@ -112,14 +136,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
                     label: const Text('Contact via WhatsApp')),
               ]),
-            listings: ProfilePortfolioListings(profile: p, onOpen: (id) {
+            listings: ProfilePortfolioListings(profile: p, favorites: widget.favorites,
+              onRefresh: _refreshListings, refreshing: _refreshing, onOpen: (id) {
               if (widget.onListing != null) {
                 Navigator.pop(context);
                 widget.onListing!(id);
               } else {
                 Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => Scaffold(
                   appBar: AppBar(title: const Text('Marketplace product')),
-                  body: ComponentsScreen(initialComponentId: 'listing:$id'),
+                  body: ComponentsScreen(initialComponentId: 'listing:$id', favorites: widget.favorites,
+                    projectFavorites: widget.projectFavorites, onProjectSavedChanged: widget.onSavedChanged),
                 )));
               }
             }),

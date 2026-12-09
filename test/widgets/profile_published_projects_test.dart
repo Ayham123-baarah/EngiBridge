@@ -35,27 +35,36 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final repository = _PortfolioRepository();
     String? opened;
+    int refreshes = 0;
     const profile = ProfileIdentity(id: 'member', name: 'Engineer', listings: [
       {'id': 'listing1', 'title': 'Motor driver', 'categoryName': 'Motor Drivers',
         'priceIls': 50, 'itemCondition': 'used'},
     ]);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: ProfilePublishedProjects(ownerId: 'member', repository: repository,
-        listingCount: 1, headerBuilder: (count) => ProfilePortfolioStats(
-          projectCount: count, listingCount: 1),
-        listings: ProfilePortfolioListings(profile: profile, onOpen: (id) => opened = id),
+        listingCount: 1, headerBuilder: (count, selectTab) => ProfilePortfolioStats(
+          projectCount: count, listingCount: 1, onProjects: () => selectTab(0), onListings: () => selectTab(1)),
+        listings: ProfilePortfolioListings(profile: profile, onOpen: (id) => opened = id,
+          onRefresh: () => refreshes++),
       )))));
     await tester.pumpAndSettle();
     expect(find.text('Projects (2)'), findsOneWidget);
     expect(find.text('CNC machine'), findsOneWidget);
-    await tester.tap(find.text('Listings (1)'));
+    await tester.tap(find.text('Available listings'));
     await tester.pumpAndSettle();
     expect(find.byType(EngiProductCard), findsOneWidget);
     expect(find.text('CNC machine'), findsNothing);
+    await tester.tap(find.byTooltip('Refresh published listings'));
+    expect(refreshes, 1);
+    await tester.tap(find.byTooltip('Quick view'));
+    await tester.pumpAndSettle();
+    expect(find.text('View full details'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Motor driver'));
     await tester.pumpAndSettle();
     expect(opened, 'listing1');
-    await tester.tap(find.text('Projects (2)'));
+    await tester.tap(find.text('Published projects'));
     await tester.pumpAndSettle();
     expect(find.text('CNC machine'), findsOneWidget);
     expect(repository.pages, [1]);

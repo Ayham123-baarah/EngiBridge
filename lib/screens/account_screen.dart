@@ -13,6 +13,7 @@ import '../design_system/widgets/engi_skeleton_rows.dart';
 import 'profile_identity_editor.dart';
 import 'public_profile_screen.dart';
 import '../services/favorites_store.dart';
+import '../services/project_favorites_store.dart';
 import 'favorites_screen.dart';
 import '../services/auth_session.dart';
 import '../widgets/delete_account_dialog.dart';
@@ -36,9 +37,12 @@ class AccountScreen extends StatefulWidget {
     required this.role, required this.onEditName, required this.onChangePassword,
     required this.onSignOut,
     this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
-    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false, this.onCatalogChanged});
+    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false, this.onCatalogChanged,
+    this.projectFavorites, this.onProjectSavedChanged});
 
   final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final VoidCallback? onProjectSavedChanged;
   final bool initialFavorites;
   final VoidCallback? onCatalogChanged;
   final ValueChanged<String>? onProductDetails;
@@ -100,7 +104,8 @@ class _AccountScreenState extends State<AccountScreen> {
         ? () => _select(_AccountSection.editIdentity) : widget.onEditName,
         icon: const Icon(Icons.edit_outlined), label: const Text('Edit profile')),
       if (widget.identity != null) OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PublicProfileScreen(userId: widget.identity!.id))), icon: const Icon(Icons.visibility_outlined),
+        builder: (_) => PublicProfileScreen(userId: widget.identity!.id, favorites: widget.favorites,
+           projectFavorites: widget.projectFavorites, onSavedChanged: widget.onProjectSavedChanged))), icon: const Icon(Icons.visibility_outlined),
         label: const Text('View public profile')),
       if (widget.identity == null && widget.onRetryIdentity != null && !widget.identityLoading)
         TextButton(onPressed: widget.onRetryIdentity, child: const Text('Retry profile details')),

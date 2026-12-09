@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/profile_identity.dart';
 import '../design_tokens.dart';
+import 'engi_hover.dart';
 
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, required this.name, this.url, this.radius = 32});
@@ -48,7 +49,9 @@ class ProfileIdentityHeader extends StatelessWidget {
             Chip(label: Text(skill), backgroundColor: stats == null ? null : EngiColors.accent.withValues(alpha: .09))])],
       ],
     ]);
-    final actionRow = Wrap(spacing: 8, runSpacing: 8, children: actions);
+    final actionRow = Wrap(spacing: 8, runSpacing: 8, children: stats == null ? actions : [
+      for (final action in actions) EngiHover(scale: 1.035, scrollAware: true, child: action),
+    ]);
     return Card(elevation: 0, margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
         side: BorderSide(color: theme.dividerColor)),

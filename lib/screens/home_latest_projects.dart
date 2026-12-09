@@ -90,7 +90,8 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
 
   Future<void> _openAuthor(String ownerId) async {
     await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => PublicProfileScreen(userId: ownerId)));
+      builder: (_) => PublicProfileScreen(userId: ownerId, favorites: widget.favorites,
+         projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged)));
   }
 
   @override

@@ -9,6 +9,7 @@ import '../design_system/widgets/engi_browse_layout.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../services/favorites_store.dart';
+import '../services/project_favorites_store.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/listing_photo_gallery.dart';
@@ -27,11 +28,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 class ComponentsScreen extends StatefulWidget {
   const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites, this.marketplaceRepository = const MarketplaceRepository(), this.active = true,
-    this.navigationRequest = 0, this.onCatalogChanged});
+    this.navigationRequest = 0, this.onCatalogChanged,
+    this.projectFavorites, this.onProjectSavedChanged});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
   final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final VoidCallback? onProjectSavedChanged;
   final VoidCallback? onOpenFavorites;
   final MarketplaceRepository marketplaceRepository;
   final bool active;
@@ -442,7 +446,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       isStudentListing: student, condition: condition,
       onSeller: student && seller is String ? () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
-          userId: seller, onListing: (id) {
+          userId: seller, favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+           onSavedChanged: widget.onProjectSavedChanged, onListing: (id) {
             if (!mounted) return;
             final match = data.products.where((p) => p['listing_id'] == id).firstOrNull;
             if (match != null) {
@@ -908,7 +913,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
         onManageListing: () => _manageMyListings(),
         onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => PublicProfileScreen(userId: p['seller_id'] as String, onListing: (id) {
+          builder: (_) => PublicProfileScreen(userId: p['seller_id'] as String, favorites: widget.favorites,
+             projectFavorites: widget.projectFavorites, onSavedChanged: widget.onProjectSavedChanged, onListing: (id) {
             if (!mounted) return;
             final match = data.products.where((item) => item['listing_id'] == id).firstOrNull;
             if (match != null) {
