@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
 import 'package:engibridge/design_system/widgets/hardware_project_visuals.dart';
 import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
+import 'package:engibridge/design_system/widgets/engi_details_layout.dart';
 import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/screens/hardware_projects_screen.dart';
@@ -114,7 +115,56 @@ class _ControlledProjects extends FakeProjects {
   }
 }
 
+class _DetailsProjects extends FakeProjects {
+  @override
+  Future<Map<String, dynamic>> publicRequest(String path) async =>
+    {'items': [], 'videos': [], 'resources': []};
+}
+
 void main() {
+  testWidgets('project preview delegates to the workspace and keeps browse state', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = FakeProjects();
+    HardwareProject? opened;
+    bool? mine;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
+      repository: repository, onPreview: (project, owned) {
+        opened = project;
+        mine = owned;
+      },
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(opened?.id, sample.id);
+    expect(mine, isFalse);
+    expect(find.text('Explore projects'), findsOneWidget);
+    expect(find.text('Back to projects'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('embedded project details share the product layout and return within the shell', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var backs = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Row(children: [
+      const SizedBox(width: 220, child: Text('Workspace navigation')),
+      Expanded(child: HardwareProjectOverview(repository: _DetailsProjects(),
+        project: sample, mine: false, onBack: () => backs++)),
+    ]))));
+    await tester.pumpAndSettle();
+    expect(find.text('Workspace navigation'), findsOneWidget);
+    expect(find.byType(EngiDetailsBreadcrumb), findsOneWidget);
+    expect(find.byType(EngiDetailsPair), findsNWidgets(3));
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.text('Arduino robot'), findsOneWidget);
+    await tester.tap(find.text('Back to projects'));
+    expect(backs, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+
   testWidgets('project tabs reuse fresh results and refresh keeps existing cards', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
