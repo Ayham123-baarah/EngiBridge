@@ -29,6 +29,30 @@ function fixture() {
 }
 
 describe('ProjectsService', () => {
+  it('counts the entire visible tab independently of pagination and filters', async () => {
+    const { service, project } = fixture();
+    project.groupBy.mockResolvedValue([{ categoryId: 1, _count: { _all: 24 } }]);
+    const published = await service.approved({ page: 1, limit: 12, categoryId: 2, q: 'test' });
+    expect(published.categoryCounts).toEqual({ 1: 24 });
+    expect(project.groupBy).toHaveBeenLastCalledWith({
+      by: ['categoryId'], _count: { _all: true },
+      where: { status: ProjectStatus.APPROVED, archivedAt: null, publishedAt: { not: null },
+        owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } } },
+    });
+    await service.approved({}, ownerId);
+    expect(project.groupBy).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: ProjectStatus.APPROVED,
+        reactions: { some: { userId: ownerId, type: 'SAVE' } } }),
+    }));
+    await service.mine(ownerId, {});
+    expect(project.groupBy).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: { ownerId, archivedAt: null },
+    }));
+    project.groupBy.mockClear();
+    await service.approved({ page: 2 });
+    expect(project.groupBy).not.toHaveBeenCalled();
+  });
+
   it('returns a private cover path only in the authenticated owner list', async () => {
     const { service, project } = fixture();
     const coverId = '98a5b4b8-00a1-4510-87ba-f0e08060c300';
