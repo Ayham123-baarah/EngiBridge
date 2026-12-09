@@ -100,7 +100,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   @override
   void didUpdateWidget(covariant ComponentsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.navigationRequest != widget.navigationRequest) {
+    final requestedNavigation = oldWidget.navigationRequest != widget.navigationRequest;
+    if (requestedNavigation) {
       _mine = false;
       _saved = false;
       _details = null;
@@ -113,7 +114,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     }
     if (oldWidget.catalogRevision != widget.catalogRevision ||
         (!oldWidget.active && widget.active && _isStale) ||
-        _pendingComponentId != null) {
+        (requestedNavigation && _pendingComponentId != null)) {
       _future = _fetch();
     }
   }
@@ -670,17 +671,12 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final horizontalInset = EngiBrowseMetrics.horizontalInset(size.maxWidth);
       final contentWidth = size.maxWidth - 2 * horizontalInset;
       final desktop = EngiBrowseMetrics.desktop(contentWidth);
-      Widget listings() => Padding(
-          padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
-            Expanded(child: MarketplaceScreen(
-              key: ValueKey(_listingRevision),
+      Widget listings() => MarketplaceScreen(
               repository: widget.marketplaceRepository,
               workspaceRightInset: horizontalInset,
               searchQuery: _mine ? _search : '',
               active: widget.active && _mine,
-              refreshVersion: widget.catalogRevision,
+              refreshVersion: widget.catalogRevision + _listingRevision,
               onListingsChanged: widget.onCatalogChanged,
               onClearWorkspaceSearch: () {
                 _searchController.clear();
@@ -690,9 +686,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 for (final cat in data.categories)
                   _id(cat['id']): (cat['name'].toString(), _categoryIcon(cat['name'].toString())),
               },
-            )),
-          ]),
-        );
+            );
       final sidebarWidth = EngiBrowseMetrics.sidebarWidth(contentWidth);
       final productWidth = desktop ? contentWidth - sidebarWidth - EngiBrowseMetrics.sidebarGap : contentWidth;
       final cols = EngiBrowseMetrics.columns(productWidth);
@@ -796,11 +790,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ];
-      final explore = Padding(
-        padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
-          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      final explore = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (desktop) ...[
               SizedBox(width: sidebarWidth, child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -819,15 +809,17 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   SliverPadding(padding: EdgeInsets.only(right: horizontalInset), sliver: sliver)],
               )),
             ))),
+          ]);
+      return Padding(padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
+          Expanded(child: IndexedStack(index: _mine ? 1 : 0, sizing: StackFit.expand, children: [
+            TickerMode(enabled: !_mine, child: ExcludeFocus(excluding: _mine, child: explore)),
+            if (_visitedListings)
+              TickerMode(enabled: _mine, child: ExcludeFocus(excluding: !_mine, child: listings()))
+            else const SizedBox.shrink(),
           ])),
-        ]),
-      );
-      return IndexedStack(index: _mine ? 1 : 0, sizing: StackFit.expand, children: [
-        TickerMode(enabled: !_mine, child: ExcludeFocus(excluding: _mine, child: explore)),
-        if (_visitedListings)
-          TickerMode(enabled: _mine, child: ExcludeFocus(excluding: !_mine, child: listings()))
-        else const SizedBox.shrink(),
-      ]);
+        ]));
     });
   }
 
