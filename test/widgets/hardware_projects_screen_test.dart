@@ -92,7 +92,31 @@ class FakeProjectParts extends HardwareProjectsRepository {
   ];
 }
 
+class FakeCountedProjects extends FakeProjects {
+  @override
+  Future<HardwareProjectPage> page({bool mine = false, int page = 1, String query = '',
+    int? categoryId, String? type}) async => HardwareProjectPage(
+      items: [sample], hasMore: !mine,
+      categoryCounts: mine ? {1: 2} : {1: 24},
+    );
+}
+
 void main() {
+  testWidgets('project sidebar uses server totals rather than visible page length', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
+      repository: FakeCountedProjects()))));
+    await tester.pumpAndSettle();
+    final sidebar = find.byType(EngiBrowseSidebar);
+    expect(find.descendant(of: sidebar, matching: find.text('24')), findsNWidgets(2));
+    await tester.tap(find.text('My projects'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: sidebar, matching: find.text('2')), findsNWidgets(2));
+    expect(find.descendant(of: sidebar, matching: find.text('24')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('marketplace and project cards share geometry and footer actions', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
