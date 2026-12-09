@@ -38,7 +38,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   String _type = 'GRADUATION';
   int? _category;
   String? _id, _savedMetadata, _error, _status;
-  int _revision = 0, _step = 0;
+  int _revision = 0, _step = 0, _previousStep = 0;
   bool _busy = false, _initializing = false, _changed = false, _componentsDirty = false, _loadFailed = false;
   List<Map<String, dynamic>> _parts = [], _images = [], _videos = [], _resources = [];
   HardwareProjectsRepository get repo => widget.repository;
@@ -222,11 +222,21 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     if (mounted) Navigator.pop(context, _changed);
   }
 
+  void _goToStep(int step) {
+    if (step == _step || step < 0 || step >= steps.length) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _previousStep = _step;
+      _step = step;
+      _error = null;
+    });
+  }
+
   Future<void> _next({bool exit = false}) async {
     final ok = await _run(_save);
     if (!mounted || !ok) return;
     if (exit) { Navigator.pop(context, true); return; }
-    setState(() => _step++);
+    _goToStep(_step + 1);
   }
 
   Future<void> _submit() async {
@@ -532,7 +542,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           foregroundColor: i <= _step ? Colors.white : EngiColors.primary,
           child: Icon(i < _step ? Icons.check : icons[i], size: 17)),
         title: Text(steps[i], style: TextStyle(fontWeight: i == _step ? FontWeight.w800 : FontWeight.w500)),
-        onTap: !_busy && i < _step ? () => setState(() { _step = i; _error = null; }) : null,
+        onTap: !_busy && i < _step ? () => _goToStep(i) : null,
       )),
     const Divider(),
     Text(_id == null ? 'Not saved yet' : '${hardwareProjectStatusLabel(_status ?? 'DRAFT')} · revision $_revision',
@@ -569,7 +579,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                     OutlinedButton.icon(onPressed: _busy ? null : () => _next(exit: true),
                       icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Save & exit')),
                     Wrap(spacing: 8, runSpacing: 8, children: [
-                      if (_step > 0) TextButton.icon(onPressed: _busy ? null : () => setState(() { _step--; _error = null; }),
+                      if (_step > 0) TextButton.icon(onPressed: _busy ? null : () => _goToStep(_step - 1),
                         icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back')),
                       FilledButton.icon(onPressed: _busy ? null : _step == 4 ? _submit : () => _next(),
                         style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
@@ -585,7 +595,9 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           _loadFailed ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const Text('Retry')),
           ])) : EngiPageScroll(
-          key: ValueKey(_step), maxWidth: 1100, padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+          key: ValueKey(_step), maxWidth: 1100, padding: EdgeInsets.fromLTRB(
+            EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18,
+            EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
               color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
@@ -593,27 +605,51 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             Text(widget.initial == null ? 'Share your hardware project' : 'Edit your hardware project',
               style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text('Step ${_step + 1} of 5 · ${steps[_step]}'),
+            Row(children: [
+              Expanded(child: Text('Step ${_step + 1} of 5 · ${steps[_step]}')),
+              const SizedBox(width: 8),
+              Text('${_step + 1} / ${steps.length}', style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700, color: EngiColors.accentDark)),
+            ]),
             const SizedBox(height: 10),
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
-              value: (_step + 1) / 5, minHeight: 6, color: EngiColors.accentDark,
-              backgroundColor: scheme.outlineVariant.withValues(alpha: .45))),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: (_previousStep + 1) / steps.length, end: (_step + 1) / steps.length),
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              builder: (_, value, _) => ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+                value: value, minHeight: 7, color: EngiColors.accentDark,
+                backgroundColor: scheme.outlineVariant.withValues(alpha: .45))),
+            ),
             const SizedBox(height: 18),
             LayoutBuilder(builder: (context, area) {
-              final form = Card(elevation: 0, margin: EdgeInsets.zero, color: scheme.surface,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant)),
+              final form = Card(elevation: 3, shadowColor: scheme.shadow.withValues(alpha: .16),
+                surfaceTintColor: Colors.transparent, margin: EdgeInsets.zero, color: scheme.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
                 child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(steps[_step], style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
-                  const SizedBox(height: 6), Text(descriptions[_step]),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(width: 46, height: 46, decoration: BoxDecoration(
+                      color: EngiColors.accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(icons[_step], color: EngiColors.accentDark, size: 25)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(steps[_step], style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
+                      const SizedBox(height: 6), Text(descriptions[_step]),
+                    ])),
+                  ]),
                   const SizedBox(height: 22),
-                  TweenAnimationBuilder<double>(key: ValueKey(_step), tween: Tween(begin: .85, end: 1),
-                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-                    builder: (_, value, child) => Opacity(opacity: value, child: child),
+                  TweenAnimationBuilder<double>(key: ValueKey(_step), tween: Tween(begin: 0.0, end: 1.0),
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, child) => Opacity(opacity: .72 + .28 * value,
+                      child: Transform.translate(offset: Offset((_step >= _previousStep ? 1 : -1) * 12 * (1 - value), 0), child: child)),
                     child: switch (_step) { 0 => _basics(), 1 => _details(), 2 => _components(), 3 => _media(), _ => _review() }),
                 ])));
               if (area.maxWidth < 730) return form;
               return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 240, child: _navigation()), const SizedBox(width: 22), Expanded(child: form),
+                SizedBox(width: 240, child: Container(padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: scheme.surface.withValues(alpha: .72),
+                    borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65))),
+                  child: _navigation())), const SizedBox(width: 22), Expanded(child: form),
               ]);
             }),
           ]),
