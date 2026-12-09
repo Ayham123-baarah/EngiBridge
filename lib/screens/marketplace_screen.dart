@@ -347,19 +347,24 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Widget _listings(BuildContext context) => FutureBuilder<List<MarketplaceListing>>(
     future: _myListings,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
+      final cached = _cachedListings ?? snapshot.data;
+      final refreshing = snapshot.connectionState != ConnectionState.done;
+      if (refreshing && cached == null) {
         return const EngiSkeletonRows();
       }
-      if (snapshot.hasError) {
+      if (snapshot.hasError && cached == null) {
         return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Could not load your listings.'),
           TextButton.icon(onPressed: () => setState(_reload),
             icon: const Icon(Icons.refresh), label: const Text('Try again')),
         ]));
       }
-      final listings = snapshot.data ?? [];
+      final listings = cached ?? [];
       final visible = listings.where((l) => _filter == 'all' || l.displayStatus == _filter);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (refreshing) const LinearProgressIndicator(minHeight: 2),
+        if (snapshot.hasError) TextButton(onPressed: () => setState(_reload),
+          child: const Text('Could not refresh listings. Try again')),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final entry in [('all', 'All'), ('pending', 'Pending'),
             ('approved', 'Published'), ('rejected', 'Rejected'), ('sold', 'Sold')])
@@ -544,7 +549,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         existing: _editing,
         embedded: widget.embedded,
         onSubmitted: _submitted,
-        onEdited: _showListings,
+        onEdited: () {
+          _showListings();
+          widget.onListingsChanged?.call();
+        },
         onCancel: () {
           if (widget.openCreate && _myListings == null) {
             Navigator.of(context).pop();
