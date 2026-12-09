@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_screen.dart';
 import 'package:engibridge/screens/components_screen.dart';
 import 'package:engibridge/services/auth_session.dart';
+import 'package:engibridge/services/favorites_store.dart';
 import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
 import 'package:engibridge/models/marketplace_listing.dart';
@@ -140,7 +141,105 @@ class _CatalogApi extends AuthApi {
   };
 }
 
+class _FavoriteSession extends AuthSession {
+  final saved = <String>{'catalog:10', 'listing:student-1'};
+
+  @override
+  Future<Map<String, dynamic>> authorizedRequest(String method, String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    if (method == 'PUT') {
+      final key = '${body!['kind']}:${body['id']}';
+      if (body['saved'] == true) {
+        saved.add(key);
+      } else {
+        saved.remove(key);
+      }
+    }
+    return {'items': [
+      for (final key in saved)
+        {'kind': key.split(':').first, 'id': key.split(':').last},
+    ]};
+  }
+}
+
+class _FavoritesCatalogApi extends _CatalogApi {
+  @override
+  Future<Map<String, dynamic>> request(String method, String route, {
+    Map<String, dynamic>? body, String? accessToken,
+  }) async {
+    if (route == '/catalog/components') {
+      return {'items': [
+        {'id': 10, 'name': 'Saved board', 'categoryId': 1, 'priceNis': 40},
+        {'id': 11, 'name': 'Unsaved board', 'categoryId': 1, 'priceNis': 30},
+      ]};
+    }
+    if (route == '/marketplace/approved') {
+      return {'items': [
+        {'id': 'student-1', 'title': 'Saved motor', 'categoryId': 2,
+          'priceIls': 25, 'imageUrls': <String>[], 'itemCondition': 'used',
+          'seller': {'name': 'Student'}},
+      ]};
+    }
+    return super.request(method, route, body: body, accessToken: accessToken);
+  }
+}
+
 void main() {
+  testWidgets('Favorites stays in marketplace and updates categories on removal', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final session = _FavoriteSession();
+    final store = FavoritesStore(session);
+    addTearDown(() { store.dispose(); session.dispose(); });
+    var redirected = false;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(
+      api: _FavoritesCatalogApi(), favorites: store,
+      onOpenFavorites: () => redirected = true,
+    ))));
+    await tester.pumpAndSettle();
+    final headingBefore = tester.getTopLeft(find.text('Marketplace'));
+    final tabsBefore = tester.getRect(find.byType(EngiBrowseTabs));
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    expect(redirected, isFalse);
+    expect(tester.getTopLeft(find.text('Marketplace')), headingBefore);
+    expect(tester.getRect(find.byType(EngiBrowseTabs)), tabsBefore);
+    expect(tester.widget<EngiBrowseTabs>(find.byType(EngiBrowseTabs)).selectedIndex, 2);
+    expect(find.text('Saved board'), findsOneWidget);
+    expect(find.text('Saved motor'), findsOneWidget);
+    expect(find.text('Unsaved board'), findsNothing);
+    final boards = find.widgetWithText(EngiBrowseCategoryTile, 'Boards');
+    expect(find.descendant(of: boards, matching: find.text('1')), findsOneWidget);
+    await tester.tap(boards);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved motor'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'no-such-component');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching favorites.'), findsOneWidget);
+    await tester.tap(find.text('Reset filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved motor'), findsOneWidget);
+    final board = listingCard('Saved board');
+    await tester.tap(find.descendant(of: board, matching: find.byTooltip('Remove from favorites')));
+    await tester.pumpAndSettle();
+    expect(store.contains('catalog:10'), isFalse);
+    expect(find.text('Saved board'), findsNothing);
+    expect(find.descendant(of: boards, matching: find.text('0')), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove from favorites'));
+    await tester.pumpAndSettle();
+    expect(store.keys, isEmpty);
+    expect(find.text('No favorite components yet.'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(EngiBrowseTabs),
+      matching: find.text('Explore components')));
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved board'), findsOneWidget);
+    expect(find.text('Saved board'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+
   testWidgets('My listings stays inside marketplace and filters real owner results', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
