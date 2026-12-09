@@ -25,6 +25,7 @@ import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
 import 'design_system/widgets/engi_workspace_header.dart';
+import 'design_system/widgets/engi_workspace_stack.dart';
 import 'screens/nest_administration_screen.dart';
 import 'screens/messages_screen.dart';
 import 'screens/hardware_projects_screen.dart';
@@ -64,6 +65,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int currentIndex = 0;
   int navigationVersion = 0;
   int _catalogRevision = 0;
+  int _catalogNavigation = 0;
+  void _catalogChanged() {
+    if (mounted) setState(() => _catalogRevision++);
+  }
   String _catalogQuery = '';
   String? _catalogComponentId;
   bool _initialFavorites = false;
@@ -254,6 +259,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _catalogQuery = '';
       _headerSearch.clear();
       _catalogComponentId = id;
+      _catalogNavigation++;
       currentIndex = 2;
       navigationVersion++;
     });
@@ -266,6 +272,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     setState(() {
       _catalogQuery = query;
       _catalogComponentId = null;
+      _catalogNavigation++;
       currentIndex = 2;
       navigationVersion++;
     });
@@ -301,14 +308,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _activePage() {
-    final Widget page = switch (currentIndex) {
+  Widget _activePage() => EngiWorkspaceStack(
+    index: currentIndex, pageCount: _titles.length,
+    retainedIndices: const {0, 1, 2}, pageBuilder: _page);
+
+  Widget _page(int index) {
+    final Widget page = switch (index) {
       0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent,
-        onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites),
+        onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites,
+        active: currentIndex == 0),
       1 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => HardwareProjectsScreen(
-          refreshVersion: _catalogRevision,
+          refreshVersion: _catalogRevision, active: currentIndex == 1,
           favorites: _favorites,
           enableSaved: true,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
@@ -318,7 +330,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         builder: (context, snapshot) => ComponentsScreen(
           favorites: _favorites, onOpenFavorites: _openFavorites,
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
-          catalogRevision: _catalogRevision,
+          catalogRevision: _catalogRevision, active: currentIndex == 2,
+          navigationRequest: _catalogNavigation, onCatalogChanged: _catalogChanged,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
       4 => FutureBuilder<UserProfile>(
@@ -333,6 +346,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           identity: _identity, identityLoading: _identityLoading,
           onRetryIdentity: _loadIdentity,
           onIdentityChanged: (identity) => setState(() { _identity = identity; _catalogRevision++; }),
+          onCatalogChanged: _catalogChanged,
           onChangePassword: _changePassword,
           onSignOut: _isSigningOut ? null : _signOut,
         ),
@@ -344,6 +358,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onOpenConversation: _openNotificationChat, unreadCount: _unread),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
+    if (index <= 2) return page;
     return TweenAnimationBuilder<double>(
       key: ValueKey<int>(navigationVersion),
       tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .86, end: 1.0),
