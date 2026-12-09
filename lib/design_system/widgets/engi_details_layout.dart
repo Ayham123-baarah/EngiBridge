@@ -20,8 +20,10 @@ class EngiDetailsPair extends StatelessWidget {
   final bool equalHeight, wide;
   @override
   Widget build(BuildContext context) {
-    if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [left, const SizedBox(height: 16), right]);
+    if (!wide) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [left, const SizedBox(height: 16), right]);
+    }
     final row = Row(crossAxisAlignment: equalHeight
       ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
       Expanded(flex: 5, child: left),
