@@ -566,7 +566,34 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       const SizedBox(height: 4), Text(description, style: Theme.of(context).textTheme.bodySmall),
     ]));
 
+  Widget _reviewReadiness() {
+    final ready = _validation(complete: true) == null;
+    final scheme = Theme.of(context).colorScheme;
+    final color = ready ? EngiColors.accentDark : scheme.error;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: .30)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(ready ? Icons.check_circle_outline : Icons.info_outline, color: color),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ready ? 'Ready for review' : 'Required information is missing',
+            style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(ready ? 'All required project information is provided.'
+            : 'Complete the missing requirements before submitting. You can still save your draft.'),
+        ])),
+      ]),
+    );
+  }
+
   Widget _review() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    _reviewReadiness(),
+    const SizedBox(height: 18),
     Text(_title.text, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
     const SizedBox(height: 6),
     Text('${hardwareProjectTypeLabel(_type)} · ${widget.categories.where((c) => c.id == _category).firstOrNull?.name ?? 'No category'}'),
@@ -604,17 +631,50 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     const Text('A moderator will verify the hardware nature of your project before publication.'),
   ]);
 
+  bool _stepReady(int step) => switch (step) {
+    0 => _title.text.trim().isNotEmpty &&
+      widget.categories.any((category) => category.id == _category) &&
+      _summary.text.trim().isNotEmpty,
+    1 => _description.text.trim().isNotEmpty,
+    2 => _parts.isNotEmpty,
+    3 => _images.any((row) => row['isCover'] == true),
+    _ => _validation(complete: true) == null,
+  };
+
+  Widget _navigationTile(int index) {
+    final active = index == _step;
+    final visited = index < _step;
+    final complete = visited && _stepReady(index);
+    final incomplete = visited && !complete;
+    final scheme = Theme.of(context).colorScheme;
+    final background = incomplete ? scheme.errorContainer
+      : active || complete ? EngiColors.accentDark : EngiColors.surface;
+    final foreground = incomplete ? scheme.onErrorContainer
+      : active || complete ? Colors.white : EngiColors.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        horizontalTitleGap: 10,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        selected: active,
+        selectedTileColor: EngiColors.accent.withValues(alpha: .12),
+        leading: Tooltip(
+          message: '${steps[index]}: ${active ? 'Current step' : complete ? 'Complete' : incomplete ? 'Incomplete' : 'Upcoming'}',
+          child: CircleAvatar(radius: 16, backgroundColor: background,
+            foregroundColor: foreground,
+            child: Icon(complete ? Icons.check : incomplete ? Icons.priority_high : icons[index], size: 17)),
+        ),
+        title: Text(steps[index], style: TextStyle(
+          fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
+        onTap: !_busy && visited ? () => _goToStep(index) : null,
+      ),
+    );
+  }
+
   Widget _navigation() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    for (var i = 0; i < steps.length; i++)
-      Padding(padding: const EdgeInsets.only(bottom: 6), child: ListTile(
-        dense: true, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        selected: i == _step, selectedTileColor: EngiColors.accent.withValues(alpha: .12),
-        leading: CircleAvatar(radius: 16, backgroundColor: i <= _step ? EngiColors.accentDark : EngiColors.surface,
-          foregroundColor: i <= _step ? Colors.white : EngiColors.primary,
-          child: Icon(i < _step ? Icons.check : icons[i], size: 17)),
-        title: Text(steps[i], style: TextStyle(fontWeight: i == _step ? FontWeight.w800 : FontWeight.w500)),
-        onTap: !_busy && i < _step ? () => _goToStep(i) : null,
-      )),
+    for (var i = 0; i < steps.length; i++) _navigationTile(i),
     const Divider(),
     Text(_id == null ? 'Not saved yet' : '${hardwareProjectStatusLabel(_status ?? 'DRAFT')} · revision $_revision',
       style: Theme.of(context).textTheme.bodySmall),
