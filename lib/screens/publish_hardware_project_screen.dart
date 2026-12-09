@@ -523,12 +523,6 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
               icon: const Icon(Icons.upload_outlined), label: const Text('Upload images')),
           ]),
         )),
-      if (_uploadProgress != null) ...[
-        const SizedBox(height: 12),
-        Text(_uploadProgress!, maxLines: 2, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 6),
-        const LinearProgressIndicator(),
-      ],
       const Divider(height: 32),
       _section('Demo videos', '${_videos.length}/2 · MP4 up to 50 MiB or YouTube. Optional.'),
       for (final item in _videos) _resourceTile('videos', item),
@@ -650,6 +644,9 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                   if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8),
                     child: Text(_error!, maxLines: 3, overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: scheme.error))),
+                  if (_uploadProgress != null) Padding(padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(_uploadProgress!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: EngiColors.accentDark))),
                   if (_busy) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
                   Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 10, runSpacing: 8, children: [
