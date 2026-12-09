@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'hardware_projects_repository.dart';
 
@@ -15,8 +16,23 @@ class ProjectFavoritesStore extends ChangeNotifier {
   bool contains(String id) => _ids.contains(id);
   bool busy(String id) => _busy.contains(id);
 
+  bool _notificationScheduled = false;
+
   void _emit() {
-    if (!_disposed) notifyListeners();
+    if (_disposed || _notificationScheduled) return;
+    final scheduler = SchedulerBinding.instance;
+    // A screen may load bookmarks from initState/didUpdateWidget while
+    // sibling screens already listen to the shared store. Do not invalidate
+    // those siblings during the current build/layout/paint pass.
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      _notificationScheduled = true;
+      scheduler.addPostFrameCallback((_) {
+        _notificationScheduled = false;
+        if (!_disposed) notifyListeners();
+      });
+      return;
+    }
+    notifyListeners();
   }
 
   Future<void> load() async {
