@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_back_to_top.dart';
-import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
@@ -376,38 +375,19 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     );
   }
 
-  Widget _marketHeader() {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
-        subtitle: 'Find, buy, and share engineering components.',
-        actions: EngiHover(scale: 1.025, child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
-            foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16)),
-          onPressed: () => _manageMyListings(create: true),
-          icon: const Icon(Icons.add, size: 20), label: const Text('Sell a component')))),
-      const SizedBox(height: 20),
-      DecoratedBox(decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
-        child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Semantics(selected: true, child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.accentDark, width: 3))),
-            child: const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.explore_outlined, size: 19), SizedBox(width: 7),
-              Text('Explore components', style: TextStyle(fontWeight: FontWeight.w800)),
-            ]))),
-          TextButton.icon(onPressed: () => _manageMyListings(),
-            icon: const Icon(Icons.folder_open_outlined, size: 19),
-            label: const Text('My listings')),
-          if (widget.onOpenFavorites != null)
-            TextButton.icon(onPressed: widget.onOpenFavorites,
-              icon: const Icon(Icons.favorite_border, size: 19),
-              label: const Text('Favorites')),
-        ])),
-      const SizedBox(height: 22),
-    ]);
-  }
+  Widget _marketHeader() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
+      subtitle: 'Find, buy, and share engineering components.',
+      actions: EngiBrowseAction(label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
+    const SizedBox(height: 20),
+    EngiBrowseTabs(selectedIndex: 0, items: [
+      EngiBrowseTabItem('Explore components', Icons.explore_outlined, () {}),
+      EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
+      if (widget.onOpenFavorites != null)
+        EngiBrowseTabItem('Favorites', Icons.favorite_border, widget.onOpenFavorites!),
+    ]),
+    const SizedBox(height: 22),
+  ]);
 
   Widget _activeFilters(_Catalog data) {
     final entries = <(String, VoidCallback)>[
@@ -566,29 +546,18 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
 
   Widget _sidebar(_Catalog data, int? category, int? subcategory,
       List<Map<String, dynamic>> subs) {
-    final theme = Theme.of(context);
     Widget categoryTile(String name, int? id, IconData icon, int count) =>
       EngiBrowseCategoryTile(label: name, icon: icon, count: count,
         selected: category == id, onTap: () => _selectCategory(id));
-    return Card(elevation: 0, margin: EdgeInsets.zero,
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant)), child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Expanded(child: Text('Categories', style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface))),
-            Icon(Icons.grid_view, size: 18, color: theme.colorScheme.onSurfaceVariant)]),
-          const SizedBox(height: 10),
-          categoryTile('All components', null, Icons.grid_view, data.products.length),
-          for (final cat in data.categories)
-            categoryTile(cat['name'].toString(), _id(cat['id']),
-              _categoryIcon(cat['name'].toString()),
-              data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
-          const Divider(height: 16),
-          _filters(data, category, subcategory, subs),
-        ]),
-      ));
+    return EngiBrowseSidebar(title: 'Categories', children: [
+      categoryTile('All components', null, Icons.grid_view, data.products.length),
+      for (final cat in data.categories)
+        categoryTile(cat['name'].toString(), _id(cat['id']),
+          _categoryIcon(cat['name'].toString()),
+          data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
+      const Divider(height: 16),
+      _filters(data, category, subcategory, subs),
+    ]);
   }
 
   Widget _grid(_Catalog data) {
@@ -601,15 +570,13 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         ? _subcategoryId : null;
     return LayoutBuilder(builder: (context, size) {
       final inset = EngiContent.insetFor(size.maxWidth);
-      final horizontalInset = ((size.maxWidth - EngiContent.maxWidth) / 2)
-          .clamp(inset, size.maxWidth / 2).toDouble();
+      final horizontalInset = EngiBrowseMetrics.horizontalInset(size.maxWidth);
       final contentWidth = size.maxWidth - 2 * horizontalInset;
-      final desktop = contentWidth >= 850;
-      final sidebarWidth = contentWidth >= 1050 ? 240.0 : 220.0;
-      final productWidth = desktop ? contentWidth - sidebarWidth - 20 : contentWidth;
-      final mobile = productWidth < 440;
-      final cols = productWidth >= 680 ? 3 : 2;
-      final cardWidth = (productWidth - (cols - 1) * 18) / cols;
+      final desktop = EngiBrowseMetrics.desktop(contentWidth);
+      final sidebarWidth = EngiBrowseMetrics.sidebarWidth(contentWidth);
+      final productWidth = desktop ? contentWidth - sidebarWidth - EngiBrowseMetrics.sidebarGap : contentWidth;
+      final cols = EngiBrowseMetrics.columns(productWidth);
+      final cardWidth = EngiBrowseMetrics.cardWidth(productWidth);
       final textTheme = Theme.of(context).textTheme;
       final slivers = <Widget>[
         if (!desktop)
@@ -651,7 +618,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               ]),
             ]),
           _activeFilters(data),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
         ]))),
         if (items.isEmpty)
           SliverToBoxAdapter(child: Padding(
@@ -662,13 +629,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               Text(_priceError ?? 'No matching components.'),
               TextButton(onPressed: _clearFilters, child: const Text('Reset search and filters')),
             ]))))
-        else if (mobile)
-          SliverList(delegate: SliverChildBuilderDelegate(
-            (context, index) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _card(items[index], data, horizontal: true)),
-            childCount: items.length,
-          ))
         else
           SliverGrid(
             delegate: SliverChildBuilderDelegate(
@@ -681,7 +641,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               },
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols, mainAxisSpacing: 18, crossAxisSpacing: 18,
+              crossAxisCount: cols, mainAxisSpacing: EngiBrowseMetrics.gap, crossAxisSpacing: EngiBrowseMetrics.gap,
               mainAxisExtent: EngiProductCard.marketplaceHeight(context, cardWidth),
             ),
           ),
@@ -699,7 +659,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   primary: false, padding: const EdgeInsets.only(bottom: 20),
                   child: _sidebar(data, validCategory, validSub, subs)),
               )),
-              const SizedBox(width: 20),
+              const SizedBox(width: EngiBrowseMetrics.sidebarGap),
             ],
             Expanded(child: EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
