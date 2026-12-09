@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_skeleton_rows.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_back_to_top.dart';
 import 'package:file_selector/file_selector.dart';
 
 import '../models/listing_photo.dart';
@@ -30,10 +31,14 @@ Widget _panel(Widget child) => Card(
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
-    this.repository = const MarketplaceRepository(), this.embedded = false});
+    this.repository = const MarketplaceRepository(), this.embedded = false,
+    this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}});
 
   final bool openCreate;
   final bool embedded;
+  final double? workspaceRightInset;
+  final String searchQuery;
+  final Map<int, (String, IconData)> workspaceCategories;
   final MarketplaceRepository repository;
 
   @override
@@ -46,6 +51,25 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   late bool _creating;
   MarketplaceListing? _editing;
   bool _mutating = false;
+  int? _workspaceCategory;
+  bool _showWorkspaceFilters = false;
+  final _workspaceScroll = ScrollController();
+  final _workspaceSidebarScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _workspaceScroll.dispose();
+    _workspaceSidebarScroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant MarketplaceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchQuery != widget.searchQuery && _workspaceScroll.hasClients) {
+      _workspaceScroll.jumpTo(0);
+    }
+  }
 
   @override
   void initState() {
@@ -70,10 +94,32 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
   }
 
-  void _edit(MarketplaceListing listing) => setState(() {
-    _editing = listing;
-    _creating = true;
-  });
+  void _edit(MarketplaceListing listing) {
+    if (widget.workspaceRightInset != null) {
+      _openWorkspaceForm(listing);
+      return;
+    }
+    setState(() {
+      _editing = listing;
+      _creating = true;
+    });
+  }
+
+  Future<void> _openWorkspaceForm([MarketplaceListing? listing]) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (routeContext) => CreateListingPage(
+        repository: widget.repository, existing: listing,
+        onSubmitted: (_) => Navigator.of(routeContext).pop(true),
+        onEdited: () => Navigator.of(routeContext).pop(true),
+        onCancel: () => Navigator.of(routeContext).pop(false),
+      ),
+    ));
+    if (!mounted || changed != true) return;
+    setState(_reload);
+    if (listing == null) {
+      EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
+    }
+  }
 
   Future<void> _changeAvailability(MarketplaceListing listing, {required bool sold}) async {
     if (_mutating) return;
@@ -247,7 +293,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         )),
       ])),
       body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(listing.itemCondition == 'new' ? 'New component' : 'Used component',
+        Text(widget.workspaceCategories[listing.categoryId]?.$1 ?? (listing.itemCondition == 'new' ? 'New component' : 'Used component'),
           style: EngiBrowseCard.categoryStyle(context), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 5),
         Text(listing.title, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -333,8 +379,133 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     },
   );
 
+  Widget _workspace() => FutureBuilder<List<MarketplaceListing>>(
+    future: _myListings,
+    builder: (context, snapshot) {
+      final loading = snapshot.connectionState != ConnectionState.done;
+      final listings = snapshot.data ?? [];
+      final query = widget.searchQuery.trim().toLowerCase();
+      final category = widget.workspaceCategories.containsKey(_workspaceCategory)
+        ? _workspaceCategory : null;
+      final visible = listings.where((listing) =>
+        (category == null || listing.categoryId == category) &&
+        (_filter == 'all' || listing.displayStatus == _filter) &&
+        (query.isEmpty || [
+          listing.title, listing.description, listing.itemCondition,
+          widget.workspaceCategories[listing.categoryId]?.$1 ?? '',
+        ].any((value) => value.toLowerCase().contains(query)))).toList();
+      final sidebar = EngiBrowseSidebar(title: 'Categories', children: [
+        EngiBrowseCategoryTile(label: 'All components', icon: Icons.grid_view,
+          count: loading || snapshot.hasError ? null : listings.length,
+          selected: category == null,
+          onTap: () => _selectWorkspaceCategory(null)),
+        for (final entry in widget.workspaceCategories.entries)
+          EngiBrowseCategoryTile(label: entry.value.$1, icon: entry.value.$2,
+            count: loading || snapshot.hasError ? null : listings.where((l) => l.categoryId == entry.key).length,
+            selected: category == entry.key,
+            onTap: () => _selectWorkspaceCategory(entry.key)),
+      ]);
+      return LayoutBuilder(builder: (context, area) {
+        final inset = widget.workspaceRightInset!;
+        final width = area.maxWidth - inset;
+        final desktop = EngiBrowseMetrics.desktop(width);
+        final theme = Theme.of(context);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (desktop) ...[
+            SizedBox(width: EngiBrowseMetrics.sidebarWidth(width), child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+              child: SingleChildScrollView(controller: _workspaceSidebarScroll,
+                primary: false, padding: const EdgeInsets.only(bottom: 20), child: sidebar),
+            )),
+            const SizedBox(width: EngiBrowseMetrics.sidebarGap),
+          ],
+          Expanded(child: EngiBackToTop(controller: _workspaceScroll, child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: Scrollbar(controller: _workspaceScroll, thumbVisibility: desktop,
+              scrollbarOrientation: ScrollbarOrientation.right,
+              child: SingleChildScrollView(controller: _workspaceScroll, primary: false,
+                padding: EdgeInsets.only(right: inset, bottom: 24),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (!desktop) ...[
+                    OutlinedButton.icon(onPressed: () => setState(() => _showWorkspaceFilters = !_showWorkspaceFilters),
+                      icon: const Icon(Icons.tune),
+                      label: Text(_showWorkspaceFilters ? 'Hide categories & filters' : 'Categories & filters')),
+                    if (_showWorkspaceFilters) ...[const SizedBox(height: 8), sidebar],
+                    const SizedBox(height: 12),
+                  ],
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(
+                    alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12, runSpacing: 8, children: [
+                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Your listings', style: theme.textTheme.titleLarge?.copyWith(
+                          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+                        if (!loading && !snapshot.hasError)
+                          Text('${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
+                            style: theme.textTheme.bodySmall),
+                      ]),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        SizedBox(width: 176, child: EngiBrowseSelect<String>(
+                          label: 'Status', value: _filter,
+                          items: [
+                            for (final entry in [('all', 'All statuses'), ('pending', 'Pending'),
+                              ('approved', 'Published'), ('rejected', 'Rejected'), ('sold', 'Sold')])
+                              DropdownMenuItem(value: entry.$1, child: Text(
+                                entry.$1 == 'all' ? entry.$2 : '${entry.$2} (${listings.where((l) => l.displayStatus == entry.$1).length})',
+                                overflow: TextOverflow.ellipsis)),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) setState(() => _filter = value);
+                          },
+                        )),
+                        const SizedBox(width: 4),
+                        IconButton(tooltip: 'Refresh listings', onPressed: loading ? null : () => setState(_reload),
+                          icon: const Icon(Icons.refresh)),
+                      ]),
+                    ],
+                  )),
+                  if (category != null || _filter != 'all')
+                    Align(alignment: Alignment.centerLeft, child: TextButton(
+                      onPressed: () => setState(() { _filter = 'all'; _workspaceCategory = null; }),
+                      child: const Text('Reset filters'))),
+                  const SizedBox(height: 12),
+                  if (loading) const EngiSkeletonRows()
+                  else if (snapshot.hasError) _panel(Column(children: [
+                    const Text('Could not load your listings.'),
+                    TextButton(onPressed: () => setState(_reload), child: const Text('Try again')),
+                  ]))
+                  else if (visible.isEmpty) _panel(Column(children: [
+                    const Icon(Icons.inventory_2_outlined, size: 36),
+                    const SizedBox(height: 12),
+                    Text(listings.isEmpty ? 'No listings yet' : 'No matching listings.'),
+                    if (listings.isEmpty) TextButton(onPressed: () => _openWorkspaceForm(),
+                      child: const Text('Create your first listing')),
+                  ]))
+                  else LayoutBuilder(builder: (context, grid) => GridView.builder(
+                    shrinkWrap: true, primary: false, physics: const NeverScrollableScrollPhysics(),
+                    clipBehavior: Clip.none, itemCount: visible.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: EngiBrowseMetrics.columns(grid.maxWidth),
+                      mainAxisSpacing: EngiBrowseMetrics.gap, crossAxisSpacing: EngiBrowseMetrics.gap,
+                      mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(grid.maxWidth))),
+                    itemBuilder: (_, index) => KeyedSubtree(key: ValueKey(visible[index].id), child: _listingCard(visible[index])),
+                  )),
+                ]),
+              ),
+            ),
+          ))),
+        ]);
+      });
+    },
+  );
+
+  void _selectWorkspaceCategory(int? category) {
+    setState(() { _workspaceCategory = category; _showWorkspaceFilters = false; });
+    if (_workspaceScroll.hasClients) _workspaceScroll.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.workspaceRightInset != null) return _workspace();
     if (_creating) {
       return CreateListingPage(
         repository: widget.repository,
