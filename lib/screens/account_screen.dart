@@ -15,6 +15,7 @@ import 'public_profile_screen.dart';
 import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
 import 'favorites_screen.dart';
+import 'hardware_projects_screen.dart';
 import '../services/auth_session.dart';
 import '../widgets/delete_account_dialog.dart';
 
@@ -38,11 +39,12 @@ class AccountScreen extends StatefulWidget {
     required this.onSignOut,
     this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
     this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false, this.onCatalogChanged,
-    this.projectFavorites, this.onProjectSavedChanged});
+    this.projectFavorites, this.onProjectSavedChanged, this.onOpenMyProjects});
 
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onProjectSavedChanged;
+  final VoidCallback? onOpenMyProjects;
   final bool initialFavorites;
   final VoidCallback? onCatalogChanged;
   final ValueChanged<String>? onProductDetails;
@@ -76,6 +78,11 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   void _select(_AccountSection section) {
+    final openProjects = widget.onOpenMyProjects;
+    if (section == _AccountSection.projects && openProjects != null) {
+      openProjects();
+      return;
+    }
     if (_section == section) return;
     setState(() {
       _section = section;
@@ -210,7 +217,7 @@ class _AccountScreenState extends State<AccountScreen> {
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.listings)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.folder_open_outlined),
-        title: const Text('My projects'), subtitle: const Text('Engineering project publishing — in development'),
+        title: const Text('My projects'), subtitle: const Text('Manage your own projects and shared projects'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.projects)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
@@ -285,13 +292,16 @@ class _AccountScreenState extends State<AccountScreen> {
     if (_section == _AccountSection.favorites && widget.favorites != null) {
       return FavoritesScreen(store: widget.favorites!, onDetails: widget.onProductDetails);
     }
+    if (_section == _AccountSection.projects) {
+      return HardwareProjectsScreen(mineVersion: 1, displayName: widget.displayName,
+        favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+        enableSaved: widget.projectFavorites != null);
+    }
     if (_section == _AccountSection.contact) {
       return SellerContactPage(displayName: widget.displayName, embedded: true);
     }
     final body = switch (_section) {
       _AccountSection.overview => _overview(context),
-      _AccountSection.projects => _futureSection(context, Icons.folder_open_outlined, 'My projects',
-        'Your published projects, drafts and submissions will appear here once project publishing is available.'),
       _AccountSection.posts => _futureSection(context, Icons.forum_outlined, 'My posts',
         'Your community questions and contributions will appear here once the community is available.'),
       _AccountSection.security => _security(context),

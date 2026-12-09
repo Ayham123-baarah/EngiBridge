@@ -137,6 +137,32 @@ class _CollaboratorProjects extends FakeProjects {
 }
 
 void main() {
+  testWidgets('profile navigation opens My projects on first visit and on retained workspace',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repo = FakeProjects();
+      Widget app(int mineVersion, int exploreVersion) => MaterialApp(home: Scaffold(
+        body: HardwareProjectsScreen(repository: repo, mineVersion: mineVersion,
+          exploreVersion: exploreVersion),
+      ));
+      await tester.pumpWidget(app(1, 0));
+      await tester.pumpAndSettle();
+      expect(repo.lastMine, isTrue);
+      expect(find.text('Your projects'), findsOneWidget);
+      expect(find.text('Arduino robot'), findsNothing);
+      await tester.pumpWidget(app(1, 1));
+      await tester.pumpAndSettle();
+      expect(repo.lastMine, isFalse);
+      expect(find.text('Arduino robot'), findsOneWidget);
+      await tester.pumpWidget(app(2, 1));
+      await tester.pumpAndSettle();
+      expect(repo.lastMine, isTrue);
+      expect(find.text('Your projects'), findsOneWidget);
+      expect(find.text('Arduino robot'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
   testWidgets('accepted collaborators can preview but not manage another owner project', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));

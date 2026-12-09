@@ -82,6 +82,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _catalogRevision = 0;
   int _catalogNavigation = 0;
   int _projectRevision = 0, _homeSavedRevision = 0, _exploreProjectsVersion = 0;
+  int _myProjectsVersion = 0;
   void _projectsChanged() {
     if (mounted) setState(() => _projectRevision++);
   }
@@ -90,6 +91,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
   void _browseProjects() {
     _exploreProjectsVersion++;
+    changePage(1);
+  }
+  void _openMyProjects() {
+    _myProjectsVersion++;
     changePage(1);
   }
   void _catalogChanged() {
@@ -375,6 +380,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           favorites: _favorites,
           enableSaved: true, projectFavorites: _projectFavorites,
           savedVersion: _homeSavedRevision, exploreVersion: _exploreProjectsVersion,
+          mineVersion: _myProjectsVersion,
           onProjectsChanged: _projectsChanged, onPreview: _openProjectDetail,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
@@ -397,6 +403,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           favorites: _favorites, onProductDetails: _openCatalogComponent,
           projectFavorites: _projectFavorites, onProjectSavedChanged: _homeProjectSaved,
           initialFavorites: _initialFavorites,
+          onOpenMyProjects: _openMyProjects,
           onEditName: _editProfile,
           identity: _identity, identityLoading: _identityLoading,
           onRetryIdentity: _loadIdentity,

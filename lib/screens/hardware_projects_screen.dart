@@ -24,7 +24,7 @@ import '../services/profile_identity_repository.dart';
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
     this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true,
-    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.onProjectsChanged, this.onPreview});
+    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.mineVersion = 0, this.onProjectsChanged, this.onPreview});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
@@ -32,7 +32,7 @@ class HardwareProjectsScreen extends StatefulWidget {
   final bool enableSaved;
   final bool active;
   final ProjectFavoritesStore? projectFavorites;
-  final int savedVersion, exploreVersion;
+  final int savedVersion, exploreVersion, mineVersion;
   final VoidCallback? onProjectsChanged;
   final void Function(HardwareProject project, bool mine)? onPreview;
 
@@ -68,6 +68,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   @override
   void initState() {
     super.initState();
+    _mine = widget.mineVersion > 0;
     unawaited(_loadCategories());
     unawaited(_load());
     if (widget.enableSaved) unawaited(_projectFavorites.load());
@@ -80,14 +81,17 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       _savedChanged();
     }
     final exploreRequested = oldWidget.exploreVersion != widget.exploreVersion;
-    if (exploreRequested) {
-      _mine = false; _saved = false; _search.clear(); _category = null; _type = null;
+    final mineRequested = oldWidget.mineVersion != widget.mineVersion;
+    if (exploreRequested || mineRequested) {
+      _mine = mineRequested; _saved = false; _search.clear(); _category = null; _type = null;
       _debounce?.cancel();
       if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     }
     if (oldWidget.refreshVersion != widget.refreshVersion) {
       _invalidateCache();
       unawaited(_loadCategories());
+      unawaited(_load());
+    } else if (mineRequested) {
       unawaited(_load());
     } else if (exploreRequested) {
       unawaited(_load(useFreshCache: true));
