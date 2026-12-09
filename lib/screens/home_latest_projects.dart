@@ -169,11 +169,10 @@ class _ProjectShowcase extends StatefulWidget {
 
 class _ProjectShowcaseState extends State<_ProjectShowcase> {
   int _index = 0;
-  int _direction = 1;
   Timer? _timer;
   final _authorProfiles = <String, Future<ProfileIdentity?>>{};
   final _prefetched = <String>{};
-  bool _hovered = false, _focused = false, _paused = false, _opening = false;
+  bool _hovered = false, _focused = false, _opening = false;
   bool _reduced = false, _tickerEnabled = true;
 
   @override
@@ -230,29 +229,17 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   void _syncTimer() {
     _timer?.cancel();
     _timer = null;
-    if (!widget.active || !_tickerEnabled || _reduced || _paused ||
+    if (!widget.active || !_tickerEnabled || _reduced ||
         _hovered || _focused || _opening || widget.projects.length < 2) {
       return;
     }
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-      _move(1, resetTimer: false);
+      setState(() {
+        _index = (_index + 1) % widget.projects.length;
+      });
+      _prefetchNext();
     });
-  }
-
-  void _move(int delta, {bool resetTimer = true}) {
-    _select((_index + delta + widget.projects.length) % widget.projects.length,
-      delta, resetTimer: resetTimer);
-  }
-
-  void _select(int index, int direction, {bool resetTimer = true}) {
-    if (index == _index) return;
-    setState(() {
-      _index = index;
-      _direction = direction.sign;
-    });
-    if (resetTimer) _syncTimer();
-    _prefetchNext();
   }
 
   Future<void> _open(Future<void> Function() action) async {
@@ -465,83 +452,8 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     );
   }
 
-  // The navigation lives above the image, outside AnimatedSwitcher. It never
-  // moves with the outgoing slide and stays available to touch/keyboard users.
-  Widget _controls(double width) {
-    final count = widget.projects.length;
-    final dotWidth = ((width - 64) / count).clamp(20.0, 26.0).toDouble();
-    final duration = _reduced ? Duration.zero : const Duration(milliseconds: 180);
-    final background = Colors.black.withValues(alpha: _hovered ? .72 : .46);
-    // The background is visually smaller than the 44px interaction area.
-    Widget arrow(int delta) => SizedBox(width: 44, height: 44,
-      child: Stack(alignment: Alignment.center, children: [
-        AnimatedContainer(duration: duration, width: 34, height: 34,
-          decoration: BoxDecoration(color: background, shape: BoxShape.circle)),
-        Material(type: MaterialType.transparency, shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: IconButton(
-            tooltip: delta < 0 ? 'Previous project' : 'Next project',
-            onPressed: () => _move(delta),
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            padding: EdgeInsets.zero, color: Colors.white, hoverColor: Colors.white24,
-            icon: Icon(delta < 0 ? Icons.chevron_left : Icons.chevron_right, size: 20),
-          )),
-      ]),
-    );
-    return Stack(key: const ValueKey('home-project-overlay-controls'), children: [
-      Align(alignment: Alignment.centerLeft, child: Padding(
-        padding: const EdgeInsets.only(left: 8), child: arrow(-1))),
-      Align(alignment: Alignment.centerRight, child: Padding(
-        padding: const EdgeInsets.only(right: 8), child: arrow(1))),
-      Align(alignment: Alignment.bottomCenter, child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Stack(alignment: Alignment.center, children: [
-          Positioned.fill(top: 6, bottom: 6, child: AnimatedContainer(
-            duration: duration,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: _hovered ? .75 : .56),
-              borderRadius: BorderRadius.circular(20)),
-          )),
-          Material(type: MaterialType.transparency,
-            borderRadius: BorderRadius.circular(20), clipBehavior: Clip.antiAlias,
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (var i = 0; i < count; i++)
-                  Semantics(selected: i == _index, button: true,
-                    child: Tooltip(message: 'Show project ${i + 1}', child: InkWell(
-                      onTap: () => _select(i, i > _index ? 1 : -1),
-                      borderRadius: BorderRadius.circular(20),
-                      hoverColor: Colors.white24,
-                      child: SizedBox(width: dotWidth, height: 44, child: Center(
-                        child: AnimatedContainer(
-                          duration: duration,
-                          width: i == _index ? 16 : 6, height: 6,
-                          decoration: BoxDecoration(
-                            color: i == _index ? const Color(0xFF8DE4D9) : Colors.white70,
-                            borderRadius: BorderRadius.circular(10))),
-                      )),
-                    ))),
-                if (!_reduced)
-                  IconButton(tooltip: _paused ? 'Resume project autoplay' : 'Pause project autoplay',
-                    onPressed: () {
-                      setState(() { _paused = !_paused; });
-                      _syncTimer();
-                    },
-                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                    padding: EdgeInsets.zero,
-                    color: Colors.white, hoverColor: Colors.white24,
-                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 16)),
-              ]),
-            ),
-          ),
-        ]),
-      )),
-    ]);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final count = widget.projects.length;
     final scheme = Theme.of(context).colorScheme;
     final lift = _hovered && widget.active && !_reduced;
     final motionDuration = _reduced ? Duration.zero : const Duration(milliseconds: 180);
@@ -584,10 +496,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
               border: Border.all(color: scheme.outlineVariant),
               borderRadius: BorderRadius.circular(EngiRadius.lg)),
             child: LayoutBuilder(builder: (context, area) {
-              final wide = area.maxWidth >= 720;
-              final imageWidth = wide ? area.maxWidth * .55 : area.maxWidth;
-              return ClipRect(child: Stack(children: [
-              AnimatedSwitcher(
+              return ClipRect(child: AnimatedSwitcher(
                 duration: _reduced ? Duration.zero : const Duration(milliseconds: 450),
                 transitionBuilder: (child, animation) => AnimatedBuilder(
                   animation: animation, child: child,
@@ -597,7 +506,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
                     return Opacity(opacity: progress,
                       child: FractionalTranslation(
                         translation: Offset(_reduced ? 0 :
-                          (outgoing ? 1 : -1) * .16 * _direction * (1 - progress), 0),
+                          (outgoing ? 1 : -1) * .16 * (1 - progress), 0),
                         child: content));
                   }),
                 layoutBuilder: (current, previous) => Stack(
@@ -608,13 +517,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
                     ?current,
                   ]),
                 child: _slide(context, area.maxWidth),
-              ),
-              if (count > 1)
-                Positioned(left: 0, top: 0, width: imageWidth,
-                  bottom: wide ? 0 : null,
-                  height: wide ? null : imageWidth * 9 / 16,
-                  child: _controls(imageWidth)),
-              ]));
+              ));
             }),
             ),
           ),

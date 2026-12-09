@@ -133,8 +133,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Prototype 0'), findsOneWidget);
-    expect(find.byTooltip('Show project 5'), findsOneWidget);
-    expect(find.byTooltip('Show project 6'), findsNothing);
+    expect(find.byTooltip('Show project 1'), findsNothing);
+    expect(find.byTooltip('Next project'), findsNothing);
+    expect(find.byTooltip('Previous project'), findsNothing);
+    expect(find.byTooltip('Pause project autoplay'), findsNothing);
+    expect(find.byKey(const ValueKey('home-project-overlay-controls')), findsNothing);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.text('Prototype 1'), findsOneWidget);
@@ -146,12 +149,12 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.text('Prototype 2'), findsOneWidget);
-    await tester.tap(find.byTooltip('Show project 5'));
-    await tester.pumpAndSettle();
-    expect(find.text('Prototype 4'), findsOneWidget);
-    await tester.tap(find.byTooltip('Next project'));
-    await tester.pumpAndSettle();
-    expect(find.text('Prototype 0'), findsOneWidget);
+    for (final i in [3, 4, 0]) {
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Prototype $i'), findsOneWidget);
+      expect(find.text('Prototype 5'), findsNothing);
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -184,7 +187,6 @@ void main() {
       final section = find.text('Following section');
       final action = find.text('Explore project');
       final save = find.byTooltip('Save project');
-      final controls = find.byKey(const ValueKey('home-project-overlay-controls'));
       // A short headline should not reserve empty lines above its summary.
       final title = find.text(_project.title);
       final summary = find.text(_project.shortDescription);
@@ -193,10 +195,7 @@ void main() {
       final beforeSection = tester.getTopLeft(section);
       final beforeAction = tester.getCenter(action);
       final beforeSave = tester.getCenter(save);
-      final beforeControls = tester.getRect(controls);
-      final next = find.byTooltip('Next project');
-      expect(beforeControls.contains(tester.getCenter(next)), isTrue);
-      await tester.tap(next);
+      await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(find.text(longProject.title), findsOneWidget);
       expect(tester.getTopLeft(find.text(longProject.shortDescription)).dy -
@@ -204,11 +203,20 @@ void main() {
       expect(tester.getTopLeft(section).dy, closeTo(beforeSection.dy, .01));
       expect(tester.getCenter(action).dy, closeTo(beforeAction.dy, .01));
       expect(tester.getCenter(save).dy, closeTo(beforeSave.dy, .01));
-      expect(tester.getRect(controls), beforeControls);
-      await tester.tap(find.byTooltip('Pause project autoplay'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(10, 850));
+      await mouse.moveTo(tester.getCenter(find.text(longProject.title)));
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 12));
       await tester.pumpAndSettle();
       expect(find.text(longProject.title), findsOneWidget);
+      await mouse.moveTo(const Offset(10, 850));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text(_project.title), findsOneWidget);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
