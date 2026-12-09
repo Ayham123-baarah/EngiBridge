@@ -74,11 +74,13 @@ void main() {
     await tester.tap(find.text('Listings (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Motor driver'), findsOneWidget);
-    await tester.tap(find.byTooltip('Refresh published listings'));
+    final refreshButton = find.byWidgetPredicate((widget) =>
+      widget is IconButton && widget.tooltip == 'Refresh published listings');
+    await tester.tap(refreshButton);
     await tester.pump();
     expect(profiles.calls, 2);
     expect(find.text('Motor driver'), findsOneWidget);
-    expect(tester.widget<IconButton>(find.byTooltip('Refresh published listings')).onPressed, isNull);
+    expect(tester.widget<IconButton>(refreshButton).onPressed, isNull);
     profiles.pending.complete(_updated);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -87,7 +89,7 @@ void main() {
     expect(find.text('Arduino board'), findsOneWidget);
     expect(find.textContaining('Could not refresh listings'), findsNothing);
     expect(projects.calls, 1);
-    expect(tester.widget<IconButton>(find.byTooltip('Refresh published listings')).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(refreshButton).onPressed, isNotNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
