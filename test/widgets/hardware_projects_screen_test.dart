@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
@@ -101,7 +102,47 @@ class FakeCountedProjects extends FakeProjects {
     );
 }
 
+class _ControlledProjects extends FakeProjects {
+  int requests = 0;
+  Completer<HardwareProjectPage>? pending;
+  @override
+  Future<HardwareProjectPage> page({bool mine = false, int page = 1,
+      String query = '', int? categoryId, String? type}) {
+    requests++;
+    return pending?.future ?? super.page(mine: mine, page: page,
+      query: query, categoryId: categoryId, type: type);
+  }
+}
+
 void main() {
+  testWidgets('project tabs reuse fresh results and refresh keeps existing cards', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repo = _ControlledProjects();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(repository: repo))));
+    await tester.pumpAndSettle();
+    expect(repo.requests, 1);
+    await tester.tap(find.text('My projects'));
+    await tester.pumpAndSettle();
+    expect(repo.requests, 2);
+    expect(find.text('Arduino robot'), findsNothing);
+    await tester.tap(find.text('Explore projects'));
+    await tester.pumpAndSettle();
+    expect(repo.requests, 2);
+    expect(find.text('Arduino robot'), findsOneWidget);
+    repo.pending = Completer<HardwareProjectPage>();
+    await tester.tap(find.byTooltip('Refresh projects'));
+    await tester.pump();
+    expect(find.text('Arduino robot'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    repo.pending!.complete(const HardwareProjectPage(items: [], hasMore: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino robot'), findsNothing);
+    expect(repo.requests, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+
   testWidgets('project sidebar uses server totals rather than visible page length', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
