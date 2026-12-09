@@ -49,6 +49,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   final _searchController = TextEditingController();
   String _search = '';
   bool _mine = false;
+  bool _saved = false;
   int _listingRevision = 0;
   final _recentSearches = <String>[];
   String _mode = 'all';
@@ -183,19 +184,67 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     return _Catalog(cats, subs, products);
   }
 
-  void _refresh() => setState(() {
-    _details = null;
-    _future = _fetch();
-  });
-
-  void _showExplore() {
-    if (!_mine) return;
+  void _refresh() {
+    if (_saved) widget.favorites?.load();
     setState(() {
-      _mine = false;
-      _search = '';
-      _searchController.clear();
+      _details = null;
       _future = _fetch();
     });
+  }
+
+  _Catalog _browseCatalog(_Catalog data) {
+    if (!_saved) return data;
+    final store = widget.favorites;
+    return _Catalog(data.categories, data.subcategories, [
+      for (final product in data.products)
+        if (store?.contains(product['is_student_listing'] == true
+          ? '${product['catalog_id']}' : 'catalog:${product['catalog_id']}') == true)
+          product,
+    ]);
+  }
+
+  void _resetBrowseFilters() {
+    _mode = 'all';
+    _featuredOnly = false;
+    _supplier = null;
+    _categoryId = null;
+    _subcategoryId = null;
+    _condition = MarketplaceCondition.any;
+    _sort = null;
+    _search = '';
+    _searchController.clear();
+    _minPrice.clear();
+    _maxPrice.clear();
+    _showMobileSidebar = false;
+  }
+
+  void _showFavorites() {
+    final store = widget.favorites;
+    if (store == null) {
+      widget.onOpenFavorites?.call();
+      return;
+    }
+    if (_saved) return;
+    setState(() {
+      _mine = false;
+      _saved = true;
+      _details = null;
+      _resetBrowseFilters();
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    store.load();
+  }
+
+  void _showExplore() {
+    if (!_mine && !_saved) return;
+    final wasMine = _mine;
+    setState(() {
+      _mine = false;
+      _saved = false;
+      _resetBrowseFilters();
+      if (wasMine) _future = _fetch();
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Future<void> _manageMyListings({bool create = false}) async {
@@ -213,9 +262,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     if (_mine && !create && _details == null) return;
     setState(() {
       _mine = true;
+      _saved = false;
       _details = null;
-      _search = '';
-      _searchController.clear();
+      _resetBrowseFilters();
       if (create) _listingRevision++;
     });
     if (create) {
@@ -315,19 +364,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   }
 
   void _clearFilters() {
-    setState(() {
-      _mode = 'all';
-      _featuredOnly = false;
-      _supplier = null;
-      _categoryId = null;
-      _subcategoryId = null;
-      _condition = MarketplaceCondition.any;
-      _sort = null;
-      _search = '';
-      _searchController.clear();
-      _minPrice.clear();
-      _maxPrice.clear();
-    });
+    setState(_resetBrowseFilters);
   }
 
   String _heading(_Catalog data) {
@@ -395,11 +432,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       subtitle: 'Find, buy, and share engineering components.',
       actions: EngiBrowseAction(label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
     const SizedBox(height: 20),
-    EngiBrowseTabs(selectedIndex: _mine ? 1 : 0, items: [
+    EngiBrowseTabs(selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
       EngiBrowseTabItem('Explore components', Icons.explore_outlined, _showExplore),
       EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
-      if (widget.onOpenFavorites != null)
-        EngiBrowseTabItem('Favorites', Icons.favorite_border, widget.onOpenFavorites!),
+      if (widget.favorites != null || widget.onOpenFavorites != null)
+        EngiBrowseTabItem('Favorites', Icons.favorite_border, _showFavorites),
     ]),
     const SizedBox(height: 22),
   ]);
@@ -570,13 +607,19 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         categoryTile(cat['name'].toString(), _id(cat['id']),
           _categoryIcon(cat['name'].toString()),
           data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
-      const Divider(height: 16),
-      _filters(data, category, subcategory, subs),
+      if (!_saved) ...[
+        const Divider(height: 16),
+        _filters(data, category, subcategory, subs),
+      ],
     ]);
   }
 
   Widget _grid(_Catalog data) {
-    final items = _filtered(data);
+    final browse = _browseCatalog(data);
+    final items = _filtered(browse);
+    final favorites = widget.favorites;
+    final waitingForFavorites = _saved && favorites != null && !favorites.ready && favorites.loading;
+    final favoritesError = _saved ? favorites?.error : null;
     final validCategory = data.categories.any((c) => _id(c['id']) == _categoryId)
         ? _categoryId : null;
     final subs = data.subcategories.where((c) =>
@@ -624,7 +667,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               label: Text(_showMobileSidebar ? 'Hide categories & filters' : 'Categories & filters')),
             if (_showMobileSidebar) ...[
               const SizedBox(height: 8),
-              _sidebar(data, validCategory, validSub, subs),
+              _sidebar(browse, validCategory, validSub, subs),
             ],
             const SizedBox(height: 12),
           ])),
@@ -634,11 +677,11 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
             children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_heading(data), style: textTheme.titleLarge?.copyWith(
+                Text(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleLarge?.copyWith(
                   fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
-                  Text(' items', style: textTheme.bodySmall),
+                  Text(_saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
                 ]),
               ]),
               Row(mainAxisSize: MainAxisSize.min, children: [
@@ -651,13 +694,32 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 },
               )),
               const SizedBox(width: 4),
-              IconButton(tooltip: 'Refresh marketplace', onPressed: _refresh, icon: const Icon(Icons.refresh)),
+              IconButton(tooltip: _saved ? 'Refresh favorites' : 'Refresh marketplace', onPressed: _refresh, icon: const Icon(Icons.refresh)),
               ]),
             ]),
           _activeFilters(data),
           const SizedBox(height: 12),
         ]))),
-        if (items.isEmpty)
+        if (waitingForFavorites)
+          const SliverToBoxAdapter(child: EngiLoadingCards())
+        else if (favoritesError != null)
+          SliverToBoxAdapter(child: Card(child: Padding(
+            padding: const EdgeInsets.all(32), child: Column(children: [
+              const Icon(Icons.error_outline, size: 40), const SizedBox(height: 12),
+              Text(favoritesError, textAlign: TextAlign.center),
+              TextButton(onPressed: _refresh, child: const Text('Try again')),
+            ]))))
+        else if (_saved && items.isEmpty)
+          SliverToBoxAdapter(child: Card(child: Padding(
+            padding: const EdgeInsets.all(32), child: Center(child: Column(
+              mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.favorite_border, size: 40), const SizedBox(height: 12),
+                Text(browse.products.isEmpty ? 'No favorite components yet.' : 'No matching favorites.'),
+                TextButton(onPressed: browse.products.isEmpty ? _showExplore : _clearFilters,
+                  child: Text(browse.products.isEmpty ? 'Explore components' : 'Reset filters')),
+              ],
+            )))))
+        else if (items.isEmpty)
           SliverToBoxAdapter(child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 40),
             child: Center(child: Column(children: [
@@ -694,7 +756,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: SingleChildScrollView(controller: _sidebarScroll,
                   primary: false, padding: const EdgeInsets.only(bottom: 20),
-                  child: _sidebar(data, validCategory, validSub, subs)),
+                  child: _sidebar(browse, validCategory, validSub, subs)),
               )),
               const SizedBox(width: EngiBrowseMetrics.sidebarGap),
             ],
@@ -848,10 +910,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           Visibility(visible: _details == null, maintainState: true, child: Column(children: [
             EngiWorkspaceHeader(controller: _searchController,
               displayName: widget.displayName,
-              hint: _mine ? 'Search my listings...' : 'Search components...',
-              searchTooltip: _mine ? 'Search my listings' : 'Search marketplace',
+              hint: _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...',
+              searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
               onChanged: _updateSearch,
-              suggestions: _mine ? null : (query) => marketplaceProductSuggestions(data.products, query)
+              suggestions: _mine ? null : (query) => marketplaceProductSuggestions(_browseCatalog(data).products, query)
                 .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
                   price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
                   supplier: p['supplier_name']?.toString() ?? '')).toList(),
@@ -867,7 +929,9 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                 _searchController.clear();
                 _updateSearch('');
               }),
-            Expanded(child: _grid(data)),
+            Expanded(child: _saved && widget.favorites != null
+              ? ListenableBuilder(listenable: widget.favorites!, builder: (_, _) => _grid(data))
+              : _grid(data)),
           ])),
           if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
