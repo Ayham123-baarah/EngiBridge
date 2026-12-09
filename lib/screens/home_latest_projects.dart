@@ -69,7 +69,12 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
     return projects;
   }
 
-  void _refresh() => setState(() => _future = _load());
+  void _refresh() {
+    final future = _load();
+    setState(() {
+      _future = future;
+    });
+  }
 
   Widget _card(HardwareProject project) {
     void open() => Navigator.of(context).push<void>(MaterialPageRoute(
