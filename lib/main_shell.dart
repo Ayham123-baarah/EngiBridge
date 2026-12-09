@@ -64,6 +64,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   int currentIndex = 0;
   int navigationVersion = 0;
+  final _workspaceKey = GlobalKey();
   int _catalogRevision = 0;
   int _catalogNavigation = 0;
   void _catalogChanged() {
@@ -220,6 +221,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   void changePage(int index) {
     if (index == currentIndex && index != 3) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       currentIndex = index;
       _initialChat = null;
@@ -309,7 +311,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _activePage() => EngiWorkspaceStack(
-    index: currentIndex, pageCount: _titles.length,
+    key: _workspaceKey, index: currentIndex, pageCount: _titles.length,
     retainedIndices: const {0, 1, 2}, pageBuilder: _page);
 
   Widget _page(int index) {
