@@ -627,15 +627,19 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .8)),
+        boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .09),
+          blurRadius: 18, offset: const Offset(0, 5))],
       ),
       child: child,
     );
   }
 
   Widget _heading(String label, IconData icon) => Row(children: [
-    Icon(icon, color: EngiColors.accentDark, size: 22),
+    Container(width: 38, height: 38, decoration: BoxDecoration(
+      color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+      child: Icon(icon, color: EngiColors.accentDark, size: 21)),
     const SizedBox(width: 10),
     Expanded(child: Text(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
       fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
@@ -652,9 +656,11 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
   );
 
   Widget _fact(IconData icon, String label, String value) => Padding(
-    padding: const EdgeInsets.only(top: 16),
+    padding: const EdgeInsets.only(top: 14),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: EngiColors.accentDark, size: 21),
+      Container(width: 34, height: 34, decoration: BoxDecoration(
+        color: EngiColors.accent.withValues(alpha: .09), borderRadius: BorderRadius.circular(9)),
+        child: Icon(icon, color: EngiColors.accentDark, size: 19)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: Theme.of(context).textTheme.bodySmall),
@@ -701,6 +707,8 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
       ],
       const SizedBox(height: 18),
+      const Divider(),
+      const SizedBox(height: 8),
       _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId),
       if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
         const SizedBox(height: 14),
@@ -709,8 +717,15 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
       ],
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 16),
-        Text('Review: ${p.rejectionReason}', style: TextStyle(
-          color: Theme.of(context).colorScheme.error)),
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: .55),
+          borderRadius: BorderRadius.circular(10)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.info_outline, color: Theme.of(context).colorScheme.onErrorContainer),
+            const SizedBox(width: 10),
+            Expanded(child: Text('Review: ${p.rejectionReason}', style: TextStyle(
+              color: Theme.of(context).colorScheme.onErrorContainer))),
+          ])),
       ],
     ],
   ));
@@ -724,7 +739,8 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
       if (p.university.trim().isNotEmpty)
         _fact(Icons.school_outlined, 'University', p.university),
       if (p.estimatedBuildCostIls != null)
-        _fact(Icons.payments_outlined, 'Estimated build cost', '₪${p.estimatedBuildCostIls}'),
+        _fact(Icons.payments_outlined, 'Estimated build cost',
+          '₪ ${p.estimatedBuildCostIls}'),
       if (p.publishedAt != null)
         _fact(Icons.calendar_today_outlined, 'Published',
           MaterialLocalizations.of(context).formatMediumDate(p.publishedAt!.toLocal())),
@@ -830,7 +846,13 @@ class _ProjectOverviewState extends State<_ProjectOverview> {
               child: const Text('Retry')),
           ]));
         }
-        return _content(snapshot.data!);
+        return TweenAnimationBuilder<double>(
+          key: ValueKey(snapshot.data!.id), tween: Tween(begin: 0.0, end: 1.0),
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          builder: (_, value, child) => Opacity(opacity: value, child: child),
+          child: _content(snapshot.data!),
+        );
       }),
     ),
   );
