@@ -653,7 +653,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       : active || complete ? Colors.white : EngiColors.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: ListTile(
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         horizontalTitleGap: 10,
@@ -669,6 +673,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         title: Text(steps[index], style: TextStyle(
           fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
         onTap: !_busy && visited ? () => _goToStep(index) : null,
+        ),
       ),
     );
   }
