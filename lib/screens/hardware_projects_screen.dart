@@ -70,7 +70,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   void didUpdateWidget(covariant HardwareProjectsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshVersion != widget.refreshVersion) {
-      _cache.clear();
+      _invalidateCache();
       unawaited(_loadCategories());
       unawaited(_load());
     } else if (!oldWidget.active && widget.active) {
@@ -100,6 +100,20 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       setState(() { _categories = rows; _categoryError = null; });
     } catch (_) {
       if (mounted) setState(() => _categoryError = 'Categories unavailable.');
+    }
+  }
+
+  void _invalidateCache({String? removedId}) {
+    final key = _queryKey;
+    final current = _cache[key];
+    _cache.clear();
+    // Keep only the exact currently displayed query as a temporary snapshot.
+    // Other tabs must fetch again after moderation or project mutations.
+    if (current != null) {
+      _cache[key] = (items: removedId == null ? current.items
+          : current.items.where((p) => p.id != removedId).toList(),
+        counts: current.counts, page: current.page, more: current.more,
+        loadedAt: DateTime.fromMillisecondsSinceEpoch(0));
     }
   }
 
@@ -163,8 +177,18 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   void _savedChanged() {
+    if (!mounted) return;
+    final key = _queryKey;
+    final current = _saved ? _cache[key] : null;
     _cache.removeWhere((key, _) => key.$2);
-    if (mounted && _saved) unawaited(_load());
+    if (_saved) {
+      if (current != null && _projectFavorites.ready) {
+        _cache[key] = (items: current.items.where((p) => _projectFavorites.contains(p.id)).toList(),
+          counts: current.counts, page: current.page, more: current.more,
+          loadedAt: DateTime.fromMillisecondsSinceEpoch(0));
+      }
+      unawaited(_load());
+    }
   }
 
   Widget? _saveControl(HardwareProject project) {
@@ -228,7 +252,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
         PublishHardwareProjectScreen(repository: widget.repository, categories: _categories, initial: project)));
       if (mounted) {
-        _cache.clear();
+        _invalidateCache();
         await _load();
         if (widget.enableSaved) unawaited(_projectFavorites.load());
       }
@@ -257,7 +281,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       await widget.repository.mutate(project.id, '/archive', revision);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project removed.')));
-      _cache.clear();
+      _invalidateCache(removedId: project.id);
       await _load();
       if (widget.enableSaved) unawaited(_projectFavorites.load());
     } catch (_) {
