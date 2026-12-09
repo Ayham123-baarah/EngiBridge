@@ -327,7 +327,7 @@ class EngiProductCard extends StatelessWidget {
     return EngiBrowseCard(
       cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
       media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
-        Padding(padding: EdgeInsets.fromLTRB(8, isStudentListing != null || onQuickView != null || _hasFavorite ? 39 : 8, 8, 8),
+        Padding(padding: EdgeInsets.fromLTRB(4, isStudentListing != null || onQuickView != null || _hasFavorite ? 30 : 4, 4, 4),
           child: _photo()),
         if (isStudentListing != null)
           Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
