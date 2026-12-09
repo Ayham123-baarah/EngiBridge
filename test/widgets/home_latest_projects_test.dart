@@ -185,6 +185,11 @@ void main() {
       final action = find.text('Explore project');
       final save = find.byTooltip('Save project');
       final controls = find.byKey(const ValueKey('home-project-overlay-controls'));
+      // A short headline should not reserve empty lines above its summary.
+      final title = find.text(_project.title);
+      final summary = find.text(_project.shortDescription);
+      expect(tester.getTopLeft(summary).dy - tester.getBottomLeft(title).dy,
+        closeTo(8, .01));
       final beforeSection = tester.getTopLeft(section);
       final beforeAction = tester.getCenter(action);
       final beforeSave = tester.getCenter(save);
@@ -194,6 +199,8 @@ void main() {
       await tester.tap(next);
       await tester.pumpAndSettle();
       expect(find.text(longProject.title), findsOneWidget);
+      expect(tester.getTopLeft(find.text(longProject.shortDescription)).dy -
+        tester.getBottomLeft(find.text(longProject.title)).dy, closeTo(8, .01));
       expect(tester.getTopLeft(section).dy, closeTo(beforeSection.dy, .01));
       expect(tester.getCenter(action).dy, closeTo(beforeAction.dy, .01));
       expect(tester.getCenter(save).dy, closeTo(beforeSave.dy, .01));

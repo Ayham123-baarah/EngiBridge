@@ -303,22 +303,34 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     );
   }
 
-  // Reserve the same number of lines for every slide, including at larger
-  // accessibility text sizes. Text remains selectable by screen readers.
-  Widget _reservedText(String value, TextStyle style, int lines) {
-    final painter = TextPainter(
-      text: TextSpan(text: List.filled(lines, 'Ag').join('\n'), style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    final height = painter.height.ceilToDouble() + 2;
-    painter.dispose();
-    return SizedBox(height: height, child: Align(
-      alignment: Alignment.topLeft,
-      child: Text(value, style: style, maxLines: lines,
-        overflow: TextOverflow.ellipsis),
-    ));
+  // Measure the actual combined copy at this breakpoint. All slides use
+  // the same maximum block height, but short titles never leave a blank line
+  // before their summary. Extra space stays below the copy, above the author.
+  double _copyHeight(BuildContext context, double width,
+      TextStyle titleStyle, TextStyle summaryStyle) {
+    double measure(String value, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+        maxLines: 3,
+        ellipsis: '…',
+      )..layout(maxWidth: width);
+      final height = painter.height.ceilToDouble();
+      painter.dispose();
+      return height;
+    }
+
+    var maxHeight = 0.0;
+    for (final project in widget.projects) {
+      final height = measure(project.title, titleStyle) + 8 +
+          measure(project.shortDescription, summaryStyle);
+      if (height > maxHeight) {
+        maxHeight = height;
+      }
+    }
+    return maxHeight + 4;
   }
 
   Widget _slide(BuildContext context, double width) {
@@ -327,10 +339,15 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     final scheme = theme.colorScheme;
     final wide = width >= 720;
     final imageUrl = widget.repository.coverUrl(p);
+    final padding = wide ? 22.0 : 18.0;
     final titleStyle = (wide ? theme.textTheme.headlineMedium : theme.textTheme.headlineSmall)!
       .copyWith(fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
-        color: scheme.primary, fontWeight: FontWeight.w700, height: 1.18);
-    final summaryStyle = theme.textTheme.bodyMedium!.copyWith(height: 1.5);
+        color: scheme.primary, fontWeight: FontWeight.w700, height: 1.15,
+        fontSize: wide ? 26 : 23);
+    final summaryStyle = theme.textTheme.bodyMedium!.copyWith(height: 1.42);
+    final copyHeight = _copyHeight(context,
+      ((wide ? width * .45 : width) - padding * 2).clamp(1.0, double.infinity).toDouble(),
+      titleStyle, summaryStyle);
     final placeholder = Center(child: Column(mainAxisSize: MainAxisSize.min,
       children: [
         Icon(hardwareFieldIcon(p.category.name), size: 48, color: scheme.primary),
@@ -344,8 +361,16 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
         child: Material(
           color: scheme.surfaceContainerHighest,
           child: Stack(fit: StackFit.expand, children: [
+            // Keep the complete cover readable. A muted image-backed fill
+            // replaces the beige letterbox when aspect ratios differ. Both
+            // layers share the same cached NetworkImage; no blur/shader work.
+            if (imageUrl != null)
+              ExcludeSemantics(child: Image.network(
+                imageUrl, fit: BoxFit.cover, opacity: const AlwaysStoppedAnimation(.32),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              )),
             imageUrl == null ? placeholder : Image.network(
-              imageUrl, fit: BoxFit.contain,
+              imageUrl, fit: BoxFit.contain, excludeFromSemantics: true,
               frameBuilder: (context, child, frame, synchronous) =>
                 synchronous || frame != null ? child : Center(child: Icon(
                   hardwareFieldIcon(p.category.name), size: 40, color: scheme.outline)),
@@ -377,25 +402,34 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
       if (p.ownerId != null) Icon(Icons.chevron_right, size: 18, color: scheme.primary),
     ]);
     final info = Padding(
-      padding: EdgeInsets.all(wide ? 28 : 20),
+      padding: EdgeInsets.all(padding),
       child: Column(mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(p.category.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
               color: EngiColors.accentDark, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           Text(hardwareProjectTypeLabel(p.type), maxLines: 1,
             overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium),
-          const SizedBox(height: 10),
-          _reservedText(p.title, titleStyle, 3),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            key: const ValueKey('home-project-copy-block'),
+            constraints: BoxConstraints(minHeight: copyHeight),
+            child: Column(mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.title, style: titleStyle, maxLines: 3,
+                  overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 8),
+                Text(p.shortDescription, style: summaryStyle, maxLines: 3,
+                  overflow: TextOverflow.ellipsis),
+              ]),
+          ),
           const SizedBox(height: 12),
-          _reservedText(p.shortDescription, summaryStyle, 3),
-          const SizedBox(height: 18),
           if (p.ownerId == null) author else InkWell(
             onTap: () => _open(() => widget.onAuthor(p.ownerId!)),
             borderRadius: BorderRadius.circular(EngiRadius.sm), child: author),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton.icon(
@@ -422,7 +456,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
         Positioned(left: 0, top: 0, bottom: 0, width: width * .55, child: image),
         Align(alignment: Alignment.centerRight, child: SizedBox(width: width * .45,
           child: ConstrainedBox(constraints: BoxConstraints(
-            minHeight: (width * .55 * 9 / 16).clamp(340.0, double.infinity).toDouble()),
+            minHeight: (width * .55 * 9 / 16).clamp(300.0, double.infinity).toDouble()),
             child: info))),
       ]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AspectRatio(aspectRatio: 16 / 9, child: image),
@@ -435,56 +469,72 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   // moves with the outgoing slide and stays available to touch/keyboard users.
   Widget _controls(double width) {
     final count = widget.projects.length;
-    final dotWidth = ((width - 76) / count).clamp(20.0, 32.0).toDouble();
+    final dotWidth = ((width - 64) / count).clamp(20.0, 26.0).toDouble();
     final duration = _reduced ? Duration.zero : const Duration(milliseconds: 180);
-    final background = Colors.black.withValues(alpha: _hovered ? .80 : .58);
-    Widget arrow(int delta) => Material(
-      color: background, shape: const CircleBorder(), clipBehavior: Clip.antiAlias,
-      child: IconButton(
-        tooltip: delta < 0 ? 'Previous project' : 'Next project',
-        onPressed: () => _move(delta),
-        color: Colors.white, hoverColor: Colors.white24,
-        icon: Icon(delta < 0 ? Icons.chevron_left : Icons.chevron_right),
-      ),
+    final background = Colors.black.withValues(alpha: _hovered ? .72 : .46);
+    // The background is visually smaller than the 44px interaction area.
+    Widget arrow(int delta) => SizedBox(width: 44, height: 44,
+      child: Stack(alignment: Alignment.center, children: [
+        AnimatedContainer(duration: duration, width: 34, height: 34,
+          decoration: BoxDecoration(color: background, shape: BoxShape.circle)),
+        Material(type: MaterialType.transparency, shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: IconButton(
+            tooltip: delta < 0 ? 'Previous project' : 'Next project',
+            onPressed: () => _move(delta),
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            padding: EdgeInsets.zero, color: Colors.white, hoverColor: Colors.white24,
+            icon: Icon(delta < 0 ? Icons.chevron_left : Icons.chevron_right, size: 20),
+          )),
+      ]),
     );
     return Stack(key: const ValueKey('home-project-overlay-controls'), children: [
       Align(alignment: Alignment.centerLeft, child: Padding(
-        padding: const EdgeInsets.only(left: 10), child: arrow(-1))),
+        padding: const EdgeInsets.only(left: 8), child: arrow(-1))),
       Align(alignment: Alignment.centerRight, child: Padding(
-        padding: const EdgeInsets.only(right: 10), child: arrow(1))),
+        padding: const EdgeInsets.only(right: 8), child: arrow(1))),
       Align(alignment: Alignment.bottomCenter, child: Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Material(
-          color: background, borderRadius: BorderRadius.circular(28),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < count; i++)
-                Semantics(selected: i == _index, button: true,
-                  child: Tooltip(message: 'Show project ${i + 1}', child: InkWell(
-                    onTap: () => _select(i, i > _index ? 1 : -1),
-                    borderRadius: BorderRadius.circular(20),
-                    hoverColor: Colors.white24,
-                    child: SizedBox(width: dotWidth, height: 44, child: Center(
-                      child: AnimatedContainer(
-                        duration: duration,
-                        width: i == _index ? 18 : 7, height: 7,
-                        decoration: BoxDecoration(
-                          color: i == _index ? const Color(0xFF8DE4D9) : Colors.white70,
-                          borderRadius: BorderRadius.circular(10))),
-                    )),
-                  ))),
-              if (!_reduced)
-                IconButton(tooltip: _paused ? 'Resume project autoplay' : 'Pause project autoplay',
-                  onPressed: () {
-                    setState(() { _paused = !_paused; });
-                    _syncTimer();
-                  },
-                  color: Colors.white, hoverColor: Colors.white24,
-                  icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 18)),
-            ]),
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(top: 6, bottom: 6, child: AnimatedContainer(
+            duration: duration,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: _hovered ? .75 : .56),
+              borderRadius: BorderRadius.circular(20)),
+          )),
+          Material(type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(20), clipBehavior: Clip.antiAlias,
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < count; i++)
+                  Semantics(selected: i == _index, button: true,
+                    child: Tooltip(message: 'Show project ${i + 1}', child: InkWell(
+                      onTap: () => _select(i, i > _index ? 1 : -1),
+                      borderRadius: BorderRadius.circular(20),
+                      hoverColor: Colors.white24,
+                      child: SizedBox(width: dotWidth, height: 44, child: Center(
+                        child: AnimatedContainer(
+                          duration: duration,
+                          width: i == _index ? 16 : 6, height: 6,
+                          decoration: BoxDecoration(
+                            color: i == _index ? const Color(0xFF8DE4D9) : Colors.white70,
+                            borderRadius: BorderRadius.circular(10))),
+                      )),
+                    ))),
+                if (!_reduced)
+                  IconButton(tooltip: _paused ? 'Resume project autoplay' : 'Pause project autoplay',
+                    onPressed: () {
+                      setState(() { _paused = !_paused; });
+                      _syncTimer();
+                    },
+                    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                    padding: EdgeInsets.zero,
+                    color: Colors.white, hoverColor: Colors.white24,
+                    icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 16)),
+              ]),
+            ),
           ),
-        ),
+        ]),
       )),
     ]);
   }
