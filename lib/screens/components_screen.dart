@@ -734,14 +734,14 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           _activeFilters(data),
           const SizedBox(height: 12),
         ]))),
-        if (refreshing && !initialLoading)
-          const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2))),
-        if (error != null)
-          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 12),
-            child: Row(children: [
+        SliverToBoxAdapter(child: refreshing && !initialLoading
+          ? const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2))
+          : const SizedBox.shrink()),
+        SliverToBoxAdapter(child: error != null
+          ? Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(children: [
               const Expanded(child: Text('Could not refresh components.')),
               TextButton(onPressed: _refresh, child: const Text('Try again')),
-            ]))),
+            ])) : const SizedBox.shrink()),
         if (initialLoading)
           const SliverToBoxAdapter(child: EngiLoadingCards())
         else if (waitingForFavorites)
