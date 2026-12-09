@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_latest_project.dart';
-import '../design_system/widgets/engi_recent_products_slider.dart';
-import '../design_system/widgets/engi_product_card.dart';
+import '../design_system/widgets/hardware_project_visuals.dart';
 import '../design_system/widgets/project_save_button.dart';
 import '../models/hardware_project.dart';
 import '../services/favorites_store.dart';
@@ -61,7 +62,7 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
     _dirty = false;
     // The approved endpoint returns a page of 12, newest publication first.
     final page = await widget.repository.page();
-    final projects = List<HardwareProject>.unmodifiable(page.items.take(12));
+    final projects = List<HardwareProject>.unmodifiable(page.items.take(5));
     if (mounted && request == _request) {
       _cached = projects;
       _loadedAt = DateTime.now();
@@ -76,22 +77,17 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
     });
   }
 
-  Widget _card(HardwareProject project) {
-    void open() => Navigator.of(context).push<void>(MaterialPageRoute(
+  Future<void> _open(HardwareProject project) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (_) => HardwareProjectOverview(
         repository: widget.repository, project: project, mine: false,
         favorites: widget.favorites, projectFavorites: widget.projectFavorites,
         onSavedChanged: widget.onSavedChanged)));
-    final store = widget.projectFavorites;
-    final ownerId = project.ownerId;
-    return HardwareProjectCard(
-      key: ValueKey(project.id), project: project, repository: widget.repository,
-      onTap: open,
-      onAuthor: ownerId == null ? null : () => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: ownerId))),
-      saveControl: store == null ? null : ProjectSaveButton(
-        store: store, projectId: project.id, onChanged: widget.onSavedChanged),
-    );
+  }
+
+  Future<void> _openAuthor(String ownerId) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => PublicProfileScreen(userId: ownerId)));
   }
 
   @override
@@ -110,7 +106,11 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
         TextButton(onPressed: widget.onBrowse, child: const Text('View all projects')),
       ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (projects == null || projects.isEmpty) header,
+        header,
+        const SizedBox(height: 8),
+        Text('Discover what our engineering community is building.',
+          style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 16),
         if (loading && projects == null)
           const Padding(padding: EdgeInsets.symmetric(vertical: 18),
             child: LinearProgressIndicator(minHeight: 2, semanticsLabel: 'Loading latest projects')),
@@ -123,12 +123,265 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
         if (loading && projects != null)
           const LinearProgressIndicator(minHeight: 2),
         if (projects != null && projects.isNotEmpty)
-          EngiRecentProductsSlider(header: header,
-            heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 28,
-            cards: [for (final project in projects) _card(project)])
+          _ProjectShowcase(
+            projects: projects, repository: widget.repository,
+            active: widget.active, store: widget.projectFavorites,
+            onSavedChanged: widget.onSavedChanged,
+            onOpen: _open, onAuthor: _openAuthor)
         else if (projects != null && projects.isEmpty && !snapshot.hasError && !loading)
           const Padding(padding: EdgeInsets.only(top: 8), child: EngiEmptyProjects()),
       ]);
     },
   );
+}
+
+class _ProjectShowcase extends StatefulWidget {
+  const _ProjectShowcase({
+    required this.projects, required this.repository, required this.active,
+    required this.onOpen, required this.onAuthor, this.store,
+    this.onSavedChanged,
+  });
+
+  final List<HardwareProject> projects;
+  final HardwareProjectsRepository repository;
+  final bool active;
+  final ProjectFavoritesStore? store;
+  final VoidCallback? onSavedChanged;
+  final Future<void> Function(HardwareProject) onOpen;
+  final Future<void> Function(String) onAuthor;
+
+  @override
+  State<_ProjectShowcase> createState() => _ProjectShowcaseState();
+}
+
+class _ProjectShowcaseState extends State<_ProjectShowcase> {
+  int _index = 0;
+  int _direction = 1;
+  Timer? _timer;
+  bool _hovered = false, _focused = false, _paused = false, _opening = false;
+  bool _reduced = false, _tickerEnabled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    _tickerEnabled = TickerMode.of(context);
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProjectShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final previousId = oldWidget.projects[_index].id;
+    final found = widget.projects.indexWhere((p) => p.id == previousId);
+    _index = found < 0 ? 0 : found;
+    if (oldWidget.active != widget.active ||
+        oldWidget.projects.length != widget.projects.length ||
+        !widget.active) {
+      if (!widget.active) {
+        _hovered = false;
+        _focused = false;
+      }
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (!widget.active || !_tickerEnabled || _reduced || _paused ||
+        _hovered || _focused || _opening || widget.projects.length < 2) {
+      return;
+    }
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      _move(1, resetTimer: false);
+    });
+  }
+
+  void _move(int delta, {bool resetTimer = true}) {
+    _select((_index + delta + widget.projects.length) % widget.projects.length,
+      delta, resetTimer: resetTimer);
+  }
+
+  void _select(int index, int direction, {bool resetTimer = true}) {
+    if (index == _index) return;
+    setState(() {
+      _index = index;
+      _direction = direction.sign;
+    });
+    if (resetTimer) _syncTimer();
+  }
+
+  Future<void> _open(Future<void> Function() action) async {
+    _opening = true;
+    _syncTimer();
+    try {
+      await action();
+    } finally {
+      if (mounted) {
+        _opening = false;
+        _syncTimer();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Widget _slide(BuildContext context, double width) {
+    final p = widget.projects[_index];
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final wide = width >= 720;
+    final imageUrl = widget.repository.coverUrl(p);
+    final placeholder = Center(child: Column(mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(hardwareFieldIcon(p.category.name), size: 48, color: scheme.primary),
+        const SizedBox(height: 10),
+        const Text('No cover image'),
+      ]));
+    final image = ColoredBox(
+      color: scheme.surfaceContainerHighest,
+      child: imageUrl == null ? placeholder : Image.network(
+        imageUrl, fit: BoxFit.contain, width: double.infinity,
+        height: double.infinity, errorBuilder: (_, _, _) => placeholder),
+    );
+
+    final author = Row(children: [
+      Icon(Icons.account_circle_outlined, color: scheme.primary, size: 28),
+      const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(p.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+          if (p.university.isNotEmpty)
+            Text(p.university, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall),
+        ])),
+      if (p.ownerId != null) Icon(Icons.chevron_right, size: 18, color: scheme.primary),
+    ]);
+    final info = Padding(
+      padding: EdgeInsets.all(wide ? 28 : 20),
+      child: Column(mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.category.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: EngiColors.accentDark, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Text(hardwareProjectTypeLabel(p.type), style: theme.textTheme.labelMedium),
+          const SizedBox(height: 10),
+          Text(p.title, maxLines: 3, overflow: TextOverflow.ellipsis,
+            style: (wide ? theme.textTheme.headlineMedium : theme.textTheme.headlineSmall)
+              ?.copyWith(fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
+                color: scheme.primary, fontWeight: FontWeight.w700, height: 1.18)),
+          const SizedBox(height: 12),
+          Text(p.shortDescription, maxLines: 3, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
+          const SizedBox(height: 18),
+          if (p.ownerId == null) author else InkWell(
+            onTap: () => _open(() => widget.onAuthor(p.ownerId!)),
+            borderRadius: BorderRadius.circular(EngiRadius.sm), child: author),
+          const SizedBox(height: 20),
+          Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilledButton.icon(
+                onPressed: () => _open(() => widget.onOpen(p)),
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                label: const Text('Explore project')),
+              if (widget.store != null)
+                ProjectSaveButton(store: widget.store!, projectId: p.id,
+                  onChanged: widget.onSavedChanged),
+            ]),
+        ]),
+    );
+
+    return SizedBox(key: ValueKey('home-project-${p.id}'), width: width,
+      child: wide ? Stack(children: [
+        Positioned(left: 0, top: 0, bottom: 0, width: width * .55, child: image),
+        Align(alignment: Alignment.centerRight, child: SizedBox(width: width * .45,
+          child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 340),
+            child: info))),
+      ]) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AspectRatio(aspectRatio: 16 / 9, child: image),
+        info,
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.projects.length;
+    final scheme = Theme.of(context).colorScheme;
+    return MouseRegion(
+      onEnter: (_) { _hovered = true; _syncTimer(); },
+      onExit: (_) { _hovered = false; _syncTimer(); },
+      child: Focus(
+        onFocusChange: (value) { _focused = value; _syncTimer(); },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: scheme.surface,
+              border: Border.all(color: scheme.outlineVariant),
+              borderRadius: BorderRadius.circular(EngiRadius.lg)),
+            child: LayoutBuilder(builder: (context, area) => ClipRect(
+              child: AnimatedSwitcher(
+                duration: _reduced ? Duration.zero : const Duration(milliseconds: 450),
+                transitionBuilder: (child, animation) => AnimatedBuilder(
+                  animation: animation, child: child,
+                  builder: (context, content) {
+                    final progress = Curves.easeInOut.transform(animation.value);
+                    final outgoing = animation.status == AnimationStatus.reverse;
+                    return Opacity(opacity: progress,
+                      child: FractionalTranslation(
+                        translation: Offset(_reduced ? 0 :
+                          (outgoing ? 1 : -1) * .16 * _direction * (1 - progress), 0),
+                        child: content));
+                  }),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    for (final child in previous)
+                      IgnorePointer(child: ExcludeSemantics(child: child)),
+                    ?current,
+                  ]),
+                child: _slide(context, area.maxWidth),
+              ),
+            )),
+          ),
+          if (count > 1) ...[
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton(tooltip: 'Previous project', onPressed: () => _move(-1),
+                icon: const Icon(Icons.chevron_left)),
+              for (var i = 0; i < count; i++)
+                Semantics(selected: i == _index, button: true,
+                  child: Tooltip(message: 'Show project ${i + 1}', child: InkWell(
+                    onTap: () => _select(i, i > _index ? 1 : -1),
+                    borderRadius: BorderRadius.circular(20),
+                    child: SizedBox(width: 30, height: 44, child: Center(
+                      child: AnimatedContainer(
+                        duration: _reduced ? Duration.zero : const Duration(milliseconds: 200),
+                        width: i == _index ? 22 : 8, height: 8,
+                        decoration: BoxDecoration(
+                          color: i == _index ? EngiColors.accentDark : scheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(10))),
+                    )),
+                  ))),
+              IconButton(tooltip: 'Next project', onPressed: () => _move(1),
+                icon: const Icon(Icons.chevron_right)),
+              if (!_reduced)
+                IconButton(tooltip: _paused ? 'Resume project autoplay' : 'Pause project autoplay',
+                  onPressed: () { setState(() { _paused = !_paused; }); _syncTimer(); },
+                  icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 18)),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
 }
