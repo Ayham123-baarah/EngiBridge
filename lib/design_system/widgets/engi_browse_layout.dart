@@ -87,7 +87,7 @@ class EngiBrowseCategoryTile extends StatelessWidget {
 abstract final class EngiBrowseMetrics {
   static const double gap = 18;
   static const double sidebarGap = 20;
-  static const double mediaHeight = 180;
+  static const double mediaHeight = 200;
   static const double cardRadius = 18;
   static const double bodyPadding = 14;
   static const double sidebarPadding = 12;
@@ -114,12 +114,18 @@ class EngiBrowseAction extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => EngiHover(scale: 1.025, child: FilledButton.icon(
-    onPressed: onPressed,
-    style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
-      foregroundColor: Colors.white, minimumSize: const Size(188, 42),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
-    icon: const Icon(Icons.add, size: 20), label: Text(label)));
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return EngiHover(scale: 1.025, child: SizedBox(
+      width: 192 + (scale > 1 ? (scale - 1) * 140 : 0),
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
+          foregroundColor: Colors.white, minimumSize: const Size(0, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
+        icon: const Icon(Icons.add, size: 20), label: Text(label, textAlign: TextAlign.center)),
+    ));
+  }
 }
 
 class EngiBrowseTabItem {
@@ -222,29 +228,34 @@ class EngiBrowseCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, mouseCursor: SystemMouseCursors.click,
           child: LayoutBuilder(builder: (context, area) {
-            // Compact previews also use this card. Reserve room for the body
-            // and footer before assigning the remaining space to the image.
-            final scale = MediaQuery.textScalerOf(context).scale(1);
-            final stackedFooter = area.maxWidth - 2 * EngiBrowseMetrics.bodyPadding < 165 ||
-                MediaQuery.textScalerOf(context).scale(14) > 20;
-            final reserved = (stackedFooter ? 238.0 : 198.0) +
-                (scale > 1 ? (scale - 1) * 220 : 0);
-            final mediaHeight = area.hasBoundedHeight
-                ? (area.maxHeight - reserved).clamp(0.0, EngiBrowseMetrics.mediaHeight).toDouble()
-                : EngiBrowseMetrics.mediaHeight;
+            final compact = area.hasBoundedHeight &&
+                area.maxHeight < EngiBrowseMetrics.cardHeight(context, area.maxWidth) - 1;
+            final photo = Padding(
+              key: const ValueKey('browse-card-media'),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media),
+            );
+            final content = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                EngiBrowseMetrics.bodyPadding, 12, EngiBrowseMetrics.bodyPadding, 9),
+              child: Column(
+                mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (compact) body else Expanded(child: body),
+                  const Divider(height: 18),
+                  footer,
+                ],
+              ),
+            );
+            // Home and related-product previews have shorter slots. Let the
+            // photo fill the remaining space after the actual text/footer,
+            // rather than subtracting the full browse-card content budget.
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(height: mediaHeight,
-              child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media))),
-            Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(
-              EngiBrowseMetrics.bodyPadding, 12, EngiBrowseMetrics.bodyPadding, 9),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: body),
-                const Divider(height: 18),
-                footer,
-              ]),
-            )),
-          ]);
+              if (compact) Expanded(child: photo)
+              else SizedBox(height: EngiBrowseMetrics.mediaHeight, child: photo),
+              if (compact) content else Expanded(child: content),
+            ]);
           }),
         ),
       ),
