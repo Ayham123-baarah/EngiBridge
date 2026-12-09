@@ -29,6 +29,52 @@ class _ProbeState extends State<_Probe> {
 }
 
 void main() {
+  testWidgets('inactive pages are not rebuilt or laid out on workspace resize', (tester) async {
+    final builds = <int>[0, 0];
+    final widths = <int, double>{};
+    final pages = List<Widget>.generate(2, (index) => LayoutBuilder(
+      builder: (context, constraints) {
+        widths[index] = constraints.maxWidth;
+        return Text('Workspace $index');
+      },
+    ));
+    Widget app(int index, double width) => MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: width,
+            height: 400,
+            child: EngiWorkspaceStack(
+              index: index,
+              pageCount: 2,
+              retainedIndices: const {0, 1},
+              pageBuilder: (i) {
+                builds[i]++;
+                return pages[i];
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(app(0, 500));
+    expect(widths, {0: 500.0});
+    await tester.pumpWidget(app(1, 500));
+    expect(widths, {0: 500.0, 1: 500.0});
+    final parkedBuilds = builds[0];
+
+    await tester.pumpWidget(app(1, 600));
+    expect(builds[0], parkedBuilds);
+    expect(widths, {0: 500.0, 1: 600.0});
+    expect(find.text('Workspace 0'), findsNothing);
+    await tester.pumpWidget(app(0, 600));
+    expect(widths[0], 600.0);
+    expect(find.text('Workspace 0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
   testWidgets('browse pages are lazy and retain their state across navigation', (tester) async {
     final created = <int>[], disposed = <int>[];
     Widget app(int index) => MaterialApp(home: Scaffold(body: EngiWorkspaceStack(
