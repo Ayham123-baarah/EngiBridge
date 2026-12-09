@@ -95,15 +95,19 @@ class HardwareProjectsTabs extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     Widget tab(bool selected, String text, IconData icon, VoidCallback tap) => Expanded(child: Semantics(
       selected: selected, button: true, child: Material(color: Colors.transparent,
-        child: InkWell(onTap: tap, child: AnimatedContainer(
+        child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(10), child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 13),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(
-            color: selected ? EngiColors.accentDark : Colors.transparent, width: 3))),
+          decoration: BoxDecoration(
+            color: selected ? EngiColors.accent.withValues(alpha: .10) : Colors.transparent,
+            border: Border(bottom: BorderSide(
+              color: selected ? EngiColors.accentDark : Colors.transparent, width: 3))),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 19, color: scheme.primary), const SizedBox(width: 6),
+            Icon(icon, size: 19, color: selected ? EngiColors.accentDark : scheme.primary), const SizedBox(width: 6),
             Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w500))),
+              style: TextStyle(color: selected ? EngiColors.accentDark : scheme.onSurface,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500))),
           ]))))));
     return DecoratedBox(decoration: BoxDecoration(border: Border(
       bottom: BorderSide(color: scheme.outlineVariant))),
