@@ -113,12 +113,14 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   void _changeTab(bool mine) {
     if (_mine == mine && !_saved) return;
+    if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     setState(() { _mine = mine; _saved = false; _search.clear(); _category = null; _type = null; });
     unawaited(_load());
   }
 
   void _showSaved() {
     if (_saved) return;
+    if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     setState(() { _mine = false; _saved = true; _search.clear(); _category = null; _type = null; });
     unawaited(_projectFavorites.load());
     unawaited(_load());
@@ -230,10 +232,11 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   Widget? _manageControl(HardwareProject project) {
     if (!_mine || project.revision == null) return null;
     final scheme = Theme.of(context).colorScheme;
-    return Material(
+    return SizedBox(width: 36, height: 36, child: Material(
       color: scheme.surface,
       shape: const CircleBorder(),
       child: PopupMenuButton<String>(
+        padding: EdgeInsets.zero, iconSize: 18,
         tooltip: 'Manage project',
         enabled: !_managing.contains(project.id),
         icon: const Icon(Icons.more_horiz),
@@ -255,7 +258,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             style: TextStyle(color: scheme.error))),
         ],
       ),
-    );
+    ));
   }
 
   Future<void> _open(HardwareProject project) async {
@@ -291,29 +294,19 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     unawaited(_load());
   }
 
-  Widget _typeFilter() => PopupMenuButton<String>(
-    tooltip: 'Filter by project type',
-    initialValue: _type ?? 'ALL',
-    onSelected: (value) {
+  Widget _typeFilter() => EngiBrowseSelect<String>(
+    label: 'Project type', value: _type ?? 'ALL',
+    items: [
+      for (final type in ['ALL', 'GRADUATION', 'COURSE', 'PERSONAL'])
+        DropdownMenuItem(value: type, child: Text(
+          type == 'ALL' ? 'All project types' : hardwareProjectTypeLabel(type),
+          overflow: TextOverflow.ellipsis)),
+    ],
+    onChanged: (value) {
+      if (value == null) return;
       setState(() => _type = value == 'ALL' ? null : value);
       unawaited(_load());
     },
-    itemBuilder: (_) => [
-      for (final type in ['ALL', 'GRADUATION', 'COURSE', 'PERSONAL'])
-        CheckedPopupMenuItem(value: type, checked: (_type ?? 'ALL') == type,
-          child: Text(type == 'ALL' ? 'All project types' : hardwareProjectTypeLabel(type))),
-    ],
-    child: DecoratedBox(decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(EngiRadius.md),
-      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.tune, size: 18), const SizedBox(width: 8),
-          Flexible(child: Text(_type == null ? 'All project types' : hardwareProjectTypeLabel(_type!),
-            overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 8), const Icon(Icons.expand_more, size: 18),
-        ]))),
   );
 
   bool get _filtered => _category != null || _type != null || _search.text.trim().isNotEmpty;
@@ -396,7 +389,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       ],
       const SizedBox(height: 12),
     ],
-    Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+    Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(
+      alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12, runSpacing: 8, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
@@ -414,7 +408,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             unawaited(_load());
           }, tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
         ]),
-      ]),
+      ])),
     if (_filtered) Align(alignment: Alignment.centerLeft,
       child: TextButton(onPressed: _resetFilters, child: const Text('Reset filters'))),
     const SizedBox(height: 12),
