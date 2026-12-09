@@ -148,6 +148,12 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
             : 'Accept an invitation to share authorship. Published projects will appear in your profile and My projects.'),
           if (_manage) ...[
             const SizedBox(height: 16),
+            Text(_rows.any((row) => row['status'] == 'ACCEPTED' || row['status'] == 'PENDING')
+              ? 'Team project' : 'Individual project', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            const ListTile(leading: CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text('You'), subtitle: Text('Project owner')),
+            const SizedBox(height: 8),
             TextField(controller: _email, enabled: !_busy, keyboardType: TextInputType.emailAddress,
               maxLength: 254, decoration: const InputDecoration(labelText: 'Teammate’s registered email')),
             Align(alignment: Alignment.centerRight, child: FilledButton.icon(

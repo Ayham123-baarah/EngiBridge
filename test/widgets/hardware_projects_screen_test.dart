@@ -125,7 +125,35 @@ class _GalleryProjects extends FakeProjects {
   } : {'items': [], 'videos': [], 'resources': []};
 }
 
+class _CollaboratorProjects extends FakeProjects {
+  static const shared = HardwareProject(id: 'shared', title: 'Shared robot', type: 'PERSONAL',
+    category: category, ownerName: 'Owner', status: 'APPROVED', canManage: false,
+    members: [ProjectTeamMember(id: 'member', name: 'Co-author')]);
+
+  @override
+  Future<HardwareProjectPage> page({bool mine = false, int page = 1, String query = '',
+    int? categoryId, String? type}) async =>
+      const HardwareProjectPage(items: [shared], hasMore: false);
+}
+
 void main() {
+  testWidgets('accepted collaborators can preview but not manage another owner project', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    bool? openedAsOwner;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
+      repository: _CollaboratorProjects(), onPreview: (_, mine) => openedAsOwner = mine,
+    ))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My projects'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shared robot'), findsOneWidget);
+    expect(find.byTooltip('Manage project'), findsNothing);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(openedAsOwner, isFalse);
+  });
+
   testWidgets('project gallery uses a wide photo frame and switches without resizing', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));

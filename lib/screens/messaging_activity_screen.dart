@@ -23,12 +23,13 @@ String notificationAge(DateTime date, DateTime now) {
 /// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
   const MessagingActivityScreen({super.key, required this.repository, this.realtime,
-    this.moderation = false, this.onOpenConversation, this.unreadCount});
+    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged});
   final MessagingRepository repository;
   final MessagingRealtime? realtime;
   final bool moderation;
   final ValueChanged<String>? onOpenConversation;
   final ValueListenable<int>? unreadCount;
+  final VoidCallback? onProjectInvitationsChanged;
   @override
   State<MessagingActivityScreen> createState() => _MessagingActivityScreenState();
 }
@@ -37,6 +38,8 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true, _requesting = false, _unreadOnly = false, _resolving = false;
   String? _error;
+  int? _pendingInvitations;
+  bool _checkingInvitations = false;
   StreamSubscription<Map<String, dynamic>>? _events;
   Timer? _timer;
   final _owner = authSession.user;
@@ -46,6 +49,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     super.initState();
     _load();
     if (!widget.moderation) {
+      unawaited(_loadInvitations());
       _events = widget.realtime?.events.listen((event) {
         if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
             (event['type'] == 'changed' || event['type'] == 'ready')) {
@@ -56,6 +60,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
         if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
             (ModalRoute.isCurrentOf(context) ?? false)) {
           unawaited(_load(silent: true));
+          unawaited(_loadInvitations());
         }
       });
     }
@@ -81,6 +86,28 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       _requesting = false;
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _loadInvitations() async {
+    if (_checkingInvitations || widget.moderation || !identical(authSession.user, _owner)) return;
+    _checkingInvitations = true;
+    try {
+      final rows = await const HardwareProjectsRepository().invitations();
+      if (mounted && identical(authSession.user, _owner)) {
+        setState(() => _pendingInvitations = rows.where((row) => row['status'] == 'PENDING').length);
+      }
+    } catch (_) {
+      // Conversation notifications remain available if project invitations fail.
+    } finally {
+      _checkingInvitations = false;
+    }
+  }
+
+  Future<void> _openProjectInvitations() async {
+    final changed = await showProjectInvitationsDialog(context, const HardwareProjectsRepository());
+    if (!mounted || !identical(authSession.user, _owner)) return;
+    if (changed == true) widget.onProjectInvitationsChanged?.call();
+    await _loadInvitations();
   }
 
   Future<void> _resolve(String id) async {
@@ -122,13 +149,17 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
               Row(children: [
                 Expanded(child: Text(widget.moderation ? 'Open reports' : 'Notifications',
                   style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
-                IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
+                IconButton(tooltip: 'Refresh', onPressed: _loading ? null : () {
+                  unawaited(_load());
+                  if (!widget.moderation) unawaited(_loadInvitations());
+                }, icon: const Icon(Icons.refresh)),
               ]),
               Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
                 const SizedBox(height: 12),
-                OutlinedButton.icon(onPressed: () => showProjectInvitationsDialog(context, const HardwareProjectsRepository()),
-                  icon: const Icon(Icons.group_add_outlined), label: const Text('Project invitations')),
+                OutlinedButton.icon(onPressed: _openProjectInvitations,
+                  icon: const Icon(Icons.group_add_outlined), label: Text((_pendingInvitations ?? 0) > 0
+                    ? 'Project invitations ($_pendingInvitations)' : 'Project invitations')),
                 const SizedBox(height: 16),
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   ChoiceChip(label: const Text('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),

@@ -410,7 +410,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh()),
         onOpenListing: (id) => _openCatalogComponent('listing:$id')),
       6 => MessagingActivityScreen(repository: MessagingRepository(), realtime: messagingRealtime,
-        onOpenConversation: _openNotificationChat, unreadCount: _unread),
+        onOpenConversation: _openNotificationChat, unreadCount: _unread,
+        onProjectInvitationsChanged: _projectsChanged),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     if (index <= 2) return page;
