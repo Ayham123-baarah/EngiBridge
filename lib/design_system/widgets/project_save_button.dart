@@ -40,6 +40,9 @@ class ProjectSaveButton extends StatelessWidget {
           icon: icon, label: Text(saved ? 'Saved project' : 'Save project'));
       }
       return IconButton(tooltip: label, onPressed: enabled ? toggle : null,
-        style: IconButton.styleFrom(backgroundColor: EngiColors.surface), icon: icon);
+        style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
+          minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border,
+          size: 18, color: saved ? EngiColors.accentDark : EngiColors.primary));
     });
 }
