@@ -21,16 +21,18 @@ import '../utils/marketplace_search.dart';
 import '../design_system/widgets/engi_animated_count.dart';
 import '../utils/related_components.dart';
 import 'marketplace_screen.dart';
+import '../services/marketplace_repository.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
 class ComponentsScreen extends StatefulWidget {
-  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites});
+  const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites, this.marketplaceRepository = const MarketplaceRepository()});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
   final FavoritesStore? favorites;
   final VoidCallback? onOpenFavorites;
+  final MarketplaceRepository marketplaceRepository;
 
   final int catalogRevision;
   final String? displayName;
@@ -46,6 +48,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   late Future<_Catalog> _future;
   final _searchController = TextEditingController();
   String _search = '';
+  bool _mine = false;
+  int _listingRevision = 0;
   final _recentSearches = <String>[];
   String _mode = 'all';
   bool _featuredOnly = false;
@@ -184,11 +188,39 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     _future = _fetch();
   });
 
+  void _showExplore() {
+    if (!_mine) return;
+    setState(() {
+      _mine = false;
+      _search = '';
+      _searchController.clear();
+      _future = _fetch();
+    });
+  }
+
   Future<void> _manageMyListings({bool create = false}) async {
-    await Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => MarketplaceScreen(openCreate: create),
-    ));
-    if (mounted) _refresh();
+    if (create) {
+      final created = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (routeContext) => CreateListingPage(
+          repository: widget.marketplaceRepository,
+          onSubmitted: (_) => Navigator.of(routeContext).pop(true),
+          onCancel: () => Navigator.of(routeContext).pop(false),
+        ),
+      ));
+      if (!mounted || created != true) return;
+    }
+    if (!mounted) return;
+    if (_mine && !create && _details == null) return;
+    setState(() {
+      _mine = true;
+      _details = null;
+      _search = '';
+      _searchController.clear();
+      if (create) _listingRevision++;
+    });
+    if (create) {
+      EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
+    }
   }
 
   void _selectCategory(Object? id) {
@@ -363,8 +395,8 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       subtitle: 'Find, buy, and share engineering components.',
       actions: EngiBrowseAction(label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
     const SizedBox(height: 20),
-    EngiBrowseTabs(selectedIndex: 0, items: [
-      EngiBrowseTabItem('Explore components', Icons.explore_outlined, () {}),
+    EngiBrowseTabs(selectedIndex: _mine ? 1 : 0, items: [
+      EngiBrowseTabItem('Explore components', Icons.explore_outlined, _showExplore),
       EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
       if (widget.onOpenFavorites != null)
         EngiBrowseTabItem('Favorites', Icons.favorite_border, widget.onOpenFavorites!),
@@ -556,6 +588,24 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       final horizontalInset = EngiBrowseMetrics.horizontalInset(size.maxWidth);
       final contentWidth = size.maxWidth - 2 * horizontalInset;
       final desktop = EngiBrowseMetrics.desktop(contentWidth);
+      if (_mine) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
+            Expanded(child: MarketplaceScreen(
+              key: ValueKey(_listingRevision),
+              repository: widget.marketplaceRepository,
+              workspaceRightInset: horizontalInset,
+              searchQuery: _search,
+              workspaceCategories: {
+                for (final cat in data.categories)
+                  _id(cat['id']): (cat['name'].toString(), _categoryIcon(cat['name'].toString())),
+              },
+            )),
+          ]),
+        );
+      }
       final sidebarWidth = EngiBrowseMetrics.sidebarWidth(contentWidth);
       final productWidth = desktop ? contentWidth - sidebarWidth - EngiBrowseMetrics.sidebarGap : contentWidth;
       final cols = EngiBrowseMetrics.columns(productWidth);
@@ -794,8 +844,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           Visibility(visible: _details == null, maintainState: true, child: Column(children: [
             EngiWorkspaceHeader(controller: _searchController,
               displayName: widget.displayName,
+              hint: _mine ? 'Search my listings...' : 'Search components...',
+              searchTooltip: _mine ? 'Search my listings' : 'Search marketplace',
               onChanged: _updateSearch,
-              suggestions: (query) => marketplaceProductSuggestions(data.products, query)
+              suggestions: _mine ? null : (query) => marketplaceProductSuggestions(data.products, query)
                 .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
                   price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
                   supplier: p['supplier_name']?.toString() ?? '')).toList(),
