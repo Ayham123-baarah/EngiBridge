@@ -8,7 +8,7 @@ import 'package:engibridge/screens/home_latest_projects.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 import 'package:engibridge/services/project_favorites_store.dart';
 
-const _project = HardwareProject(id: 'project-1', title: 'Dual Head CNC',
+const _project = HardwareProject(id: 'project-1', title: 'Dual Head Synchronized CNC Machine',
   type: 'GRADUATION', ownerName: 'Engineer',
   category: HardwareProjectCategory(id: 1, name: 'Robotics'),
   shortDescription: 'A real CNC prototype');
@@ -23,6 +23,7 @@ class _Repository extends HardwareProjectsRepository {
       String query = '', int? categoryId, String? type}) {
     expect(mine, isFalse);
     expect(page, 1);
+    expect(query, 'Dual Head Synchronized CNC Machine');
     requests++;
     return pending.future;
   }
@@ -57,12 +58,12 @@ void main() {
         onBrowse: () => browsed = true)),
     ));
     await tester.pumpWidget(app(true));
-    expect(find.text('Latest projects'), findsOneWidget);
+    expect(find.text('Featured project'), findsOneWidget);
     expect(find.textContaining('No published projects yet'), findsNothing);
     repository.pending.complete(const HardwareProjectPage(items: [_project], hasMore: false));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-project-project-1')), findsOneWidget);
-    expect(find.text('Dual Head CNC'), findsOneWidget);
+    expect(find.text('Dual Head Synchronized CNC Machine'), findsOneWidget);
     expect(find.byTooltip('Next project'), findsNothing);
     // A single project still has visual hover motion even without autoplay.
     final showcase = find.byKey(const ValueKey('home-project-showcase-hover'));
@@ -72,7 +73,7 @@ void main() {
     expect(tester.widget<Transform>(lift).transform.storage[13], 0);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(10, 850));
-    await mouse.moveTo(tester.getCenter(find.text('Dual Head CNC')));
+    await mouse.moveTo(tester.getCenter(find.text('Dual Head Synchronized CNC Machine')));
     await tester.pumpAndSettle();
     expect(tester.widget<Transform>(lift).transform.storage[13], closeTo(-4, .01));
     await mouse.moveTo(const Offset(10, 850));
@@ -94,9 +95,9 @@ void main() {
     expect(repository.requests, 1);
 
     repository.pending = Completer<HardwareProjectPage>();
-    await tester.tap(find.byTooltip('Refresh latest projects'));
+    await tester.tap(find.byTooltip('Refresh featured project'));
     await tester.pump();
-    expect(find.text('Dual Head CNC'), findsOneWidget);
+    expect(find.text('Dual Head Synchronized CNC Machine'), findsOneWidget);
     expect(repository.requests, 2);
     repository.pending.complete(const HardwareProjectPage(items: [], hasMore: false));
     await tester.pumpAndSettle();
@@ -109,117 +110,65 @@ void main() {
     expect(repository.requests, 3);
     repository.pending.complete(const HardwareProjectPage(items: [_project], hasMore: false));
     await tester.pumpAndSettle();
-    expect(find.text('Dual Head CNC'), findsOneWidget);
+    expect(find.text('Dual Head Synchronized CNC Machine'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('showcase rotates only five projects and pauses when Home is inactive', (tester) async {
+  testWidgets('featured CNC stays pinned across time, refresh and navigation', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final repository = _Repository();
+    const other = HardwareProject(id: 'new-project', title: 'Echo Vision',
+      type: 'GRADUATION', ownerName: 'Engineer',
+      category: HardwareProjectCategory(id: 2, name: 'AI'),
+      shortDescription: 'An automated recycling system');
+    HardwareProject? opened;
     Widget app(bool active) => MaterialApp(home: Scaffold(
-      body: SingleChildScrollView(child: HomeLatestProjects(
-        repository: repository, active: active, onBrowse: () {},
-      )),
+      body: SingleChildScrollView(child: Column(children: [
+        HomeLatestProjects(repository: repository, active: active,
+          onBrowse: () {}, onOpenProject: (project) => opened = project),
+        const Text('Following section'),
+      ])),
     ));
     await tester.pumpWidget(app(true));
-    repository.pending.complete(HardwareProjectPage(
-      items: List.generate(6, (i) => HardwareProject(
-        id: 'slide-$i', title: 'Prototype $i', type: 'GRADUATION',
-        ownerName: 'Engineer', category: const HardwareProjectCategory(id: 1, name: 'Robotics'),
-        shortDescription: 'Project summary',
-      )), hasMore: false,
-    ));
+    repository.pending.complete(const HardwareProjectPage(
+      items: [other, _project], hasMore: false));
     await tester.pumpAndSettle();
-    expect(find.text('Prototype 0'), findsOneWidget);
-    expect(find.byTooltip('Show project 1'), findsNothing);
-    expect(find.byTooltip('Next project'), findsNothing);
-    expect(find.byTooltip('Previous project'), findsNothing);
-    expect(find.byTooltip('Pause project autoplay'), findsNothing);
+    expect(find.text(_project.title), findsOneWidget);
+    expect(find.text(other.title), findsNothing);
     expect(find.byKey(const ValueKey('home-project-overlay-controls')), findsNothing);
-    await tester.pump(const Duration(seconds: 6));
+    final before = tester.getTopLeft(find.text('Following section'));
+    await tester.pump(const Duration(seconds: 60));
     await tester.pumpAndSettle();
-    expect(find.text('Prototype 1'), findsOneWidget);
+    expect(find.text(_project.title), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Following section')), before);
     await tester.pumpWidget(app(false));
-    await tester.pump(const Duration(seconds: 12));
-    await tester.pumpAndSettle();
-    expect(find.text('Prototype 1'), findsOneWidget);
     await tester.pumpWidget(app(true));
-    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    expect(find.text('Prototype 2'), findsOneWidget);
-    for (final i in [3, 4, 0]) {
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(find.text('Prototype $i'), findsOneWidget);
-      expect(find.text('Prototype 5'), findsNothing);
-    }
+    expect(find.text(_project.title), findsOneWidget);
+    repository.pending = Completer<HardwareProjectPage>();
+    await tester.tap(find.byTooltip('Refresh featured project'));
+    await tester.pump();
+    repository.pending.complete(const HardwareProjectPage(
+      items: [_project, other], hasMore: false));
+    await tester.pumpAndSettle();
+    expect(find.text(_project.title), findsOneWidget);
+    await tester.tap(find.text('Explore project'));
+    await tester.pumpAndSettle();
+    expect(opened?.id, _project.id);
     expect(tester.takeException(), isNull);
+    // If the pinned project is no longer published, never show a different one.
+    repository.pending = Completer<HardwareProjectPage>();
+    await tester.tap(find.byTooltip('Refresh featured project'));
+    await tester.pump();
+    repository.pending.complete(const HardwareProjectPage(
+      items: [other], hasMore: false));
+    await tester.pumpAndSettle();
+    expect(find.text(other.title), findsNothing);
+    expect(find.text(_project.title), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-
-  testWidgets('carousel keeps the next section and actions fixed with longer projects',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1200, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final repository = _Repository();
-      final store = ProjectFavoritesStore(repository);
-      await store.load();
-      addTearDown(store.dispose);
-      const longProject = HardwareProject(id: 'long-project',
-        title: 'Echo Vision - AI-Powered Automated Recycling Sorting System',
-        type: 'GRADUATION', ownerName: 'Another engineer',
-        university: 'An-Najah National University',
-        category: HardwareProjectCategory(id: 2, name: 'AI with Hardware'),
-        shortDescription: 'An automated recycling system that uses a custom-trained '
-          'AI model, camera, conveyor belt and robotic arm to recognize and sort '
-          'plastic, metal and cardboard containers without human intervention.');
-      await tester.pumpWidget(MaterialApp(home: Scaffold(
-        body: SingleChildScrollView(child: Column(children: [
-          HomeLatestProjects(repository: repository, projectFavorites: store, onBrowse: () {}),
-          const Text('Following section'),
-        ])),
-      )));
-      repository.pending.complete(const HardwareProjectPage(
-        items: [_project, longProject], hasMore: false));
-      await tester.pumpAndSettle();
-      final section = find.text('Following section');
-      final action = find.text('Explore project');
-      final save = find.byTooltip('Save project');
-      // A short headline should not reserve empty lines above its summary.
-      final title = find.text(_project.title);
-      final summary = find.text(_project.shortDescription);
-      expect(tester.getTopLeft(summary).dy - tester.getBottomLeft(title).dy,
-        closeTo(8, .01));
-      final beforeSection = tester.getTopLeft(section);
-      final beforeAction = tester.getCenter(action);
-      final beforeSave = tester.getCenter(save);
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(find.text(longProject.title), findsOneWidget);
-      expect(tester.getTopLeft(find.text(longProject.shortDescription)).dy -
-        tester.getBottomLeft(find.text(longProject.title)).dy, closeTo(8, .01));
-      expect(tester.getTopLeft(section).dy, closeTo(beforeSection.dy, .01));
-      expect(tester.getCenter(action).dy, closeTo(beforeAction.dy, .01));
-      expect(tester.getCenter(save).dy, closeTo(beforeSave.dy, .01));
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: const Offset(10, 850));
-      await mouse.moveTo(tester.getCenter(find.text(longProject.title)));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 12));
-      await tester.pumpAndSettle();
-      expect(find.text(longProject.title), findsOneWidget);
-      await mouse.moveTo(const Offset(10, 850));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(find.text(_project.title), findsOneWidget);
-      await mouse.removePointer();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
 
   testWidgets('failed feed is not presented as an empty project list', (tester) async {
     final repository = _Repository();
@@ -228,7 +177,7 @@ void main() {
     ))));
     repository.pending.completeError(StateError('offline'));
     await tester.pumpAndSettle();
-    expect(find.text('Could not load latest projects.'), findsOneWidget);
+    expect(find.text('Could not load featured project.'), findsOneWidget);
     expect(find.textContaining('No published projects yet'), findsNothing);
     repository.pending = Completer<HardwareProjectPage>();
     await tester.tap(find.text('Retry'));

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
@@ -16,7 +14,7 @@ import '../services/project_favorites_store.dart';
 import 'hardware_projects_screen.dart';
 import 'public_profile_screen.dart';
 
-/// The published feed is independent of the marketplace request and keeps its
+/// The featured published project is independent of the marketplace request and keeps its
 /// last successful snapshot during refreshes.
 class HomeLatestProjects extends StatefulWidget {
   const HomeLatestProjects({super.key, required this.onBrowse,
@@ -64,9 +62,22 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
   Future<List<HardwareProject>> _load() async {
     final request = ++_request;
     _dirty = false;
-    // The approved endpoint returns a page of 12, newest publication first.
-    final page = await widget.repository.page();
-    final projects = List<HardwareProject>.unmodifiable(page.items.take(5));
+    // Resolve the pinned project through the public, approved endpoint rather
+    // than relying on feed order or a database ID specific to one environment.
+    const featuredTitle = 'Dual Head Synchronized CNC Machine';
+    final projects = <HardwareProject>[];
+    var pageNumber = 1;
+    while (true) {
+      final page = await widget.repository.page(page: pageNumber, query: featuredTitle);
+      for (final project in page.items) {
+        if (project.title.trim().toLowerCase() == featuredTitle.toLowerCase()) {
+          projects.add(project);
+          break;
+        }
+      }
+      if (projects.isNotEmpty || !page.hasMore) break;
+      pageNumber++;
+    }
     if (mounted && request == _request) {
       _cached = projects;
       _loadedAt = DateTime.now();
@@ -107,11 +118,11 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
       final projects = _cached ?? snapshot.data;
       final loading = snapshot.connectionState != ConnectionState.done;
       final header = Row(children: [
-        Expanded(child: Text('Latest projects',
+        Expanded(child: Text('Featured project',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
             fontWeight: FontWeight.w700, color: EngiColors.primary))),
-        IconButton(tooltip: 'Refresh latest projects',
+        IconButton(tooltip: 'Refresh featured project',
           onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh, size: 20)),
         TextButton(onPressed: widget.onBrowse, child: const Row(
           mainAxisSize: MainAxisSize.min, children: [
@@ -126,18 +137,18 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
         const SizedBox(height: 16),
         if (loading && projects == null)
           const Padding(padding: EdgeInsets.symmetric(vertical: 18),
-            child: LinearProgressIndicator(minHeight: 2, semanticsLabel: 'Loading latest projects')),
+            child: LinearProgressIndicator(minHeight: 2, semanticsLabel: 'Loading featured project')),
         if (snapshot.hasError)
           Padding(padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(children: [
-              const Expanded(child: Text('Could not load latest projects.')),
+              const Expanded(child: Text('Could not load featured project.')),
               TextButton(onPressed: _refresh, child: const Text('Retry')),
             ])),
         if (loading && projects != null)
           const LinearProgressIndicator(minHeight: 2),
         if (projects != null && projects.isNotEmpty)
           _ProjectShowcase(
-            projects: projects, repository: widget.repository,
+            project: projects.single, repository: widget.repository,
             active: widget.active, store: widget.projectFavorites,
             onSavedChanged: widget.onSavedChanged,
             onOpen: _open, onAuthor: _openAuthor)
@@ -150,12 +161,12 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
 
 class _ProjectShowcase extends StatefulWidget {
   const _ProjectShowcase({
-    required this.projects, required this.repository, required this.active,
+    required this.project, required this.repository, required this.active,
     required this.onOpen, required this.onAuthor, this.store,
     this.onSavedChanged,
   });
 
-  final List<HardwareProject> projects;
+  final HardwareProject project;
   final HardwareProjectsRepository repository;
   final bool active;
   final ProjectFavoritesStore? store;
@@ -168,98 +179,33 @@ class _ProjectShowcase extends StatefulWidget {
 }
 
 class _ProjectShowcaseState extends State<_ProjectShowcase> {
-  int _index = 0;
-  Timer? _timer;
   final _authorProfiles = <String, Future<ProfileIdentity?>>{};
-  final _prefetched = <String>{};
-  bool _hovered = false, _focused = false, _opening = false;
-  bool _reduced = false, _tickerEnabled = true;
+  bool _hovered = false, _opening = false;
+  bool _reduced = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduced = MediaQuery.disableAnimationsOf(context);
-    _tickerEnabled = TickerMode.valuesOf(context).enabled;
-    _syncTimer();
-    _prefetchNext();
   }
 
   @override
   void didUpdateWidget(covariant _ProjectShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final previousId = oldWidget.projects[_index].id;
-    final found = widget.projects.indexWhere((p) => p.id == previousId);
-    _index = found < 0 ? 0 : found;
-    if (!identical(oldWidget.projects, widget.projects)) {
+    if (oldWidget.project.ownerId != widget.project.ownerId) {
       _authorProfiles.clear();
-      _prefetched.clear();
     }
-    if (oldWidget.active != widget.active ||
-        oldWidget.projects.length != widget.projects.length ||
-        !widget.active) {
-      if (!widget.active) {
-        _hovered = false;
-        _focused = false;
-      }
-      _syncTimer();
-    }
-    _prefetchNext();
-  }
-
-  // Warm just the next cover after the current frame; do not fetch the entire
-  // carousel on navigation or when Home is hidden.
-  void _prefetchNext() {
-    if (!widget.active || !_tickerEnabled || widget.projects.length < 2) return;
-    final next = widget.projects[(_index + 1) % widget.projects.length];
-    final url = widget.repository.coverUrl(next);
-    if (url == null || _prefetched.contains(url)) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.active || !_tickerEnabled ||
-          widget.projects.length < 2 ||
-          widget.repository.coverUrl(
-            widget.projects[(_index + 1) % widget.projects.length]) != url ||
-          !_prefetched.add(url)) {
-        return;
-      }
-      unawaited(precacheImage(NetworkImage(url), context,
-        onError: (error, stack) { _prefetched.remove(url); }));
-    });
-  }
-
-  void _syncTimer() {
-    _timer?.cancel();
-    _timer = null;
-    if (!widget.active || !_tickerEnabled || _reduced ||
-        _hovered || _focused || _opening || widget.projects.length < 2) {
-      return;
-    }
-    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-      setState(() {
-        _index = (_index + 1) % widget.projects.length;
-      });
-      _prefetchNext();
-    });
+    if (!widget.active) _hovered = false;
   }
 
   Future<void> _open(Future<void> Function() action) async {
     if (_opening) return;
     _opening = true;
-    _syncTimer();
     try {
       await action();
     } finally {
-      if (mounted) {
-        _opening = false;
-        _syncTimer();
-      }
+      _opening = false;
     }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   Future<ProfileIdentity?> _loadAuthor(String id) async {
@@ -290,38 +236,8 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     );
   }
 
-  // Measure the actual combined copy at this breakpoint. All slides use
-  // the same maximum block height, but short titles never leave a blank line
-  // before their summary. Extra space stays below the copy, above the author.
-  double _copyHeight(BuildContext context, double width,
-      TextStyle titleStyle, TextStyle summaryStyle) {
-    double measure(String value, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: value, style: DefaultTextStyle.of(context).style.merge(style)),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        locale: Localizations.maybeLocaleOf(context),
-        maxLines: 3,
-        ellipsis: '…',
-      )..layout(maxWidth: width);
-      final height = painter.height.ceilToDouble();
-      painter.dispose();
-      return height;
-    }
-
-    var maxHeight = 0.0;
-    for (final project in widget.projects) {
-      final height = measure(project.title, titleStyle) + 8 +
-          measure(project.shortDescription, summaryStyle);
-      if (height > maxHeight) {
-        maxHeight = height;
-      }
-    }
-    return maxHeight + 4;
-  }
-
-  Widget _slide(BuildContext context, double width) {
-    final p = widget.projects[_index];
+  Widget _featuredCard(BuildContext context, double width) {
+    final p = widget.project;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final wide = width >= 720;
@@ -332,9 +248,6 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
         color: scheme.primary, fontWeight: FontWeight.w700, height: 1.15,
         fontSize: wide ? 26 : 23);
     final summaryStyle = theme.textTheme.bodyMedium!.copyWith(height: 1.42);
-    final copyHeight = _copyHeight(context,
-      ((wide ? width * .45 : width) - padding * 2).clamp(1.0, double.infinity).toDouble(),
-      titleStyle, summaryStyle);
     final placeholder = Center(child: Column(mainAxisSize: MainAxisSize.min,
       children: [
         Icon(hardwareFieldIcon(p.category.name), size: 48, color: scheme.primary),
@@ -400,18 +313,11 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
           Text(hardwareProjectTypeLabel(p.type), maxLines: 1,
             overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium),
           const SizedBox(height: 8),
-          ConstrainedBox(
-            key: const ValueKey('home-project-copy-block'),
-            constraints: BoxConstraints(minHeight: copyHeight),
-            child: Column(mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.title, style: titleStyle, maxLines: 3,
-                  overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 8),
-                Text(p.shortDescription, style: summaryStyle, maxLines: 3,
-                  overflow: TextOverflow.ellipsis),
-              ]),
-          ),
+          Text(p.title, style: titleStyle, maxLines: 3,
+            overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 8),
+          Text(p.shortDescription, style: summaryStyle, maxLines: 3,
+            overflow: TextOverflow.ellipsis),
           const SizedBox(height: 12),
           if (p.ownerId == null) author else InkWell(
             onTap: () => _open(() => widget.onAuthor(p.ownerId!)),
@@ -461,16 +367,12 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
       onEnter: (_) {
         if (_hovered) return;
         setState(() => _hovered = true);
-        _syncTimer();
       },
       onExit: (_) {
         if (!_hovered) return;
         setState(() => _hovered = false);
-        _syncTimer();
       },
-      child: Focus(
-        onFocusChange: (value) { _focused = value; _syncTimer(); },
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TweenAnimationBuilder<double>(
             key: const ValueKey('home-project-showcase-hover'),
             tween: Tween<double>(begin: 0, end: lift ? 1 : 0),
@@ -495,35 +397,12 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
             decoration: BoxDecoration(color: scheme.surface,
               border: Border.all(color: scheme.outlineVariant),
               borderRadius: BorderRadius.circular(EngiRadius.lg)),
-            child: LayoutBuilder(builder: (context, area) {
-              return ClipRect(child: AnimatedSwitcher(
-                duration: _reduced ? Duration.zero : const Duration(milliseconds: 450),
-                transitionBuilder: (child, animation) => AnimatedBuilder(
-                  animation: animation, child: child,
-                  builder: (context, content) {
-                    final progress = Curves.easeInOut.transform(animation.value);
-                    final outgoing = animation.status == AnimationStatus.reverse;
-                    return Opacity(opacity: progress,
-                      child: FractionalTranslation(
-                        translation: Offset(_reduced ? 0 :
-                          (outgoing ? 1 : -1) * .16 * (1 - progress), 0),
-                        child: content));
-                  }),
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    for (final child in previous)
-                      IgnorePointer(child: ExcludeSemantics(child: child)),
-                    ?current,
-                  ]),
-                child: _slide(context, area.maxWidth),
-              ));
-            }),
+            child: LayoutBuilder(builder: (context, area) =>
+              _featuredCard(context, area.maxWidth)),
             ),
           ),
 
-        ]),
-      ),
+      ]),
     );
   }
 }
