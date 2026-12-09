@@ -356,24 +356,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     required T value,
     required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?>? onChanged,
-  }) {
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, isDense: true, enabled: onChanged != null,
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        constraints: const BoxConstraints(minHeight: 48),
-        filled: true, fillColor: onChanged == null ? EngiColors.surface : const Color(0xFFFFFBF3),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          isExpanded: true,
-          isDense: true,
-          items: items,
-          onChanged: onChanged,
-        ),
-      ),
-    );
-  }
+  }) => EngiBrowseSelect<T>(label: label, value: value, items: items, onChanged: onChanged);
 
   Widget _marketHeader() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
@@ -591,7 +574,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
             ],
             const SizedBox(height: 12),
           ])),
-        SliverToBoxAdapter(child: Padding(padding: EdgeInsets.zero,
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
