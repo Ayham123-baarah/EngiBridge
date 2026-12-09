@@ -333,8 +333,9 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   Widget _filters({required bool vertical}) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
-      color: scheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.outlineVariant)),
+    return Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(
+      color: scheme.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: scheme.outlineVariant),
+      boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .07), blurRadius: 18, offset: const Offset(0, 5))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Engineering fields', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8), _categoriesPanel(vertical: vertical),
@@ -350,8 +351,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   Widget _results() {
     if (_loading) {
-      return const Padding(padding: EdgeInsets.all(42),
-        child: Center(child: CircularProgressIndicator()));
+      return const _ProjectLoadingGrid();
     }
     if (_items.isEmpty && _error == null) {
       final filtered = _category != null || _type != null || _search.text.trim().isNotEmpty;
@@ -374,7 +374,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             primary: false, clipBehavior: Clip.none, itemCount: _items.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
-              crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 365 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180),
+              crossAxisSpacing: 18, mainAxisSpacing: 18, mainAxisExtent: 378 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180),
             itemBuilder: (context, index) => _ProjectCard(key: ValueKey(_items[index].id),
               project: _items[index], repository: widget.repository, onTap: () => _open(_items[index]),
               saveControl: _mine ? _manageControl(_items[index]) : _saveControl(_items[index])));
@@ -399,7 +399,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
         if (!_loading && _error == null)
-          Text('${_items.length} projects shown${_more ? ' · more available' : ''}',
+          Text('${_items.length} ${_items.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
             style: Theme.of(context).textTheme.bodySmall),
       ])),
       if (_filtered) TextButton(onPressed: _resetFilters, child: const Text('Reset filters')),
@@ -486,6 +486,43 @@ class _PrivateProjectCoverState extends State<_PrivateProjectCover> {
     });
 }
 
+/// Stable loading placeholders retain the shape of the real cards.
+class _ProjectLoadingGrid extends StatelessWidget {
+  const _ProjectLoadingGrid();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
+    final columns = area.maxWidth >= 680 ? 3 : area.maxWidth >= 440 ? 2 : 1;
+    final scheme = Theme.of(context).colorScheme;
+    Widget line(double width) => FractionallySizedBox(widthFactor: width,
+      alignment: Alignment.centerLeft, child: Container(height: 12,
+        decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: .09),
+          borderRadius: BorderRadius.circular(6))));
+    return Semantics(label: 'Loading projects', child: ExcludeSemantics(
+      child: GridView.count(crossAxisCount: columns, shrinkWrap: true, primary: false,
+        physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 18, crossAxisSpacing: 18,
+        mainAxisExtent: 378 + (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 3.0).toDouble() * 180,
+        children: List.generate(columns, (_) => Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(height: 180, color: scheme.onSurface.withValues(alpha: .07)),
+            Expanded(child: Padding(padding: const EdgeInsets.all(15), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                line(.44), const SizedBox(height: 14), line(.9),
+                const SizedBox(height: 8), line(.7), const SizedBox(height: 14),
+                line(.95), const SizedBox(height: 8), line(.6),
+                const Spacer(), const Divider(), line(.48),
+              ],
+            ))),
+          ]),
+        )),
+      ),
+    ));
+  });
+}
+
 class _ProjectCard extends StatelessWidget {
   const _ProjectCard({super.key, required this.project, required this.repository, required this.onTap, this.saveControl});
   final HardwareProject project;
@@ -501,12 +538,22 @@ class _ProjectCard extends StatelessWidget {
       Icon(hardwareFieldIcon(project.category.name), size: 42, color: scheme.primary),
       const SizedBox(height: 8), const Text('No cover image'),
     ])));
-    return EngiHover(scale: 1.012, lift: .012, shadow: true, scrollAware: true,
+    final statusColor = switch (project.status) {
+      'APPROVED' => EngiColors.accentDark,
+      'PENDING' => const Color(0xFF825510),
+      'REJECTED' => const Color(0xFF9B352D),
+      'DRAFT' => EngiColors.muted,
+      _ => EngiColors.primary,
+    };
+    return EngiHover(scale: 1.018, lift: .012, shadow: true, scrollAware: true,
       child: Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero,
-        color: const Color(0xFFFFFBF3), shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14), side: BorderSide(color: scheme.outlineVariant)),
+        elevation: 3, shadowColor: scheme.shadow.withValues(alpha: .20),
+        surfaceTintColor: Colors.transparent,
+        color: Theme.of(context).brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .75))),
         child: InkWell(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: 170, child: Stack(fit: StackFit.expand, children: [
+          SizedBox(height: 180, child: Stack(fit: StackFit.expand, children: [
             if (project.status != null && privateProjectCoverPath(project) != null)
               _PrivateProjectCover(key: ValueKey((project.id, project.revision, project.coverImageUrl)),
                 repository: repository, path: privateProjectCoverPath(project)!, placeholder: placeholder)
@@ -515,11 +562,12 @@ class _ProjectCard extends StatelessWidget {
                 errorBuilder: (_, _, _) => placeholder),
             Positioned(left: 10, top: 10, right: saveControl == null ? 10 : 56, child: Align(alignment: Alignment.centerLeft,
               child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(color: EngiColors.primary.withValues(alpha: .93),
-                  borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(color: statusColor,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 6, offset: const Offset(0, 2))]),
                 child: Text(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: EngiColors.canvas, fontSize: 11, fontWeight: FontWeight.w700))))),
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))))),
             if (saveControl != null) Positioned(top: 8, right: 8, child: saveControl!),
           ])),
           Expanded(child: Padding(padding: const EdgeInsets.all(15), child: Column(
@@ -540,7 +588,9 @@ class _ProjectCard extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(child: Text(project.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                Icon(Icons.arrow_forward, color: scheme.primary, size: 18),
+                Container(width: 30, height: 30, decoration: BoxDecoration(
+                  color: EngiColors.accent.withValues(alpha: .13), shape: BoxShape.circle),
+                  child: const Icon(Icons.arrow_forward, color: EngiColors.accentDark, size: 16)),
               ]),
             ],
           ))),
