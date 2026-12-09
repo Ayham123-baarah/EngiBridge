@@ -32,9 +32,13 @@ Widget _panel(Widget child) => Card(
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
     this.repository = const MarketplaceRepository(), this.embedded = false,
-    this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}, this.onClearWorkspaceSearch});
+    this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}, this.onClearWorkspaceSearch,
+    this.active = true, this.refreshVersion = 0, this.onListingsChanged});
 
   final bool openCreate;
+  final bool active;
+  final int refreshVersion;
+  final VoidCallback? onListingsChanged;
   final bool embedded;
   final double? workspaceRightInset;
   final String searchQuery;
@@ -48,6 +52,9 @@ class MarketplaceScreen extends StatefulWidget {
 
 class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Future<List<MarketplaceListing>>? _myListings;
+  List<MarketplaceListing>? _cachedListings;
+  DateTime? _loadedAt;
+  int _request = 0;
   String _filter = 'all';
   late bool _creating;
   MarketplaceListing? _editing;
@@ -67,6 +74,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   @override
   void didUpdateWidget(covariant MarketplaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!_creating && (oldWidget.refreshVersion != widget.refreshVersion ||
+        (!oldWidget.active && widget.active && (_loadedAt == null ||
+          DateTime.now().difference(_loadedAt!) >= const Duration(minutes: 1))))) {
+      _reload();
+    }
     if (oldWidget.searchQuery != widget.searchQuery) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _workspaceScroll.hasClients) _workspaceScroll.jumpTo(0);
@@ -82,7 +94,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   void _reload() {
-    _myListings = widget.repository.getMyListings();
+    final request = ++_request;
+    _myListings = widget.repository.getMyListings().then((rows) {
+      if (mounted && request == _request) {
+        _cachedListings = rows;
+        _loadedAt = DateTime.now();
+      }
+      return rows;
+    });
   }
 
   void _showListings() => setState(() {
@@ -94,6 +113,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   void _submitted(MarketplaceListing listing) {
     _showListings();
+    widget.onListingsChanged?.call();
     EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
   }
 
@@ -119,6 +139,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     ));
     if (!mounted || changed != true) return;
     setState(_reload);
+    widget.onListingsChanged?.call();
     if (listing == null) {
       EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
     }
@@ -157,6 +178,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     }
     if (!mounted) return;
     setState(() { _mutating = false; _reload(); });
+    if (kind == EngiNoticeKind.success) widget.onListingsChanged?.call();
     EngiNotice.show(context, message, kind: kind);
   }
 
@@ -385,8 +407,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Widget _workspace() => FutureBuilder<List<MarketplaceListing>>(
     future: _myListings,
     builder: (context, snapshot) {
-      final loading = snapshot.connectionState != ConnectionState.done;
-      final listings = snapshot.data ?? [];
+      final refreshing = snapshot.connectionState != ConnectionState.done;
+      final cached = _cachedListings ?? snapshot.data;
+      final loading = refreshing && cached == null;
+      final listings = cached ?? [];
       final query = widget.searchQuery.trim().toLowerCase();
       final category = widget.workspaceCategories.containsKey(_workspaceCategory)
         ? _workspaceCategory : null;
@@ -461,7 +485,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                           },
                         )),
                         const SizedBox(width: 4),
-                        IconButton(tooltip: 'Refresh listings', onPressed: loading ? null : () => setState(_reload),
+                        IconButton(tooltip: 'Refresh listings', onPressed: refreshing ? null : () => setState(_reload),
                           icon: const Icon(Icons.refresh)),
                       ]),
                     ],
@@ -474,19 +498,21 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                       },
                       child: const Text('Reset filters'))),
                   const SizedBox(height: 12),
-                  if (loading) const EngiSkeletonRows()
-                  else if (snapshot.hasError) _panel(Column(children: [
+                  if (refreshing && !loading)
+                    const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2)),
+                  if (snapshot.hasError) _panel(Column(children: [
                     const Text('Could not load your listings.'),
                     TextButton(onPressed: () => setState(_reload), child: const Text('Try again')),
-                  ]))
-                  else if (visible.isEmpty) _panel(Column(children: [
+                  ])),
+                  if (loading) const EngiSkeletonRows()
+                  else if (visible.isEmpty && !snapshot.hasError) _panel(Column(children: [
                     const Icon(Icons.inventory_2_outlined, size: 36),
                     const SizedBox(height: 12),
                     Text(listings.isEmpty ? 'No listings yet' : 'No matching listings.'),
                     if (listings.isEmpty) TextButton(onPressed: () => _openWorkspaceForm(),
                       child: const Text('Create your first listing')),
                   ]))
-                  else LayoutBuilder(builder: (context, grid) => GridView.builder(
+                  else if (visible.isNotEmpty) LayoutBuilder(builder: (context, grid) => GridView.builder(
                     shrinkWrap: true, primary: false, physics: const NeverScrollableScrollPhysics(),
                     clipBehavior: Clip.none, itemCount: visible.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
