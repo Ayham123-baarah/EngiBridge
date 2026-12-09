@@ -38,7 +38,8 @@ class AdminProjectStatusChip extends StatelessWidget {
 }
 
 class AdminProjectReviews extends StatefulWidget {
-  const AdminProjectReviews({super.key, this.refreshVersion = 0});
+  const AdminProjectReviews({super.key, this.refreshVersion = 0, this.session});
+  final AuthSession? session;
   final int refreshVersion;
 
   @override
@@ -50,12 +51,18 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
   int _page = 1;
   late Future<Map<String, dynamic>> _result = _fetch();
 
-  Future<Map<String, dynamic>> _fetch() => authSession.authorizedRequest('GET',
+  AuthSession get _session => widget.session ?? authSession;
+
+  Future<Map<String, dynamic>> _fetch() => _session.authorizedRequest('GET',
     Uri(path: '/administration/projects', queryParameters: {
       'status': _status, 'page': '$_page', 'limit': '20',
     }).toString());
 
-  void _refresh() => setState(() => _result = _fetch());
+  void _refresh() {
+    setState(() {
+      _result = _fetch();
+    });
+  }
 
   @override
   void didUpdateWidget(covariant AdminProjectReviews oldWidget) {
@@ -65,7 +72,7 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
 
   Future<void> _open(Map<String, dynamic> row) async {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-      _AdminProjectDetail(id: row['id'] as String)));
+      _AdminProjectDetail(id: row['id'] as String, session: _session)));
     if (mounted) _refresh();
   }
 
@@ -124,8 +131,9 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
 }
 
 class _AdminProjectDetail extends StatefulWidget {
-  const _AdminProjectDetail({required this.id});
+  const _AdminProjectDetail({required this.id, required this.session});
   final String id;
+  final AuthSession session;
   @override
   State<_AdminProjectDetail> createState() => _AdminProjectDetailState();
 }
@@ -134,30 +142,30 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
   late Future<Map<String, dynamic>> _detail = _fetch();
   bool _busy = false;
 
-  Future<Map<String, dynamic>> _fetch() => authSession.authorizedRequest('GET',
+  Future<Map<String, dynamic>> _fetch() => widget.session.authorizedRequest('GET',
     '/administration/projects/${Uri.encodeComponent(widget.id)}');
 
   Future<void> _review(Map<String, dynamic> project, bool approve) async {
-    final reason = TextEditingController();
+    if (_busy) return;
+    var reason = '';
     final result = await showDialog<String>(context: context, builder: (context) =>
       StatefulBuilder(builder: (context, update) => AlertDialog(
         title: Text(approve ? 'Approve and publish project?' : 'Reject project?'),
         content: approve ? const Text('This project will become publicly visible.') :
-          TextField(controller: reason, maxLength: 500, maxLines: 3,
+          TextField(maxLength: 500, maxLines: 3,
             decoration: const InputDecoration(labelText: 'Rejection reason'),
-            onChanged: (_) => update(() {})),
+            onChanged: (value) => update(() { reason = value; })),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: approve || reason.text.trim().isNotEmpty
-            ? () => Navigator.pop(context, reason.text.trim()) : null,
+          FilledButton(onPressed: approve || reason.trim().isNotEmpty
+            ? () => Navigator.pop(context, reason.trim()) : null,
             child: Text(approve ? 'Approve' : 'Reject')),
         ],
       )));
-    reason.dispose();
     if (result == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await authSession.authorizedRequest('PATCH',
+      await widget.session.authorizedRequest('PATCH',
         '/administration/projects/${Uri.encodeComponent(widget.id)}/review', body: {
           'status': approve ? 'APPROVED' : 'REJECTED',
           'revision': project['revision'],
@@ -170,7 +178,7 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-        setState(() => _detail = _fetch());
+        setState(() { _detail = _fetch(); });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -192,7 +200,7 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
         final kind = video ? 'private-videos' : 'private-resources';
         final path = '/projects/${widget.id}/$kind/${row['id']}';
         final filename = video ? 'project-video.mp4' : 'project-resource.pdf';
-        final bytes = await authSession.privateProjectFile(path);
+        final bytes = await widget.session.privateProjectFile(path);
         if (!mounted) return;
         final file = XFile.fromData(bytes, name: filename,
           mimeType: video ? 'video/mp4' : 'application/pdf');
@@ -249,14 +257,14 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
         if (snapshot.hasError || !snapshot.hasData) {
           return Column(children: [
             Text('Project unavailable: ${snapshot.error ?? ''}'),
-            TextButton(onPressed: () => setState(() => _detail = _fetch()), child: const Text('Retry')),
+            TextButton(onPressed: () => setState(() { _detail = _fetch(); }), child: const Text('Retry')),
           ]);
         }
         final row = snapshot.data!;
         final project = HardwareProject.fromJson(row);
         final images = _rows(row['media']).where((m) => m['type'] == 'IMAGE').toList();
         final videos = _rows(row['media']).where((m) => m['type'] != 'IMAGE').toList();
-        final own = (row['owner'] as Map)['id'] == authSession.user?.id;
+        final own = (row['owner'] as Map)['id'] == widget.session.user?.id;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_busy) const LinearProgressIndicator(),
           _panel(project.title, [
@@ -298,7 +306,7 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
               for (final image in images) SizedBox(width: 240, child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
                   AspectRatio(aspectRatio: 16 / 10, child: _ReviewImage(
-                    key: ValueKey(image['id']), path: '/projects/${widget.id}/private-images/${image['id']}')),
+                    key: ValueKey(image['id']), session: widget.session, path: '/projects/${widget.id}/private-images/${image['id']}')),
                   if (image['isCover'] == true) const Padding(padding: EdgeInsets.only(top: 6),
                     child: Text('Cover image', style: TextStyle(color: EngiColors.accentDark, fontWeight: FontWeight.w700))),
                 ])),
@@ -330,14 +338,15 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
 }
 
 class _ReviewImage extends StatefulWidget {
-  const _ReviewImage({super.key, required this.path});
+  const _ReviewImage({super.key, required this.path, required this.session});
   final String path;
+  final AuthSession session;
   @override
   State<_ReviewImage> createState() => _ReviewImageState();
 }
 
 class _ReviewImageState extends State<_ReviewImage> {
-  late final Future<Uint8List> _bytes = authSession.privateProjectImage(widget.path);
+  late final Future<Uint8List> _bytes = widget.session.privateProjectImage(widget.path);
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(future: _bytes, builder: (context, snapshot) {
     if (snapshot.hasData) {
