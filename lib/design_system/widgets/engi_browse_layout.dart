@@ -99,7 +99,7 @@ abstract final class EngiBrowseMetrics {
   static double cardWidth(double width) => (width - (columns(width) - 1) * gap) / columns(width);
   static double cardHeight(BuildContext context, double width) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    return (width < 214 ? 418.0 : 378.0) + (scale > 1 ? (scale - 1) * 220 : 0);
+    return (width < 214 ? 418.0 : 366.0) + (scale > 1 ? (scale - 1) * 220 : 0);
   }
 
   static double horizontalInset(double width) {
