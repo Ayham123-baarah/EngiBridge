@@ -37,7 +37,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     _cost = TextEditingController();
   String _type = 'GRADUATION';
   int? _category;
-  String? _id, _savedMetadata, _error, _status;
+  String? _id, _savedMetadata, _error, _status, _uploadProgress;
   int _revision = 0, _step = 0, _previousStep = 0;
   bool _busy = false, _initializing = false, _changed = false, _componentsDirty = false, _loadFailed = false;
   List<Map<String, dynamic>> _parts = [], _images = [], _videos = [], _resources = [];
@@ -291,23 +291,47 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Future<void> _upload(String kind, {String type = 'PDF', String title = ''}) async {
     final extensions = kind == 'image' ? ['jpg', 'jpeg', 'png', 'webp'] : kind == 'video' ? ['mp4'] : ['pdf'];
     final limit = (kind == 'image' ? 25 : kind == 'video' ? 50 : 15) * 1024 * 1024;
+    final groups = [XTypeGroup(label: kind, extensions: extensions)];
     await _run(() async {
-      final file = await openFile(acceptedTypeGroups: [XTypeGroup(label: kind, extensions: extensions)]);
-      if (file == null) return;
-      if (await file.length() > limit) throw const AuthApiException('File exceeds the upload size limit.');
-      final bytes = await file.readAsBytes();
-      if (bytes.length > limit) throw const AuthApiException('File exceeds the upload size limit.');
-      if (!mounted) return;
-      final suffix = kind == 'image' ? '/images' : kind == 'video' ? '/videos/upload' : '/resources/pdf';
-      final response = await repo.upload(_id!, suffix, _revision, kind == 'image' ? 'image' : 'file',
-        file.name, bytes, fields: kind == 'pdf' ? {'title': title, 'type': type} : {});
-      _accept(response);
-      if (!mounted) return;
-      setState(() {
-        if (kind == 'image') { _images = projectRows(response['items']); }
-        else if (kind == 'video') { _videos.add(Map<String, dynamic>.from(response['item'] as Map)); }
-        else { _resources.add(Map<String, dynamic>.from(response['item'] as Map)); }
-      });
+      List<XFile> files;
+      if (kind == 'image') {
+        files = await openFiles(acceptedTypeGroups: groups);
+      } else {
+        final file = await openFile(acceptedTypeGroups: groups);
+        files = file == null ? [] : [file];
+      }
+      if (files.isEmpty || !mounted) return;
+      if (kind == 'image' && files.length > 8 - _images.length) {
+        throw AuthApiException('You can add up to ${8 - _images.length} more images.');
+      }
+      for (final file in files) {
+        if (await file.length() > limit) {
+          throw AuthApiException('${file.name} exceeds the upload size limit.');
+        }
+      }
+      try {
+        for (final (index, file) in files.indexed) {
+          if (!mounted) return;
+          setState(() => _uploadProgress = 'Uploading ${index + 1} of ${files.length}: ${file.name}');
+          final bytes = await file.readAsBytes();
+          if (bytes.length > limit) {
+            throw AuthApiException('${file.name} exceeds the upload size limit.');
+          }
+          if (!mounted) return;
+          final suffix = kind == 'image' ? '/images' : kind == 'video' ? '/videos/upload' : '/resources/pdf';
+          final response = await repo.upload(_id!, suffix, _revision, kind == 'image' ? 'image' : 'file',
+            file.name, bytes, fields: kind == 'pdf' ? {'title': title, 'type': type} : {});
+          _accept(response);
+          if (!mounted) return;
+          setState(() {
+            if (kind == 'image') { _images = projectRows(response['items']); }
+            else if (kind == 'video') { _videos.add(Map<String, dynamic>.from(response['item'] as Map)); }
+            else { _resources.add(Map<String, dynamic>.from(response['item'] as Map)); }
+          });
+        }
+      } finally {
+        if (mounted) setState(() => _uploadProgress = null);
+      }
     });
   }
 
@@ -444,50 +468,103 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     ]);
   }
 
-  Widget _media() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    _section('Project images', '${_images.length}/8 · Up to 25 MiB each. A cover image is required.'),
-    if (_images.isNotEmpty) Wrap(spacing: 12, runSpacing: 12, children: [
-      for (final image in _images) SizedBox(width: 160, child: Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
-        child: Column(children: [
-          SizedBox(height: 100, width: double.infinity, child: _PrivateProjectPhoto(repository: repo, path: image['url'] as String)),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            IconButton(tooltip: image['isCover'] == true ? 'Cover image' : 'Set as cover',
-              onPressed: _busy || image['isCover'] == true ? null : () => _mediaAction('images', image, cover: true),
-              icon: Icon(image['isCover'] == true ? Icons.star : Icons.star_border, color: EngiColors.accentDark)),
-            IconButton(tooltip: 'Remove image', onPressed: _busy ? null : () => _mediaAction('images', image),
-              icon: const Icon(Icons.close)),
-          ]),
-          if (image['isCover'] == true) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Cover')),
-        ]))),
-    ]),
-    const SizedBox(height: 12),
-    OutlinedButton.icon(onPressed: _busy || _images.length >= 8 ? null : () => _upload('image'),
-      icon: const Icon(Icons.add_photo_alternate_outlined), label: const Text('Upload image')),
-    const Divider(height: 32),
-    _section('Demo videos', '${_videos.length}/2 · MP4 up to 50 MiB or YouTube. Optional.'),
-    for (final item in _videos) _resourceTile('videos', item),
-    Wrap(spacing: 8, runSpacing: 8, children: [
-      OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _upload('video'),
-        icon: const Icon(Icons.video_file_outlined), label: const Text('Upload MP4')),
-      OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _link(youtube: true),
-        icon: const Icon(Icons.link), label: const Text('YouTube link')),
-    ]),
-    const Divider(height: 32),
-    _section('Reports & resources', '${_resources.length}/10 · PDF up to 15 MiB or HTTPS links. Optional.'),
-    for (final item in _resources) _resourceTile('resources', item),
-    Wrap(spacing: 8, runSpacing: 8, children: [
-      OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false, pdf: true),
-        icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Upload PDF')),
-      OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false),
-        icon: const Icon(Icons.link), label: const Text('Add resource link')),
-    ]),
-  ]);
+  Widget _imageCard(Map<String, dynamic> image) {
+    final cover = image['isCover'] == true;
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(width: 168, child: Card(
+      key: ValueKey(image['id']), elevation: 1, margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias, surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: cover ? EngiColors.accentDark : scheme.outlineVariant,
+          width: cover ? 2 : 1)),
+      child: Column(children: [
+        SizedBox(height: 106, width: double.infinity, child: Stack(fit: StackFit.expand, children: [
+          _PrivateProjectPhoto(repository: repo, path: image['url'] as String),
+          if (cover) Positioned(left: 7, top: 7, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: EngiColors.accentDark, borderRadius: BorderRadius.circular(6)),
+            child: const Text('Cover', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)))),
+        ])),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          IconButton(tooltip: cover ? 'Cover image' : 'Set as cover',
+            onPressed: _busy || cover ? null : () => _mediaAction('images', image, cover: true),
+            icon: Icon(cover ? Icons.star : Icons.star_border, color: EngiColors.accentDark)),
+          IconButton(tooltip: 'Remove image', onPressed: _busy ? null : () => _mediaAction('images', image),
+            icon: const Icon(Icons.close)),
+        ]),
+      ]),
+    ));
+  }
 
-  Widget _resourceTile(String kind, Map<String, dynamic> row) => ListTile(
-    contentPadding: EdgeInsets.zero, leading: Icon(kind == 'videos' ? Icons.play_circle_outline : Icons.description_outlined),
-    title: Text((row['title'] ?? (row['type'] == 'YOUTUBE' ? 'YouTube video' : 'Uploaded MP4')).toString()),
-    subtitle: Text((row['externalUrl'] ?? row['type']).toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-    trailing: IconButton(tooltip: 'Remove resource', onPressed: _busy ? null : () => _mediaAction(kind, row), icon: const Icon(Icons.close)));
+  Widget _media() {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _section('Project images', '${_images.length}/8 · Up to 25 MiB each. A cover image is required.'),
+      if (_images.isNotEmpty) ...[
+        Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final image in _images) _imageCard(image),
+        ]),
+        const SizedBox(height: 16),
+      ],
+      Material(color: EngiColors.accent.withValues(alpha: .06), borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.outlineVariant)),
+          child: Column(children: [
+            const Icon(Icons.add_photo_alternate_outlined, color: EngiColors.accentDark, size: 32),
+            const SizedBox(height: 8),
+            Text(_images.length >= 8 ? 'Image limit reached' : 'Show your hardware build',
+              textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 5),
+            const Text('JPG, PNG or WebP · Select multiple images at once', textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(onPressed: _busy || _images.length >= 8 ? null : () => _upload('image'),
+              icon: const Icon(Icons.upload_outlined), label: const Text('Upload images')),
+          ]),
+        )),
+      if (_uploadProgress != null) ...[
+        const SizedBox(height: 12),
+        Text(_uploadProgress!, maxLines: 2, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 6),
+        const LinearProgressIndicator(),
+      ],
+      const Divider(height: 32),
+      _section('Demo videos', '${_videos.length}/2 · MP4 up to 50 MiB or YouTube. Optional.'),
+      for (final item in _videos) _resourceTile('videos', item),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _upload('video'),
+          icon: const Icon(Icons.video_file_outlined), label: const Text('Upload MP4')),
+        OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _link(youtube: true),
+          icon: const Icon(Icons.link), label: const Text('YouTube link')),
+      ]),
+      const Divider(height: 32),
+      _section('Reports & resources', '${_resources.length}/10 · PDF up to 15 MiB or HTTPS links. Optional.'),
+      for (final item in _resources) _resourceTile('resources', item),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false, pdf: true),
+          icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Upload PDF')),
+        OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false),
+          icon: const Icon(Icons.link), label: const Text('Add resource link')),
+      ]),
+    ]);
+  }
+
+  Widget _resourceTile(String kind, Map<String, dynamic> row) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(margin: const EdgeInsets.only(bottom: 10), elevation: 0,
+      color: scheme.surfaceContainerHighest.withValues(alpha: .35),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65))),
+      child: ListTile(
+        leading: Icon(kind == 'videos' ? Icons.play_circle_outline : Icons.description_outlined,
+          color: EngiColors.accentDark),
+        title: Text((row['title'] ?? (row['type'] == 'YOUTUBE' ? 'YouTube video' : 'Uploaded MP4')).toString()),
+        subtitle: Text((row['externalUrl'] ?? row['type']).toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: IconButton(tooltip: 'Remove resource', onPressed: _busy ? null : () => _mediaAction(kind, row),
+          icon: const Icon(Icons.close)),
+      ));
+  }
 
   Widget _section(String title, String description) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -641,7 +718,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
                     curve: Curves.easeOutCubic,
                     builder: (_, value, child) => Opacity(opacity: .72 + .28 * value,
-                      child: Transform.translate(offset: Offset((_step >= _previousStep ? 1 : -1) * 12 * (1 - value), 0), child: child)),
+                      child: Transform.translate(offset: Offset((_step >= _previousStep ? 12.0 : -12.0) * (1 - value), 0), child: child)),
                     child: switch (_step) { 0 => _basics(), 1 => _details(), 2 => _components(), 3 => _media(), _ => _review() }),
                 ])));
               if (area.maxWidth < 730) return form;
