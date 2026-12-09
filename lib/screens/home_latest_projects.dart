@@ -165,7 +165,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduced = MediaQuery.disableAnimationsOf(context);
-    _tickerEnabled = TickerMode.of(context);
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
     _syncTimer();
   }
 
