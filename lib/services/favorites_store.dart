@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'auth_session.dart';
 
 /// One instance per authenticated workspace, shared across its screens.
@@ -15,7 +16,23 @@ class FavoritesStore extends ChangeNotifier {
   bool contains(String key) => _keys.contains(key);
   bool busy(String key) => _busy.contains(key);
 
-  void _emit() { if (!_disposed) notifyListeners(); }
+  bool _notificationScheduled = false;
+
+  void _emit() {
+    if (_disposed || _notificationScheduled) return;
+    final scheduler = SchedulerBinding.instance;
+    // Favorites are shared by retained workspace pages. A load triggered
+    // during a sibling's mount must not mark those listeners dirty mid-build.
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      _notificationScheduled = true;
+      scheduler.addPostFrameCallback((_) {
+        _notificationScheduled = false;
+        if (!_disposed) notifyListeners();
+      });
+      return;
+    }
+    notifyListeners();
+  }
 
   Future<void> load() async {
     if (loading || _busy.isNotEmpty || _disposed) return;
