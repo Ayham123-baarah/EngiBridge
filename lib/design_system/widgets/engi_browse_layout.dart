@@ -221,8 +221,19 @@ class EngiBrowseCard extends StatelessWidget {
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .75))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, mouseCursor: SystemMouseCursors.click,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(height: EngiBrowseMetrics.mediaHeight,
+          child: LayoutBuilder(builder: (context, area) {
+            // Compact previews also use this card. Reserve room for the body
+            // and footer before assigning the remaining space to the image.
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final stackedFooter = area.maxWidth - 2 * EngiBrowseMetrics.bodyPadding < 165 ||
+                MediaQuery.textScalerOf(context).scale(14) > 20;
+            final reserved = (stackedFooter ? 238.0 : 198.0) +
+                (scale > 1 ? (scale - 1) * 220 : 0);
+            final mediaHeight = area.hasBoundedHeight
+                ? (area.maxHeight - reserved).clamp(0.0, EngiBrowseMetrics.mediaHeight).toDouble()
+                : EngiBrowseMetrics.mediaHeight;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: mediaHeight,
               child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                 child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media))),
             Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(
@@ -233,7 +244,8 @@ class EngiBrowseCard extends StatelessWidget {
                 footer,
               ]),
             )),
-          ]),
+          ]);
+          }),
         ),
       ),
     );
