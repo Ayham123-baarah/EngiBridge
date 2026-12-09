@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 import 'engi_hover.dart';
+import 'engi_browse_layout.dart';
 
 /// Shared product presentation. The parent owns data and navigation.
 class EngiProductCard extends StatelessWidget {
@@ -50,10 +51,8 @@ class EngiProductCard extends StatelessWidget {
     return (width < 214 ? 340.0 : 286.0) + (scale > 1 ? (scale - 1) * 180 : 0);
   }
 
-  static double marketplaceHeight(BuildContext context, double width) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    return (width < 214 ? 382.0 : 350.0) + (scale > 1 ? (scale - 1) * 200 : 0);
-  }
+  static double marketplaceHeight(BuildContext context, double width) =>
+    EngiBrowseMetrics.cardHeight(context, width);
 
   static String formatPrice(Object? value) {
     final amount = double.tryParse('$value');
@@ -324,61 +323,44 @@ class EngiProductCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final amount = Text(formatPrice(price), maxLines: 1, overflow: TextOverflow.ellipsis,
       style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800));
-    final action = TextButton(
-      onPressed: onDetails,
-      style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark,
-        padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 36)),
-      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('Details'), SizedBox(width: 4), Icon(Icons.arrow_outward, size: 17),
-      ]));
-    return Card(
-      key: const ValueKey('marketplace-editorial-card'),
-      color: const Color(0xFFFFFBF3), margin: EdgeInsets.zero, elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-          child: ClipRRect(borderRadius: BorderRadius.circular(10),
-            child: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
-              Padding(padding: EdgeInsets.fromLTRB(8, isStudentListing != null || onQuickView != null || _hasFavorite ? 39 : 8, 8, 8),
-                child: _photo()),
-              if (isStudentListing != null)
-                Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
-                  child: Align(alignment: Alignment.centerLeft, child: _sourceLabel(context))),
-              if (_hasFavorite)
-                Positioned(right: 2, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
-              if (onQuickView != null)
-                Positioned(right: _hasFavorite ? 44 : 2, top: 2, child: IconButton(
-                  tooltip: 'Quick view', onPressed: onQuickView,
-                  icon: const Icon(Icons.visibility_outlined, size: 18),
-                  style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
-                    foregroundColor: EngiColors.primary, minimumSize: const Size(36, 36),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
-            ]))))),
-        Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 9),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: EngiColors.accentDark, fontWeight: FontWeight.w700, letterSpacing: .3)),
-            const SizedBox(height: 5),
-            _titleAndSupplier(context),
-            const Divider(height: 18),
-            LayoutBuilder(builder: (context, area) {
-              if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  amount, Align(alignment: Alignment.centerRight, child: action),
-                ]);
-              }
-              return Row(children: [Expanded(child: amount), const SizedBox(width: 6), action]);
-            }),
-          ])),
+    final action = EngiBrowseCard.details(onDetails);
+    return EngiBrowseCard(
+      cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
+      media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
+        Padding(padding: EdgeInsets.fromLTRB(8, isStudentListing != null || onQuickView != null || _hasFavorite ? 39 : 8, 8, 8),
+          child: _photo()),
+        if (isStudentListing != null)
+          Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
+            child: Align(alignment: Alignment.centerLeft, child: _sourceLabel(context))),
+        if (_hasFavorite)
+          Positioned(right: 2, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
+        if (onQuickView != null)
+          Positioned(right: _hasFavorite ? 44 : 2, top: 2, child: IconButton(
+            tooltip: 'Quick view', onPressed: onQuickView,
+            icon: const Icon(Icons.visibility_outlined, size: 18),
+            style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
+              foregroundColor: EngiColors.primary, minimumSize: const Size(36, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
+      ])),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: EngiBrowseCard.categoryStyle(context)),
+        const SizedBox(height: 5),
+        _titleAndSupplier(context),
       ]),
+      footer: LayoutBuilder(builder: (context, area) {
+        if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            amount, Align(alignment: Alignment.centerRight, child: action),
+          ]);
+        }
+        return Row(children: [Expanded(child: amount), const SizedBox(width: 6), action]);
+      }),
     );
   }
 
   @override
-  Widget build(BuildContext context) => EngiHover(
+  Widget build(BuildContext context) => marketplace && !horizontal ? _marketplaceCard(context) : EngiHover(
     scale: 1.015, lift: .012, shadow: true, scrollAware: true,
     child: Material(type: MaterialType.transparency,
       child: InkWell(onTap: onDetails, borderRadius: BorderRadius.circular(10),
