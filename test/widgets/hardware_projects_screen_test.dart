@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/models/hardware_project.dart';
 import 'package:engibridge/design_system/widgets/hardware_project_visuals.dart';
+import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
+import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/screens/hardware_projects_screen.dart';
 import 'package:engibridge/screens/admin_project_reviews.dart';
@@ -91,6 +93,32 @@ class FakeProjectParts extends HardwareProjectsRepository {
 }
 
 void main() {
+  testWidgets('marketplace and project cards share geometry and footer actions', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(
+      repository: FakeProjects()))));
+    await tester.pumpAndSettle();
+    final projectCard = find.byType(EngiBrowseCard);
+    expect(projectCard, findsOneWidget);
+    final projectSize = tester.getSize(projectCard);
+    expect(find.descendant(of: projectCard, matching: find.text('Details')), findsOneWidget);
+    expect(find.byType(EngiBrowseSidebar), findsOneWidget);
+    expect(tester.getSize(find.byType(EngiBrowseSidebar)).width, 240);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: SizedBox(
+      width: projectSize.width, height: projectSize.height,
+      child: EngiProductCard(name: 'Arduino Uno', category: 'Embedded Systems',
+        supplier: 'Student', price: 50, imageUrl: null, onDetails: () {},
+        marketplace: true, reserveTitleSpace: true),
+    )))));
+    await tester.pumpAndSettle();
+    final productCard = find.byType(EngiBrowseCard);
+    expect(productCard, findsOneWidget);
+    expect(tester.getSize(productCard), projectSize);
+    expect(find.descendant(of: productCard, matching: find.text('Details')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('moderation status chips show meaningful labels and distinct icons', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Column(children: [
       AdminProjectStatusChip(status: 'PENDING'),
@@ -300,6 +328,8 @@ void main() {
   testWidgets('engineering field tiles filter and reset the live query', (tester) async {
     final repo = FakeProjects();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: HardwareProjectsScreen(repository: repo))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Categories & filters'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Embedded Systems'));
     await tester.tap(find.text('Embedded Systems'));
