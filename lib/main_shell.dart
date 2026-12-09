@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
+import 'services/hardware_projects_repository.dart';
+import 'services/project_favorites_store.dart';
 import 'services/messaging_repository.dart';
 import 'services/messaging_realtime.dart';
 import 'services/messaging_visibility.dart';
@@ -67,6 +69,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final _workspaceKey = GlobalKey();
   int _catalogRevision = 0;
   int _catalogNavigation = 0;
+  int _projectRevision = 0, _homeSavedRevision = 0, _exploreProjectsVersion = 0;
+  void _projectsChanged() {
+    if (mounted) setState(() => _projectRevision++);
+  }
+  void _homeProjectSaved() {
+    if (mounted) setState(() => _homeSavedRevision++);
+  }
+  void _browseProjects() {
+    _exploreProjectsVersion++;
+    changePage(1);
+  }
   void _catalogChanged() {
     if (mounted) setState(() => _catalogRevision++);
   }
@@ -76,6 +89,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
   final _favorites = FavoritesStore(authSession);
+  final _projectFavorites = ProjectFavoritesStore(const HardwareProjectsRepository());
   bool _isSigningOut = false;
   late final UnreadMessagesCounter _unread;
   StreamSubscription<Map<String, dynamic>>? _messageEvents;
@@ -94,6 +108,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _favorites.load();
+    unawaited(_projectFavorites.load());
     _loadProfile();
     _loadIdentity();
     final sessionUser = authSession.user;
@@ -119,6 +134,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     messagingRealtime.stop(lease: _realtimeLease);
     _unread.dispose();
     _favorites.dispose();
+    _projectFavorites.dispose();
     _headerSearch.dispose();
     super.dispose();
   }
@@ -318,13 +334,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final Widget page = switch (index) {
       0 => HomeScreen(onNavigate: changePage, onProductDetails: _openCatalogComponent,
         onAiTool: _openAiTool, catalogRevision: _catalogRevision, favorites: _favorites,
+        projectFavorites: _projectFavorites, projectRevision: _projectRevision + _catalogRevision,
+        onProjectSavedChanged: _homeProjectSaved, onBrowseProjects: _browseProjects,
         active: currentIndex == 0),
       1 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => HardwareProjectsScreen(
           refreshVersion: _catalogRevision, active: currentIndex == 1,
           favorites: _favorites,
-          enableSaved: true,
+          enableSaved: true, projectFavorites: _projectFavorites,
+          savedVersion: _homeSavedRevision, exploreVersion: _exploreProjectsVersion,
+          onProjectsChanged: _projectsChanged,
           displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name),
       ),
       2 => FutureBuilder<UserProfile>(
