@@ -342,7 +342,8 @@ class EngiProductCard extends StatelessWidget {
               foregroundColor: EngiColors.primary, minimumSize: const Size(36, 36),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
       ])),
-      body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      body: Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(category, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: EngiBrowseCard.categoryStyle(context)),
         const SizedBox(height: 5),
