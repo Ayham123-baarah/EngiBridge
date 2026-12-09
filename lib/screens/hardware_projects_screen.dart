@@ -790,7 +790,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         const Text('No cover image'),
       ])),
     );
-    return EngiDetailsPanel(color: Colors.white,
+    return ClipRRect(borderRadius: BorderRadius.circular(EngiRadius.md),
       child: AspectRatio(
         aspectRatio: 16 / 9,
         child: url == null ? placeholder : Image.network(url, fit: BoxFit.contain,
@@ -801,10 +801,10 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     );
   }
 
-  Widget _intro(HardwareProject p, {double minHeight = 0}) => _panel(child: ConstrainedBox(
-    constraints: BoxConstraints(minHeight: minHeight),
-    child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _intro(HardwareProject p) => _panel(child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
           _tag(p.category.name), _tag(hardwareProjectTypeLabel(p.type)),
@@ -823,9 +823,11 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         const SizedBox(height: 10),
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
       ],
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 18),
-      const Divider(),
-      const SizedBox(height: 8),
+      const Divider(height: 1, color: EngiColors.border),
+      const SizedBox(height: 12),
       _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId,
          favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
@@ -840,8 +842,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
               color: Theme.of(context).colorScheme.onErrorContainer))),
           ])),
       ],
+      ]),
     ],
-  )));
+  ));
 
   Widget _technical(HardwareProject p) => _panel(child: Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -856,7 +859,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
           '₪ ${p.estimatedBuildCostIls}'),
       if (p.publishedAt != null)
         _fact(Icons.calendar_today_outlined, 'Published',
-          MaterialLocalizations.of(context).formatMediumDate(p.publishedAt!.toLocal())),
+          MaterialLocalizations.of(context).formatShortDate(p.publishedAt!.toLocal())),
       if (p.technologies.isNotEmpty) ...[
         const SizedBox(height: 20),
         const Divider(),
@@ -910,8 +913,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     final resources = ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'resources');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EngiDetailsPair(left: gallery, right: _intro(p,
-        minHeight: wide ? (((area.maxWidth - 20) * 5 / 11) * 9 / 16 - 48).clamp(0.0, double.infinity).toDouble() : 0), wide: wide),
+      EngiDetailsPair(
+        left: EngiDetailsPanel(padding: const EdgeInsets.all(10), child: gallery),
+        right: _intro(p), wide: wide, equalHeight: wide),
       const SizedBox(height: 20),
       EngiDetailsPair(left: _description(p), right: _technical(p), wide: wide,
         leftFlex: 6, rightFlex: 4),

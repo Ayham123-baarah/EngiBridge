@@ -191,6 +191,11 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: () => _findParts(rows),
+          style: FilledButton.styleFrom(
+            backgroundColor: EngiColors.accentDark,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 42),
+          ),
           icon: const Icon(Icons.storefront_outlined),
           label: const Text('Find components in Marketplace'),
         ),
@@ -240,10 +245,11 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
     ));
   }
 
-  Widget _videoTile(Map<String, dynamic> row, int index) {
+  Widget _videoTile(Map<String, dynamic> row, int index, int count) {
     final inline = _videoPlayerUrl(row) != null;
     final youtube = row['type'] == 'YOUTUBE';
     final label = youtube ? 'YouTube video' : 'MP4 video';
+    final title = row['title']?.toString().trim() ?? '';
     final scheme = Theme.of(context).colorScheme;
     return Padding(padding: const EdgeInsets.only(bottom: 8), child: Material(
       color: scheme.surfaceContainerHighest.withValues(alpha: .35),
@@ -257,7 +263,8 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
             child: const Icon(Icons.play_circle_outline, color: Colors.white, size: 30)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Project demo ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(title.isNotEmpty ? title : (count == 1 ? 'Project demo' : 'Project demo ${index + 1}'),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(inline ? '$label · Watch video' : label, style: Theme.of(context).textTheme.bodySmall),
           ])),
@@ -288,7 +295,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       _panel('Demo videos', Icons.play_circle_outline, Column(children: [
         if (_busy) const LinearProgressIndicator(),
         if (videos.isEmpty) const Text('No demo videos uploaded.'),
-        for (var i = 0; i < videos.length; i++) _videoTile(videos[i], i),
+        for (var i = 0; i < videos.length; i++) _videoTile(videos[i], i, videos.length),
       ])),
       const SizedBox(height: 18),
       _panel('Reports & resources', Icons.folder_open, Column(children: [
@@ -478,7 +485,7 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    EngiDetailsPanel(color: Colors.white,
+    ClipRRect(borderRadius: BorderRadius.circular(EngiRadius.md),
       child: AspectRatio(aspectRatio: 16 / 9,
       child: Stack(fit: StackFit.expand, children: [
         Material(color: Colors.white,
@@ -494,29 +501,35 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
         if (_index < widget.rows.length - 1) Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
           tooltip: 'Next image', onPressed: () => setState(() => _index++), icon: const Icon(Icons.chevron_right)))),
       ]))),
-    const SizedBox(height: 12),
+    const SizedBox(height: 10),
     Row(children: [
       const Icon(Icons.photo_library_outlined, size: 16, color: EngiColors.accentDark),
       const SizedBox(width: 6),
-      Text('${_index + 1} / ${widget.rows.length} photos'),
+      Text('${_index + 1} / ${widget.rows.length} photos',
+        style: Theme.of(context).textTheme.bodySmall),
       const Spacer(),
-      if (widget.rows[_index]['isCover'] == true) const Text('Cover image'),
+      if (widget.rows[_index]['isCover'] == true) Text('Cover image',
+        style: Theme.of(context).textTheme.bodySmall),
     ]),
     const SizedBox(height: 8),
     Wrap(spacing: 8, runSpacing: 8, children: [
       for (var i = 0; i < widget.rows.length; i++) Semantics(
         label: 'Project photo ${i + 1}', selected: i == _index, button: true,
-        child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(9),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(borderRadius: BorderRadius.circular(9),
-            hoverColor: EngiColors.accent.withValues(alpha: .18),
-            onTap: () => setState(() => _index = i),
-          child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
-            curve: Curves.easeOut, width: 88, height: 60, padding: const EdgeInsets.all(3),
+        child: SizedBox(width: 88, height: 60, child: Stack(fit: StackFit.expand, children: [
+          AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero : const Duration(milliseconds: 160),
+            curve: Curves.easeOut, padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
               border: Border.all(color: i == _index ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant,
                 width: i == _index ? 2 : 1)),
-            child: ClipRRect(borderRadius: BorderRadius.circular(5), child: _photo(i, BoxFit.cover)))))),
+            child: ClipRRect(borderRadius: BorderRadius.circular(5), child: _photo(i, BoxFit.cover))),
+          Material(type: MaterialType.transparency, borderRadius: BorderRadius.circular(9),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(borderRadius: BorderRadius.circular(9),
+              mouseCursor: SystemMouseCursors.click,
+              hoverColor: EngiColors.accent.withValues(alpha: .20),
+              onTap: () => setState(() => _index = i))),
+        ]))),
     ]),
   ]);
 }

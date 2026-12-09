@@ -115,20 +115,14 @@ class _ControlledProjects extends FakeProjects {
   }
 }
 
-class _DetailsProjects extends FakeProjects {
-  @override
-  Future<Map<String, dynamic>> publicRequest(String path) async =>
-    {'items': [], 'videos': [], 'resources': []};
-}
-
 class _GalleryProjects extends FakeProjects {
   @override
-  Future<Map<String, dynamic>> publicRequest(String path) async => {
+  Future<Map<String, dynamic>> publicRequest(String path) async => path.endsWith('/images') ? {
     'items': [
       {'id': 'first', 'isCover': true},
       {'id': 'second', 'isCover': false},
     ],
-  };
+  } : {'items': [], 'videos': [], 'resources': []};
 }
 
 void main() {
@@ -182,7 +176,7 @@ void main() {
     var backs = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Row(children: [
       const SizedBox(width: 220, child: Text('Workspace navigation')),
-      Expanded(child: HardwareProjectOverview(repository: _DetailsProjects(),
+      Expanded(child: HardwareProjectOverview(repository: _GalleryProjects(),
         project: sample, mine: false, onBack: () => backs++)),
     ]))));
     await tester.pumpAndSettle();
@@ -192,6 +186,11 @@ void main() {
     final pairs = tester.widgetList<EngiDetailsPair>(find.byType(EngiDetailsPair)).toList();
     expect(pairs.map((pair) => pair.leftFlex), [5, 6, 6]);
     expect(pairs.map((pair) => pair.rightFlex), [6, 4, 4]);
+    expect(pairs.first.equalHeight, isTrue);
+    final topPair = find.byType(EngiDetailsPair).first;
+    final panels = find.descendant(of: topPair, matching: find.byType(EngiDetailsPanel));
+    expect(panels, findsNWidgets(2));
+    expect(tester.getSize(panels.first).height, closeTo(tester.getSize(panels.last).height, .01));
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Arduino robot'), findsOneWidget);
     await tester.tap(find.text('Back to projects'));
