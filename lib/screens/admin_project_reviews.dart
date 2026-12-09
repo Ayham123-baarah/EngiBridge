@@ -13,6 +13,30 @@ import '../services/auth_session.dart';
 List<Map<String, dynamic>> _rows(Object? value) =>
     (value as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)).toList();
 
+/// Clear moderation status without relying on color alone.
+class AdminProjectStatusChip extends StatelessWidget {
+  const AdminProjectStatusChip({super.key, required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, color) = switch (status) {
+      'APPROVED' => (Icons.check_circle_outline, EngiColors.accentDark),
+      'PENDING' => (Icons.schedule, const Color(0xFF825510)),
+      'REJECTED' => (Icons.cancel_outlined, scheme.error),
+      _ => (Icons.edit_note, scheme.onSurfaceVariant),
+    };
+    return Chip(
+      avatar: Icon(icon, size: 18, color: color),
+      backgroundColor: color.withValues(alpha: .08),
+      side: BorderSide(color: color.withValues(alpha: .35)),
+      label: Text(hardwareProjectStatusLabel(status),
+        style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
 class AdminProjectReviews extends StatefulWidget {
   const AdminProjectReviews({super.key, this.refreshVersion = 0});
   final int refreshVersion;
@@ -65,16 +89,26 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
       }
       final rows = _rows(snapshot.data!['items']);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (rows.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24),
-          child: Center(child: Text('No projects in this status.')))),
+        Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(
+          '${rows.length} ${rows.length == 1 ? 'project' : 'projects'} on this page',
+          style: Theme.of(context).textTheme.bodySmall)),
+        if (rows.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(28),
+          child: Column(children: [Icon(Icons.inbox_outlined, size: 36), SizedBox(height: 12),
+            Text('No projects in this status.')]))),
         for (final row in rows)
-          Card(margin: const EdgeInsets.only(bottom: 10), child: ListTile(
+          Card(margin: const EdgeInsets.only(bottom: 12), elevation: 2,
+            surfaceTintColor: Colors.transparent, clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+            child: ListTile(
             contentPadding: const EdgeInsets.all(16),
-            leading: const Icon(Icons.precision_manufacturing_outlined, color: EngiColors.accentDark),
+            leading: Container(width: 44, height: 44, decoration: BoxDecoration(
+              color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.precision_manufacturing_outlined, color: EngiColors.accentDark)),
             title: Text('${row['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${row['owner']['name']} · ${row['category']['name']}\n'
               '${row['_count']['components']} components · ${row['_count']['media']} media · ${row['_count']['resources']} resources'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_right, color: EngiColors.accentDark),
             onTap: () => _open(row),
           )),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -176,12 +210,22 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
     }
   }
 
-  Widget _panel(String title, List<Widget> children) => Card(
-    margin: const EdgeInsets.only(bottom: 16),
+  Widget _panel(String title, List<Widget> children, {IconData icon = Icons.description_outlined}) => Card(
+    margin: const EdgeInsets.only(bottom: 18), elevation: 2,
+    surfaceTintColor: Colors.transparent,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
     child: Padding(padding: const EdgeInsets.all(20), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 12), ...children,
+        Row(children: [
+          Container(width: 38, height: 38, decoration: BoxDecoration(
+            color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: EngiColors.accentDark, size: 21)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 14), ...children,
       ],
     )),
   );
@@ -218,8 +262,17 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
           _panel(project.title, [
             Text('${project.ownerName} · ${project.category.name} · ${hardwareProjectTypeLabel(project.type)}'),
             const SizedBox(height: 8),
-            Text(hardwareProjectStatusLabel(project.status ?? '')),
-            if (project.rejectionReason?.isNotEmpty == true) Text('Reason: ${project.rejectionReason}'),
+            Align(alignment: Alignment.centerLeft, child: AdminProjectStatusChip(status: project.status ?? '')),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              Chip(avatar: const Icon(Icons.memory, size: 17), label: Text('${_rows(row['components']).length} components')),
+              Chip(avatar: const Icon(Icons.photo_library_outlined, size: 17), label: Text('${images.length} images')),
+              Chip(avatar: const Icon(Icons.play_circle_outline, size: 17), label: Text('${videos.length} videos')),
+              Chip(avatar: const Icon(Icons.folder_open, size: 17), label: Text('${_rows(row['resources']).length} resources')),
+            ]),
+            if (project.rejectionReason?.isNotEmpty == true) Padding(
+              padding: const EdgeInsets.only(top: 12), child: Text('Reason: ${project.rejectionReason}',
+                style: TextStyle(color: Theme.of(context).colorScheme.error))),
             const SizedBox(height: 12),
             for (final field in [
               ('Summary', project.shortDescription), ('Description', project.description),
@@ -238,32 +291,39 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
             for (final part in _rows(row['components']))
               ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.memory),
                 title: Text('${part['componentName']} × ${part['quantity']}'),
-                subtitle: Text('${part['notes'] ?? ''}')),
-          ]),
+                subtitle: (part['notes'] ?? '').toString().isEmpty ? null : Text('${part['notes']}')),
+          ], icon: Icons.memory),
           _panel('Project images', [
             Wrap(spacing: 12, runSpacing: 12, children: [
               for (final image in images) SizedBox(width: 240, child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
                   AspectRatio(aspectRatio: 16 / 10, child: _ReviewImage(
                     key: ValueKey(image['id']), path: '/projects/${widget.id}/private-images/${image['id']}')),
-                  if (image['isCover'] == true) const Text('Cover image'),
+                  if (image['isCover'] == true) const Padding(padding: EdgeInsets.only(top: 6),
+                    child: Text('Cover image', style: TextStyle(color: EngiColors.accentDark, fontWeight: FontWeight.w700))),
                 ])),
             ]),
-          ]),
+          ], icon: Icons.photo_library_outlined),
           _panel('Demo videos & resources', [
             if (videos.isEmpty && _rows(row['resources']).isEmpty) const Text('No additional files.'),
             for (final video in videos) _mediaTile(video, video: true),
             for (final resource in _rows(row['resources'])) _mediaTile(resource, video: false),
-          ]),
+          ], icon: Icons.folder_open),
           if (project.status == 'PENDING') _panel('Moderation decision', [
             if (own) const Text('You cannot review your own project. Sign in with another moderator account.')
-            else Wrap(spacing: 12, runSpacing: 8, children: [
-              FilledButton.icon(onPressed: _busy ? null : () => _review(row, true),
-                icon: const Icon(Icons.check), label: const Text('Approve & publish')),
-              OutlinedButton.icon(onPressed: _busy ? null : () => _review(row, false),
-                icon: const Icon(Icons.close), label: const Text('Reject project')),
-            ]),
-          ]),
+            else ...[
+              const Text('Review the project information and supporting files before making a decision.'),
+              const SizedBox(height: 14),
+              Wrap(spacing: 12, runSpacing: 8, children: [
+                FilledButton.icon(onPressed: _busy ? null : () => _review(row, true),
+                  style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.check), label: const Text('Approve & publish')),
+                OutlinedButton.icon(onPressed: _busy ? null : () => _review(row, false),
+                  style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                  icon: const Icon(Icons.close), label: const Text('Reject project')),
+              ]),
+            ],
+          ], icon: Icons.fact_check_outlined),
         ]);
       })),
   );
