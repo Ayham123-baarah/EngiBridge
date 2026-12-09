@@ -3,6 +3,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_screen.dart';
+import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
 import 'package:engibridge/models/marketplace_listing.dart';
 import 'package:engibridge/models/listing_photo.dart';
 import 'package:engibridge/models/listing_category.dart';
@@ -99,6 +100,29 @@ Future<void> chooseCategory(WidgetTester tester, {bool switchCategory = false}) 
     expect(find.byKey(const ValueKey('listing-subcategory-1')), findsNothing);
     await choose(sub, 'DC motors');
   }
+}
+
+Finder listingCard(String title) => find.ancestor(
+  of: find.text(title), matching: find.byType(EngiBrowseCard),
+);
+
+Future<void> openListingMenu(WidgetTester tester, String title) async {
+  final card = listingCard(title);
+  expect(card, findsOneWidget);
+  final menu = find.descendant(of: card, matching: find.byTooltip('Manage listing'));
+  expect(menu, findsOneWidget);
+  await tester.ensureVisible(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+}
+
+Future<void> selectListingAction(WidgetTester tester, String title, String action) async {
+  await openListingMenu(tester, title);
+  final option = find.widgetWithText(PopupMenuItem<String>, action);
+  expect(option, findsOneWidget);
+  await tester.tap(option);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -219,8 +243,7 @@ void main() {
     final repository = _Repository();
     await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(repository: repository)));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
-    await tester.pumpAndSettle();
+    await selectListingAction(tester, 'Arduino Uno', 'Edit');
     expect(find.text('Edit your listing'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Arduino Uno'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Voltage'), findsOneWidget);
@@ -260,15 +283,19 @@ void main() {
     final repository = _Repository();
     await tester.pumpWidget(MaterialApp(home: MarketplaceScreen(repository: repository)));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Mark as sold'));
-    await tester.pumpAndSettle();
+    await selectListingAction(tester, 'Arduino Uno', 'Mark as sold');
+    expect(find.text('Mark as sold?'), findsOneWidget);
+    expect(repository.sold, isFalse);
     await tester.tap(find.widgetWithText(FilledButton, 'Mark as sold'));
     await tester.pumpAndSettle();
     expect(repository.sold, isTrue);
-    expect(find.text('Sold'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Mark as sold'), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'Remove').first);
+    expect(find.descendant(of: listingCard('Arduino Uno'), matching: find.text('Sold')), findsOneWidget);
+    await openListingMenu(tester, 'Arduino Uno');
+    expect(find.widgetWithText(PopupMenuItem<String>, 'Mark as sold'), findsNothing);
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Remove'));
     await tester.pumpAndSettle();
+    expect(find.text('Remove listing?'), findsOneWidget);
+    expect(repository.removed, isFalse);
     await tester.tap(find.widgetWithText(FilledButton, 'Remove listing'));
     await tester.pumpAndSettle();
     expect(repository.removed, isTrue);
@@ -293,8 +320,7 @@ void main() {
     await tester.tap(find.text('Back to my listings'));
     await tester.pumpAndSettle();
     expect(find.text('Arduino Uno'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
-    await tester.pumpAndSettle();
+    await selectListingAction(tester, 'Arduino Uno', 'Edit');
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Edit your listing'), findsOneWidget);
     await tester.tap(find.text('Back to my listings'));
@@ -310,7 +336,14 @@ void main() {
     await tester.tap(find.text('Rejected  1'));
     await tester.pumpAndSettle();
     expect(find.text('Arduino Uno'), findsNothing);
+    expect(find.text('Rejected motor'), findsOneWidget);
+    expect(find.text('Review feedback available'), findsOneWidget);
+    await selectListingAction(tester, 'Rejected motor', 'Preview listing');
     expect(find.text('Needs more detail'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino Uno'), findsNothing);
+    expect(find.text('Rejected motor'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
