@@ -720,10 +720,14 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                 ])));
               if (area.maxWidth < 730) return form;
               return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 240, child: Container(padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: scheme.surface.withValues(alpha: .72),
-                    borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65))),
-                  child: _navigation())), const SizedBox(width: 22), Expanded(child: form),
+                SizedBox(width: 240, child: Material(
+                  color: scheme.surface.withValues(alpha: .72),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .65))),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(padding: const EdgeInsets.all(10), child: _navigation()),
+                )), const SizedBox(width: 22), Expanded(child: form),
               ]);
             }),
           ]),
