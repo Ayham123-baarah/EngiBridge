@@ -583,7 +583,8 @@ class _ProjectCard extends StatelessWidget {
               style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
         if (saveControl != null) Positioned(top: 2, right: 2, child: saveControl!),
       ]),
-      body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      body: Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(project.category.name, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: EngiBrowseCard.categoryStyle(context)),
         const SizedBox(height: 5),
