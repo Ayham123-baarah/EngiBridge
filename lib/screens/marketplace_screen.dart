@@ -12,6 +12,7 @@ import '../services/auth_session.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
+import '../design_system/widgets/engi_browse_layout.dart';
 import '../models/marketplace_listing.dart';
 import '../services/marketplace_repository.dart';
 
@@ -110,7 +111,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     EngiNotice.show(context, message, kind: kind);
   }
 
-  Widget _listing(MarketplaceListing listing) {
+  Widget _listing(MarketplaceListing listing, {VoidCallback? beforeAction}) {
     final (label, color, icon) = switch (listing.displayStatus) {
       'sold' => ('Sold', EngiColors.muted, Icons.sell_outlined),
       'pending' => ('Pending review', const Color(0xFF855613), Icons.schedule),
@@ -168,16 +169,108 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       const Divider(),
       Wrap(spacing: 8, runSpacing: 6, children: [
         if (listing.availability == 'available')
-          OutlinedButton.icon(onPressed: _mutating ? null : () => _edit(listing),
+          OutlinedButton.icon(onPressed: _mutating ? null : () { beforeAction?.call(); _edit(listing); },
             icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
         if (listing.displayStatus == 'approved')
-          OutlinedButton(onPressed: _mutating ? null : () => _changeAvailability(listing, sold: true),
+          OutlinedButton(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: true); },
             child: const Text('Mark as sold')),
-        TextButton.icon(onPressed: _mutating ? null : () => _changeAvailability(listing, sold: false),
+        TextButton.icon(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: false); },
           icon: const Icon(Icons.delete_outline), label: const Text('Remove'),
           style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)),
       ]),
     ]));
+  }
+
+  void _previewListing(MarketplaceListing listing) {
+    showDialog<void>(context: context, builder: (dialogContext) => Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Align(alignment: Alignment.centerRight, child: IconButton(
+            tooltip: 'Close', onPressed: () => Navigator.pop(dialogContext),
+            icon: const Icon(Icons.close))),
+          _listing(listing, beforeAction: () => Navigator.pop(dialogContext)),
+        ])),
+      ),
+    ));
+  }
+
+  Widget _listingCard(MarketplaceListing listing) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final (label, color) = switch (listing.displayStatus) {
+      'sold' => ('Sold', EngiColors.muted),
+      'pending' => ('Pending review', const Color(0xFF825510)),
+      'approved' => ('Published', EngiColors.accentDark),
+      'rejected' => ('Rejected', scheme.error),
+      _ => (listing.status, EngiColors.muted),
+    };
+    return EngiBrowseCard(
+      onTap: () => _previewListing(listing),
+      media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(4, 30, 4, 4),
+          child: listing.imageUrls.isEmpty
+            ? const Center(child: Icon(Icons.memory_outlined, size: 40, color: EngiColors.muted))
+            : PrivateListingPhoto(path: listing.imageUrls.first)),
+        Positioned(left: 7, top: 8, right: 48, child: Align(alignment: Alignment.centerLeft,
+          child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
+        Positioned(right: 2, top: 2, child: SizedBox(width: 36, height: 36,
+          child: Material(color: EngiColors.surface, shape: const CircleBorder(),
+            child: PopupMenuButton<String>(
+              padding: EdgeInsets.zero, iconSize: 18, enabled: !_mutating,
+              tooltip: 'Manage listing', icon: const Icon(Icons.more_horiz),
+              onSelected: (action) {
+                if (action == 'preview') {
+                  _previewListing(listing);
+                } else if (action == 'edit') {
+                  _edit(listing);
+                } else if (action == 'sold') {
+                  _changeAvailability(listing, sold: true);
+                } else if (action == 'remove') {
+                  _changeAvailability(listing, sold: false);
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'preview', child: Text('Preview listing')),
+                if (listing.availability == 'available')
+                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                if (listing.displayStatus == 'approved')
+                  const PopupMenuItem(value: 'sold', child: Text('Mark as sold')),
+                const PopupMenuDivider(),
+                PopupMenuItem(value: 'remove', child: Text('Remove', style: TextStyle(color: scheme.error))),
+              ],
+            ),
+          ),
+        )),
+      ])),
+      body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(listing.itemCondition == 'new' ? 'New component' : 'Used component',
+          style: EngiBrowseCard.categoryStyle(context), maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 5),
+        Text(listing.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: EngiBrowseCard.titleStyle(context)),
+        const SizedBox(height: 4),
+        Text('Quantity: ${listing.quantityAvailable}', style: theme.textTheme.bodySmall),
+        if (listing.displayStatus == 'rejected' && listing.rejectionReason != null)
+          Text('Review feedback available', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
+      ]),
+      footer: LayoutBuilder(builder: (context, area) {
+        final price = Text(EngiProductCard.formatPrice(listing.priceIls),
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800));
+        final action = EngiBrowseCard.details(() => _previewListing(listing));
+        if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            price, Align(alignment: Alignment.centerRight, child: action),
+          ]);
+        }
+        return Row(children: [Expanded(child: price), const SizedBox(width: 6), action]);
+      }),
+    );
   }
 
   Widget _listings(BuildContext context) => FutureBuilder<List<MarketplaceListing>>(
@@ -223,8 +316,19 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             ],
           ]))
         else
-          for (final listing in visible)
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: _listing(listing)),
+          LayoutBuilder(builder: (context, area) {
+            final columns = EngiBrowseMetrics.columns(area.maxWidth);
+            final rows = visible.toList();
+            return GridView.builder(
+              shrinkWrap: true, primary: false, physics: const NeverScrollableScrollPhysics(),
+              itemCount: rows.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns, mainAxisSpacing: EngiBrowseMetrics.gap,
+                crossAxisSpacing: EngiBrowseMetrics.gap,
+                mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(area.maxWidth))),
+              itemBuilder: (_, index) => KeyedSubtree(key: ValueKey(rows[index].id), child: _listingCard(rows[index])),
+            );
+          }),
       ]);
     },
   );
@@ -261,11 +365,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               const SizedBox(height: 6),
               const Text('Track your submissions and their review status.'),
             ]);
-            final action = FilledButton.icon(
-              onPressed: () => setState(() => _creating = true),
-              style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
-                foregroundColor: EngiColors.accentInk),
-              icon: const Icon(Icons.add), label: const Text('Create listing'));
+            final action = EngiBrowseAction(label: 'Create listing',
+              onPressed: () => setState(() => _creating = true));
             final actions = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (widget.embedded) IconButton(tooltip: 'Refresh listings',
                 onPressed: () => setState(_reload), icon: const Icon(Icons.refresh)),
