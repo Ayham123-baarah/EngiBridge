@@ -16,6 +16,7 @@ const draft = { id, revision: 0, status: ProjectStatus.DRAFT,
 function fixture() {
   const project = {
     findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(draft),
+    groupBy: vi.fn().mockResolvedValue([]),
     create: vi.fn().mockResolvedValue(draft), updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   const category = { findFirst: vi.fn().mockResolvedValue({ id: 1 }), findMany: vi.fn().mockResolvedValue([]) };
