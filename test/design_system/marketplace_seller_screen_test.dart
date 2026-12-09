@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -185,7 +186,57 @@ class _FavoritesCatalogApi extends _CatalogApi {
   }
 }
 
+class _SlowCatalogApi extends _FavoritesCatalogApi {
+  int catalogRequests = 0;
+  Completer<void>? pending;
+  @override
+  Future<Map<String, dynamic>> request(String method, String route, {
+    Map<String, dynamic>? body, String? accessToken,
+  }) async {
+    if (route == '/catalog/components') {
+      catalogRequests++;
+      if (pending != null) await pending!.future;
+    }
+    return super.request(method, route, body: body, accessToken: accessToken);
+  }
+}
+
 void main() {
+  testWidgets('marketplace keeps its header during first load and cards during refresh', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = _SlowCatalogApi()..pending = Completer<void>();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(api: api,
+      marketplaceRepository: _Repository(), onOpenFavorites: () {}))));
+    await tester.pump();
+    expect(find.byType(EngiWorkspaceHeader), findsOneWidget);
+    expect(find.byType(EngiBrowseTabs), findsOneWidget);
+    expect(find.text('Marketplace'), findsOneWidget);
+    expect(find.text('Saved board'), findsNothing);
+    api.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Saved board'), findsOneWidget);
+    expect(api.catalogRequests, 1);
+    await tester.tap(find.text('My listings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino Uno'), findsOneWidget);
+    await tester.tap(find.text('Explore components'));
+    await tester.pumpAndSettle();
+    expect(api.catalogRequests, 1);
+    api.pending = Completer<void>();
+    await tester.tap(find.byTooltip('Refresh marketplace'));
+    await tester.pump();
+    expect(find.text('Marketplace'), findsOneWidget);
+    expect(find.text('Saved board'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    api.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(api.catalogRequests, 2);
+    expect(find.text('Saved board'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
   testWidgets('Favorites stays in marketplace and updates categories on removal', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
