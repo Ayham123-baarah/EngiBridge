@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_latest_project.dart';
+import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
 import '../design_system/widgets/project_save_button.dart';
 import '../models/hardware_project.dart';
+import '../models/profile_identity.dart';
 import '../services/favorites_store.dart';
 import '../services/hardware_projects_repository.dart';
+import '../services/profile_identity_repository.dart';
 import '../services/project_favorites_store.dart';
 import 'hardware_projects_screen.dart';
 import 'public_profile_screen.dart';
@@ -103,7 +106,10 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
             fontWeight: FontWeight.w700, color: EngiColors.primary))),
         IconButton(tooltip: 'Refresh latest projects',
           onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh, size: 20)),
-        TextButton(onPressed: widget.onBrowse, child: const Text('View all projects')),
+        TextButton(onPressed: widget.onBrowse, child: const Row(
+          mainAxisSize: MainAxisSize.min, children: [
+            Text('View all projects'), SizedBox(width: 8), Icon(Icons.arrow_forward, size: 18),
+          ])),
       ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
@@ -158,6 +164,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   int _index = 0;
   int _direction = 1;
   Timer? _timer;
+  final _authorProfiles = <String, Future<ProfileIdentity?>>{};
   bool _hovered = false, _focused = false, _paused = false, _opening = false;
   bool _reduced = false, _tickerEnabled = true;
 
@@ -175,6 +182,9 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     final previousId = oldWidget.projects[_index].id;
     final found = widget.projects.indexWhere((p) => p.id == previousId);
     _index = found < 0 ? 0 : found;
+    if (!identical(oldWidget.projects, widget.projects)) {
+      _authorProfiles.clear();
+    }
     if (oldWidget.active != widget.active ||
         oldWidget.projects.length != widget.projects.length ||
         !widget.active) {
@@ -214,6 +224,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   }
 
   Future<void> _open(Future<void> Function() action) async {
+    if (_opening) return;
     _opening = true;
     _syncTimer();
     try {
@@ -232,6 +243,34 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     super.dispose();
   }
 
+  Future<ProfileIdentity?> _loadAuthor(String id) async {
+    try {
+      return await const ProfileIdentityRepository().view(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _avatar(String? ownerId) {
+    final fallback = const Icon(Icons.person_outline, color: EngiColors.accentDark, size: 23);
+    return ClipOval(
+      child: SizedBox(width: 40, height: 40, child: ColoredBox(
+        color: EngiColors.accent.withValues(alpha: .14),
+        child: FutureBuilder<ProfileIdentity?>(
+          future: ownerId == null ? null :
+            _authorProfiles.putIfAbsent(ownerId, () => _loadAuthor(ownerId)),
+          builder: (context, snapshot) {
+            final url = snapshot.data?.avatarUrl;
+            if (url == null || url.isEmpty) return fallback;
+            return Image.network(url, fit: BoxFit.cover,
+              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+                frame != null || wasSynchronouslyLoaded ? child : fallback,
+              errorBuilder: (_, _, _) => fallback);
+          }),
+      )),
+    );
+  }
+
   Widget _slide(BuildContext context, double width) {
     final p = widget.projects[_index];
     final theme = Theme.of(context);
@@ -244,15 +283,30 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
         const SizedBox(height: 10),
         const Text('No cover image'),
       ]));
-    final image = ColoredBox(
-      color: scheme.surfaceContainerHighest,
-      child: imageUrl == null ? placeholder : Image.network(
-        imageUrl, fit: BoxFit.contain, width: double.infinity,
-        height: double.infinity, errorBuilder: (_, _, _) => placeholder),
+    final image = Semantics(
+      label: 'Open project: ${p.title}', button: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Material(
+          color: scheme.surfaceContainerHighest,
+          child: Stack(fit: StackFit.expand, children: [
+            imageUrl == null ? placeholder : Image.network(
+              imageUrl, fit: BoxFit.contain, errorBuilder: (_, _, _) => placeholder),
+            Positioned.fill(child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: ValueKey('home-project-cover-${p.id}'),
+                onTap: () => _open(() => widget.onOpen(p)),
+                hoverColor: EngiColors.accent.withValues(alpha: .06),
+              ),
+            )),
+          ]),
+        ),
+      ),
     );
 
     final author = Row(children: [
-      Icon(Icons.account_circle_outlined, color: scheme.primary, size: 28),
+      _avatar(p.ownerId),
       const SizedBox(width: 9),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -291,11 +345,19 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
             children: [
               FilledButton.icon(
                 onPressed: () => _open(() => widget.onOpen(p)),
+                style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
+                  foregroundColor: Colors.white),
                 icon: const Icon(Icons.arrow_forward, size: 18),
                 label: const Text('Explore project')),
               if (widget.store != null)
-                ProjectSaveButton(store: widget.store!, projectId: p.id,
-                  onChanged: widget.onSavedChanged),
+                EngiHover(scale: 1.06, scrollAware: true, child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(shape: BoxShape.circle,
+                    color: EngiColors.accent.withValues(alpha: .10),
+                    border: Border.all(color: EngiColors.accentDark.withValues(alpha: .45))),
+                  child: ProjectSaveButton(store: widget.store!, projectId: p.id,
+                    onChanged: widget.onSavedChanged),
+                )),
             ]),
         ]),
     );
@@ -327,7 +389,9 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(color: scheme.surface,
               border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(EngiRadius.lg)),
+              borderRadius: BorderRadius.circular(EngiRadius.lg),
+              boxShadow: [BoxShadow(color: scheme.shadow.withValues(alpha: .09),
+                blurRadius: 18, offset: const Offset(0, 5))]),
             child: LayoutBuilder(builder: (context, area) => ClipRect(
               child: AnimatedSwitcher(
                 duration: _reduced ? Duration.zero : const Duration(milliseconds: 450),
