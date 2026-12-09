@@ -117,7 +117,7 @@ class EngiBrowseAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return EngiHover(scale: 1.025, child: SizedBox(
-      width: 192 + (scale > 1 ? (scale - 1) * 140 : 0),
+      width: 192.0 + (scale > 1 ? (scale - 1) * 140 : 0.0),
       child: FilledButton.icon(
         onPressed: onPressed,
         style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
