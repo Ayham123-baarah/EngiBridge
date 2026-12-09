@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
+import 'engi_hover.dart';
 
 /// Shared editorial title and action layout for the two browse workspaces.
 class EngiBrowseHeading extends StatelessWidget {
@@ -80,4 +81,175 @@ class EngiBrowseCategoryTile extends StatelessWidget {
       )),
     );
   }
+}
+
+/// Shared geometry for Marketplace and Hardware Projects.
+abstract final class EngiBrowseMetrics {
+  static const double gap = 18;
+  static const double sidebarGap = 20;
+  static const double mediaHeight = 180;
+  static const double cardRadius = 18;
+  static const double bodyPadding = 14;
+  static const double sidebarPadding = 12;
+  static const double tabWidth = 200;
+
+  static bool desktop(double width) => width >= 850;
+  static double sidebarWidth(double width) => width >= 1050 ? 240 : 220;
+  static int columns(double width) => width >= 680 ? 3 : width >= 440 ? 2 : 1;
+  static double cardWidth(double width) => (width - (columns(width) - 1) * gap) / columns(width);
+  static double cardHeight(BuildContext context, double width) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return (width < 214 ? 418.0 : 378.0) + (scale > 1 ? (scale - 1) * 220 : 0);
+  }
+
+  static double horizontalInset(double width) {
+    final inset = EngiContent.insetFor(width);
+    return ((width - EngiContent.maxWidth) / 2).clamp(inset, width / 2).toDouble();
+  }
+}
+
+class EngiBrowseAction extends StatelessWidget {
+  const EngiBrowseAction({super.key, required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => EngiHover(scale: 1.025, child: FilledButton.icon(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
+      foregroundColor: Colors.white, minimumSize: const Size(188, 42),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+    icon: const Icon(Icons.add, size: 20), label: Text(label)));
+}
+
+class EngiBrowseTabItem {
+  const EngiBrowseTabItem(this.label, this.icon, this.onTap);
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+}
+
+class EngiBrowseTabs extends StatelessWidget {
+  const EngiBrowseTabs({super.key, required this.items, required this.selectedIndex});
+  final List<EngiBrowseTabItem> items;
+  final int selectedIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
+      child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: items.length * EngiBrowseMetrics.tabWidth),
+        child: Row(children: [
+          for (var i = 0; i < items.length; i++) Expanded(child: Semantics(
+            selected: i == selectedIndex, button: true, child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(onTap: items[i].onTap, child: AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                decoration: BoxDecoration(
+                  color: i == selectedIndex ? EngiColors.accent.withValues(alpha: .10) : Colors.transparent,
+                  border: Border(bottom: BorderSide(width: 3,
+                    color: i == selectedIndex ? EngiColors.accentDark : Colors.transparent))),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(items[i].icon, size: 19, color: i == selectedIndex ? EngiColors.accentDark : scheme.primary),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(items[i].label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: i == selectedIndex ? EngiColors.accentDark : scheme.onSurface,
+                      fontWeight: i == selectedIndex ? FontWeight.w800 : FontWeight.w500))),
+                ]),
+              )),
+            ),
+          )),
+        ]),
+      )),
+    );
+  }
+}
+
+class EngiBrowseSidebar extends StatelessWidget {
+  const EngiBrowseSidebar({super.key, required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.surface, elevation: 1,
+      shadowColor: scheme.shadow.withValues(alpha: .12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
+        side: BorderSide(color: scheme.outlineVariant)),
+      child: Padding(padding: const EdgeInsets.all(EngiBrowseMetrics.sidebarPadding),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(title, style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800, color: scheme.onSurface))),
+            Icon(Icons.grid_view, size: 18, color: scheme.onSurfaceVariant),
+          ]),
+          const SizedBox(height: 10),
+          ...children,
+        ]),
+      ),
+    );
+  }
+}
+
+/// Shared vertical card frame; each domain supplies its own media, text and actions.
+class EngiBrowseCard extends StatelessWidget {
+  const EngiBrowseCard({super.key, this.cardKey, required this.media, required this.body,
+    required this.footer, required this.onTap});
+  final Key? cardKey;
+  final Widget media, body, footer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return EngiHover(scale: 1.018, lift: .012, shadow: true, scrollAware: true,
+      child: Card(
+        key: cardKey, margin: EdgeInsets.zero, elevation: 3,
+        shadowColor: scheme.shadow.withValues(alpha: .20),
+        surfaceTintColor: Colors.transparent,
+        color: theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiBrowseMetrics.cardRadius),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .75))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, mouseCursor: SystemMouseCursors.click,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: EngiBrowseMetrics.mediaHeight,
+              child: Padding(padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media))),
+            Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(
+              EngiBrowseMetrics.bodyPadding, 12, EngiBrowseMetrics.bodyPadding, 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: body),
+                const Divider(height: 18),
+                footer,
+              ]),
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  static TextStyle? categoryStyle(BuildContext context) => Theme.of(context).textTheme.labelSmall?.copyWith(
+    color: EngiColors.accentDark, fontWeight: FontWeight.w700, letterSpacing: .3);
+
+  static TextStyle? titleStyle(BuildContext context) => Theme.of(context).textTheme.titleSmall?.copyWith(
+    fontWeight: FontWeight.w700);
+
+  static Widget details(VoidCallback onTap) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark,
+      padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 36)),
+    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+      Text('Details'), SizedBox(width: 4), Icon(Icons.arrow_outward, size: 17),
+    ]));
 }
