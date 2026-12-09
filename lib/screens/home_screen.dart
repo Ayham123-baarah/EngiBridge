@@ -10,7 +10,8 @@ import '../design_system/widgets/engi_recent_products_slider.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_hero_slider.dart';
-import '../design_system/widgets/engi_latest_project.dart';
+import 'home_latest_projects.dart';
+import '../services/project_favorites_store.dart';
 import '../design_system/widgets/engi_home_ai_tools.dart';
 import 'ai_tools_screen.dart';
 import '../utils/latest_components.dart';
@@ -18,9 +19,13 @@ import '../services/auth_session.dart';
 import '../services/home_products.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0, this.favorites, this.active = true});
+  const HomeScreen({super.key, required this.onNavigate, required this.onProductDetails, required this.onAiTool, this.catalogRevision = 0, this.favorites, this.active = true,
+    this.projectFavorites, this.projectRevision = 0, this.onProjectSavedChanged, this.onBrowseProjects});
 
   final FavoritesStore? favorites;
+  final ProjectFavoritesStore? projectFavorites;
+  final int projectRevision;
+  final VoidCallback? onProjectSavedChanged, onBrowseProjects;
   final int catalogRevision;
   final bool active;
   final ValueChanged<int> onNavigate;
@@ -154,7 +159,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 28,
                         cards: [for (final product in preview) _product(product)]),
                     const SizedBox(height: 28),
-                    EngiReveal(child: EngiLatestProject(onBrowse: () => widget.onNavigate(1))),
+                    EngiReveal(child: HomeLatestProjects(
+                      onBrowse: widget.onBrowseProjects ?? () => widget.onNavigate(1),
+                      favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+                      onSavedChanged: widget.onProjectSavedChanged,
+                      refreshVersion: widget.projectRevision, active: widget.active)),
                     const SizedBox(height: 28),
                     EngiHomeAiTools(onOpen: widget.onAiTool),
                   ],
