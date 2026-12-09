@@ -598,6 +598,10 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               repository: widget.marketplaceRepository,
               workspaceRightInset: horizontalInset,
               searchQuery: _search,
+              onClearWorkspaceSearch: () {
+                _searchController.clear();
+                _updateSearch('');
+              },
               workspaceCategories: {
                 for (final cat in data.categories)
                   _id(cat['id']): (cat['name'].toString(), _categoryIcon(cat['name'].toString())),
