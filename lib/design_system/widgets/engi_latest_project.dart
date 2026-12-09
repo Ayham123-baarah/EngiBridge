@@ -78,7 +78,7 @@ class EngiLatestProject extends StatelessWidget {
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       const SizedBox(height: 16),
       if (latest.isEmpty)
-        const _EmptyProjects()
+        const EngiEmptyProjects()
       else
         LayoutBuilder(builder: (context, area) {
           final columns = area.maxWidth >= 900 ? 3 : area.maxWidth >= 600 ? 2 : 1;
@@ -101,8 +101,8 @@ class EngiLatestProject extends StatelessWidget {
   }
 }
 
-class _EmptyProjects extends StatelessWidget {
-  const _EmptyProjects();
+class EngiEmptyProjects extends StatelessWidget {
+  const EngiEmptyProjects({super.key});
 
   @override
   Widget build(BuildContext context) {
