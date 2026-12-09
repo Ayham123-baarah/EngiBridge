@@ -15,9 +15,11 @@ class EngiDetailsPanel extends StatelessWidget {
 
 class EngiDetailsPair extends StatelessWidget {
   const EngiDetailsPair({super.key, required this.left, required this.right,
-    this.equalHeight = false, this.wide = true});
+    this.equalHeight = false, this.wide = true,
+    this.leftFlex = 5, this.rightFlex = 6});
   final Widget left, right;
   final bool equalHeight, wide;
+  final int leftFlex, rightFlex;
   @override
   Widget build(BuildContext context) {
     if (!wide) {
@@ -26,9 +28,9 @@ class EngiDetailsPair extends StatelessWidget {
     }
     final row = Row(crossAxisAlignment: equalHeight
       ? CrossAxisAlignment.stretch : CrossAxisAlignment.start, children: [
-      Expanded(flex: 5, child: left),
+      Expanded(flex: leftFlex, child: left),
       const SizedBox(width: 20),
-      Expanded(flex: 6, child: right),
+      Expanded(flex: rightFlex, child: right),
     ]);
     return equalHeight ? IntrinsicHeight(child: row) : row;
   }
@@ -43,3 +45,4 @@ class EngiDetailsBreadcrumb extends StatelessWidget {
     child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: children),
   );
 }
+

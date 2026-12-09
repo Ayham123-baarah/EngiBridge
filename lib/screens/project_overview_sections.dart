@@ -118,7 +118,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
             color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, color: EngiColors.accentDark, size: 21)), const SizedBox(width: 10),
           Expanded(child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+            fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary))),
         ]),
         const SizedBox(height: 14), child,
       ]));
@@ -175,10 +175,7 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       const SizedBox(height: 12),
       if (rows.isEmpty) const Text('No components documented.'),
       for (final row in rows) Padding(padding: const EdgeInsets.only(bottom: 10),
-        child: Container(padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .22),
-            borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
+        child: _PartHoverSurface(child: Row(children: [
           ProjectPartPhoto(url: row['imageUrl'] as String?, size: 60),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -252,7 +249,8 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
       color: scheme.surfaceContainerHighest.withValues(alpha: .35),
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: _busy ? null : () => _watchVideo(row), child: Padding(
+      child: InkWell(hoverColor: EngiColors.accent.withValues(alpha: .10),
+        onTap: _busy ? null : () => _watchVideo(row), child: Padding(
         padding: const EdgeInsets.all(12), child: Row(children: [
           Container(width: 72, height: 48,
             decoration: BoxDecoration(color: EngiColors.primary, borderRadius: BorderRadius.circular(8)),
@@ -274,9 +272,13 @@ class _ProjectOverviewSectionsState extends State<ProjectOverviewSections> {
     final videos = projectRows(data['videos']);
     final resources = projectRows(data['resources']);
     Widget tile(Map<String, dynamic> row, bool video) => Material(
-      type: MaterialType.transparency,
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
-      contentPadding: EdgeInsets.zero,
+      hoverColor: EngiColors.accent.withValues(alpha: .10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       leading: Icon(video ? Icons.play_circle_outline : Icons.description_outlined, color: EngiColors.accentDark),
       title: Text('${row['title'] ?? (row['type'] == 'YOUTUBE' ? 'YouTube video' : 'Project demo')}'),
       subtitle: Text(row['type'] == 'VIDEO' ? 'MP4 video' : '${row['type']}'),
@@ -477,11 +479,14 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     EngiDetailsPanel(color: Colors.white,
-      child: AspectRatio(aspectRatio: 5 / 4,
+      child: AspectRatio(aspectRatio: 16 / 9,
       child: Stack(fit: StackFit.expand, children: [
         Material(color: Colors.white,
-          child: InkWell(onTap: _expand, child: Padding(padding: const EdgeInsets.all(18),
-            child: _photo(_index, BoxFit.contain)))),
+          child: InkWell(onTap: _expand, child: Padding(padding: const EdgeInsets.all(6),
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+              child: SizedBox.expand(key: ValueKey(_index), child: _photo(_index, BoxFit.contain)),
+            )))),
         Positioned(top: 10, right: 10, child: IconButton.filledTonal(
           tooltip: 'Enlarge project photo', onPressed: _expand, icon: const Icon(Icons.fullscreen))),
         if (_index > 0) Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
@@ -501,13 +506,49 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
     Wrap(spacing: 8, runSpacing: 8, children: [
       for (var i = 0; i < widget.rows.length; i++) Semantics(
         label: 'Project photo ${i + 1}', selected: i == _index, button: true,
-        child: InkWell(onTap: () => setState(() => _index = i),
+        child: Material(color: Colors.transparent, borderRadius: BorderRadius.circular(9),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(borderRadius: BorderRadius.circular(9),
+            hoverColor: EngiColors.accent.withValues(alpha: .18),
+            onTap: () => setState(() => _index = i),
           child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
             curve: Curves.easeOut, width: 88, height: 60, padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(9),
               border: Border.all(color: i == _index ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant,
                 width: i == _index ? 2 : 1)),
-            child: ClipRRect(borderRadius: BorderRadius.circular(5), child: _photo(i, BoxFit.cover))))),
+            child: ClipRRect(borderRadius: BorderRadius.circular(5), child: _photo(i, BoxFit.cover)))))),
     ]),
   ]);
+}
+
+ 
+/// Documented parts are read-only here; hover highlights the row without
+/// implying that clicking it purchases or opens a product.
+class _PartHoverSurface extends StatefulWidget {
+  const _PartHoverSurface({required this.child});
+  final Widget child;
+
+  @override
+  State<_PartHoverSurface> createState() => _PartHoverSurfaceState();
+}
+
+class _PartHoverSurfaceState extends State<_PartHoverSurface> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero : const Duration(milliseconds: 140),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: _hovered ? EngiColors.accent.withValues(alpha: .10)
+          : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .22),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: widget.child,
+    ),
+  );
 }

@@ -121,7 +121,39 @@ class _DetailsProjects extends FakeProjects {
     {'items': [], 'videos': [], 'resources': []};
 }
 
+class _GalleryProjects extends FakeProjects {
+  @override
+  Future<Map<String, dynamic>> publicRequest(String path) async => {
+    'items': [
+      {'id': 'first', 'isCover': true},
+      {'id': 'second', 'isCover': false},
+    ],
+  };
+}
+
 void main() {
+  testWidgets('project gallery uses a wide photo frame and switches without resizing', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(width: 560, child: ProjectOverviewSections(
+        repository: _GalleryProjects(), projectId: sample.id, mine: false, section: 'images')),
+    ))));
+    await tester.pumpAndSettle();
+    final frame = find.byWidgetPredicate((widget) =>
+      widget is AspectRatio && widget.aspectRatio == 16 / 9);
+    expect(frame, findsOneWidget);
+    final size = tester.getSize(frame);
+    expect(size.width / size.height, closeTo(16 / 9, .001));
+    expect(find.text('1 / 2 photos'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next image'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2 photos'), findsOneWidget);
+    expect(tester.getSize(frame), size);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('project preview delegates to the workspace and keeps browse state', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -157,6 +189,9 @@ void main() {
     expect(find.text('Workspace navigation'), findsOneWidget);
     expect(find.byType(EngiDetailsBreadcrumb), findsOneWidget);
     expect(find.byType(EngiDetailsPair), findsNWidgets(3));
+    final pairs = tester.widgetList<EngiDetailsPair>(find.byType(EngiDetailsPair)).toList();
+    expect(pairs.map((pair) => pair.leftFlex), [5, 6, 6]);
+    expect(pairs.map((pair) => pair.rightFlex), [6, 4, 4]);
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Arduino robot'), findsOneWidget);
     await tester.tap(find.text('Back to projects'));

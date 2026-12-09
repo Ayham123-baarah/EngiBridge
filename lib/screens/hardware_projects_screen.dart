@@ -751,7 +751,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       child: Icon(icon, color: EngiColors.accentDark, size: 21)),
     const SizedBox(width: 10),
     Expanded(child: Text(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700))),
+      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary))),
   ]);
 
   Widget _tag(String label) => Container(
@@ -792,7 +792,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     );
     return EngiDetailsPanel(color: Colors.white,
       child: AspectRatio(
-        aspectRatio: 5 / 4,
+        aspectRatio: 16 / 9,
         child: url == null ? placeholder : Image.network(url, fit: BoxFit.contain,
           errorBuilder: (_, _, _) => placeholder,
           loadingBuilder: (_, child, progress) => progress == null
@@ -801,7 +801,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     );
   }
 
-  Widget _intro(HardwareProject p) => _panel(child: Column(
+  Widget _intro(HardwareProject p, {double minHeight = 0}) => _panel(child: ConstrainedBox(
+    constraints: BoxConstraints(minHeight: minHeight),
+    child: Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -839,7 +841,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
           ])),
       ],
     ],
-  ));
+  )));
 
   Widget _technical(HardwareProject p) => _panel(child: Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -908,11 +910,14 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     final resources = ProjectOverviewSections(key: ValueKey('resources-${p.id}'), repository: widget.repository,
       projectId: p.id, mine: widget.mine, section: 'resources');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EngiDetailsPair(left: gallery, right: _intro(p), wide: wide),
+      EngiDetailsPair(left: gallery, right: _intro(p,
+        minHeight: wide ? (((area.maxWidth - 20) * 5 / 11) * 9 / 16 - 48).clamp(0.0, double.infinity).toDouble() : 0), wide: wide),
       const SizedBox(height: 20),
-      EngiDetailsPair(left: _description(p), right: _technical(p), wide: wide),
+      EngiDetailsPair(left: _description(p), right: _technical(p), wide: wide,
+        leftFlex: 6, rightFlex: 4),
       const SizedBox(height: 20),
-      EngiDetailsPair(left: parts, right: resources, wide: wide),
+      EngiDetailsPair(left: parts, right: resources, wide: wide,
+        leftFlex: 6, rightFlex: 4),
     ]);
   });
 
@@ -986,6 +991,7 @@ class _ProjectAuthorState extends State<_ProjectAuthor> {
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
+          hoverColor: EngiColors.accent.withValues(alpha: .10),
           onTap: userId == null ? null : () => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId, favorites: widget.favorites,
                projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged))),
