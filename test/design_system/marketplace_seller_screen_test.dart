@@ -3,6 +3,9 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_screen.dart';
+import 'package:engibridge/screens/components_screen.dart';
+import 'package:engibridge/services/auth_session.dart';
+import 'package:engibridge/design_system/widgets/engi_workspace_header.dart';
 import 'package:engibridge/design_system/widgets/engi_browse_layout.dart';
 import 'package:engibridge/models/marketplace_listing.dart';
 import 'package:engibridge/models/listing_photo.dart';
@@ -125,7 +128,71 @@ Future<void> selectListingAction(WidgetTester tester, String title, String actio
   await tester.pumpAndSettle();
 }
 
+class _CatalogApi extends AuthApi {
+  @override
+  Future<Map<String, dynamic>> request(String method, String route, {
+    Map<String, dynamic>? body, String? accessToken,
+  }) async => {
+    'items': route == '/catalog/categories'
+      ? [{'id': 1, 'name': 'Boards', 'sortOrder': 1},
+         {'id': 2, 'name': 'Motors', 'sortOrder': 2}]
+      : <Map<String, dynamic>>[],
+  };
+}
+
 void main() {
+  testWidgets('My listings stays inside marketplace and filters real owner results', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _Repository();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ComponentsScreen(
+      api: _CatalogApi(), marketplaceRepository: repository,
+      onOpenFavorites: () {},
+    ))));
+    await tester.pumpAndSettle();
+    final headingBefore = tester.getTopLeft(find.text('Marketplace'));
+    final tabsBefore = tester.getRect(find.byType(EngiBrowseTabs));
+    await tester.tap(find.text('My listings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.byType(EngiWorkspaceHeader), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Marketplace')), headingBefore);
+    expect(tester.getRect(find.byType(EngiBrowseTabs)), tabsBefore);
+    expect(tester.widget<EngiBrowseTabs>(find.byType(EngiBrowseTabs)).selectedIndex, 1);
+    expect(find.text('Your listings'), findsOneWidget);
+    expect(find.text('Arduino Uno'), findsOneWidget);
+    expect(find.text('Rejected motor'), findsOneWidget);
+    final sidebar = find.byType(EngiBrowseSidebar);
+    final boards = find.widgetWithText(EngiBrowseCategoryTile, 'Boards');
+    expect(find.descendant(of: boards, matching: find.text('1')), findsOneWidget);
+    await tester.tap(boards);
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino Uno'), findsOneWidget);
+    expect(find.text('Rejected motor'), findsNothing);
+    await tester.tap(find.descendant(of: sidebar, matching: find.text('All components')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Rejected motor');
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino Uno'), findsNothing);
+    expect(listingCard('Rejected motor'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rejected (1)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Arduino Uno'), findsNothing);
+    await selectListingAction(tester, 'Rejected motor', 'Preview listing');
+    expect(find.text('Needs more detail'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Explore components'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EngiBrowseTabs>(find.byType(EngiBrowseTabs)).selectedIndex, 0);
+    expect(find.text('All products'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 1100.0]) {
     testWidgets('selling form fits $width and validates before submit', (tester) async {
       tester.view.physicalSize = Size(width, 1400);
