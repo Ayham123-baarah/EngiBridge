@@ -331,8 +331,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Categories & filters'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Embedded Systems'));
-    await tester.tap(find.text('Embedded Systems'));
+    final field = find.descendant(
+      of: find.byType(EngiBrowseSidebar),
+      matching: find.text('Embedded Systems'),
+    );
+    expect(field, findsOneWidget);
+    await tester.ensureVisible(field);
+    await tester.tap(field);
     await tester.pumpAndSettle();
     expect(repo.lastCategory, 1);
     await tester.ensureVisible(find.text('Reset filters'));
