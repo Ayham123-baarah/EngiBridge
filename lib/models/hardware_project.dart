@@ -22,6 +22,11 @@ String hardwareProjectStatusLabel(String status) => switch (status) {
   _ => status,
 };
 
+class ProjectTeamMember {
+  const ProjectTeamMember({required this.id, required this.name});
+  final String id, name;
+}
+
 class HardwareProject {
   const HardwareProject({
     required this.id, required this.title, required this.type,
@@ -30,7 +35,7 @@ class HardwareProject {
     this.solution = '', this.university = '', this.processor = '',
     this.technologies = const [], this.coverImageUrl, this.status,
     this.rejectionReason, this.revision, this.publishedAt,
-    this.estimatedBuildCostIls,
+    this.estimatedBuildCostIls, this.members = const [], this.canManage = true,
   });
   final String id, title, type, ownerName, shortDescription, description,
       problem, solution, university, processor;
@@ -40,6 +45,8 @@ class HardwareProject {
   final int? revision;
   final DateTime? publishedAt;
   final num? estimatedBuildCostIls;
+  final List<ProjectTeamMember> members;
+  final bool canManage;
 
   factory HardwareProject.fromJson(Map<String, dynamic> json) {
     final owner = Map<String, dynamic>.from(json['owner'] as Map);
@@ -48,6 +55,14 @@ class HardwareProject {
       id: json['id'] as String, title: json['title'] as String,
       type: json['type'] as String, ownerName: owner['name'] as String,
       ownerId: owner['id'] as String?,
+      canManage: json['canManage'] as bool? ?? true,
+      members: List<ProjectTeamMember>.unmodifiable([
+        for (final row in json['members'] as List? ?? [])
+          if (row is Map && row['user'] is Map &&
+              row['user']['id'] is String && row['user']['name'] is String &&
+              row['user']['id'] != owner['id'])
+            ProjectTeamMember(id: row['user']['id'] as String, name: row['user']['name'] as String),
+      ]),
       category: HardwareProjectCategory.fromJson(Map<String, dynamic>.from(json['category'] as Map)),
       shortDescription: json['shortDescription'] as String? ?? '',
       description: json['description'] as String? ?? '',

@@ -8,6 +8,7 @@ import '../design_system/widgets/project_part_picker.dart';
 import '../models/hardware_project.dart';
 import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
+import 'project_team_dialog.dart';
 
 class PublishHardwareProjectScreen extends StatefulWidget {
   const PublishHardwareProjectScreen({super.key, required this.repository,
@@ -379,6 +380,15 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     ]);
   });
 
+  Future<void> _manageTeam() async {
+    if (_id == null) {
+      final ok = await _run(_save);
+      if (!mounted || !ok) return;
+    }
+    final changed = await showProjectTeamDialog(context, repo, _id!);
+    if (mounted && changed == true) setState(() => _changed = true);
+  }
+
   Widget _basics() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _field(_title, 'Project title *', 160, hint: 'e.g. Dual head CNC machine'),
     _pair(DropdownButtonFormField<String>(key: ValueKey(_type), initialValue: _type, isExpanded: true,
@@ -392,6 +402,16 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     const SizedBox(height: 16),
     _field(_university, 'University (optional)', 120),
     _field(_summary, 'Short description *', 300, lines: 3, hint: 'A brief introduction for the project card.'),
+    const SizedBox(height: 16),
+    const Divider(),
+    const Text('Project ownership', style: TextStyle(fontWeight: FontWeight.w700)),
+    const SizedBox(height: 6),
+    const Text('Working alone? No invitations are needed. For a team project, invite your registered teammates.'),
+    const SizedBox(height: 10),
+    Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+      onPressed: _busy ? null : _manageTeam,
+      icon: const Icon(Icons.group_add_outlined), label: Text(_id == null ? 'Save draft & invite teammates' : 'Manage project team'),
+    )),
   ]);
 
   Widget _details() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

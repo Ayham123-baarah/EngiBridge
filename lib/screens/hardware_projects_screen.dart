@@ -12,6 +12,7 @@ import '../models/hardware_project.dart';
 import '../services/hardware_projects_repository.dart';
 import 'publish_hardware_project_screen.dart';
 import 'project_overview_sections.dart';
+import 'project_team_dialog.dart';
 import 'components_screen.dart';
 import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
@@ -244,7 +245,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   final _managing = <String>{};
 
   Future<void> _editProject(HardwareProject project) async {
-    if (!_mine || !_managing.add(project.id)) return;
+    if (!_mine || !project.canManage || !_managing.add(project.id)) return;
     setState(() {});
     try {
       if (project.status == 'APPROVED' || project.status == 'PENDING') {
@@ -282,7 +283,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   Future<void> _archiveProject(HardwareProject project) async {
     final revision = project.revision;
-    if (!_mine || revision == null || !_managing.add(project.id)) return;
+    if (!_mine || !project.canManage || revision == null || !_managing.add(project.id)) return;
     setState(() {});
     try {
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
@@ -314,8 +315,24 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     }
   }
 
+  Future<void> _manageTeam(HardwareProject project) async {
+    final changed = await showProjectTeamDialog(context, widget.repository, project.id);
+    if (!mounted || changed != true) return;
+    widget.onProjectsChanged?.call();
+    _invalidateCache();
+    await _load();
+  }
+
+  Future<void> _openInvitations() async {
+    final changed = await showProjectInvitationsDialog(context, widget.repository);
+    if (!mounted || changed != true) return;
+    widget.onProjectsChanged?.call();
+    _invalidateCache();
+    await _load();
+  }
+
   Widget? _manageControl(HardwareProject project) {
-    if (!_mine || project.revision == null) return null;
+    if (!_mine || !project.canManage || project.revision == null) return null;
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(width: 36, height: 36, child: Material(
       color: scheme.surface,
@@ -330,6 +347,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             unawaited(_previewProject(project));
           } else if (action == 'edit') {
             unawaited(_editProject(project));
+          } else if (action == 'team') {
+            unawaited(_manageTeam(project));
           } else if (action == 'archive') {
             unawaited(_archiveProject(project));
           }
@@ -338,6 +357,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           const PopupMenuItem(value: 'preview', child: Text('Preview project')),
           PopupMenuItem(value: 'edit', child: Text(project.status == 'DRAFT'
             ? 'Continue editing' : 'Edit project')),
+          const PopupMenuItem(value: 'team', child: Text('Manage team')),
           const PopupMenuDivider(),
           PopupMenuItem(value: 'archive', child: Text('Remove project',
             style: TextStyle(color: scheme.error))),
@@ -347,7 +367,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   Future<void> _open(HardwareProject project) async {
-    if (_mine && (project.status == 'DRAFT' || project.status == 'REJECTED')) {
+    if (_mine && project.canManage && (project.status == 'DRAFT' || project.status == 'REJECTED')) {
       await _editProject(project);
       return;
     }
@@ -357,11 +377,11 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   Future<void> _previewProject(HardwareProject project) async {
     final preview = widget.onPreview;
     if (preview != null) {
-      preview(project, _mine);
+      preview(project, _mine && project.canManage);
       return;
     }
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-      HardwareProjectOverview(repository: widget.repository, project: project, mine: _mine,
+      HardwareProjectOverview(repository: widget.repository, project: project, mine: _mine && project.canManage,
         favorites: widget.favorites,
         projectFavorites: widget.enableSaved ? _projectFavorites : null, onSavedChanged: _savedChanged)));
   }
@@ -508,6 +528,8 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           }, tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
         ]),
       ])),
+    if (_mine) Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+      onPressed: _openInvitations, icon: const Icon(Icons.group_outlined), label: const Text('Project invitations'))),
     if (_filtered) Align(alignment: Alignment.centerLeft,
       child: TextButton(onPressed: _resetFilters, child: const Text('Reset filters'))),
     const SizedBox(height: 12),
@@ -701,7 +723,7 @@ class HardwareProjectCard extends StatelessWidget {
         final authorContent = Row(children: [
           Icon(Icons.person_outline, size: 17, color: scheme.primary),
           const SizedBox(width: 5),
-          Expanded(child: Text(project.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis,
+          Expanded(child: Text(project.members.isEmpty ? project.ownerName : '${project.ownerName} +${project.members.length}', maxLines: 1, overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
         ]);
         final author = onAuthor == null ? authorContent : InkWell(
@@ -828,8 +850,15 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       const SizedBox(height: 18),
       const Divider(height: 1, color: EngiColors.border),
       const SizedBox(height: 12),
+      if (p.members.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6),
+        child: Text('Project team · ${p.members.length + 1} members',
+          style: Theme.of(context).textTheme.titleSmall)),
       _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId,
+         role: p.members.isEmpty ? 'Project author' : 'Project owner',
          favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
+      for (final member in p.members)
+        _ProjectAuthor(key: ValueKey(member.id), name: member.name, userId: member.id, role: 'Co-author',
+          favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 16),
         Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
@@ -969,12 +998,12 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
 
 
 class _ProjectAuthor extends StatefulWidget {
-  const _ProjectAuthor({super.key, required this.name, this.userId,
+  const _ProjectAuthor({super.key, required this.name, this.userId, this.role = 'Project author',
     this.favorites, this.projectFavorites, this.onSavedChanged});
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onSavedChanged;
-  final String name;
+  final String name, role;
   final String? userId;
 
   @override
@@ -1011,7 +1040,7 @@ class _ProjectAuthorState extends State<_ProjectAuthor> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
-              Text(userId == null ? 'Project author' : 'Project author · View profile',
+              Text(userId == null ? widget.role : '${widget.role} · View profile',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: EngiColors.accentDark)),
             ])),
             if (userId != null) const Icon(Icons.chevron_right, color: EngiColors.accentDark),

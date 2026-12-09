@@ -47,6 +47,28 @@ class HardwareProjectsRepository {
     return HardwareProjectPage.fromJson(await authSession.authorizedRequest('GET', route));
   }
 
+  Future<List<Map<String, dynamic>>> team(String id) async =>
+    projectRows((await authSession.authorizedRequest('GET', '/projects/$id/team'))['items']);
+
+  Future<void> inviteMember(String id, String email) async {
+    await authSession.authorizedRequest('POST', '/projects/$id/team', body: {'email': email.trim()});
+  }
+
+  Future<void> cancelInvitation(String id, String memberId) async {
+    await authSession.authorizedRequest('PATCH', '/projects/$id/team/$memberId/cancel', body: {});
+  }
+
+  Future<List<Map<String, dynamic>>> invitations() async =>
+    projectRows((await authSession.authorizedRequest('GET', '/projects/invitations'))['items']);
+
+  Future<void> respondInvitation(String memberId, bool accept) async {
+    await authSession.authorizedRequest('PATCH', '/projects/invitations/$memberId/respond', body: {'accept': accept});
+  }
+
+  Future<void> leaveTeam(String memberId) async {
+    await authSession.authorizedRequest('PATCH', '/projects/invitations/$memberId/leave', body: {});
+  }
+
   Future<Set<String>> savedIds() async {
     final data = await authSession.authorizedRequest('GET', '/projects/saved/ids');
     return (data['items'] as List).cast<String>().toSet();

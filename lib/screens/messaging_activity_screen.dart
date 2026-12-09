@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
+import '../services/hardware_projects_repository.dart';
+import 'project_team_dialog.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import '../services/messaging_visibility.dart';
@@ -122,8 +124,11 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
                 IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
               ]),
-              Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on your engineering conversations.'),
+              Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(onPressed: () => showProjectInvitationsDialog(context, const HardwareProjectsRepository()),
+                  icon: const Icon(Icons.group_add_outlined), label: const Text('Project invitations')),
                 const SizedBox(height: 16),
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   ChoiceChip(label: const Text('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
