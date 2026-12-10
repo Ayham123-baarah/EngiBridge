@@ -217,9 +217,9 @@ class EngiBrowseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return EngiHover(scale: 1.018, lift: .012, shadow: true, scrollAware: true,
+    return EngiHover(scale: 1.008, lift: .008, shadow: true, scrollAware: true,
       child: Card(
-        key: cardKey, margin: EdgeInsets.zero, elevation: 3,
+        key: cardKey, margin: EdgeInsets.zero, elevation: 2,
         shadowColor: scheme.shadow.withValues(alpha: .20),
         surfaceTintColor: Colors.transparent,
         color: theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
@@ -232,7 +232,7 @@ class EngiBrowseCard extends StatelessWidget {
                 area.maxHeight < EngiBrowseMetrics.cardHeight(context, area.maxWidth) - 1;
             final photo = Padding(
               key: const ValueKey('browse-card-media'),
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+              padding: const EdgeInsets.fromLTRB(9, 9, 9, 0),
               child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media),
             );
             final content = Padding(
