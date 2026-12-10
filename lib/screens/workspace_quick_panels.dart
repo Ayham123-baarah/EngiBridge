@@ -61,7 +61,7 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
       Expanded(child: FutureBuilder<ChatPage<ChatConversation>>(future: _future, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return Center(child: TextButton(onPressed: () =>
-          setState(() => _future = widget.repository.inbox(limit: 30)), child: const Text('Unable to load. Retry')));
+          setState(() { _future = widget.repository.inbox(limit: 30); }), child: const Text('Unable to load. Retry')));
         final chats = (snapshot.data?.items ?? []).where((chat) =>
           chat.otherParticipant(widget.viewerId).name.toLowerCase().contains(_query)).toList();
         if (chats.isEmpty) return const Center(child: Text('No matching conversations'));
@@ -112,8 +112,7 @@ class _WorkspaceNotificationsPanelState extends State<WorkspaceNotificationsPane
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 10, 8, 6), child: Row(children: [
         Expanded(child: Text('Notifications', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
-        IconButton(tooltip: 'Refresh notifications', onPressed: () => setState(() =>
-          _future = widget.repository.notifications()), icon: const Icon(Icons.refresh)),
+        IconButton(tooltip: 'Refresh notifications', onPressed: () => setState(() { _future = widget.repository.notifications(); }), icon: const Icon(Icons.refresh)),
         IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
       ])),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Wrap(spacing: 8, children: [
