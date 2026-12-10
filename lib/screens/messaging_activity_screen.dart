@@ -181,7 +181,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                 Text(_loading ? 'Loading…' : widget.moderation ? 'No open reports' : _unreadOnly ? 'You are all caught up' : 'No notifications yet'),
               ])))
               : ListView.separated(padding: const EdgeInsets.all(12), itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8), itemBuilder: (context, index) {
+                separatorBuilder: (_, _) => const SizedBox(height: 5), itemBuilder: (context, index) {
                   final item = items[index];
                   if (widget.moderation) {
                     return Card(child: ListTile(
@@ -199,7 +199,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha: .09) : theme.colorScheme.surface,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
                       side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .4) : theme.colorScheme.outlineVariant)),
-                    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                       leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
                       title: Text(sender.name, style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
                       subtitle: Text('$summary message${(count > 0 ? count : total) == 1 ? '' : 's'}'
