@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'design_system/widgets/engi_animated_sidebar.dart';
 import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
 import 'services/favorites_store.dart';
@@ -75,6 +77,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int currentIndex = 0;
   bool _sidebarCollapsed = false;
   bool _panelOpen = false;
+  bool _messagesOpen = false, _notificationsOpen = false;
+  final _messagesKey = GlobalKey();
+  final _notificationsKey = GlobalKey();
   int navigationVersion = 0;
   final _workspaceKey = GlobalKey();
   (HardwareProject, bool)? _projectDetail;
@@ -392,16 +397,27 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
+  Rect? _panelAnchor(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   Future<void> _quickMessages() async {
     if (_panelOpen) return;
     final owner = authSession.user;
     if (owner == null) return;
     _panelOpen = true;
+    setState(() => _messagesOpen = true);
     Object? result;
     try {
       result = await showWorkspacePanel<Object>(context,
-        WorkspaceMessagesPanel(repository: MessagingRepository(), viewerId: owner.id));
-    } finally { _panelOpen = false; }
+        WorkspaceMessagesPanel(repository: MessagingRepository(), viewerId: owner.id),
+        anchor: _panelAnchor(_messagesKey));
+    } finally {
+      _panelOpen = false;
+      if (mounted) setState(() => _messagesOpen = false);
+    }
     if (!mounted || !identical(authSession.user, owner)) return;
     if (result is ChatConversation) {
       _openChat(result);
@@ -428,12 +444,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final owner = authSession.user;
     if (owner == null) return;
     _panelOpen = true;
+    setState(() => _notificationsOpen = true);
     Object? result;
     try {
       result = await showWorkspacePanel<Object>(context,
         WorkspaceNotificationsPanel(repository: MessagingRepository(),
-          pendingInvitations: _invitations.value));
-    } finally { _panelOpen = false; }
+          pendingInvitations: _invitations.value), anchor: _panelAnchor(_notificationsKey));
+    } finally {
+      _panelOpen = false;
+      if (mounted) setState(() => _notificationsOpen = false);
+    }
     if (!mounted || !identical(authSession.user, owner)) return;
     if (result is String) {
       await _openNotificationChat(result);
@@ -455,6 +475,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       name: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'Account',
       username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
       unread: _unread, invitations: _invitations,
+      messagesKey: _messagesKey, notificationsKey: _notificationsKey,
+      messagesOpen: _messagesOpen, notificationsOpen: _notificationsOpen,
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
       onSearch: _globalSearch,
       onMessages: () => unawaited(_quickMessages()),
@@ -649,7 +671,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           iconColor: EngiColors.canvas,
         ),
       ),
-      child: Builder(builder: _sidebar),
+      child: EngiAnimatedSidebar(collapsed: _sidebarCollapsed,
+        child: Builder(builder: _sidebar)),
     );
   }
 
@@ -727,7 +750,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => _globalSearch(''),
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => _globalSearch(''),
+      },
+      child: Focus(autofocus: true, child: LayoutBuilder(
       builder: (context, viewport) {
         // Chrome can briefly report a near-zero viewport while switching
         // responsive presets. Do not lay out a toolbar or navigation bar
@@ -759,6 +787,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           bottomNavigationBar: desktop ? null : _mobileNavigation(context),
         );
       },
-    );
+    )));
   }
 }
