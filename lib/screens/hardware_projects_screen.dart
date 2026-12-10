@@ -598,7 +598,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   @override
   Widget build(BuildContext context) => widget.embedded ? _embeddedContent() : Column(children: [
-    EngiWorkspaceHeader(controller: _search, showWelcome: false,
+    EngiWorkspaceHeader(controller: _search, showWelcome: false, scopeLabel: 'Filter projects',
       hint: _saved ? 'Search saved projects...' : _mine ? 'Search my projects...' : 'Search hardware projects...',
       searchTooltip: 'Search projects', maxLength: 160,
       onChanged: _searchChanged, onSubmitted: _submitSearch,
