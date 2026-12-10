@@ -10,7 +10,8 @@ const body = {
   shortDescription: 'Dual head CNC', description: 'Hardware prototype',
   technologies: ['Arduino', ' Arduino ', 'Python'],
 };
-const draft = { id, revision: 0, status: ProjectStatus.DRAFT,
+const owner = { id: ownerId, name: 'Owner', username: 'project.owner', status: 'ACTIVE', photos: [] };
+const draft = { id, revision: 0, status: ProjectStatus.DRAFT, owner, members: [],
   shortDescription: 'Dual head CNC', description: 'Hardware prototype' };
 
 function fixture() {
@@ -121,7 +122,7 @@ describe('ProjectsService', () => {
 
   it('returns accepted collaborators with a public cover and no management revision', async () => {
     const { service, project } = fixture();
-    project.findMany.mockResolvedValue([{ ...draft, owner: { id: 'other-user' },
+    project.findMany.mockResolvedValue([{ ...draft, owner: { ...owner, id: 'other-user' },
       media: [{ id: 'cover' }], status: ProjectStatus.APPROVED, rejectionReason: 'private' }]);
     const result = await service.mine(ownerId, {});
     expect(result.items[0]).toMatchObject({ canManage: false, revision: null, rejectionReason: null,
@@ -155,7 +156,7 @@ describe('ProjectsService', () => {
   it('returns a private cover path only in the authenticated owner list', async () => {
     const { service, project } = fixture();
     const coverId = '98a5b4b8-00a1-4510-87ba-f0e08060c300';
-    project.findMany.mockResolvedValue([{ ...draft, owner: { id: ownerId }, media: [{ id: coverId }] }]);
+    project.findMany.mockResolvedValue([{ ...draft, owner, media: [{ id: coverId }] }]);
     const result = await service.mine(ownerId, {});
     expect(project.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ archivedAt: null, OR: expect.arrayContaining([{ ownerId }]) }),
@@ -269,7 +270,21 @@ describe('ProjectsService', () => {
     const select = project.findMany.mock.calls[0][0].select;
     expect(select.rejectionReason).toBeUndefined();
     expect(select.revision).toBeUndefined();
-    expect(select.owner.select).toEqual({ id: true, name: true });
+    expect(select.owner.select).toEqual({ id: true, name: true, username: true, status: true,
+      photos: { where: { kind: 'AVATAR' }, select: { version: true }, take: 1 } });
+    expect(select.owner.select.email).toBeUndefined();
+    expect(select.owner.select.photos.select.bytes).toBeUndefined();
+  });
+
+  it('returns versioned avatar paths for project authors without exposing raw photo records', async () => {
+    const { service, project } = fixture();
+    const version = 'photo-version';
+    project.findMany.mockResolvedValue([{ ...draft, owner: { ...owner, photos: [{ version }] }, media: [],
+      members: [{ user: { ...owner, id: 'teammate', username: 'team.member' } }] }]);
+    const result = await service.approved({});
+    expect(result.items[0].owner).toEqual({ id: ownerId, name: 'Owner', username: 'project.owner',
+      avatarUrl: '/profiles/' + ownerId + '/photos/avatar/' + version });
+    expect(result.items[0].members[0].user).toMatchObject({ id: 'teammate', username: 'team.member', avatarUrl: null });
   });
 
   it('blocks edits and archives for non-owners', async () => {

@@ -7,10 +7,8 @@ import '../design_system/widgets/profile_identity_header.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
 import '../design_system/widgets/project_save_button.dart';
 import '../models/hardware_project.dart';
-import '../models/profile_identity.dart';
 import '../services/favorites_store.dart';
 import '../services/hardware_projects_repository.dart';
-import '../services/profile_identity_repository.dart';
 import '../services/project_favorites_store.dart';
 import 'hardware_projects_screen.dart';
 import 'public_profile_screen.dart';
@@ -180,7 +178,6 @@ class _ProjectShowcase extends StatefulWidget {
 }
 
 class _ProjectShowcaseState extends State<_ProjectShowcase> {
-  final _authorProfiles = <String, Future<ProfileIdentity?>>{};
   bool _hovered = false, _opening = false;
   bool _reduced = false;
 
@@ -193,9 +190,6 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
   @override
   void didUpdateWidget(covariant _ProjectShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.project.ownerId != widget.project.ownerId) {
-      _authorProfiles.clear();
-    }
     if (!widget.active) _hovered = false;
   }
 
@@ -208,20 +202,6 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
       _opening = false;
     }
   }
-
-  Future<ProfileIdentity?> _loadAuthor(String id) async {
-    try {
-      return await const ProfileIdentityRepository().view(id);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Widget _avatar(String? ownerId, String name) => FutureBuilder<ProfileIdentity?>(
-    key: ValueKey(ownerId),
-    future: ownerId == null ? null : _authorProfiles.putIfAbsent(ownerId, () => _loadAuthor(ownerId)),
-    builder: (context, snapshot) => ProfileAvatar(name: name, url: snapshot.data?.avatarUrl, radius: 20),
-  );
 
   Widget _featuredCard(BuildContext context, double width) {
     final p = widget.project;
@@ -276,7 +256,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     );
 
     final author = Row(children: [
-      _avatar(p.ownerId, p.ownerName),
+      ProfileAvatar(name: p.ownerName, url: p.ownerAvatarUrl, radius: 20),
       const SizedBox(width: 9),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
         children: [

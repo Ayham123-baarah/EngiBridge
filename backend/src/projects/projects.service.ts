@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateProjectDto, EditProjectDto, ProjectListQuery } from './dto/project.dto.js';
 
 const activeMemberUser = { status: 'ACTIVE' as const, emailVerifiedAt: { not: null } };
-const memberIdentity = { id: true, name: true } as const;
+const memberIdentity = memberPhotoSelect;
 const acceptedMember = (userId: string): Prisma.ProjectWhereInput => ({
   members: { some: { userId, status: 'ACCEPTED', user: activeMemberUser } },
 });
@@ -26,6 +26,13 @@ const privateSelect = {
   ...publicSelect, categoryId: true, status: true, rejectionReason: true,
   revision: true, createdAt: true, updatedAt: true,
 } satisfies Prisma.ProjectSelect;
+
+type PublicMember = Prisma.UserGetPayload<{ select: typeof memberIdentity }>;
+function presentProject<T extends { owner: PublicMember; members: { user: PublicMember | null }[] }>(project: T) {
+  const { owner, members, ...rest } = project;
+  return { ...rest, owner: presentMember(owner),
+    members: members.flatMap(({ user }) => user ? [{ user: presentMember(user) }] : []) };
+}
 
 const publicWhere: Prisma.ProjectWhereInput = {
   status: ProjectStatus.APPROVED, archivedAt: null, publishedAt: { not: null },
@@ -80,7 +87,7 @@ export class ProjectsService {
     });
     return {
       items: items.slice(0, limit).map(({ media, ...project }) => ({
-        ...project,
+        ...presentProject(project),
         coverImageUrl: media[0] ? '/projects/' + project.id + '/images/' + media[0].id : null,
       })),
       page, limit, hasMore: items.length > limit,
@@ -119,7 +126,7 @@ export class ProjectsService {
       where: { id, ...publicWhere }, select: publicSelect,
     });
     if (!project) throw new NotFoundException('Project not found');
-    return project;
+    return presentProject(project);
   }
 
   async mine(ownerId: string, query: ProjectListQuery) {
@@ -147,7 +154,7 @@ export class ProjectsService {
       items: items.slice(0, limit).map(({ media, ...project }) => {
         const canManage = project.owner.id === ownerId;
         return {
-          ...project, canManage,
+          ...presentProject(project), canManage,
           revision: canManage ? project.revision : null,
           rejectionReason: canManage ? project.rejectionReason : null,
           coverImageUrl: media[0] ? '/projects/' + project.id +
@@ -164,7 +171,7 @@ export class ProjectsService {
       where: { id, ownerId, archivedAt: null }, select: privateSelect,
     });
     if (!project) throw new NotFoundException('Project not found');
-    return project;
+    return presentProject(project);
   }
 
   private async teamOwner(id: string, ownerId: string) {
@@ -289,10 +296,10 @@ export class ProjectsService {
 
   async create(ownerId: string, body: CreateProjectDto) {
     const details = await this.details(body);
-    return this.prisma.project.create({
+    return presentProject(await this.prisma.project.create({
       data: { ...details, ownerId, status: ProjectStatus.DRAFT },
       select: privateSelect,
-    });
+    }));
   }
 
   private async owned(id: string, ownerId: string, revision: number) {

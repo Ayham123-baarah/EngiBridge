@@ -1,3 +1,5 @@
+import 'profile_identity.dart';
+
 class HardwareProjectCategory {
   const HardwareProjectCategory({required this.id, required this.name});
   final int id;
@@ -23,14 +25,15 @@ String hardwareProjectStatusLabel(String status) => switch (status) {
 };
 
 class ProjectTeamMember {
-  const ProjectTeamMember({required this.id, required this.name});
-  final String id, name;
+  const ProjectTeamMember({required this.id, required this.name, this.avatarUrl, this.username = ''});
+  final String id, name, username;
+  final String? avatarUrl;
 }
 
 class HardwareProject {
   const HardwareProject({
     required this.id, required this.title, required this.type,
-    required this.category, required this.ownerName, this.ownerId,
+    required this.category, required this.ownerName, this.ownerId, this.ownerAvatarUrl, this.ownerUsername = '',
     this.shortDescription = '', this.description = '', this.problem = '',
     this.solution = '', this.university = '', this.processor = '',
     this.technologies = const [], this.coverImageUrl, this.status,
@@ -38,10 +41,10 @@ class HardwareProject {
     this.estimatedBuildCostIls, this.members = const [], this.canManage = true,
   });
   final String id, title, type, ownerName, shortDescription, description,
-      problem, solution, university, processor;
+      problem, solution, university, processor, ownerUsername;
   final HardwareProjectCategory category;
   final List<String> technologies;
-  final String? coverImageUrl, status, rejectionReason, ownerId;
+  final String? coverImageUrl, status, rejectionReason, ownerId, ownerAvatarUrl;
   final int? revision;
   final DateTime? publishedAt;
   final num? estimatedBuildCostIls;
@@ -55,13 +58,17 @@ class HardwareProject {
       id: json['id'] as String, title: json['title'] as String,
       type: json['type'] as String, ownerName: owner['name'] as String,
       ownerId: owner['id'] as String?,
+      ownerAvatarUrl: ProfileIdentity.mediaUrl(owner['avatarUrl']),
+      ownerUsername: owner['username'] as String? ?? '',
       canManage: json['canManage'] as bool? ?? true,
       members: List<ProjectTeamMember>.unmodifiable([
         for (final row in json['members'] as List? ?? [])
           if (row is Map && row['user'] is Map &&
               row['user']['id'] is String && row['user']['name'] is String &&
               row['user']['id'] != owner['id'])
-            ProjectTeamMember(id: row['user']['id'] as String, name: row['user']['name'] as String),
+            ProjectTeamMember(id: row['user']['id'] as String, name: row['user']['name'] as String,
+              username: row['user']['username'] as String? ?? '',
+              avatarUrl: ProfileIdentity.mediaUrl(row['user']['avatarUrl'])),
       ]),
       category: HardwareProjectCategory.fromJson(Map<String, dynamic>.from(json['category'] as Map)),
       shortDescription: json['shortDescription'] as String? ?? '',

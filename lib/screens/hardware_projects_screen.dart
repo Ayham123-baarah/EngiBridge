@@ -18,8 +18,7 @@ import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
 import '../design_system/widgets/project_save_button.dart';
 import 'public_profile_screen.dart';
-import '../models/profile_identity.dart';
-import '../services/profile_identity_repository.dart';
+import '../design_system/widgets/profile_identity_header.dart';
 
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
@@ -773,7 +772,7 @@ class HardwareProjectCard extends StatelessWidget {
       ]),
       footer: LayoutBuilder(builder: (context, area) {
         final authorContent = Row(children: [
-          Icon(Icons.person_outline, size: 17, color: scheme.primary),
+          ProfileAvatar(name: project.ownerName, url: project.ownerAvatarUrl, radius: 10),
           const SizedBox(width: 5),
           Expanded(child: Text(project.members.isEmpty ? project.ownerName : '${project.ownerName} +${project.members.length}', maxLines: 1, overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
@@ -906,10 +905,11 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         child: Text('Project team · ${p.members.length + 1} members',
           style: Theme.of(context).textTheme.titleSmall)),
       _ProjectAuthor(key: ValueKey(p.ownerId), name: p.ownerName, userId: p.ownerId,
-         role: p.members.isEmpty ? 'Project author' : 'Project owner',
+         avatarUrl: p.ownerAvatarUrl, username: p.ownerUsername, role: p.members.isEmpty ? 'Project author' : 'Project owner',
          favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
       for (final member in p.members)
-        _ProjectAuthor(key: ValueKey(member.id), name: member.name, userId: member.id, role: 'Co-author',
+        _ProjectAuthor(key: ValueKey(member.id), name: member.name, userId: member.id, avatarUrl: member.avatarUrl,
+          username: member.username, role: 'Co-author',
           favorites: widget.favorites, projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged),
       if (p.rejectionReason?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 16),
@@ -1049,55 +1049,40 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
 }
 
 
-class _ProjectAuthor extends StatefulWidget {
-  const _ProjectAuthor({super.key, required this.name, this.userId, this.role = 'Project author',
+class _ProjectAuthor extends StatelessWidget {
+  const _ProjectAuthor({super.key, required this.name, this.userId, this.role = 'Project author', this.avatarUrl, this.username = '',
     this.favorites, this.projectFavorites, this.onSavedChanged});
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onSavedChanged;
-  final String name, role;
-  final String? userId;
+  final String name, role, username;
+  final String? userId, avatarUrl;
 
   @override
-  State<_ProjectAuthor> createState() => _ProjectAuthorState();
-}
-
-class _ProjectAuthorState extends State<_ProjectAuthor> {
-  late final Future<ProfileIdentity>? _profile = widget.userId == null
-    ? null : const ProfileIdentityRepository().view(widget.userId!);
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<ProfileIdentity>(
-    future: _profile, builder: (context, snapshot) {
-      final avatar = snapshot.data?.avatarUrl;
-      final userId = widget.userId;
+  Widget build(BuildContext context) {
+      final memberId = userId;
       return Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           hoverColor: EngiColors.accent.withValues(alpha: .10),
-          onTap: userId == null ? null : () => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId, favorites: widget.favorites,
-               projectFavorites: widget.projectFavorites, onSavedChanged: widget.onSavedChanged))),
+          onTap: memberId == null ? null : () => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: memberId, favorites: favorites,
+               projectFavorites: projectFavorites, onSavedChanged: onSavedChanged))),
           child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-            ClipOval(child: SizedBox(width: 44, height: 44, child: ColoredBox(
-              color: EngiColors.accent.withValues(alpha: .15),
-              child: avatar == null
-                ? const Icon(Icons.person_outline, color: EngiColors.accentDark)
-                : Image.network(avatar, fit: BoxFit.cover, errorBuilder: (_, _, _) =>
-                    const Icon(Icons.person_outline, color: EngiColors.accentDark)),
-            ))),
+            ProfileAvatar(name: name, url: avatarUrl, radius: 22),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (username.isNotEmpty) Text('@$username', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 3),
-              Text(userId == null ? widget.role : '${widget.role} · View profile',
+              Text(memberId == null ? role : '${role} · View profile',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: EngiColors.accentDark)),
             ])),
-            if (userId != null) const Icon(Icons.chevron_right, color: EngiColors.accentDark),
+            if (memberId != null) const Icon(Icons.chevron_right, color: EngiColors.accentDark),
           ])),
         ),
       );
-    });
+  }
 }
