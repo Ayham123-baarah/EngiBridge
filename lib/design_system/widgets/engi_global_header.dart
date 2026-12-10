@@ -13,13 +13,14 @@ class EngiGlobalHeader extends StatelessWidget {
     required this.onNotifications, required this.onAccount, required this.name,
     required this.unread, required this.invitations, this.username = '',
     this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0,
-    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false});
+    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false,
+    this.pageLabel = ''});
 
   final TextEditingController controller;
   final ValueChanged<String> onSearch;
   final VoidCallback onMessages, onNotifications;
   final ValueChanged<GlobalAccountAction> onAccount;
-  final String name, username;
+  final String name, username, pageLabel;
   final String? avatarUrl;
   final ValueNotifier<int> unread, invitations;
   final bool admin, compact;
@@ -180,6 +181,7 @@ class EngiGlobalHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
     final showName = !compact && area.maxWidth >= 780;
+    final showPage = !compact && area.maxWidth >= 1050 && pageLabel.isNotEmpty;
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 2,
@@ -197,8 +199,14 @@ class EngiGlobalHeader extends StatelessWidget {
               _search(context),
             ])
           : Row(children: [
-              Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
+              if (showPage) ...[
+                SizedBox(width: 154, child: Text(pageLabel, maxLines: 1,
+                  overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: Align(alignment: showPage ? Alignment.center : Alignment.centerLeft,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540),
                   child: _search(context)))),
               const SizedBox(width: 16),
               _actions(context, showName),
