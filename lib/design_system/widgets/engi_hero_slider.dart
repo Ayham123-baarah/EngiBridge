@@ -239,7 +239,10 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                 child: ClipRect(child: AnimatedSwitcher(
                   duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
                   transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                    // Fade out the previous copy before fading in the next one.
+                    // Reverse playback uses the same interval, so text never overlaps.
+                    opacity: animation.drive(CurveTween(curve:
+                      const Interval(.5, 1, curve: Curves.easeInOut))),
                     child: SlideTransition(
                       position: Tween<Offset>(
                         begin: Offset(reduced ? 0 : .075 * _direction, 0),
