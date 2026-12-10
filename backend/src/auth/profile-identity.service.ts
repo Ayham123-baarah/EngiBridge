@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { AccountStatus, ListingAvailability, ListingStatus, ProfilePhotoKind } from '../generated/prisma/client.js';
+import { AccountStatus, ListingAvailability, ListingStatus, ProfilePhotoKind, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { ListingImageUpload } from '../marketplace/listing-images.js';
 import { normalizeProfileImage } from './profile-images.js';
+import { memberPhotoSelect, memberSearch, normalizeUsername, presentMember } from './member-identity.js';
 import { ProfileIdentityDto } from './dto/profile-identity.dto.js';
 
 @Injectable()
@@ -19,7 +20,7 @@ export class ProfileIdentityService {
   async profile(id: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, status: AccountStatus.ACTIVE },
-      select: { id: true, name: true, bio: true, university: true, major: true,
+      select: { id: true, name: true, username: true, bio: true, university: true, major: true,
         skills: true, githubUsername: true, createdAt: true,
         photos: { select: { kind: true, version: true } } },
     });
@@ -30,6 +31,16 @@ export class ProfileIdentityService {
       return photo ? '/profiles/' + id + '/photos/' + kind.toLowerCase() + '/' + photo.version : null;
     };
     return { ...identity, avatarUrl: path(ProfilePhotoKind.AVATAR), coverUrl: path(ProfilePhotoKind.COVER) };
+  }
+
+  async search(actorId: string, query: string) {
+    const rows = await this.prisma.user.findMany({
+      where: { id: { not: actorId }, status: 'ACTIVE', emailVerifiedAt: { not: null },
+        ...memberSearch(query) },
+      select: memberPhotoSelect, take: 20,
+      orderBy: [{ username: 'asc' }, { id: 'asc' }],
+    });
+    return { items: rows.map(presentMember) };
   }
 
   async publicProfile(id: string) {
@@ -49,10 +60,19 @@ export class ProfileIdentityService {
 
   async update(id: string, body: ProfileIdentityDto) {
     const skills = [...new Set(body.skills.map(s => s.trim()).filter(Boolean))];
-    await this.prisma.user.update({ where: { id }, data: {
-      bio: body.bio.trim(), university: body.university.trim(), major: body.major.trim(),
-      skills, githubUsername: body.githubUsername,
-    } });
+    const username = body.username === undefined ? undefined : normalizeUsername(body.username);
+    try {
+      await this.prisma.user.update({ where: { id }, data: {
+        bio: body.bio.trim(), university: body.university.trim(), major: body.major.trim(),
+        skills, githubUsername: body.githubUsername,
+        ...(username === undefined ? {} : { username }),
+      } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('This username is already taken');
+      }
+      throw error;
+    }
     return this.profile(id);
   }
 

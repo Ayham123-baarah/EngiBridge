@@ -15,6 +15,7 @@ import { SellerContactDto } from './dto/seller-contact.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import * as argon2 from 'argon2';
+import { normalizeUsername } from './member-identity.js';
 
 @Injectable()
 export class AuthService {
@@ -111,6 +112,7 @@ export class AuthService {
   // REGISTER: Create a new user account
   async register(data: RegisterDto) {
     const email = data.email.trim().toLowerCase();
+    const username = data.username === undefined ? undefined : normalizeUsername(data.username);
 
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
@@ -128,6 +130,7 @@ export class AuthService {
       const user = await this.prisma.user.create({
         data: {
           name: data.name.trim(),
+          ...(username === undefined ? {} : { username }),
           email,
           passwordHash,
           role: Role.USER,
@@ -137,6 +140,7 @@ export class AuthService {
           name: true,
           email: true,
           role: true,
+          username: true,
           createdAt: true,
         },
       });
@@ -150,7 +154,7 @@ export class AuthService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException('Email already registered');
+        throw new ConflictException('Email or username already registered');
       }
 
       throw error;

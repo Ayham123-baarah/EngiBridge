@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Req,
+  Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Req,
   StreamableFile, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -8,6 +8,7 @@ import { JwtAuthGuard } from './guards/jwt-auth/jwt-auth.guard.js';
 import { ProfileIdentityService } from './profile-identity.service.js';
 import { ProfileIdentityDto } from './dto/profile-identity.dto.js';
 import type { ListingImageUpload } from '../marketplace/listing-images.js';
+import { RecipientSearchDto } from '../messaging/dto/recipient-search.dto.js';
 import { PROFILE_MAX_BYTES } from './profile-images.js';
 
 type AuthRequest = Request & { user: { sub: string } };
@@ -15,6 +16,13 @@ type AuthRequest = Request & { user: { sub: string } };
 @Controller('profiles')
 export class ProfileIdentityController {
   constructor(private readonly profiles: ProfileIdentityService) {}
+
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
+  @Get('search')
+  search(@Req() req: AuthRequest, @Query() query: RecipientSearchDto) {
+    return this.profiles.search(req.user.sub, query.q);
+  }
 
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'no-store')
