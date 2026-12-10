@@ -173,15 +173,25 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
       child: Center(heightFactor: 1, child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-        child: widget.scopeLabel != null && area.maxWidth >= 600
-          ? Row(children: [
+        child: widget.scopeLabel != null
+          ? LayoutBuilder(builder: (context, local) {
+            final label = Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.tune, size: 20, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 10),
-              Expanded(child: Text(widget.scopeLabel!, maxLines: 1, overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 8),
+              Flexible(child: Text(widget.scopeLabel!, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
+            ]);
+            if (local.maxWidth < 600) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label,
+                const SizedBox(height: 8), search]);
+            }
+            return Row(children: [
+              Expanded(child: label),
+              const SizedBox(width: 16),
               Flexible(flex: 2, child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520), child: search)),
-            ])
+            ]);
+          })
           : wide ? Row(children: [
           Flexible(flex: 3, child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620), child: search)),
