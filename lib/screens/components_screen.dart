@@ -911,6 +911,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         image: photos.isNotEmpty ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: photos) : _productImage(p),
         hasImage: photos.isNotEmpty,
         isStudentListing: student,
+        sellerId: student ? p['seller_id'] as String? : null,
         isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
         onManageListing: () => _manageMyListings(),
         onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(

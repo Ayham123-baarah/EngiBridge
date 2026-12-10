@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import 'engi_product_card.dart';
 import 'engi_details_layout.dart';
+import 'profile_identity_header.dart';
 
 /// Displays catalog data without inventing specifications or seller services.
 class EngiProductDetails extends StatefulWidget {
@@ -20,6 +21,7 @@ class EngiProductDetails extends StatefulWidget {
     this.onManageListing,
     this.onContactSeller,
     this.onSellerProfile,
+    this.sellerId,
     this.condition,
     this.quantity,
     this.onSupplierLink,
@@ -42,6 +44,7 @@ class EngiProductDetails extends StatefulWidget {
   final VoidCallback? onManageListing;
   final VoidCallback? onContactSeller;
   final VoidCallback? onSellerProfile;
+  final String? sellerId;
   final String? condition;
   final String? quantity;
   final VoidCallback? onSupplierLink;
@@ -127,11 +130,10 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
         const Divider(height: 1, color: EngiColors.border),
         const SizedBox(height: 16),
         Row(children: [
-          CircleAvatar(
-            backgroundColor: EngiColors.surface,
-            foregroundColor: EngiColors.primary,
-            child: Icon(widget.isStudentListing ? Icons.person_outline : Icons.storefront_outlined),
-          ),
+          if (widget.isStudentListing)
+            MemberProfileAvatar(name: widget.supplier, userId: widget.sellerId, radius: 20)
+          else const CircleAvatar(backgroundColor: EngiColors.surface,
+            foregroundColor: EngiColors.primary, child: Icon(Icons.storefront_outlined)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

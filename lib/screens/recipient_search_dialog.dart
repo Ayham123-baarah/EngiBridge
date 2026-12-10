@@ -95,7 +95,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Find a member by name and start a conversation.',
+          Text('Find a member by name or username and start a conversation.',
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 14),
           TextField(
@@ -104,7 +104,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
             onChanged: _changed,
-            decoration: InputDecoration(hintText: 'Search by name...', counterText: '',
+            decoration: InputDecoration(hintText: 'Search name or @username...', counterText: '',
               prefixIcon: const Icon(Icons.search),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
               suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -135,7 +135,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
                       const SizedBox(height: 8),
                     ],
                     Text(_error ?? (_loading ? 'Searching…' :
-                      _searched ? 'No matching members.' : valid ? 'Finding members…' : 'Type a name to find members.'),
+                      _searched ? 'No matching members.' : valid ? 'Finding members…' : 'Type a name or username to find members.'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ],
@@ -155,6 +155,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
                           leading: ProfileAvatar(name: member.name, url: member.avatarUrl, radius: 20),
                           title: Text(member.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                          subtitle: member.username.isEmpty ? null : Text('@${member.username}'),
                           trailing: Icon(Icons.chevron_right, color: scheme.secondary),
                           onTap: () => Navigator.pop(context, member),
                         ));

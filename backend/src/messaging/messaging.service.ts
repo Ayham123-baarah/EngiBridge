@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { memberSearch } from '../auth/member-identity.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MessagingRealtimeService } from './messaging-realtime.service.js';
@@ -49,17 +50,13 @@ export class MessagingService {
   constructor(private readonly prisma: PrismaService, @Optional() private readonly realtime?: MessagingRealtimeService) {}
 
   async searchRecipients(actorId: string, rawQuery: string) {
-    const query = rawQuery.trim();
-    if (query.length < 1 || query.length > 80) throw new BadRequestException('Enter 1–80 characters');
-    // Treat LIKE metacharacters literally, not as a directory-wide wildcard.
-    const literal = query.replace(/[\\%_]/g, '\\$&');
     const rows = await this.prisma.user.findMany({
       where: { id: { not: actorId }, status: 'ACTIVE', emailVerifiedAt: { not: null },
-        name: { contains: literal, mode: 'insensitive' } },
+        ...memberSearch(rawQuery) },
       orderBy: [{ name: 'asc' }, { id: 'asc' }], take: 20,
-      select: publicParticipant,
+      select: { ...publicParticipant, username: true },
     });
-    return { items: rows.map(presentParticipant) };
+    return { items: rows.map(row => ({ ...presentParticipant(row), username: row.username })) };
   }
 
   async openConversation(actorId: string, recipientId: string) {

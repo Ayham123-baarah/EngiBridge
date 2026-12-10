@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_latest_project.dart';
 import '../design_system/widgets/engi_hover.dart';
+import '../design_system/widgets/profile_identity_header.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
 import '../design_system/widgets/project_save_button.dart';
 import '../models/hardware_project.dart';
@@ -216,25 +217,11 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     }
   }
 
-  Widget _avatar(String? ownerId) {
-    final fallback = const Icon(Icons.person_outline, color: EngiColors.accentDark, size: 23);
-    return ClipOval(
-      child: SizedBox(width: 40, height: 40, child: ColoredBox(
-        color: EngiColors.accent.withValues(alpha: .14),
-        child: FutureBuilder<ProfileIdentity?>(
-          future: ownerId == null ? null :
-            _authorProfiles.putIfAbsent(ownerId, () => _loadAuthor(ownerId)),
-          builder: (context, snapshot) {
-            final url = snapshot.data?.avatarUrl;
-            if (url == null || url.isEmpty) return fallback;
-            return Image.network(url, fit: BoxFit.cover,
-              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
-                frame != null || wasSynchronouslyLoaded ? child : fallback,
-              errorBuilder: (_, _, _) => fallback);
-          }),
-      )),
-    );
-  }
+  Widget _avatar(String? ownerId, String name) => FutureBuilder<ProfileIdentity?>(
+    key: ValueKey(ownerId),
+    future: ownerId == null ? null : _authorProfiles.putIfAbsent(ownerId, () => _loadAuthor(ownerId)),
+    builder: (context, snapshot) => ProfileAvatar(name: name, url: snapshot.data?.avatarUrl, radius: 20),
+  );
 
   Widget _featuredCard(BuildContext context, double width) {
     final p = widget.project;
@@ -289,7 +276,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     );
 
     final author = Row(children: [
-      _avatar(p.ownerId),
+      _avatar(p.ownerId, p.ownerName),
       const SizedBox(width: 9),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
         children: [

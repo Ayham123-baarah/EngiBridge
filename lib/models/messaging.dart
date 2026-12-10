@@ -22,14 +22,15 @@ Map<String, dynamic> _object(Object? value) {
 }
 
 class ChatParticipant {
-  const ChatParticipant({required this.id, required this.name, this.avatarUrl});
-  final String id, name;
+  const ChatParticipant({required this.id, required this.name, this.avatarUrl, this.username = ''});
+  final String id, name, username;
   final String? avatarUrl;
 
   factory ChatParticipant.fromJson(Map<String, dynamic> json) {
     final id = _string(json, 'id');
     final path = json['avatarUrl'];
     return ChatParticipant(id: id, name: _string(json, 'name'),
+      username: json['username'] as String? ?? '',
       avatarUrl: path is String && path.startsWith('/profiles/$id/photos/avatar/')
           ? ProfileIdentity.mediaUrl(path) : null);
   }
