@@ -105,8 +105,8 @@ class EngiGlobalHeader extends StatelessWidget {
         _menuItem(GlobalAccountAction.projects, Icons.folder_open_outlined, 'My projects'),
         _menuItem(GlobalAccountAction.favorites, Icons.favorite_border, 'Favorites'),
         const PopupMenuDivider(),
-        _menuItem(GlobalAccountAction.settings, Icons.settings_outlined, 'Settings'),
-        _menuItem(GlobalAccountAction.security, Icons.lock_outline, 'Security & privacy'),
+        _menuItem(GlobalAccountAction.settings, Icons.settings_outlined, 'Settings & privacy'),
+        _menuItem(GlobalAccountAction.security, Icons.lock_outline, 'Security'),
         if (admin) ...[
           const PopupMenuDivider(),
           _menuItem(GlobalAccountAction.administration, Icons.admin_panel_settings_outlined, 'Administration'),
@@ -139,9 +139,11 @@ class EngiGlobalHeader extends StatelessWidget {
         builder: (context, count, _) => _action(context, label: 'Messages',
           icon: Icons.chat_bubble_outline, onTap: onMessages, selected: activePage == 5, count: count)),
       ValueListenableBuilder<int>(valueListenable: invitations,
-        builder: (context, count, _) => _action(context, label: 'Notifications',
-          icon: Icons.notifications_outlined, onTap: onNotifications,
-          selected: activePage == 6, count: count)),
+        builder: (context, pending, _) => ValueListenableBuilder<int>(
+          valueListenable: unread,
+          builder: (context, count, _) => _action(context, label: 'Notifications',
+            icon: Icons.notifications_outlined, onTap: onNotifications,
+            selected: activePage == 6, count: count + pending))),
       const SizedBox(width: 4),
       if (showName) ...[
         const SizedBox(height: 30, child: VerticalDivider(width: 16)),
