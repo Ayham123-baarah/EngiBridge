@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ProjectStatus, ProjectType } from '../generated/prisma/client.js';
+import { Prisma, ProjectStatus, ProjectType } from '../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { ProjectsService } from './projects.service.js';
 
@@ -41,6 +41,60 @@ describe('ProjectsService', () => {
     project.findFirst.mockResolvedValue(null);
     await expect(service.invite(id, ownerId, 'student@example.com')).rejects.toThrow('Project not found');
     expect(projectMember.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['declined', 'left'])('allows a new pending invitation after a member %s', async (previousAction) => {
+    const { service, projectMember } = fixture();
+    const memberId = 'old-membership';
+    if (previousAction === 'declined') {
+      await service.respond(memberId, 'other-user', false);
+    } else {
+      await service.leave(memberId, 'other-user');
+    }
+    expect(projectMember.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: 'DECLINED' }),
+    }));
+    projectMember.create.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError(
+      'Unique membership', { code: 'P2002', clientVersion: '7.10.1' },
+    ));
+    await expect(service.invite(id, ownerId, 'student@example.com')).resolves.toEqual({ invited: true });
+    expect(projectMember.updateMany).toHaveBeenLastCalledWith({
+      where: { projectId: id, userId: 'other-user', status: 'DECLINED',
+        project: { ownerId, archivedAt: null },
+        user: { status: 'ACTIVE', emailVerifiedAt: { not: null } } },
+      data: { id: expect.any(String), status: 'PENDING', createdAt: expect.any(Date), respondedAt: null },
+    });
+    const newId = projectMember.updateMany.mock.calls.at(-1)![0].data.id;
+    expect(newId).not.toBe(memberId);
+    // A stale response cannot act on the renewed invitation's new ID.
+    projectMember.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(service.respond(memberId, 'other-user', true)).rejects.toThrow('no longer available');
+    await expect(service.respond(newId, 'other-user', true)).resolves.toEqual({ accepted: true });
+    expect(projectMember.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: newId, userId: 'other-user', status: 'PENDING' }),
+    }));
+  });
+
+  it('rejects duplicate invitations without resetting pending or accepted memberships', async () => {
+    const { service, projectMember } = fixture();
+    projectMember.create.mockRejectedValue(new Prisma.PrismaClientKnownRequestError(
+      'Unique membership', { code: 'P2002', clientVersion: '7.10.1' },
+    ));
+    projectMember.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.invite(id, ownerId, 'student@example.com')).rejects.toThrow(
+      'This member already has an invitation or membership',
+    );
+    expect(projectMember.updateMany).toHaveBeenCalledTimes(1);
+    expect(projectMember.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: 'DECLINED', projectId: id, userId: 'other-user' }),
+    }));
+  });
+
+  it('propagates unexpected invitation database failures instead of renewing a membership', async () => {
+    const { service, projectMember } = fixture();
+    projectMember.create.mockRejectedValue(new Error('Database unavailable'));
+    await expect(service.invite(id, ownerId, 'student@example.com')).rejects.toThrow('Database unavailable');
+    expect(projectMember.updateMany).not.toHaveBeenCalled();
   });
 
   it('only changes pending invitations belonging to the authenticated recipient', async () => {

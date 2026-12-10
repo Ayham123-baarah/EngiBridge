@@ -1,6 +1,7 @@
 import {
   BadRequestException, ConflictException, Injectable, NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma, ProjectStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateProjectDto, EditProjectDto, ProjectListQuery } from './dto/project.dto.js';
@@ -193,10 +194,21 @@ export class ProjectsService {
         data: { projectId: id, userId: user.id, status: 'PENDING' },
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+        throw error;
+      }
+      // A decline or a departure ends membership, not the ability to invite
+      // again. Only revive a declined row; never overwrite a pending or
+      // accepted membership, including concurrent invitation attempts.
+      // Rotate its ID so stale respond/leave requests cannot affect a new invite.
+      const renewed = await this.prisma.projectMember.updateMany({
+        where: { projectId: id, userId: user.id, status: 'DECLINED',
+          project: { ownerId, archivedAt: null }, user: activeMemberUser },
+        data: { id: randomUUID(), status: 'PENDING', createdAt: new Date(), respondedAt: null },
+      });
+      if (renewed.count !== 1) {
         throw new ConflictException('This member already has an invitation or membership');
       }
-      throw error;
     }
     return { invited: true };
   }
