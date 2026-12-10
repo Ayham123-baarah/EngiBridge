@@ -15,7 +15,7 @@ import { SellerContactDto } from './dto/seller-contact.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import * as argon2 from 'argon2';
-import { normalizeUsername } from './member-identity.js';
+import { normalizeUsername, usernameCandidate } from './member-identity.js';
 
 @Injectable()
 export class AuthService {
@@ -126,39 +126,37 @@ export class AuthService {
       type: argon2.argon2id,
     });
 
-    try {
-      const user = await this.prisma.user.create({
-        data: {
-          name: data.name.trim(),
-          ...(username === undefined ? {} : { username }),
-          email,
-          passwordHash,
-          role: Role.USER,
-        },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          username: true,
-          createdAt: true,
-        },
-      });
-
-      return {
-        message: 'Account created successfully',
-        user,
-      };
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException('Email or username already registered');
+    // Explicit handles are never changed. For automatic handles, retry a
+    // unique-constraint collision with the next candidate (including races).
+    for (let attempt = 0; attempt < (username === undefined ? 100 : 1); attempt++) {
+      const candidate = username ?? usernameCandidate(data.name, attempt);
+      try {
+        const user = await this.prisma.user.create({
+          data: {
+            name: data.name.trim(),
+            username: candidate,
+            email,
+            passwordHash,
+            role: Role.USER,
+          },
+          select: {
+            id: true, name: true, email: true, role: true, username: true, createdAt: true,
+          },
+        });
+        return { message: 'Account created successfully', user };
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+          throw error;
+        }
+        if (username !== undefined) {
+          throw new ConflictException('Email or username already registered');
+        }
+        if (await this.prisma.user.findUnique({ where: { email } })) {
+          throw new ConflictException('Email already registered');
+        }
       }
-
-      throw error;
     }
+    throw new ConflictException('Could not generate a username. Please choose one.');
   }
 
   // LOGIN: Verify credentials and issue an access token
