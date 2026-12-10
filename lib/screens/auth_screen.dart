@@ -71,6 +71,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         return name.length < 2 || name.length > 80
             ? 'Enter a name (2–80 characters)' : null;
       case 'Username':
+        if (_usernameController.text.trim().isEmpty) return null;
         return RegExp(r'^[A-Za-z0-9][A-Za-z0-9._]{2,39}$').hasMatch(_usernameController.text.trim())
             ? null : '3–40 letters, numbers, dots or underscores';
       case 'Email address':
@@ -118,7 +119,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     try {
       if (_isSignUp) {
         await authSession.signUp(_nameController.text.trim(), email, password,
-          username: _usernameController.text.trim().toLowerCase());
+          username: _usernameController.text.trim().isEmpty
+            ? null : _usernameController.text.trim().toLowerCase());
       } else {
         await authSession.login(email, password);
       }
@@ -375,7 +377,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             onChanged: _fieldChanged,
                             textInputAction: TextInputAction.next,
                             autocorrect: false, enableSuggestions: false,
-                            decoration: _field('Username', Icons.alternate_email),
+                            decoration: _field('Username', Icons.alternate_email).copyWith(
+                              hintText: 'Optional · generated if empty'),
                           )),
                           const SizedBox(height: 12),
                         ],
