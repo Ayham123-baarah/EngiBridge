@@ -160,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Text('No marketplace products yet.')
                     else if (preview.isNotEmpty)
                       EngiRecentProductsSlider(header: header, showControls: true,
-                        heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 52,
+                        heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 36,
                         cards: [for (final product in preview) _product(product)]),
                     const SizedBox(height: 36),
                     EngiReveal(child: HomeLatestProjects(
