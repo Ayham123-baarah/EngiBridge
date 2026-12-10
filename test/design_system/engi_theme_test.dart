@@ -12,7 +12,9 @@ double contrast(Color a, Color b) {
 void main() {
   test('light theme uses approved warm palette', () {
     final theme = EngiTheme.light;
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFEBDAB5));
+    expect(theme.scaffoldBackgroundColor, const Color(0xFFFAF7F0));
+    expect(theme.colorScheme.surface, Colors.white);
+    expect(theme.colorScheme.outlineVariant, const Color(0xFFE4DBCD));
     expect(theme.colorScheme.primary, const Color(0xFF5A2414));
     expect(theme.colorScheme.primaryContainer, const Color(0xFF26A8A1));
     expect(theme.navigationBarTheme.backgroundColor, EngiColors.primary);
