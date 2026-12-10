@@ -138,8 +138,8 @@ class EngiProductCard extends StatelessWidget {
         .copyWith(fontWeight: FontWeight.w700);
     final supplierStyle = theme.textTheme.bodySmall!
         .copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final title = Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-      style: titleStyle);
+    final title = Tooltip(message: name, child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+      style: titleStyle));
     final seller = _seller(context, supplierStyle);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,12 +333,12 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final amount = Text(formatPrice(price), maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800));
+      style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800, letterSpacing: -.4));
     final action = EngiBrowseCard.details(onDetails);
     return EngiBrowseCard(
       cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
       media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
-        Padding(padding: EdgeInsets.fromLTRB(4, isStudentListing != null || onQuickView != null || _hasFavorite ? 39 : 4, 4, 4),
+        Padding(padding: EdgeInsets.fromLTRB(4, isStudentListing != null || onQuickView != null || _hasFavorite ? 35 : 4, 2, 4),
           child: _photo()),
         if (isStudentListing != null)
           Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
