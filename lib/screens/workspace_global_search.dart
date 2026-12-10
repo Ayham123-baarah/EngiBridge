@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
@@ -42,6 +43,8 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
   bool _loading = false;
   List<WorkspaceSearchResult> _results = [];
   List<String> _errors = [];
+  int _selectedIndex = 0;
+  List<GlobalKey> _resultKeys = [];
 
   @override
   void initState() {
@@ -71,6 +74,8 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
     setState(() {
       _version++;
       _results = [];
+      _resultKeys = [];
+      _selectedIndex = 0;
       _errors = [];
       _loading = value.trim().isNotEmpty && value.trim() != '@';
     });
@@ -83,7 +88,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
     if (query.isEmpty || query == '@') return;
     final version = ++_version;
     final scope = query.startsWith('@') ? WorkspaceSearchScope.people : _scope;
-    setState(() { _loading = true; _results = []; _errors = []; });
+    setState(() { _loading = true; _results = []; _resultKeys = []; _selectedIndex = 0; _errors = []; });
     final errors = <String>[];
     Future<List<WorkspaceSearchResult>> safe(String label,
         Future<List<WorkspaceSearchResult>> Function() load) async {
@@ -128,16 +133,31 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
     setState(() {
       _loading = false;
       _results = groups.expand((group) => group).toList();
+      _resultKeys = List.generate(_results.length, (_) => GlobalKey());
+      _selectedIndex = 0;
       _errors = errors;
     });
   }
 
   void _submit() {
     if (!_loading && _results.isNotEmpty) {
-      Navigator.pop(context, _results.first);
+      Navigator.pop(context, _results[_selectedIndex]);
     } else {
       unawaited(_search());
     }
+  }
+
+  void _moveSelection(int delta) {
+    if (_results.isEmpty || _loading) return;
+    setState(() => _selectedIndex = (_selectedIndex + delta).clamp(0, _results.length - 1).toInt());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _selectedIndex >= _resultKeys.length) return;
+      final row = _resultKeys[_selectedIndex].currentContext;
+      if (row != null) {
+        unawaited(Scrollable.ensureVisible(row, alignment: .5,
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 120)));
+      }
+    });
   }
 
   String _label(WorkspaceSearchScope scope) => switch (scope) {
@@ -167,7 +187,10 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Dialog(
+    return CallbackShortcuts(bindings: {
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => _moveSelection(1),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _moveSelection(-1),
+    }, child: Dialog(
       insetPadding: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
@@ -211,17 +234,18 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
                   ? 'Type a name, component or project to get started.' : _errors.isNotEmpty
                     ? 'Some searches could not be completed.' : 'No matching results.',
                 textAlign: TextAlign.center))
-            : ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+            : SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
-                child: Text('${_results.length} matching results', style: theme.textTheme.bodySmall)),
+                child: Text('${_results.length} results shown', style: theme.textTheme.bodySmall)),
               for (final scope in WorkspaceSearchScope.values.skip(1))
                 if (_results.any((r) => r.scope == scope)) ...[
                   Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
                     child: Text(_label(scope).toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(
                       color: EngiColors.accentDark, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
                   for (final result in _results.where((r) => r.scope == scope))
-                    ListTile(leading: _leading(result),
-                      selected: identical(result, _results.first),
+                    ListTile(key: _resultKeys[_results.indexOf(result)], leading: _leading(result),
+                      selected: _results.indexOf(result) == _selectedIndex,
                       selectedTileColor: EngiColors.accent.withValues(alpha: .08),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       title: Text(result.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -229,13 +253,13 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
                       trailing: const Icon(Icons.north_east, size: 18),
                       onTap: () => Navigator.pop(context, result)),
                 ],
-            ])),
+            ]))),
           const Divider(height: 1),
           Padding(padding: const EdgeInsets.all(12), child: Text(_results.isNotEmpty
-            ? 'Enter to open the first result · Esc to close'
+            ? '↑ ↓ Navigate · Enter to open · Esc to close'
             : 'Search published projects, marketplace listings and members.',
             textAlign: TextAlign.center, style: theme.textTheme.bodySmall)),
         ])),
-    );
+    ));
   }
 }
