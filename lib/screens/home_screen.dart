@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_reveal.dart';
+import '../design_system/widgets/engi_section_heading.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -113,7 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return LayoutBuilder(builder: (context, viewport) {
       return EngiPageScroll(
         maxWidth: EngiContent.maxWidth,
@@ -126,21 +126,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 final loading = snapshot.connectionState != ConnectionState.done;
                 final items = cached ?? [];
                 final preview = latestComponents(items, limit: 12);
-                final header = Row(children: [
-                      Expanded(child: Text('Recently added',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'], fontWeight: FontWeight.w700,
-                          color: EngiColors.primary))),
-                      IconButton(
-                        tooltip: 'Refresh recently added components',
-                        onPressed: snapshot.connectionState == ConnectionState.done
-                            ? () => setState(() => _catalog = _loadCatalog())
-                            : null,
-                        icon: const Icon(Icons.refresh, size: 20),
-                      ),
-                      TextButton(onPressed: () => widget.onNavigate(2),
-                        child: const Text('View marketplace')),
-                    ]);
+                final header = EngiSectionHeading(
+                  title: 'Recently added',
+                  subtitle: 'Discover the latest components and student listings.',
+                  actions: [
+                    IconButton(
+                      tooltip: 'Refresh recently added components',
+                      onPressed: snapshot.connectionState == ConnectionState.done
+                        ? () => setState(() => _catalog = _loadCatalog()) : null,
+                      icon: const Icon(Icons.refresh, size: 20),
+                    ),
+                    TextButton.icon(onPressed: () => widget.onNavigate(2),
+                      label: const Text('View marketplace'),
+                      icon: const Icon(Icons.arrow_forward, size: 18),
+                      iconAlignment: IconAlignment.end),
+                  ]);
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     EngiHeroSlider(onNavigate: widget.onNavigate),
@@ -162,14 +162,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       EngiRecentProductsSlider(header: header,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 28,
                         cards: [for (final product in preview) _product(product)]),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 36),
                     EngiReveal(child: HomeLatestProjects(
                       onBrowse: widget.onBrowseProjects ?? () => widget.onNavigate(1),
                        onOpenProject: widget.onOpenProject,
                       favorites: widget.favorites, projectFavorites: widget.projectFavorites,
                       onSavedChanged: widget.onProjectSavedChanged,
                       refreshVersion: widget.projectRevision, active: widget.active)),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 36),
                     EngiHomeAiTools(onOpen: widget.onAiTool),
                   ],
                 );
