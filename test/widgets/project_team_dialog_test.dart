@@ -5,12 +5,18 @@ import 'package:engibridge/screens/project_team_dialog.dart';
 import 'package:engibridge/services/hardware_projects_repository.dart';
 
 class _TeamRepository extends HardwareProjectsRepository {
-  String? invitedEmail;
+  String? invitedEmail, invitedUser;
   bool accepted = false;
   @override
   Future<List<Map<String, dynamic>>> team(String id) async => [
-    if (invitedEmail != null) {'id': 'membership', 'status': 'PENDING', 'user': {'name': 'Student'}},
+    if (invitedEmail != null || invitedUser != null) {'id': 'membership', 'status': 'PENDING', 'user': {'name': 'Student'}},
   ];
+  @override
+  Future<List<Map<String, dynamic>>> searchMembers(String query) async => [
+    {'id': 'student-id', 'name': 'Student', 'username': 'student.one'},
+  ];
+  @override
+  Future<void> inviteUser(String id, String userId) async { invitedUser = userId; }
   @override
   Future<void> inviteMember(String id, String email) async { invitedEmail = email; }
   @override
@@ -50,6 +56,26 @@ void main() {
     expect(repo.invitedEmail, 'student@example.com');
     expect(find.text('Invitation pending'), findsOneWidget);
     expect(find.text('Team project'), findsOneWidget);
+  });
+
+  testWidgets('username search selects an account and invites its immutable ID', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repo = _TeamRepository();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (context) =>
+      TextButton(onPressed: () => showProjectTeamDialog(context, repo, 'project'), child: const Text('Open'))))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '@student');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@student.one'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send invitation'));
+    await tester.pumpAndSettle();
+    expect(repo.invitedUser, 'student-id');
+    expect(repo.invitedEmail, isNull);
+    expect(find.text('Invitation pending'), findsOneWidget);
   });
 
   testWidgets('recipient accepts an invitation and can see their membership', (tester) async {

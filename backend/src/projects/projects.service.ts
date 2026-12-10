@@ -2,6 +2,7 @@ import {
   BadRequestException, ConflictException, Injectable, NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
 import { Prisma, ProjectStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateProjectDto, EditProjectDto, ProjectListQuery } from './dto/project.dto.js';
@@ -175,20 +176,33 @@ export class ProjectsService {
 
   async team(id: string, ownerId: string) {
     await this.teamOwner(id, ownerId);
-    return { items: await this.prisma.projectMember.findMany({
-      where: { projectId: id, userId: { not: null }, status: { in: ['PENDING', 'ACCEPTED', 'DECLINED'] } },
-      select: { id: true, status: true, user: { select: memberIdentity } },
-      orderBy: { createdAt: 'asc' },
-    }) };
+    const [rows, owner] = await Promise.all([
+      this.prisma.projectMember.findMany({
+        where: { projectId: id, userId: { not: null }, status: { in: ['PENDING', 'ACCEPTED', 'DECLINED'] } },
+        select: { id: true, status: true, user: { select: memberPhotoSelect } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.user.findFirst({ where: { id: ownerId }, select: memberPhotoSelect }),
+    ]);
+    return { owner: owner ? presentMember(owner) : null,
+      items: rows.map(({ user, ...row }) => ({ ...row, user: user ? presentMember(user) : null })) };
   }
 
   async invite(id: string, ownerId: string, email: string) {
+    return this.inviteMatching(id, ownerId, { email: { equals: email.trim(), mode: 'insensitive' } });
+  }
+
+  async inviteUser(id: string, ownerId: string, userId: string) {
+    return this.inviteMatching(id, ownerId, { id: userId });
+  }
+
+  private async inviteMatching(id: string, ownerId: string, match: Prisma.UserWhereInput) {
     await this.teamOwner(id, ownerId);
     const user = await this.prisma.user.findFirst({
-      where: { email: { equals: email.trim(), mode: 'insensitive' }, ...activeMemberUser },
+      where: { ...match, ...activeMemberUser },
       select: { id: true },
     });
-    if (!user || user.id === ownerId) throw new BadRequestException('Enter the email of another active, verified member');
+    if (!user || user.id === ownerId) throw new BadRequestException('Select another active, verified member');
     try {
       await this.prisma.projectMember.create({
         data: { projectId: id, userId: user.id, status: 'PENDING' },
@@ -214,14 +228,17 @@ export class ProjectsService {
   }
 
   async invitations(userId: string) {
-    return { items: await this.prisma.projectMember.findMany({
+    const rows = await this.prisma.projectMember.findMany({
       where: { userId, status: { in: ['PENDING', 'ACCEPTED'] },
         project: { archivedAt: null, owner: activeMemberUser } },
       select: { id: true, status: true, project: { select: {
-        id: true, title: true, status: true, owner: { select: memberIdentity },
+        id: true, title: true, status: true, owner: { select: memberPhotoSelect },
       } } },
       orderBy: { createdAt: 'desc' },
-    }) };
+    });
+    return { items: rows.map(({ project, ...row }) => ({
+      ...row, project: { ...project, owner: presentMember(project.owner) },
+    })) };
   }
 
   async respond(memberId: string, userId: string, accept: boolean) {

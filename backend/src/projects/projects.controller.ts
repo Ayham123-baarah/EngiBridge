@@ -90,6 +90,13 @@ export class ProjectsController {
     return this.projects.invite(id, req.user.sub, body.email);
   }
 
+  @Post(':id/team/users/:userId')
+  @UseGuards(JwtAuthGuard)
+  inviteUser(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.projects.inviteUser(id, req.user.sub, userId);
+  }
+
   @Patch(':id/team/:memberId/cancel')
   @UseGuards(JwtAuthGuard)
   cancel(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,

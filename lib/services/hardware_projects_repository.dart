@@ -47,8 +47,22 @@ class HardwareProjectsRepository {
     return HardwareProjectPage.fromJson(await authSession.authorizedRequest('GET', route));
   }
 
-  Future<List<Map<String, dynamic>>> team(String id) async =>
-    projectRows((await authSession.authorizedRequest('GET', '/projects/$id/team'))['items']);
+  Future<List<Map<String, dynamic>>> team(String id) async {
+    final result = await authSession.authorizedRequest('GET', '/projects/$id/team');
+    return [
+      if (result['owner'] is Map) {'id': 'owner', 'status': 'OWNER', 'user': result['owner']},
+      ...projectRows(result['items']),
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> searchMembers(String query) async {
+    final path = Uri(path: '/profiles/search', queryParameters: {'q': query.trim()}).toString();
+    return projectRows((await authSession.authorizedRequest('GET', path))['items']);
+  }
+
+  Future<void> inviteUser(String id, String userId) async {
+    await authSession.authorizedRequest('POST', '/projects/$id/team/users/${Uri.encodeComponent(userId)}', body: {});
+  }
 
   Future<void> inviteMember(String id, String email) async {
     await authSession.authorizedRequest('POST', '/projects/$id/team', body: {'email': email.trim()});

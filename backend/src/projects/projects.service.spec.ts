@@ -43,6 +43,17 @@ describe('ProjectsService', () => {
     expect(projectMember.create).toHaveBeenCalledTimes(1);
   });
 
+  it('invites by immutable user ID with the same owner and verified-member checks', async () => {
+    const { service, user, projectMember } = fixture();
+    await service.inviteUser(id, ownerId, 'other-user');
+    expect(user.findFirst).toHaveBeenCalledWith({ where: {
+      id: 'other-user', status: 'ACTIVE', emailVerifiedAt: { not: null },
+    }, select: { id: true } });
+    expect(projectMember.create).toHaveBeenCalledWith({
+      data: { projectId: id, userId: 'other-user', status: 'PENDING' },
+    });
+  });
+
   it.each(['declined', 'left'])('allows a new pending invitation after a member %s', async (previousAction) => {
     const { service, projectMember } = fixture();
     const memberId = 'old-membership';

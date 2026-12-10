@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../models/profile_identity.dart';
+import '../design_system/widgets/profile_identity_header.dart';
 import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
 
@@ -21,6 +24,11 @@ class _ProjectTeamDialog extends StatefulWidget {
 
 class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
   final _email = TextEditingController();
+  List<Map<String, dynamic>> _results = [];
+  Map<String, dynamic>? _selected;
+  bool _searching = false, _searched = false;
+  int _searchVersion = 0;
+  Timer? _debounce;
   List<Map<String, dynamic>> _rows = [];
   bool _loading = true, _busy = false, _changed = false;
   String? _error;
@@ -35,6 +43,7 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _email.dispose();
     super.dispose();
   }
@@ -68,16 +77,57 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
     }
   }
 
+  void _searchChanged(String value) {
+    _debounce?.cancel();
+    final version = ++_searchVersion;
+    setState(() { _selected = null; _results = []; _searching = false; _searched = false; _error = null; });
+    final query = value.trim();
+    if (query.isEmpty || query == '@' || query.length > 80 || (query.contains('@') && !query.startsWith('@'))) return;
+    _debounce = Timer(const Duration(milliseconds: 300), () => _search(query, version));
+  }
+
+  Future<void> _search(String query, int version) async {
+    if (!mounted || version != _searchVersion) return;
+    setState(() { _searching = true; _searched = true; });
+    try {
+      final rows = await _repo.searchMembers(query);
+      if (mounted && version == _searchVersion) setState(() => _results = rows);
+    } catch (e) {
+      if (mounted && version == _searchVersion) setState(() => _error = _message(e));
+    } finally {
+      if (mounted && version == _searchVersion) setState(() => _searching = false);
+    }
+  }
+
   Future<void> _invite() async {
+    final selected = _selected;
     final email = _email.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      setState(() => _error = 'Enter your teammate’s registered email address.');
+    if (selected == null && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _error = 'Select a member from the search results.');
       return;
     }
     await _mutate(() async {
-      await _repo.inviteMember(widget.projectId!, email);
-      if (mounted) _email.clear();
+      if (selected != null) {
+        await _repo.inviteUser(widget.projectId!, selected['id'] as String);
+      } else {
+        await _repo.inviteMember(widget.projectId!, email);
+      }
+      if (mounted) {
+        _debounce?.cancel();
+        _searchVersion++;
+        _email.clear();
+        setState(() { _selected = null; _results = []; _searched = false; _searching = false; });
+      }
     });
+  }
+
+  Widget _avatar(Map? user, {String fallback = 'Member'}) => ProfileAvatar(
+    name: user?['name']?.toString() ?? fallback,
+    url: ProfileIdentity.mediaUrl(user?['avatarUrl']), radius: 20);
+
+  String _handle(Map? user) {
+    final name = user?['username']?.toString() ?? '';
+    return name.isEmpty ? '' : '@$name';
   }
 
   Future<void> _leave(String id) async {
@@ -97,10 +147,11 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
     final status = row['status'] as String;
     final id = row['id'] as String;
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-      const CircleAvatar(child: Icon(Icons.person_outline)),
+      _avatar(user),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(user?['name']?.toString() ?? 'Member', style: const TextStyle(fontWeight: FontWeight.w700)),
+        if (_handle(user).isNotEmpty) Text(_handle(user), style: Theme.of(context).textTheme.bodySmall),
         Text(switch (status) { 'ACCEPTED' => 'Accepted · Co-author', 'DECLINED' => 'Declined or left', _ => 'Invitation pending' }),
       ])),
       if (status == 'PENDING') IconButton(tooltip: 'Cancel invitation', onPressed: _busy ? null :
@@ -117,7 +168,11 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(project['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 5),
-        Text('Invited by ${owner['name']}'),
+        Row(children: [_avatar(owner), const SizedBox(width: 10), Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Invited by ${owner['name']}'),
+            if (_handle(owner).isNotEmpty) Text(_handle(owner), style: Theme.of(context).textTheme.bodySmall),
+          ]))]),
         Text(pending ? 'Pending invitation' : project['status'] == 'APPROVED' ? 'Accepted · Published' : 'Accepted · Not published yet'),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -144,18 +199,40 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
       content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(_manage
-            ? 'Individual projects need no teammates. Invite registered members by email to share authorship. Only accepted members appear publicly.'
+            ? 'Individual projects need no teammates. Find teammates by name or username to share authorship. Only accepted members appear publicly.'
             : 'Accept an invitation to share authorship. Published projects will appear in your profile and My projects.'),
           if (_manage) ...[
             const SizedBox(height: 16),
             Text(_rows.any((row) => row['status'] == 'ACCEPTED' || row['status'] == 'PENDING')
               ? 'Team project' : 'Individual project', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            const ListTile(leading: CircleAvatar(child: Icon(Icons.person_outline)),
-              title: Text('You'), subtitle: Text('Project owner')),
+            for (final row in _rows.where((row) => row['status'] == 'OWNER'))
+              ListTile(leading: _avatar(row['user'] as Map?, fallback: 'You'),
+                title: Text((row['user'] as Map?)?['name']?.toString() ?? 'You'),
+                subtitle: Text(['Project owner', _handle(row['user'] as Map?)].where((s) => s.isNotEmpty).join(' · '))),
+            if (!_rows.any((row) => row['status'] == 'OWNER'))
+              const ListTile(leading: ProfileAvatar(name: 'You', radius: 20),
+                title: Text('You'), subtitle: Text('Project owner')),
             const SizedBox(height: 8),
-            TextField(controller: _email, enabled: !_busy, keyboardType: TextInputType.emailAddress,
-              maxLength: 254, decoration: const InputDecoration(labelText: 'Teammate’s registered email')),
+            TextField(controller: _email, enabled: !_busy,
+              onChanged: _searchChanged,
+              maxLength: 254, decoration: const InputDecoration(
+                labelText: 'Search name or @username', counterText: '',
+                prefixIcon: Icon(Icons.search), helperText: 'You can also enter a registered email.')),
+            if (_searching) const LinearProgressIndicator(minHeight: 2),
+            if (_searched && !_searching && _results.isEmpty && _error == null)
+              const Padding(padding: EdgeInsets.all(8), child: Text('No matching members.')),
+            if (_selected != null)
+              ListTile(leading: _avatar(_selected), title: Text(_selected!['name'].toString()),
+                subtitle: Text(_handle(_selected)),
+                trailing: IconButton(tooltip: 'Clear selection', onPressed: _busy ? null : () {
+                  _email.clear(); _searchChanged('');
+                }, icon: const Icon(Icons.close)))
+            else for (final user in _results)
+              ListTile(leading: _avatar(user), title: Text(user['name'].toString()),
+                subtitle: Text(_handle(user)), trailing: const Icon(Icons.person_add_alt_1),
+                onTap: _busy ? null : () => setState(() => _selected = user)),
+            const SizedBox(height: 8),
             Align(alignment: Alignment.centerRight, child: FilledButton.icon(
               onPressed: _busy || _loading ? null : _invite, icon: const Icon(Icons.person_add_alt_1),
               label: const Text('Send invitation'))),
@@ -164,10 +241,11 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
           if (_loading || _busy) const LinearProgressIndicator(minHeight: 2),
           if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-          if (!_loading && _rows.isEmpty && _error == null)
+          if (!_loading && !_rows.any((row) => row['status'] != 'OWNER') && _error == null)
             Padding(padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(_manage ? 'No team members or invitations yet.' : 'No project invitations or memberships yet.')),
-          for (final row in _rows) if (_manage) _member(row) else _invitation(row),
+          for (final row in _rows.where((row) => row['status'] != 'OWNER'))
+            if (_manage) _member(row) else _invitation(row),
         ],
       ))),
       actions: [TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _changed), child: const Text('Done'))],
