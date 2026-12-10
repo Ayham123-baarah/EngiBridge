@@ -59,7 +59,7 @@ void main() {
     unread.dispose();
     invitations.dispose();
   });
-  testWidgets('desktop header shows workspace label and keeps search available', (tester) async {
+  testWidgets('desktop header aligns search and utility controls without redundant page titles', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final controller = TextEditingController();
@@ -70,9 +70,15 @@ void main() {
       controller: controller, onSearch: (_) => searched = true,
       onMessages: () {}, onNotifications: () {}, onAccount: (_) {},
       name: 'Member', unread: unread, invitations: invitations,
-      pageLabel: 'Marketplace',
     ))));
-    expect(find.text('Marketplace'), findsOneWidget);
+    expect(find.text('Marketplace'), findsNothing);
+    expect(find.text('Home'), findsNothing);
+    final search = find.byKey(const ValueKey('global-search'));
+    final message = find.byTooltip('Messages');
+    final bell = find.byTooltip('Notifications');
+    expect(tester.getCenter(search).dy, closeTo(tester.getCenter(message).dy, 1));
+    expect(tester.getCenter(search).dy, closeTo(tester.getCenter(bell).dy, 1));
+    expect(tester.getSize(find.ancestor(of: search, matching: find.byType(SizedBox)).first).height, 48);
     await tester.tap(find.byKey(const ValueKey('global-search')));
     expect(searched, isTrue);
     expect(tester.takeException(), isNull);
