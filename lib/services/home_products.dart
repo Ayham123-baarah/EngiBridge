@@ -1,4 +1,5 @@
 import '../services/auth_session.dart';
+import '../models/profile_identity.dart';
 
 /// Home uses the same approved listing IDs as Marketplace details.
 Future<List<Map<String, dynamic>>> loadHomeProducts(AuthApi api) async {
@@ -31,6 +32,7 @@ Future<List<Map<String, dynamic>>> loadHomeProducts(AuthApi api) async {
         'categoryName': names['${listing['categoryId']}'] ?? 'Student listing',
         'supplierName': (listing['seller'] as Map?)?['name'] ?? 'Student seller',
         'sellerId': (listing['seller'] as Map?)?['id'],
+        'sellerAvatarUrl': ProfileIdentity.mediaUrl((listing['seller'] as Map?)?['avatarUrl']),
         'description': listing['description'],
         'quantityAvailable': listing['quantityAvailable'],
         'isStudentListing': true,

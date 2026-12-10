@@ -21,7 +21,7 @@ class EngiProductDetails extends StatefulWidget {
     this.onManageListing,
     this.onContactSeller,
     this.onSellerProfile,
-    this.sellerId,
+    this.sellerAvatarUrl,
     this.condition,
     this.quantity,
     this.onSupplierLink,
@@ -44,7 +44,7 @@ class EngiProductDetails extends StatefulWidget {
   final VoidCallback? onManageListing;
   final VoidCallback? onContactSeller;
   final VoidCallback? onSellerProfile;
-  final String? sellerId;
+  final String? sellerAvatarUrl;
   final String? condition;
   final String? quantity;
   final VoidCallback? onSupplierLink;
@@ -131,7 +131,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
         const SizedBox(height: 16),
         Row(children: [
           if (widget.isStudentListing)
-            MemberProfileAvatar(name: widget.supplier, userId: widget.sellerId, radius: 20)
+            ProfileAvatar(name: widget.supplier, url: widget.sellerAvatarUrl, radius: 20)
           else const CircleAvatar(backgroundColor: EngiColors.surface,
             foregroundColor: EngiColors.primary, child: Icon(Icons.storefront_outlined)),
           const SizedBox(width: 12),

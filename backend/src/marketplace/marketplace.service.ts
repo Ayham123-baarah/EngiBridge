@@ -8,6 +8,7 @@ import { CreateListingDto } from './dto/create-listing.dto.js';
 import { EditListingDto } from './dto/edit-listing.dto.js';
 import { ReviewListingDto } from './dto/review-listing.dto.js';
 import { randomUUID } from 'node:crypto';
+import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
 import { IMAGE_NAME, MAX_IMAGES, appendImages, readImage, removeImageFiles, removeImages, storeImages, type ListingImageUpload } from './listing-images.js';
 
 function withImageUrls<T extends { id: string; imageFiles?: string[] }>(row: T, privateView: boolean) {
@@ -29,10 +30,10 @@ export class MarketplaceService {
       select: {
         id: true, title: true, description: true, priceIls: true,
         quantityAvailable: true, itemCondition: true, createdAt: true, imageFiles: true, categoryId: true, subcategoryId: true, specifications: true,
-        seller: { select: { id: true, name: true } },
+        seller: { select: memberPhotoSelect },
       },
     });
-    return rows.map(row => withImageUrls(row, false));
+    return rows.map(({ seller, ...row }) => withImageUrls({ ...row, seller: presentMember(seller) }, false));
   }
 
   async sellerContact(id: string, viewerId: string) {

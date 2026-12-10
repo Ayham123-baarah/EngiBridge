@@ -355,10 +355,13 @@ describe('Direct conversations (disposable PostgreSQL)', () => {
     await request(server()).get(url).set(a.auth).query({ q: 'x'.repeat(81) }).expect(400);
     const single = await request(server()).get(url).set(a.auth).query({ q: 'ظ' }).expect(200);
     expect(single.body.items.length).toBeLessThanOrEqual(20);
-    expect(single.body.items).toContainEqual({ id: b.id, name: prefix, avatarUrl: null });
+    expect(single.body.items).toContainEqual({ id: b.id, name: prefix, avatarUrl: null, username: expect.any(String) });
     expect(single.body.items.map((member: { id: string }) => member.id)).not.toContain(a.id);
     const result = await request(server()).get(url).set(a.auth).query({ q: prefix.toUpperCase() }).expect(200);
-    expect(result.body.items).toEqual([{ id: b.id, name: prefix, avatarUrl: null }]);
+    expect(result.body.items).toEqual([{ id: b.id, name: prefix, avatarUrl: null, username: expect.any(String) }]);
+    const username = result.body.items[0].username as string;
+    const handle = await request(server()).get(url).set(a.auth).query({ q: '@' + username.toUpperCase() }).expect(200);
+    expect(handle.body.items).toEqual(result.body.items);
     const wildcard = await request(server()).get(url).set(a.auth).query({ q: '%%' }).expect(200);
     expect(wildcard.body.items).not.toContainEqual(expect.objectContaining({ id: b.id }));
   }, 30_000);

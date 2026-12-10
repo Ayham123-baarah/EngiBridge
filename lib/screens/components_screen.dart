@@ -1,3 +1,4 @@
+import '../models/profile_identity.dart';
 import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
@@ -204,6 +205,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         'specifications': p['specifications'],
         'supplier_name': (p['seller'] as Map?)?['name'] ?? 'Student seller',
         'seller_id': (p['seller'] as Map?)?['id'],
+        'seller_avatar_url': ProfileIdentity.mediaUrl((p['seller'] as Map?)?['avatarUrl']),
         'listing_id': p['id'],
         'supplier_product_url': null,
         'featured': false,
@@ -445,6 +447,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       favorites: widget.favorites,
       favoriteKey: student ? '${product['catalog_id']}' : 'catalog:${product['catalog_id']}',
       isStudentListing: student, condition: condition,
+      sellerAvatarUrl: product['seller_avatar_url'] as String?,
       onSeller: student && seller is String ? () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
           userId: seller, favorites: widget.favorites, projectFavorites: widget.projectFavorites,
@@ -911,7 +914,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         image: photos.isNotEmpty ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: photos) : _productImage(p),
         hasImage: photos.isNotEmpty,
         isStudentListing: student,
-        sellerId: student ? p['seller_id'] as String? : null,
+        sellerAvatarUrl: p['seller_avatar_url'] as String?,
         isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
         onManageListing: () => _manageMyListings(),
         onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(

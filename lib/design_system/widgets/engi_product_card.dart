@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
 import 'engi_browse_layout.dart';
+import 'profile_identity_header.dart';
 
 /// Shared product presentation. The parent owns data and navigation.
 class EngiProductCard extends StatelessWidget {
@@ -22,6 +23,7 @@ class EngiProductCard extends StatelessWidget {
     this.isStudentListing,
     this.condition,
     this.onSeller,
+    this.sellerAvatarUrl,
     this.onQuickView,
     this.favorites,
     this.favoriteKey,
@@ -39,6 +41,7 @@ class EngiProductCard extends StatelessWidget {
   final bool? isStudentListing;
   final String? condition;
   final VoidCallback? onSeller;
+  final String? sellerAvatarUrl;
   final VoidCallback? onQuickView;
   final FavoritesStore? favorites;
   final String? favoriteKey;
@@ -116,10 +119,16 @@ class EngiProductCard extends StatelessWidget {
       style: onSeller == null ? style : style?.copyWith(
         color: EngiColors.accentDark, decoration: TextDecoration.underline),
     );
-    if (onSeller == null) return text;
+    final content = isStudentListing == true
+      ? Row(mainAxisSize: MainAxisSize.min, children: [
+          ProfileAvatar(name: name, url: sellerAvatarUrl, radius: 9),
+          const SizedBox(width: 5), Flexible(child: text),
+        ])
+      : text;
+    if (onSeller == null) return content;
     return InkWell(
       onTap: onSeller, mouseCursor: SystemMouseCursors.click,
-      child: Semantics(link: true, child: text),
+      child: Semantics(link: true, child: content),
     );
   }
 
@@ -156,7 +165,9 @@ class EngiProductCard extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: textHeight('Ag\nAg', titleStyle, 2) +
-            2 + textHeight('Ag', supplierStyle, 1),
+            2 + (isStudentListing == true
+              ? textHeight('Ag', supplierStyle, 1).clamp(18.0, double.infinity).toDouble()
+              : textHeight('Ag', supplierStyle, 1)),
       ),
       child: content,
     );
