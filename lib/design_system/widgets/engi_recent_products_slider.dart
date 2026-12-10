@@ -119,17 +119,21 @@ class _ProductLoopState extends State<_ProductLoop>
       return SizedBox(key: ValueKey(index), width: cardWidth, child: card);
     }
 
-    final controls = Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
-      Text('${_first + 1} / $count', style: Theme.of(context).textTheme.labelSmall),
-      const SizedBox(width: 6),
+    final controls = DecoratedBox(decoration: BoxDecoration(
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      borderRadius: BorderRadius.circular(12)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(tooltip: _paused ? 'Resume automatic browsing' : 'Pause automatic browsing',
         onPressed: () => setState(() => _paused = !_paused),
-        icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 20)),
+        icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 18),
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40)),
       IconButton(tooltip: 'Previous product', onPressed: _moving ? null : () => _step(-1),
-        icon: const Icon(Icons.chevron_left)),
+        icon: const Icon(Icons.chevron_left, size: 20),
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40)),
       IconButton(tooltip: 'Next product', onPressed: _moving ? null : () => _step(1),
-        icon: const Icon(Icons.chevron_right)),
-    ]);
+        icon: const Icon(Icons.chevron_right, size: 20),
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40)),
+    ]));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.showControls && _canLoop && widget.width >= 900)
         Row(children: [Expanded(child: widget.header), const SizedBox(width: 12), controls])
