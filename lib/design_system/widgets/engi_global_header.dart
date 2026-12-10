@@ -13,14 +13,13 @@ class EngiGlobalHeader extends StatelessWidget {
     required this.onNotifications, required this.onAccount, required this.name,
     required this.unread, required this.invitations, this.username = '',
     this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0,
-    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false,
-    this.pageLabel = ''});
+    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false});
 
   final TextEditingController controller;
   final ValueChanged<String> onSearch;
   final VoidCallback onMessages, onNotifications;
   final ValueChanged<GlobalAccountAction> onAccount;
-  final String name, username, pageLabel;
+  final String name, username;
   final String? avatarUrl;
   final ValueNotifier<int> unread, invitations;
   final bool admin, compact;
@@ -28,11 +27,12 @@ class EngiGlobalHeader extends StatelessWidget {
   final Key? messagesKey, notificationsKey;
   final bool messagesOpen, notificationsOpen;
 
-  Widget _search(BuildContext context) => TextField(
+  Widget _search(BuildContext context) => SizedBox(height: 48, child: TextField(
     key: const ValueKey('global-search'),
     controller: controller,
     textInputAction: TextInputAction.search,
     readOnly: true,
+    textAlignVertical: TextAlignVertical.center,
     onTap: () => onSearch(controller.text),
     onSubmitted: onSearch,
     onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
@@ -50,9 +50,9 @@ class EngiGlobalHeader extends StatelessWidget {
               child: Text(Theme.of(context).platform == TargetPlatform.macOS ? '⌘ K' : 'Ctrl K',
                 style: Theme.of(context).textTheme.labelSmall))))),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
-      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
     ),
-  );
+  ));
 
   Widget _action(BuildContext context, {required String label,
     required IconData icon, required VoidCallback onTap, bool selected = false,
@@ -64,7 +64,7 @@ class EngiGlobalHeader extends StatelessWidget {
       isSelected: selected,
       onPressed: onTap,
       style: IconButton.styleFrom(
-        minimumSize: const Size(44, 44),
+        minimumSize: const Size(48, 48),
         padding: const EdgeInsets.all(8),
         backgroundColor: selected ? EngiColors.accent.withValues(alpha: .16) : null,
         foregroundColor: selected ? EngiColors.accentDark : scheme.onSurface,
@@ -133,6 +133,7 @@ class EngiGlobalHeader extends StatelessWidget {
         _menuItem(GlobalAccountAction.signOut, Icons.logout, 'Sign out'),
       ],
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         decoration: BoxDecoration(color: showName ? EngiColors.softSurface : Colors.transparent,
           borderRadius: BorderRadius.circular(30),
           border: showName ? Border.all(color: EngiColors.border) : null),
@@ -181,14 +182,15 @@ class EngiGlobalHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
     final showName = !compact && area.maxWidth >= 780;
-    final showPage = !compact && area.maxWidth >= 1050 && pageLabel.isNotEmpty;
+    final inset = compact ? 12.0 : ((area.maxWidth - EngiContent.maxWidth) / 2)
+      .clamp(EngiContent.desktopInset, double.infinity).toDouble();
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 2,
       shadowColor: Colors.black.withValues(alpha: .12),
       child: Container(
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
-        padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 24, vertical: compact ? 8 : 12),
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: compact ? 8 : 10),
         child: compact
           ? Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
@@ -198,17 +200,11 @@ class EngiGlobalHeader extends StatelessWidget {
               const SizedBox(height: 8),
               _search(context),
             ])
-          : Row(children: [
-              if (showPage) ...[
-                SizedBox(width: 154, child: Text(pageLabel, maxLines: 1,
-                  overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
-                const SizedBox(width: 12),
-              ],
-              Expanded(child: Align(alignment: showPage ? Alignment.center : Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540),
+          : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600),
                   child: _search(context)))),
-              const SizedBox(width: 16),
+              const SizedBox(width: 24),
               _actions(context, showName),
             ]),
       ),
