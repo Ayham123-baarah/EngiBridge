@@ -23,4 +23,23 @@ void main() {
     await tester.tap(find.text('Listing reviews'));
     expect(tapped, isTrue);
   });
+  testWidgets('compact and expanded primary items share height and route taps', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Row(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 192, child: EngiSidebarItem(label: 'Projects',
+          icon: Icons.folder_outlined, selected: true, quietSelection: true, onTap: () {})),
+        SizedBox(width: 56, child: EngiSidebarItem(label: 'Projects',
+          icon: Icons.folder_outlined, selected: true, quietSelection: true,
+          compact: true, onTap: () => tapped = true)),
+      ],
+    ))));
+    final items = find.byType(EngiSidebarItem);
+    expect(tester.getSize(items.at(0)).height, tester.getSize(items.at(1)).height);
+    expect(find.text('Projects'), findsOneWidget);
+    await tester.tap(items.at(1));
+    expect(tapped, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
 }
