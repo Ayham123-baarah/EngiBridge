@@ -11,12 +11,14 @@ class EngiBrand extends StatelessWidget {
     this.compact = false,
     this.vertical = false,
     this.markOnly = false,
+    this.showMonogram = true,
   });
 
   final bool onBrown;
   final bool compact;
   final bool vertical;
   final bool markOnly;
+  final bool showMonogram;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +65,7 @@ class EngiBrand extends StatelessWidget {
               border: Border.all(color: foreground.withValues(alpha: 0.45)),
             ),
             padding: const EdgeInsets.all(5),
-            child: compact
+            child: compact && showMonogram
                 ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
