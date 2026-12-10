@@ -1,0 +1,216 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+
+import '../design_system/design_tokens.dart';
+import '../design_system/widgets/profile_identity_header.dart';
+import '../models/hardware_project.dart';
+import '../models/messaging.dart';
+import '../services/auth_session.dart';
+import '../services/hardware_projects_repository.dart';
+import '../services/home_products.dart';
+import '../services/profile_identity_repository.dart';
+import '../utils/marketplace_search.dart';
+
+enum WorkspaceSearchScope { all, components, projects, people }
+
+class WorkspaceSearchResult {
+  const WorkspaceSearchResult({required this.scope, required this.id,
+    required this.title, required this.subtitle, this.imageUrl, this.project});
+  final WorkspaceSearchScope scope;
+  final String id, title, subtitle;
+  final String? imageUrl;
+  final HardwareProject? project;
+}
+
+class WorkspaceGlobalSearch extends StatefulWidget {
+  const WorkspaceGlobalSearch({super.key, this.initialQuery = '',
+    this.initialScope = WorkspaceSearchScope.all});
+  final String initialQuery;
+  final WorkspaceSearchScope initialScope;
+  @override
+  State<WorkspaceGlobalSearch> createState() => _WorkspaceGlobalSearchState();
+}
+
+class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
+  late final _controller = TextEditingController(text: widget.initialQuery);
+  late WorkspaceSearchScope _scope = widget.initialScope;
+  final _api = AuthApi();
+  Future<List<Map<String, dynamic>>>? _catalog;
+  Timer? _timer;
+  int _version = 0;
+  bool _loading = false;
+  List<WorkspaceSearchResult> _results = [];
+  List<String> _errors = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery.trim().isNotEmpty) _timer = Timer(Duration.zero, _search);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    _api.close();
+    super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _products() async {
+    try {
+      return await (_catalog ??= loadHomeProducts(_api));
+    } catch (_) {
+      _catalog = null;
+      rethrow;
+    }
+  }
+
+  void _changed(String value) {
+    _timer?.cancel();
+    setState(() {
+      _version++;
+      _results = [];
+      _errors = [];
+      _loading = value.trim().isNotEmpty && value.trim() != '@';
+    });
+    if (_loading) _timer = Timer(const Duration(milliseconds: 350), _search);
+  }
+
+  Future<void> _search() async {
+    _timer?.cancel();
+    final query = _controller.text.trim();
+    if (query.isEmpty || query == '@') return;
+    final version = ++_version;
+    final scope = query.startsWith('@') ? WorkspaceSearchScope.people : _scope;
+    setState(() { _loading = true; _results = []; _errors = []; });
+    final errors = <String>[];
+    Future<List<WorkspaceSearchResult>> safe(String label,
+        Future<List<WorkspaceSearchResult>> Function() load) async {
+      try { return await load(); }
+      catch (_) { errors.add(label); return []; }
+    }
+    final groups = await Future.wait([
+      if (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.components)
+        safe('Components', () async {
+          final products = await _products();
+          final ranked = marketplaceProductSuggestions([
+            for (final p in products) {...p, 'catalog_id': p['id']},
+          ], query, limit: 8);
+          return [
+            for (final p in ranked) WorkspaceSearchResult(
+              scope: WorkspaceSearchScope.components, id: '${p['id']}',
+              title: '${p['name']}', subtitle: '${p['categoryName'] ?? 'Component'}',
+              imageUrl: p['resolvedImageUrl'] as String?),
+          ];
+        }),
+      if (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.projects)
+        safe('Projects', () async {
+          final page = await const HardwareProjectsRepository().page(query: query);
+          return [
+            for (final p in page.items.take(8)) WorkspaceSearchResult(
+              scope: WorkspaceSearchScope.projects, id: p.id, title: p.title,
+              subtitle: '${p.category.name} · ${p.ownerName}', project: p),
+          ];
+        }),
+      if (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.people)
+        safe('People', () async {
+          final List<ChatParticipant> people = await const ProfileIdentityRepository().search(query);
+          return [
+            for (final p in people.take(8)) WorkspaceSearchResult(
+              scope: WorkspaceSearchScope.people, id: p.id, title: p.name,
+              subtitle: '@${p.username}', imageUrl: p.avatarUrl),
+          ];
+        }),
+    ]);
+    if (!mounted || version != _version) return;
+    setState(() {
+      _loading = false;
+      _results = groups.expand((group) => group).toList();
+      _errors = errors;
+    });
+  }
+
+  String _label(WorkspaceSearchScope scope) => switch (scope) {
+    WorkspaceSearchScope.all => 'All',
+    WorkspaceSearchScope.components => 'Components',
+    WorkspaceSearchScope.projects => 'Projects',
+    WorkspaceSearchScope.people => 'People',
+  };
+
+  Widget _leading(WorkspaceSearchResult result) {
+    if (result.scope == WorkspaceSearchScope.people) {
+      return ProfileAvatar(name: result.title, url: result.imageUrl, radius: 20);
+    }
+    return Container(width: 42, height: 42,
+      decoration: BoxDecoration(color: EngiColors.accent.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(10)),
+      child: Icon(result.scope == WorkspaceSearchScope.projects
+        ? Icons.folder_open_outlined : Icons.memory, color: EngiColors.accentDark));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(width: 680,
+        height: (MediaQuery.sizeOf(context).height * .75).clamp(240.0, 640.0).toDouble(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(18, 12, 8, 4), child: Row(children: [
+            Expanded(child: Text('Search EngiBridge', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+            IconButton(tooltip: 'Close search', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+          ])),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(
+            key: const ValueKey('workspace-search-query'), controller: _controller,
+            autofocus: true, maxLength: 80, onChanged: _changed, onSubmitted: (_) => _search(),
+            decoration: InputDecoration(counterText: '', prefixIcon: const Icon(Icons.search),
+              hintText: 'Search components, projects or people...',
+              suffixIcon: IconButton(tooltip: 'Clear search', onPressed: () {
+                _controller.clear(); _changed('');
+              }, icon: const Icon(Icons.close))))),
+          Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
+            for (final scope in WorkspaceSearchScope.values)
+              ChoiceChip(label: Text(_label(scope)),
+                selected: (_controller.text.trim().startsWith('@') ? WorkspaceSearchScope.people : _scope) == scope,
+                onSelected: (_) {
+                  setState(() {
+                    _scope = scope;
+                    if (scope != WorkspaceSearchScope.people && _controller.text.startsWith('@')) {
+                      _controller.text = _controller.text.substring(1);
+                    }
+                  });
+                  _changed(_controller.text);
+                }),
+          ])),
+          const Divider(height: 1),
+          if (_loading) const LinearProgressIndicator(minHeight: 2),
+          if (_errors.isNotEmpty)
+            Padding(padding: const EdgeInsets.all(12), child: TextButton(
+              onPressed: _search, child: Text('Unavailable: ${_errors.join(', ')}. Retry'))),
+          Expanded(child: _results.isEmpty
+            ? Center(child: Text(_loading ? 'Searching…' :
+                _controller.text.trim().isEmpty || _controller.text.trim() == '@'
+                  ? 'Type a name, component or project to get started.' : 'No matching results.',
+                textAlign: TextAlign.center))
+            : ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+              for (final scope in WorkspaceSearchScope.values.skip(1))
+                if (_results.any((r) => r.scope == scope)) ...[
+                  Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                    child: Text(_label(scope).toUpperCase(), style: theme.textTheme.labelSmall?.copyWith(
+                      color: EngiColors.accentDark, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
+                  for (final result in _results.where((r) => r.scope == scope))
+                    ListTile(leading: _leading(result), title: Text(result.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(result.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: const Icon(Icons.north_east, size: 18),
+                      onTap: () => Navigator.pop(context, result)),
+                ],
+            ])),
+          const Divider(height: 1),
+          const Padding(padding: EdgeInsets.all(12), child: Text('Search published projects, marketplace listings and members.',
+            textAlign: TextAlign.center)),
+        ])),
+    );
+  }
+}
