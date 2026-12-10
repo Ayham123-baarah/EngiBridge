@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
+import '../design_system/widgets/engi_section_heading.dart';
 import '../design_system/widgets/engi_latest_project.dart';
 import '../design_system/widgets/engi_hover.dart';
 import '../design_system/widgets/profile_identity_header.dart';
@@ -116,23 +117,18 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
     builder: (context, snapshot) {
       final projects = _cached ?? snapshot.data;
       final loading = snapshot.connectionState != ConnectionState.done;
-      final header = Row(children: [
-        Expanded(child: Text('Featured project',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
-            fontWeight: FontWeight.w700, color: EngiColors.primary))),
-        IconButton(tooltip: 'Refresh featured project',
-          onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh, size: 20)),
-        TextButton(onPressed: widget.onBrowse, child: const Row(
-          mainAxisSize: MainAxisSize.min, children: [
-            Text('View all projects'), SizedBox(width: 8), Icon(Icons.arrow_forward, size: 18),
-          ])),
-      ]);
+      final header = EngiSectionHeading(
+        title: 'Featured project',
+        subtitle: 'Discover what our engineering community is building.',
+        actions: [
+          IconButton(tooltip: 'Refresh featured project',
+            onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh, size: 20)),
+          TextButton.icon(onPressed: widget.onBrowse,
+            label: const Text('View all projects'), icon: const Icon(Icons.arrow_forward, size: 18),
+            iconAlignment: IconAlignment.end),
+        ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
-        const SizedBox(height: 8),
-        Text('Discover what our engineering community is building.',
-          style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 16),
         if (loading && projects == null)
           const Padding(padding: EdgeInsets.symmetric(vertical: 18),
