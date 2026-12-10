@@ -109,29 +109,7 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
             return _repository.mine();
           }), child: const Text('Edit display name'))),
           _field(_username, 'EngiBridge username (without @)', 40, validator: (v) =>
-            RegExp(r'^[A-Za-z0-9][A-Za-z0-9._]{2,39}
-          _field(_university, 'University', 120),
-          _field(_major, 'Major', 120),
-          _field(_skills, 'Skills (comma separated)', 500, lines: 2, validator: (value) {
-            final items = (value ?? '').split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
-            return items.length > 12 || items.any((x) => x.runes.length > 40) ? 'Up to 12 skills, 40 characters each' : null;
-          }),
-          _field(_github, 'GitHub username', 39, validator: (v) =>
-            RegExp(r'^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?$').hasMatch(v?.trim() ?? '') ? null : 'Enter a GitHub username, not a URL'),
-          if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          FilledButton(onPressed: _busy ? null : () {
-            if (_form.currentState!.validate()) {
-              _run(() => _repository.save({'bio': _bio.text.trim(), 'university': _university.text.trim(),
-                'major': _major.text.trim(), 'skills': _skills.text.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList(),
-                'githubUsername': _github.text.trim(), 'username': _username.text.trim().toLowerCase()}));
-            }
-          }, child: Text(_busy ? 'Saving...' : 'Save profile')),
-        ],
-      )))),
-    ],
-  ));
-}
-).hasMatch(v?.trim() ?? '')
+            RegExp(r'^[A-Za-z0-9][A-Za-z0-9._]{2,39}$').hasMatch(v?.trim() ?? '')
               ? null : '3–40 letters, numbers, dots or underscores'),
           _field(_bio, 'Bio', 500, lines: 4),
           _field(_university, 'University', 120),
@@ -147,7 +125,7 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
             if (_form.currentState!.validate()) {
               _run(() => _repository.save({'bio': _bio.text.trim(), 'university': _university.text.trim(),
                 'major': _major.text.trim(), 'skills': _skills.text.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList(),
-                'githubUsername': _github.text.trim()}));
+                'githubUsername': _github.text.trim(), 'username': _username.text.trim().toLowerCase()}));
             }
           }, child: Text(_busy ? 'Saving...' : 'Save profile')),
         ],
