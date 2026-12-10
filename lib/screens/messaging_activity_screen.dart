@@ -9,6 +9,7 @@ import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import '../services/messaging_visibility.dart';
 import '../models/messaging.dart';
+import '../utils/group_message_notifications.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -139,7 +140,8 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   Widget build(BuildContext context) => ListenableBuilder(listenable: authSession, builder: (_, _) {
     final active = identical(authSession.user, _owner) && authSession.isAuthenticated;
     final theme = Theme.of(context);
-    final items = _unreadOnly && !widget.moderation ? _items.where((row) => row['readAt'] == null).toList() : _items;
+    final grouped = widget.moderation ? _items : groupMessageNotifications(_items);
+    final items = _unreadOnly && !widget.moderation ? grouped.where((row) => row['readAt'] == null).toList() : grouped;
     if (!active) return const Center(child: Text('Session ended.'));
     return Padding(padding: EdgeInsets.all(widget.moderation ? 0 : 16),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
@@ -191,13 +193,17 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(item['sender'] as Map));
                   final date = DateTime.tryParse('${item['createdAt']}')?.toLocal();
                   final unread = item['readAt'] == null;
+                  final count = (item['unreadCount'] as int?) ?? 0;
+                  final total = (item['messageCount'] as int?) ?? 1;
+                  final summary = count > 0 ? '$count unread' : '$total recent';
                   return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha: .09) : theme.colorScheme.surface,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
                       side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .4) : theme.colorScheme.outlineVariant)),
                     child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
                       title: Text(sender.name, style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
-                      subtitle: Text(date == null ? 'Message' : 'Message · ${notificationAge(date, DateTime.now())}'),
+                      subtitle: Text('$summary message${(count > 0 ? count : total) == 1 ? '' : 's'}'
+                        '${date == null ? '' : ' · ${notificationAge(date, DateTime.now())}'}'),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (unread) Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
                         const SizedBox(width: 8), const Icon(Icons.chevron_right),
@@ -205,7 +211,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                       onTap: widget.onOpenConversation == null ? null : () => widget.onOpenConversation!(item['conversationId'] as String),
                     ));
                 })),
-            if (!widget.moderation) const Padding(padding: EdgeInsets.all(12), child: Text('Showing your latest 50 incoming messages.', textAlign: TextAlign.center)),
+            if (!widget.moderation) const Padding(padding: EdgeInsets.all(12), child: Text('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
           ]),
         ),
       )),
