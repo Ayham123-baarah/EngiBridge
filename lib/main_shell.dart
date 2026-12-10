@@ -28,6 +28,9 @@ import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
 import 'design_system/widgets/engi_global_header.dart';
 import 'screens/community_screen.dart';
+import 'screens/workspace_global_search.dart';
+import 'screens/workspace_quick_panels.dart';
+import 'screens/project_team_dialog.dart';
 import 'design_system/widgets/engi_workspace_stack.dart';
 import 'screens/nest_administration_screen.dart';
 import 'screens/messages_screen.dart';
@@ -70,6 +73,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   ];
 
   int currentIndex = 0;
+  bool _sidebarCollapsed = false;
+  bool _panelOpen = false;
   int navigationVersion = 0;
   final _workspaceKey = GlobalKey();
   (HardwareProject, bool)? _projectDetail;
@@ -348,28 +353,98 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
-  void _searchCatalog(String value) {
+  void _globalSearch(String value) => unawaited(_showGlobalSearch(value));
+
+  Future<void> _showGlobalSearch(String value, {WorkspaceSearchScope scope = WorkspaceSearchScope.all}) async {
+    if (_panelOpen) return;
+    final owner = authSession.user;
+    if (owner == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final query = value.trim();
-    if (query.isEmpty) return;
-    FocusScope.of(context).unfocus();
+    _panelOpen = true;
+    WorkspaceSearchResult? result;
+    try {
+      result = await showDialog<WorkspaceSearchResult>(context: context,
+        builder: (_) => WorkspaceGlobalSearch(initialQuery: query.length <= 80 ? query : query.substring(0, 80),
+          initialScope: scope));
+    } finally { _panelOpen = false; }
+    if (!mounted || !identical(authSession.user, owner) || result == null) return;
+    _headerSearch.clear();
+    switch (result.scope) {
+      case WorkspaceSearchScope.components:
+        _openCatalogComponent(result.id);
+      case WorkspaceSearchScope.projects:
+        final project = result.project;
+        if (project != null) _openProjectDetail(project, false);
+      case WorkspaceSearchScope.people:
+        await _openMemberProfile(result.id);
+      case WorkspaceSearchScope.all:
+        break;
+    }
+  }
+
+  void _openChat(ChatConversation chat) {
     setState(() {
-      _catalogQuery = query;
-      _catalogComponentId = null;
-      _catalogNavigation++;
+      _initialChat = chat;
       _projectDetail = null;
-      currentIndex = 2;
+      currentIndex = 5;
       navigationVersion++;
     });
   }
 
-  void _globalSearch(String value) {
-    final query = value.trim();
-    if (query.isEmpty) return;
-    if (query.startsWith('@')) {
-      FocusManager.instance.primaryFocus?.unfocus();
-      unawaited(_findPeople(initialQuery: query.length <= 80 ? query : query.substring(0, 80)));
-    } else {
-      _searchCatalog(query);
+  Future<void> _quickMessages() async {
+    if (_panelOpen) return;
+    final owner = authSession.user;
+    if (owner == null) return;
+    _panelOpen = true;
+    Object? result;
+    try {
+      result = await showWorkspacePanel<Object>(context,
+        WorkspaceMessagesPanel(repository: MessagingRepository(), viewerId: owner.id));
+    } finally { _panelOpen = false; }
+    if (!mounted || !identical(authSession.user, owner)) return;
+    if (result is ChatConversation) {
+      _openChat(result);
+    } else if (result == QuickPanelAction.openAll) {
+      changePage(5);
+    } else if (result == QuickPanelAction.compose) {
+      final repository = MessagingRepository();
+      try {
+        final member = await showDialog<ChatParticipant>(context: context,
+          builder: (_) => RecipientSearchDialog(repository: repository));
+        if (!mounted || member == null || !identical(authSession.user, owner)) return;
+        final chat = await repository.open(member.id);
+        if (mounted && identical(authSession.user, owner)) _openChat(chat);
+      } catch (_) {
+        if (mounted && identical(authSession.user, owner)) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open conversation.')));
+        }
+      }
+    }
+  }
+
+  Future<void> _quickNotifications() async {
+    if (_panelOpen) return;
+    final owner = authSession.user;
+    if (owner == null) return;
+    _panelOpen = true;
+    Object? result;
+    try {
+      result = await showWorkspacePanel<Object>(context,
+        WorkspaceNotificationsPanel(repository: MessagingRepository(),
+          pendingInvitations: _invitations.value));
+    } finally { _panelOpen = false; }
+    if (!mounted || !identical(authSession.user, owner)) return;
+    if (result is String) {
+      await _openNotificationChat(result);
+    } else if (result == QuickPanelAction.openAll) {
+      changePage(6);
+    } else if (result == QuickPanelAction.invitations) {
+      final changed = await showProjectInvitationsDialog(context, const HardwareProjectsRepository());
+      if (mounted && identical(authSession.user, owner)) {
+        if (changed == true) _projectsChanged();
+        unawaited(_invitations.refresh());
+      }
     }
   }
 
@@ -381,11 +456,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
       unread: _unread, invitations: _invitations,
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
-      onSearch: _globalSearch, onPeople: () => unawaited(_findPeople()),
-      onMessages: () => changePage(5), onNotifications: () {
-        changePage(6);
-        unawaited(_invitations.refresh());
-      },
+      onSearch: _globalSearch, onPeople: () => unawaited(_showGlobalSearch('', scope: WorkspaceSearchScope.people)),
+      onMessages: () => unawaited(_quickMessages()),
+      onNotifications: () => unawaited(_quickNotifications()),
       onAccount: _accountAction,
     ),
   );
@@ -496,15 +569,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _findPeople({String initialQuery = ''}) async {
-    final viewer = authSession.user;
-    if (viewer == null) return;
-    final member = await showDialog<ChatParticipant>(context: context,
-      builder: (_) => RecipientSearchDialog.profiles(
-        search: const ProfileIdentityRepository().search, initialQuery: initialQuery));
-    if (!mounted || member == null || !identical(authSession.user, viewer)) return;
+  Future<void> _findPeople() => _showGlobalSearch('', scope: WorkspaceSearchScope.people);
+
+  Future<void> _openMemberProfile(String id) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-      PublicProfileScreen(userId: member.id, favorites: _favorites,
+      PublicProfileScreen(userId: id, favorites: _favorites,
         projectFavorites: _projectFavorites, onSavedChanged: _homeProjectSaved,
         onListing: (id) {
           if (mounted) _openCatalogComponent('listing:$id');
@@ -585,6 +654,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _sidebar(BuildContext context) {
+    if (_sidebarCollapsed) return _compactSidebar(context);
     final rule = EngiColors.canvas.withValues(alpha: 0.22);
     return SizedBox(
       width: EngiSidebar.width,
@@ -619,6 +689,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: EngiBridgeDecoration(),
                   ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _sidebarCollapsed = true),
+                  icon: const Icon(Icons.keyboard_double_arrow_left, color: EngiColors.canvas),
+                  label: const Text('Collapse sidebar', style: TextStyle(color: EngiColors.canvas))),
                 const SizedBox(height: 12),
               ],
             ),
@@ -627,6 +701,29 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ),
     );
   }
+
+  Widget _compactSidebar(BuildContext context) => SizedBox(width: 76,
+    child: Material(color: EngiColors.primary, child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+      child: Column(children: [
+        const Text('EB', style: TextStyle(color: EngiColors.canvas,
+          fontSize: 23, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 24),
+        Expanded(child: ListView(children: [
+          for (final index in _navigationOrder)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: IconButton(
+              tooltip: _titles[index], onPressed: () => changePage(index),
+              style: IconButton.styleFrom(
+                backgroundColor: currentIndex == index ? EngiColors.accent : Colors.transparent,
+                foregroundColor: currentIndex == index ? EngiColors.accentInk : EngiColors.canvas,
+                minimumSize: const Size(48, 48)),
+              icon: Icon(_icons[index], size: 23))),
+        ])),
+        IconButton(tooltip: 'Expand sidebar', onPressed: () => setState(() => _sidebarCollapsed = false),
+          icon: const Icon(Icons.keyboard_double_arrow_right, color: EngiColors.canvas)),
+      ]),
+    )),
+  );
 
   @override
   Widget build(BuildContext context) {
