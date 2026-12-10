@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { memberSearch } from '../auth/member-identity.js';
+import { searchMembers } from '../auth/member-identity.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MessagingRealtimeService } from './messaging-realtime.service.js';
@@ -50,13 +50,7 @@ export class MessagingService {
   constructor(private readonly prisma: PrismaService, @Optional() private readonly realtime?: MessagingRealtimeService) {}
 
   async searchRecipients(actorId: string, rawQuery: string) {
-    const rows = await this.prisma.user.findMany({
-      where: { id: { not: actorId }, status: 'ACTIVE', emailVerifiedAt: { not: null },
-        ...memberSearch(rawQuery) },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }], take: 20,
-      select: { ...publicParticipant, username: true },
-    });
-    return { items: rows.map(row => ({ ...presentParticipant(row), username: row.username })) };
+    return { items: await searchMembers(this.prisma, actorId, rawQuery) };
   }
 
   async openConversation(actorId: string, recipientId: string) {
