@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../services/profile_identity_repository.dart';
 import '../../models/profile_identity.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
@@ -21,39 +20,6 @@ class ProfileAvatar extends StatelessWidget {
       fit: BoxFit.cover, frameBuilder: (context, child, frame, loaded) =>
         loaded || frame != null ? child : fallback, errorBuilder: (_, _, _) => fallback));
   }
-}
-
-/// For views that only receive a user ID, resolve the photo once per mount.
-class MemberProfileAvatar extends StatefulWidget {
-  const MemberProfileAvatar({super.key, required this.name, this.userId, this.radius = 24});
-  final String name;
-  final String? userId;
-  final double radius;
-  @override
-  State<MemberProfileAvatar> createState() => _MemberProfileAvatarState();
-}
-
-class _MemberProfileAvatarState extends State<MemberProfileAvatar> {
-  Future<ProfileIdentity?>? _profile;
-  @override
-  void initState() { super.initState(); _load(); }
-  @override
-  void didUpdateWidget(covariant MemberProfileAvatar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) _load();
-  }
-  void _load() {
-    final id = widget.userId;
-    _profile = id == null ? null : _read(id);
-  }
-  Future<ProfileIdentity?> _read(String id) async {
-    try { return await const ProfileIdentityRepository().view(id); } catch (_) { return null; }
-  }
-  @override
-  Widget build(BuildContext context) => FutureBuilder<ProfileIdentity?>(
-    key: ValueKey(widget.userId), future: _profile,
-    builder: (context, snapshot) => ProfileAvatar(name: widget.name,
-      url: snapshot.data?.avatarUrl, radius: widget.radius));
 }
 
 Future<void> showProfilePhoto(BuildContext context, String url, String title) async {

@@ -95,6 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
       favorites: widget.favorites,
       favoriteKey: student ? '${product['id']}' : 'catalog:${product['id']}',
       isStudentListing: student, condition: condition,
+      sellerAvatarUrl: product['sellerAvatarUrl'] as String?,
       onSeller: student && seller is String ? () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
           userId: seller, favorites: widget.favorites, projectFavorites: widget.projectFavorites,

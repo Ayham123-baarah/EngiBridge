@@ -88,6 +88,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       price: product['priceNis'], imageUrl: cover, onDetails: details,
       marketplace: true, reserveTitleSpace: true,
       isStudentListing: product['isStudentListing'] == true, condition: condition,
+      sellerAvatarUrl: product['sellerAvatarUrl'] as String?,
       favorites: widget.store, favoriteKey: key,
       onSeller: product['isStudentListing'] == true && product['sellerId'] is String
         ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(

@@ -92,6 +92,7 @@ class ProfilePortfolioListings extends StatelessWidget {
               key: ValueKey(item['id']), name: item['title']?.toString() ?? 'Component',
               category: item['categoryName']?.toString() ?? 'Student listing',
               supplier: profile.name, price: item['priceIls'], imageUrl: photos[item['id']]?.firstOrNull,
+              sellerAvatarUrl: profile.avatarUrl,
               favorites: favorites, favoriteKey: 'listing:${item['id']}',
               onQuickView: () => showEngiQuickView(context,
                 name: item['title']?.toString() ?? 'Component',
