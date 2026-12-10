@@ -22,12 +22,12 @@ import 'widgets/edit_display_name_dialog.dart';
 import 'screens/account_screen.dart';
 import 'models/profile_identity.dart';
 import 'services/profile_identity_repository.dart';
-import 'design_system/widgets/profile_identity_header.dart';
 import 'widgets/change_password_dialog.dart';
 import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
-import 'design_system/widgets/engi_workspace_header.dart';
+import 'design_system/widgets/engi_global_header.dart';
+import 'screens/community_screen.dart';
 import 'design_system/widgets/engi_workspace_stack.dart';
 import 'screens/nest_administration_screen.dart';
 import 'screens/messages_screen.dart';
@@ -53,10 +53,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     'Profile',
     'Messages',
     'Notifications',
+    'Community',
   ];
 
   // Presentation order is independent of the stable page IDs used by Home.
-  static const _navigationOrder = [0, 2, 1, 3, 5, 6];
+  static const _navigationOrder = [0, 2, 1, 7, 3];
   static const _icons = <IconData>[
     Icons.home_outlined,
     Icons.folder_open_outlined,
@@ -65,6 +66,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     Icons.person_outline,
     Icons.chat_bubble_outline,
     Icons.notifications_outlined,
+    Icons.groups_outlined,
   ];
 
   int currentIndex = 0;
@@ -85,7 +87,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _catalogNavigation = 0;
   int _projectRevision = 0, _homeSavedRevision = 0, _exploreProjectsVersion = 0;
   void _projectsChanged() {
-    if (mounted) setState(() => _projectRevision++);
+    if (mounted) {
+      setState(() => _projectRevision++);
+      unawaited(_invitations.refresh());
+    }
   }
   void _homeProjectSaved() {
     if (mounted) setState(() => _homeSavedRevision++);
@@ -99,13 +104,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
   String _catalogQuery = '';
   String? _catalogComponentId;
-  bool _initialFavorites = false;
+  AccountSection _accountSection = AccountSection.overview;
   AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
   final _favorites = FavoritesStore(authSession);
   final _projectFavorites = ProjectFavoritesStore(const HardwareProjectsRepository());
   bool _isSigningOut = false;
   late final UnreadMessagesCounter _unread;
+  late final UnreadMessagesCounter _invitations;
   StreamSubscription<Map<String, dynamic>>? _messageEvents;
   ChatConversation? _initialChat;
   late final int _realtimeLease;
@@ -137,6 +143,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             messagingCanRefresh(lifecycle);
       },
     )..start();
+    _invitations = UnreadMessagesCounter(
+      interval: const Duration(seconds: 20),
+      load: () async {
+        final rows = await const HardwareProjectsRepository().invitations();
+        return rows.where((row) => row['status'] == 'PENDING').length;
+      },
+      canRefresh: () => mounted && !_isSigningOut && sessionUser != null &&
+        identical(authSession.user, sessionUser) &&
+        messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
+    )..start();
     _messageEvents = messagingRealtime.events.listen(_onMessageEvent);
     _realtimeLease = messagingRealtime.start();
   }
@@ -147,6 +163,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     unawaited(_messageEvents?.cancel());
     messagingRealtime.stop(lease: _realtimeLease);
     _unread.dispose();
+    _invitations.dispose();
     _favorites.dispose();
     _projectFavorites.dispose();
     _headerSearch.dispose();
@@ -157,6 +174,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       unawaited(_unread.refresh());
+      unawaited(_invitations.refresh());
     }
   }
 
@@ -164,6 +182,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!mounted || !identical(authSession.user, _realtimeOwner)) return;
     if (event['type'] == 'ready' || event['type'] == 'changed') {
       unawaited(_unread.refresh());
+      unawaited(_invitations.refresh());
     }
     if (event['type'] == 'changed' && event['incoming'] == true &&
         currentIndex != 5 && currentIndex != 6 && (ModalRoute.isCurrentOf(context) ?? false) &&
@@ -257,7 +276,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _projectDetail = null;
       currentIndex = index;
       _initialChat = null;
-      _initialFavorites = false;
+      _accountSection = AccountSection.overview;
       _initialAiView = AiToolsView.list;
       _catalogQuery = '';
       _catalogComponentId = null;
@@ -278,16 +297,43 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
-  void _openFavorites() {
+  void _openFavorites() => _openAccountSection(AccountSection.favorites);
+
+  void _openAccountSection(AccountSection section) {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _initialFavorites = true;
+      _accountSection = section;
       _catalogQuery = '';
       _catalogComponentId = null;
       _headerSearch.clear();
       _projectDetail = null;
+      _initialChat = null;
       currentIndex = 4;
       navigationVersion++;
     });
+  }
+
+  void _accountAction(GlobalAccountAction action) {
+    switch (action) {
+      case GlobalAccountAction.profile:
+        _openAccountSection(AccountSection.overview);
+      case GlobalAccountAction.listings:
+        _openAccountSection(AccountSection.listings);
+      case GlobalAccountAction.projects:
+        _openAccountSection(AccountSection.projects);
+      case GlobalAccountAction.favorites:
+        _openFavorites();
+      case GlobalAccountAction.settings:
+        _openAccountSection(AccountSection.contact);
+      case GlobalAccountAction.security:
+        _openAccountSection(AccountSection.security);
+      case GlobalAccountAction.administration:
+        if (const ['ADMIN', 'OWNER'].contains(authSession.user?.role)) {
+          unawaited(_openAdministration());
+        }
+      case GlobalAccountAction.signOut:
+        unawaited(_signOut());
+    }
   }
 
   void _openCatalogComponent(String id) {
@@ -316,11 +362,31 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
-  Widget _desktopHeader(BuildContext context) => FutureBuilder<UserProfile>(
+  void _globalSearch(String value) {
+    final query = value.trim();
+    if (query.isEmpty) return;
+    if (query.startsWith('@')) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      unawaited(_findPeople(initialQuery: query.length <= 80 ? query : query.substring(0, 80)));
+    } else {
+      _searchCatalog(query);
+    }
+  }
+
+  Widget _globalHeader(bool compact) => FutureBuilder<UserProfile>(
     future: _profileFuture,
-    builder: (context, snapshot) => EngiWorkspaceHeader(
-      controller: _headerSearch, onSubmitted: _searchCatalog,
-      displayName: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name,
+    builder: (context, snapshot) => EngiGlobalHeader(
+      controller: _headerSearch, compact: compact, activePage: currentIndex,
+      name: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'Account',
+      username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
+      unread: _unread, invitations: _invitations,
+      admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
+      onSearch: _globalSearch, onPeople: () => unawaited(_findPeople()),
+      onMessages: () => changePage(5), onNotifications: () {
+        changePage(6);
+        unawaited(_invitations.refresh());
+      },
+      onAccount: _accountAction,
     ),
   );
 
@@ -398,7 +464,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           role: authSession.user?.role ?? 'USER',
           favorites: _favorites, onProductDetails: _openCatalogComponent,
           projectFavorites: _projectFavorites, onProjectSavedChanged: _homeProjectSaved,
-          initialFavorites: _initialFavorites,
+          initialSection: _accountSection,
           projectRevision: _projectRevision + _catalogRevision,
           onProjectsChanged: _projectsChanged,
           onEditName: _editProfile,
@@ -416,6 +482,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       6 => MessagingActivityScreen(repository: MessagingRepository(), realtime: messagingRealtime,
         onOpenConversation: _openNotificationChat, unreadCount: _unread,
         onProjectInvitationsChanged: _projectsChanged),
+      7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects),
       _ => AiToolsScreen(initialView: _initialAiView),
     };
     if (index <= 2) return page;
@@ -429,12 +496,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _findPeople() async {
+  Future<void> _findPeople({String initialQuery = ''}) async {
     final viewer = authSession.user;
     if (viewer == null) return;
     final member = await showDialog<ChatParticipant>(context: context,
       builder: (_) => RecipientSearchDialog.profiles(
-        search: const ProfileIdentityRepository().search));
+        search: const ProfileIdentityRepository().search, initialQuery: initialQuery));
     if (!mounted || member == null || !identical(authSession.user, viewer)) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
       PublicProfileScreen(userId: member.id, favorites: _favorites,
@@ -455,31 +522,39 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
 
-  Widget _navItem(BuildContext context, int index) {
-    Widget item(int? count) => EngiSidebarItem(
-      label: _titles[index], icon: _icons[index],
-      selected: currentIndex == index, onTap: () => changePage(index),
-      count: count, countDescription: index == 6 ? 'unread notifications' : 'unread messages',
-      accentCount: true,
-    );
-    if (index != 5 && index != 6) return item(null);
-    return ValueListenableBuilder<int>(
-      valueListenable: _unread,
-      builder: (_, count, _) => item(count),
-    );
-  }
+  Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
+    key: ValueKey('primary-nav-$index'), label: _titles[index], icon: _icons[index],
+    selected: currentIndex == index, onTap: () => changePage(index),
+  );
 
-  Widget _mobileNavIcon(int index) {
-    if (index != 5 && index != 6) return Icon(_icons[index]);
-    return ValueListenableBuilder<int>(
-      valueListenable: _unread,
-      builder: (_, count, _) => Badge(
-        backgroundColor: EngiColors.accentDark,
-        isLabelVisible: count > 0,
-        label: Text(count > 99 ? '99+' : '$count'),
-        child: Icon(_icons[index], semanticLabel: count > 0 ? '$count unread messages' : null),
+  Widget _mobileNavigation(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(color: scheme.surface, child: SafeArea(top: false,
+      child: Container(
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: EngiColors.border))),
+        child: Row(children: [
+          for (final index in _navigationOrder)
+            Expanded(child: Semantics(selected: currentIndex == index, button: true,
+              child: InkWell(
+                key: ValueKey('mobile-primary-$index'), onTap: () => changePage(index),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 1),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 44, height: 29, alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: currentIndex == index ? EngiColors.accent.withValues(alpha: .16) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(20)),
+                      child: Icon(_icons[index], size: 21,
+                        color: currentIndex == index ? EngiColors.accentDark : scheme.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    Text(_titles[index], maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, fontWeight: currentIndex == index
+                        ? FontWeight.w700 : FontWeight.w500,
+                        color: currentIndex == index ? EngiColors.accentDark : scheme.onSurfaceVariant)),
+                  ])),
+              ))),
+        ]),
       ),
-    );
+    ));
   }
 
   Widget _desktopNavigation(BuildContext context) {
@@ -509,54 +584,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Widget _accountMenu(BuildContext context) {
-    return FutureBuilder<UserProfile>(
-      future: _profileFuture,
-      builder: (context, snapshot) {
-        final profile = _savedProfile ?? snapshot.data;
-        final loading = profile == null &&
-            snapshot.connectionState != ConnectionState.done;
-        final name = profile?.displayName ?? 'Profile unavailable';
-        return Material(
-          color: currentIndex == 4 ? EngiColors.accent.withValues(alpha: .20) : Colors.transparent,
-          borderRadius: BorderRadius.circular(EngiRadius.md),
-          child: InkWell(
-            onTap: _isSigningOut ? null : () => changePage(4),
-            borderRadius: BorderRadius.circular(EngiRadius.md),
-            child: Tooltip(message: 'My profile',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-            child: Row(
-              children: [
-                if (loading || _isSigningOut)
-                  const SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 2))
-                else ProfileAvatar(name: name, url: _identity?.avatarUrl, radius: 18),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(loading ? 'Loading profile...' : name,
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: EngiColors.canvas,
-                          fontWeight: FontWeight.w600, fontSize: 13)),
-                      Text('My profile',
-                        style: const TextStyle(color: EngiColors.darkMuted,
-                          fontSize: 11)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: EngiColors.canvas, size: 18),
-              ],
-            ),
-          ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _sidebar(BuildContext context) {
     final rule = EngiColors.canvas.withValues(alpha: 0.22);
     return SizedBox(
@@ -578,28 +605,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   child: ListView(
                     primary: false, padding: EdgeInsets.zero,
                     children: [
-                      _navItem(context, 0),
-                      ListTile(
-                        key: const ValueKey('find-people'),
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                        leading: const Icon(Icons.person_search_outlined, size: 21),
-                        title: const Text('Find people', style: TextStyle(fontSize: 13)),
-                        onTap: _findPeople,
-                      ),
-                      for (final index in _navigationOrder.skip(1))
+                      Padding(padding: const EdgeInsets.fromLTRB(12, 8, 0, 14),
+                        child: Text('WORKSPACE', style: TextStyle(
+                          color: EngiColors.canvas.withValues(alpha: .65),
+                          fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 1.7))),
+                      for (final index in _navigationOrder)
                         _navItem(context, index),
-                      if (authSession.user?.role == 'ADMIN' ||
-                          authSession.user?.role == 'OWNER') ...[
-                        Divider(color: rule, height: 20),
-                        ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                          leading: const Icon(Icons.admin_panel_settings_outlined, size: 21),
-                          title: const Text('Administration', style: TextStyle(fontSize: 13)),
-                          onTap: _openAdministration,
-                        ),
-                      ],
                     ],
                   )),
                 ),
@@ -608,8 +619,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: EngiBridgeDecoration(),
                   ),
-                Divider(color: rule, height: 1),
-                _accountMenu(context),
+                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -635,55 +645,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: desktop ? null : AppBar(
-            title: const EngiBrand(compact: true),
-            actions: [
-              IconButton(key: const ValueKey('find-people-mobile'),
-                tooltip: 'Find people', onPressed: _findPeople,
-                icon: const Icon(Icons.person_search_outlined)),
-              if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
-                IconButton(tooltip: 'Administration', onPressed: _openAdministration,
-                  icon: const Icon(Icons.admin_panel_settings_outlined)),
-              const SizedBox(width: 8),
-            ],
-          ),
           body: SafeArea(
             child: desktop
-                ? Row(
-                    children: [
-                      _desktopNavigation(context),
-                      Expanded(child: Column(
-                        children: [
-                          if (currentIndex != 1 && currentIndex != 2 && currentIndex != 4 && currentIndex != 5 && currentIndex != 6) _desktopHeader(context),
-                          Expanded(child: _activePage()),
-                        ],
-                      )),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      if (currentIndex == 0)
-                        EngiWorkspaceHeader(controller: _headerSearch,
-                          onSubmitted: _searchCatalog, showWelcome: false),
+                ? Row(children: [
+                    _desktopNavigation(context),
+                    Expanded(child: Column(children: [
+                      _globalHeader(false),
                       Expanded(child: _activePage()),
-                    ],
-                  ),
+                    ])),
+                  ])
+                : Column(children: [
+                    _globalHeader(true),
+                    Expanded(child: _activePage()),
+                  ]),
           ),
-          bottomNavigationBar: desktop
-              ? null
-              : NavigationBar(
-                  selectedIndex: currentIndex == 4 ? _navigationOrder.length : _navigationOrder.indexOf(currentIndex),
-                  onDestinationSelected: (index) => changePage(index == _navigationOrder.length ? 4 : _navigationOrder[index]),
-                  labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-                  height: 72,
-                  destinations: [
-                    for (final i in [..._navigationOrder, 4])
-                      NavigationDestination(
-                        icon: _mobileNavIcon(i),
-                        label: i == 6 ? 'Alerts' : _titles[i],
-                      ),
-                  ],
-                ),
+          bottomNavigationBar: desktop ? null : _mobileNavigation(context),
         );
       },
     );
