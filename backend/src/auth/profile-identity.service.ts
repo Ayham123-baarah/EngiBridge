@@ -4,7 +4,7 @@ import { AccountStatus, ListingAvailability, ListingStatus, ProfilePhotoKind, Pr
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { ListingImageUpload } from '../marketplace/listing-images.js';
 import { normalizeProfileImage } from './profile-images.js';
-import { memberPhotoSelect, memberSearch, normalizeUsername, presentMember } from './member-identity.js';
+import { searchMembers, normalizeUsername } from './member-identity.js';
 import { ProfileIdentityDto } from './dto/profile-identity.dto.js';
 
 @Injectable()
@@ -34,13 +34,7 @@ export class ProfileIdentityService {
   }
 
   async search(actorId: string, query: string) {
-    const rows = await this.prisma.user.findMany({
-      where: { id: { not: actorId }, status: 'ACTIVE', emailVerifiedAt: { not: null },
-        ...memberSearch(query) },
-      select: memberPhotoSelect, take: 20,
-      orderBy: [{ username: 'asc' }, { id: 'asc' }],
-    });
-    return { items: rows.map(presentMember) };
+    return { items: await searchMembers(this.prisma, actorId, query) };
   }
 
   async publicProfile(id: string) {
