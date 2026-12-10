@@ -7,6 +7,7 @@ class EngiSidebarItem extends StatelessWidget {
   const EngiSidebarItem({
     super.key, required this.label, required this.icon, required this.onTap,
     this.selected = false, this.count, this.countDescription = 'pending reviews', this.accentCount = false,
+    this.quietSelection = false, this.compact = false,
   });
 
   final String label;
@@ -16,15 +17,17 @@ class EngiSidebarItem extends StatelessWidget {
   final int? count;
   final String countDescription;
   final bool accentCount;
+  final bool quietSelection, compact;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = selected ? scheme.onPrimaryContainer : EngiColors.canvas;
+    final foreground = selected && !quietSelection ? scheme.onPrimaryContainer : EngiColors.canvas;
+    final selectedBackground = quietSelection ? EngiColors.accent.withValues(alpha: .16) : scheme.primaryContainer;
     final pending = count ?? 0;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: EngiSpace.sm),
-      child: Semantics(selected: selected, button: true, child: Material(
+    final item = Padding(
+      padding: EdgeInsets.only(bottom: quietSelection ? 5 : EngiSpace.sm),
+      child: Semantics(selected: selected, button: true, label: compact ? label : null, child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(EngiRadius.sm),
         child: InkWell(
@@ -35,16 +38,24 @@ class EngiSidebarItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(color: selected ? scheme.primaryContainer : Colors.transparent,
+            decoration: BoxDecoration(color: selected ? selectedBackground : Colors.transparent,
               borderRadius: BorderRadius.circular(EngiRadius.sm)),
-            padding: const EdgeInsets.symmetric(horizontal: EngiSpace.md, vertical: 12),
-            child: Row(children: [
-              Icon(icon, size: 21, color: foreground),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: foreground))),
-              if (pending > 0) ...[
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 0 : quietSelection ? 12 : EngiSpace.md, vertical: 8),
+            child: Stack(alignment: Alignment.centerLeft, children: [
+              if (quietSelection && selected)
+                Positioned(left: 0, top: 3, bottom: 3, child: Container(width: 3,
+                  decoration: BoxDecoration(color: EngiColors.accent, borderRadius: BorderRadius.circular(3)))),
+              Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
+              if (quietSelection && !compact) const SizedBox(width: 10),
+              Icon(icon, size: 21, color: quietSelection && selected ? EngiColors.accent : foreground),
+              if (!compact) ...[
+                const SizedBox(width: 12),
+                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: foreground))),
+              ],
+              if (!compact && pending > 0) ...[
                 const SizedBox(width: 4),
                 Tooltip(message: '$pending $countDescription', child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
@@ -63,9 +74,11 @@ class EngiSidebarItem extends StatelessWidget {
                 )),
               ],
             ]),
+            ]),
           ),
         ),
       )),
     );
+    return compact ? Tooltip(message: label, child: item) : item;
   }
 }
