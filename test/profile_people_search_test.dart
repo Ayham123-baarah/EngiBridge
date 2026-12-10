@@ -26,11 +26,15 @@ void main() {
     await tester.tap(find.text('Open search'));
     await tester.pumpAndSettle();
     expect(find.text('Find people'), findsOneWidget);
+    final initialPosition = tester.getTopLeft(find.byKey(const ValueKey('recipient-query')));
+    final initialSize = tester.getSize(find.byType(AlertDialog));
     await tester.enterText(find.byKey(const ValueKey('recipient-query')), '@test');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(queries, ['@test']);
     expect(find.text('@test.member'), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('recipient-query'))), initialPosition);
+    expect(tester.getSize(find.byType(AlertDialog)), initialSize);
     await tester.tap(find.text('Test Member'));
     await tester.pumpAndSettle();
     expect(selected?.id, member.id);
