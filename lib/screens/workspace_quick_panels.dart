@@ -59,8 +59,9 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
         Expanded(child: Text('Messages', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
         IconButton(tooltip: 'New message', onPressed: () => Navigator.pop(context, QuickPanelAction.compose),
           icon: const Icon(Icons.edit_square)),
-        IconButton(tooltip: 'Open messenger', onPressed: () => Navigator.pop(context, QuickPanelAction.openAll),
-          icon: const Icon(Icons.open_in_full, size: 20)),
+        IconButton(tooltip: 'Refresh recent conversations', onPressed: () => setState(() {
+          _future = widget.repository.inbox(limit: 30);
+        }), icon: const Icon(Icons.refresh, size: 20)),
         IconButton(tooltip: 'Close messages', onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.close, size: 20)),
       ])),
@@ -119,8 +120,9 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
           });
       })),
       const Divider(height: 1),
-      TextButton(onPressed: () => Navigator.pop(context, QuickPanelAction.openAll),
-        child: const Text('Open Messenger')),
+      TextButton.icon(onPressed: () => Navigator.pop(context, QuickPanelAction.openAll),
+        label: const Text('Open Messenger'), icon: const Icon(Icons.arrow_forward, size: 18),
+        iconAlignment: IconAlignment.end),
       const SizedBox(height: 6),
     ]);
   }
@@ -188,8 +190,9 @@ class _WorkspaceNotificationsPanelState extends State<WorkspaceNotificationsPane
         });
       })),
       const Divider(height: 1),
-      TextButton(onPressed: () => Navigator.pop(context, QuickPanelAction.openAll),
-        child: const Text('View all notifications')),
+      TextButton.icon(onPressed: () => Navigator.pop(context, QuickPanelAction.openAll),
+        label: const Text('View all notifications'), icon: const Icon(Icons.arrow_forward, size: 18),
+        iconAlignment: IconAlignment.end),
       const SizedBox(height: 6),
     ]);
   }
