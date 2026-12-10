@@ -10,11 +10,13 @@ class EngiBrand extends StatelessWidget {
     this.onBrown = false,
     this.compact = false,
     this.vertical = false,
+    this.markOnly = false,
   });
 
   final bool onBrown;
   final bool compact;
   final bool vertical;
+  final bool markOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +84,8 @@ class EngiBrand extends StatelessWidget {
                   )
                 : CustomPaint(painter: _BridgePainter(foreground)),
           ),
-          const SizedBox(width: 10),
-          Flexible(
+          if (!markOnly) const SizedBox(width: 10),
+          if (!markOnly) Flexible(
             child: Text(
               'EngiBridge',
               maxLines: 1,
