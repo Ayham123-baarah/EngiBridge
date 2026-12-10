@@ -84,7 +84,7 @@ abstract final class EngiTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
