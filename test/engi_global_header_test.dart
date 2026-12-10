@@ -59,4 +59,27 @@ void main() {
     unread.dispose();
     invitations.dispose();
   });
+  testWidgets('desktop header shows workspace label and keeps search available', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final controller = TextEditingController();
+    final unread = ValueNotifier(0);
+    final invitations = ValueNotifier(0);
+    var searched = false;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: EngiGlobalHeader(
+      controller: controller, onSearch: (_) => searched = true,
+      onMessages: () {}, onNotifications: () {}, onAccount: (_) {},
+      name: 'Member', unread: unread, invitations: invitations,
+      pageLabel: 'Marketplace',
+    ))));
+    expect(find.text('Marketplace'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('global-search')));
+    expect(searched, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    unread.dispose();
+    invitations.dispose();
+  });
+
 }
