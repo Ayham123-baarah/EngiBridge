@@ -141,8 +141,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget _inbox() {
     final theme = Theme.of(context);
     final query = _search.text.trim().toLowerCase();
-    final chats = _chats.where((chat) => chat.otherParticipant(widget.viewerId)
-      .name.toLowerCase().contains(query)).toList();
+    final chats = _chats.where((chat) {
+      final person = chat.otherParticipant(widget.viewerId);
+      final handle = query.startsWith('@') ? query.substring(1) : query;
+      return person.name.toLowerCase().contains(query) ||
+        person.username.toLowerCase().contains(handle);
+    }).toList();
     return ColoredBox(color: _inboxSurface(theme), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.all(20), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -163,13 +167,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
           ),
           const SizedBox(height: 12),
           TextField(controller: _search, onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(hintText: 'Search conversations...', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
+            decoration: InputDecoration(hintText: 'Search name or @username...', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
               suffixIcon: query.isEmpty ? null : IconButton(tooltip: 'Clear chat search', onPressed: () => setState(_search.clear), icon: const Icon(Icons.close, size: 18)),
               fillColor: theme.colorScheme.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)))),
           const SizedBox(height: 18),
-          Text('CONVERSATIONS', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant)),
+          Text('CONVERSATIONS · ${chats.length}', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant)),
         ],
       )),
       if (_loading) const LinearProgressIndicator(minHeight: 2),
