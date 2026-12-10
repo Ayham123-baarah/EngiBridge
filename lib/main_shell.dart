@@ -477,6 +477,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       unread: _unread, invitations: _invitations,
       messagesKey: _messagesKey, notificationsKey: _notificationsKey,
       messagesOpen: _messagesOpen, notificationsOpen: _notificationsOpen,
+      pageLabel: _titles[currentIndex],
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
       onSearch: _globalSearch,
       onMessages: () => unawaited(_quickMessages()),
@@ -744,8 +745,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     child: Material(color: EngiColors.primary, child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
       child: Column(children: [
-        const Text('EB', style: TextStyle(color: EngiColors.canvas,
-          fontSize: 23, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 48, height: 38,
+          child: EngiBrand(onBrown: true, compact: true, markOnly: true)),
         const SizedBox(height: 4),
         _sidebarToggle(),
         const SizedBox(height: 14),
