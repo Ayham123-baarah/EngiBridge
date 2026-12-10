@@ -957,7 +957,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         return Stack(fit: StackFit.expand, children: [
           Visibility(visible: _details == null, maintainState: true, child: Column(children: [
             EngiWorkspaceHeader(controller: _searchController,
-              showWelcome: false,
+              showWelcome: false, scopeLabel: 'Filter marketplace',
               hint: _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...',
               searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
               onChanged: _updateSearch,
