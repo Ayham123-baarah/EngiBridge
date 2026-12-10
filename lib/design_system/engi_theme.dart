@@ -11,7 +11,7 @@ abstract final class EngiTheme {
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final surface = isDark ? EngiColors.darkSurface : EngiColors.surface;
-    final background = isDark ? EngiColors.darkCanvas : EngiColors.canvas;
+    final background = isDark ? EngiColors.darkCanvas : EngiColors.background;
     final border = isDark ? EngiColors.darkBorder : EngiColors.border;
 
     final scheme = ColorScheme.fromSeed(
@@ -30,7 +30,7 @@ abstract final class EngiTheme {
       onTertiary: isDark ? EngiColors.primary : EngiColors.canvas,
       surface: surface,
       surfaceContainerLowest: background,
-      surfaceContainerLow: surface,
+      surfaceContainerLow: isDark ? surface : EngiColors.softSurface,
       surfaceContainer: surface,
       surfaceContainerHigh: surface,
       surfaceContainerHighest: surface,
@@ -63,7 +63,8 @@ abstract final class EngiTheme {
       ),
       cardTheme: CardThemeData(
         color: surface,
-        elevation: 0,
+        elevation: 1,
+        shadowColor: Colors.black.withValues(alpha: .09),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
@@ -83,7 +84,7 @@ abstract final class EngiTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
-          borderSide: BorderSide(color: scheme.outline),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
