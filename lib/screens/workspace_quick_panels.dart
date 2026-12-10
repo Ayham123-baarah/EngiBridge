@@ -130,8 +130,7 @@ class _WorkspaceNotificationsPanelState extends State<WorkspaceNotificationsPane
       const Divider(height: 1),
       Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: _future, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() =>
-          _future = widget.repository.notifications()), child: const Text('Unable to load. Retry')));
+        if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() { _future = widget.repository.notifications(); }), child: const Text('Unable to load. Retry')));
         final groups = groupMessageNotifications(snapshot.data ?? []).where((row) =>
           !_unreadOnly || (row['unreadCount'] as int) > 0).toList();
         if (groups.isEmpty) return const Center(child: Text('You are all caught up'));
