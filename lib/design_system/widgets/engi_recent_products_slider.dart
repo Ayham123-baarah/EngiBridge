@@ -6,10 +6,11 @@ import 'engi_product_card.dart';
 /// Responsive, circular recent-product row. Moves one card at a time.
 class EngiRecentProductsSlider extends StatelessWidget {
   const EngiRecentProductsSlider({super.key, required this.cards, required this.header,
-    this.columnsForWidth, this.heightForWidth});
+    this.columnsForWidth, this.heightForWidth, this.showControls = false});
   final List<Widget> cards;
   final Widget header;
   final int Function(double)? columnsForWidth;
+  final bool showControls;
   final double Function(BuildContext, double)? heightForWidth;
 
   @override
@@ -18,18 +19,19 @@ class EngiRecentProductsSlider extends StatelessWidget {
     return _ProductLoop(
       key: ValueKey('$columns-${cards.length}'),
       columns: columns, cards: cards, header: header, width: area.maxWidth,
-      heightForWidth: heightForWidth,
+      heightForWidth: heightForWidth, showControls: showControls,
     );
   });
 }
 
 class _ProductLoop extends StatefulWidget {
   const _ProductLoop({super.key, required this.columns, required this.cards,
-    required this.header, required this.width, this.heightForWidth});
+    required this.header, required this.width, this.heightForWidth, required this.showControls});
   final int columns;
   final List<Widget> cards;
   final Widget header;
   final double width;
+  final bool showControls;
   final double Function(BuildContext, double)? heightForWidth;
 
   @override
@@ -47,6 +49,7 @@ class _ProductLoopState extends State<_ProductLoop>
   bool _moving = false;
   bool _hovered = false;
   bool _focused = false;
+  bool _paused = false;
   final Set<int> _pointers = {};
 
   bool get _canLoop => widget.cards.length > widget.columns;
@@ -69,13 +72,23 @@ class _ProductLoopState extends State<_ProductLoop>
   }
 
   void _advance() {
-    if (!mounted || !_canLoop || _moving || _hovered || _focused ||
+    if (!mounted || !_canLoop || _moving || _paused || _hovered || _focused ||
         _pointers.isNotEmpty || MediaQuery.disableAnimationsOf(context) ||
         !TickerMode.valuesOf(context).enabled || ModalRoute.of(context)?.isCurrent == false) {
       return;
     }
     setState(() => _moving = true);
     _animation.forward(from: 0);
+  }
+
+  void _step(int delta) {
+    if (!_canLoop || _moving) return;
+    if (delta > 0 && !MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _moving = true);
+      _animation.forward(from: 0);
+    } else {
+      setState(() => _first = (_first + delta + widget.cards.length) % widget.cards.length);
+    }
   }
 
   @override
@@ -108,6 +121,18 @@ class _ProductLoopState extends State<_ProductLoop>
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       widget.header,
+      if (widget.showControls && _canLoop)
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          Text('${_first + 1} / $count', style: Theme.of(context).textTheme.labelSmall),
+          const SizedBox(width: 6),
+          IconButton(tooltip: _paused ? 'Resume automatic browsing' : 'Pause automatic browsing',
+            onPressed: () => setState(() => _paused = !_paused),
+            icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 20)),
+          IconButton(tooltip: 'Previous product', onPressed: _moving ? null : () => _step(-1),
+            icon: const Icon(Icons.chevron_left)),
+          IconButton(tooltip: 'Next product', onPressed: _moving ? null : () => _step(1),
+            icon: const Icon(Icons.chevron_right)),
+        ]),
       const SizedBox(height: 8),
       MouseRegion(
         onEnter: (_) => _hovered = true,
