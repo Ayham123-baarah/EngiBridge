@@ -9,8 +9,15 @@ import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 
 class RecipientSearchDialog extends StatefulWidget {
-  const RecipientSearchDialog({super.key, required this.repository});
-  final MessagingRepository repository;
+  const RecipientSearchDialog({super.key, required MessagingRepository this.repository})
+    : profileSearch = null;
+
+  const RecipientSearchDialog.profiles({super.key,
+    required Future<List<ChatParticipant>> Function(String) search})
+    : repository = null, profileSearch = search;
+
+  final MessagingRepository? repository;
+  final Future<List<ChatParticipant>> Function(String)? profileSearch;
 
   @override
   State<RecipientSearchDialog> createState() => _RecipientSearchDialogState();
@@ -57,7 +64,8 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
       _results = [];
     });
     try {
-      final results = await widget.repository.searchRecipients(query);
+      final results = await (widget.profileSearch?.call(query) ??
+          widget.repository!.searchRecipients(query));
       if (!mounted || version != _version) return;
       setState(() => _results = results);
     } catch (error) {
@@ -74,6 +82,7 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final valid = _query.text.trim().isNotEmpty;
+    final browsingProfiles = widget.profileSearch != null;
     return AlertDialog(
       scrollable: true,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
@@ -84,10 +93,11 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
             color: scheme.secondary.withValues(alpha: .12),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(Icons.edit_square, color: scheme.secondary, size: 21),
+          child: Icon(browsingProfiles ? Icons.person_search_outlined : Icons.edit_square,
+            color: scheme.secondary, size: 21),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Text('New Message', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+        Expanded(child: Text(browsingProfiles ? 'Find people' : 'New Message', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
         IconButton(tooltip: 'Close', onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.close)),
       ]),
@@ -95,7 +105,9 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Find a member by name or username and start a conversation.',
+          Text(browsingProfiles
+              ? 'Search by name or @username to view a member’s public profile.'
+              : 'Find a member by name or username and start a conversation.',
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 14),
           TextField(
@@ -155,7 +167,8 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
                           leading: ProfileAvatar(name: member.name, url: member.avatarUrl, radius: 20),
                           title: Text(member.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-                          subtitle: member.username.isEmpty ? null : Text('@${member.username}'),
+                          subtitle: member.username.isEmpty ? null : Text('@${member.username}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                           trailing: Icon(Icons.chevron_right, color: scheme.secondary),
                           onTap: () => Navigator.pop(context, member),
                         ));
