@@ -1,9 +1,21 @@
 import 'dart:typed_data';
 import '../models/profile_identity.dart';
+import '../models/messaging.dart';
 import 'auth_session.dart';
 
 class ProfileIdentityRepository {
   const ProfileIdentityRepository();
+
+  Future<List<ChatParticipant>> search(String query) async {
+    final path = Uri(path: '/profiles/search',
+      queryParameters: {'q': query.trim()}).toString();
+    final response = await authSession.authorizedRequest('GET', path);
+    final rows = response['items'];
+    if (rows is! List) throw const FormatException('Invalid member search response');
+    return List<ChatParticipant>.unmodifiable(rows.map((row) =>
+      ChatParticipant.fromJson(Map<String, dynamic>.from(row as Map))));
+  }
+
   Future<ProfileIdentity> mine() async => ProfileIdentity.fromJson(
     await authSession.authorizedRequest('GET', '/profiles/me'));
   Future<ProfileIdentity> view(String id) async => ProfileIdentity.fromJson(
