@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../design_system/widgets/engi_section_heading.dart';
 
 /// Member discovery is live. A social feed is not available yet.
 class CommunityScreen extends StatelessWidget {
@@ -11,7 +12,6 @@ class CommunityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     Widget action(IconData icon, String title, String description,
       String button, VoidCallback onTap) => Card(
         margin: EdgeInsets.zero, elevation: 0,
@@ -36,11 +36,8 @@ class CommunityScreen extends StatelessWidget {
       maxWidth: EngiContent.maxWidth,
       padding: EdgeInsets.all(EngiContent.insetFor(viewport.maxWidth)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Community', style: theme.textTheme.headlineMedium?.copyWith(
-          fontFamily: 'EngiSerif', color: scheme.primary, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Text('Connect with engineers, discover their work, and build together.',
-          style: theme.textTheme.bodyLarge),
+        const EngiSectionHeading(title: 'Community',
+          subtitle: 'Connect with engineers, discover their work, and build together.'),
         const SizedBox(height: 24),
         Container(width: double.infinity, padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(color: EngiColors.primary,
@@ -54,9 +51,6 @@ class CommunityScreen extends StatelessWidget {
             const SizedBox(height: 12),
             const Text('Find members by name or username, explore their profiles and connect through messages.',
               style: TextStyle(color: EngiColors.canvas)),
-            const SizedBox(height: 20),
-            FilledButton.icon(onPressed: onFindPeople, icon: const Icon(Icons.person_search_outlined),
-              label: const Text('Find people')),
           ])),
         const SizedBox(height: 24),
         Text('Explore the network', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
@@ -75,7 +69,12 @@ class CommunityScreen extends StatelessWidget {
                 cards[0], const SizedBox(height: 12), cards[1]]);
         }),
         const SizedBox(height: 24),
-        const Text('Community posts and discussions are not available yet.'),
+        Row(children: [
+          Icon(Icons.info_outline, size: 18, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Community posts and discussions are not available yet.',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
+        ]),
       ]),
     ));
   }
