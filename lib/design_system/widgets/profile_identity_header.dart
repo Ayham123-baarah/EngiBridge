@@ -74,8 +74,10 @@ class ProfileIdentityHeader extends StatelessWidget {
           IconButton(tooltip: 'Copy username', visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.copy_outlined, size: 17), onPressed: () async {
               await Clipboard.setData(ClipboardData(text: '@${profile.username}'));
-              if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: Text('Username copied')));
+              if (context.mounted) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  const SnackBar(content: Text('Username copied')));
+              }
             }),
         ]),
       if (subtitle != null) Text(subtitle!),
