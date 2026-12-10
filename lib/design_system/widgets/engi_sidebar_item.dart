@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
-import 'engi_hover.dart';
 
 /// Identical navigation row metrics in both desktop workspaces.
 class EngiSidebarItem extends StatelessWidget {
@@ -25,13 +24,19 @@ class EngiSidebarItem extends StatelessWidget {
     final pending = count ?? 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: EngiSpace.sm),
-      child: EngiHover(scale: 1.015, child: Material(
-        color: selected ? scheme.primaryContainer : Colors.transparent,
+      child: Semantics(selected: selected, button: true, child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(EngiRadius.sm),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(EngiRadius.sm),
-          child: Padding(
+          hoverColor: EngiColors.canvas.withValues(alpha: .09),
+          focusColor: EngiColors.canvas.withValues(alpha: .13),
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(color: selected ? scheme.primaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(EngiRadius.sm)),
             padding: const EdgeInsets.symmetric(horizontal: EngiSpace.md, vertical: 12),
             child: Row(children: [
               Icon(icon, size: 21, color: foreground),
