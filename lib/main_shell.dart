@@ -578,8 +578,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   child: ListView(
                     primary: false, padding: EdgeInsets.zero,
                     children: [
-                      for (final index in _navigationOrder)
-                        _navItem(context, index),
+                      _navItem(context, 0),
                       ListTile(
                         key: const ValueKey('find-people'),
                         dense: true,
@@ -588,6 +587,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         title: const Text('Find people', style: TextStyle(fontSize: 13)),
                         onTap: _findPeople,
                       ),
+                      for (final index in _navigationOrder.skip(1))
+                        _navItem(context, index),
                       if (authSession.user?.role == 'ADMIN' ||
                           authSession.user?.role == 'OWNER') ...[
                         Divider(color: rule, height: 20),
