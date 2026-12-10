@@ -12,7 +12,8 @@ class EngiGlobalHeader extends StatelessWidget {
     required this.onSearch, required this.onMessages,
     required this.onNotifications, required this.onAccount, required this.name,
     required this.unread, required this.invitations, this.username = '',
-    this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0});
+    this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0,
+    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false});
 
   final TextEditingController controller;
   final ValueChanged<String> onSearch;
@@ -23,6 +24,8 @@ class EngiGlobalHeader extends StatelessWidget {
   final ValueNotifier<int> unread, invitations;
   final bool admin, compact;
   final int activePage;
+  final Key? messagesKey, notificationsKey;
+  final bool messagesOpen, notificationsOpen;
 
   Widget _search(BuildContext context) => TextField(
     key: const ValueKey('global-search'),
@@ -37,9 +40,14 @@ class EngiGlobalHeader extends StatelessWidget {
       isDense: true, filled: true,
       fillColor: EngiColors.softSurface,
       prefixIcon: const Icon(Icons.search, size: 20),
-      suffixIcon: IconButton(tooltip: 'Submit global search',
-        onPressed: () => onSearch(controller.text),
-        icon: const Icon(Icons.open_in_new, size: 17)),
+      suffixIcon: compact ? IconButton(tooltip: 'Submit global search',
+        onPressed: () => onSearch(controller.text), icon: const Icon(Icons.search, size: 18))
+        : Padding(padding: const EdgeInsets.only(right: 10), child: Center(widthFactor: 1,
+            child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: EngiColors.border),
+              borderRadius: BorderRadius.circular(5)), child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Text(Theme.of(context).platform == TargetPlatform.macOS ? '⌘ K' : 'Ctrl K',
+                style: Theme.of(context).textTheme.labelSmall))))),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
       contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
     ),
@@ -47,9 +55,10 @@ class EngiGlobalHeader extends StatelessWidget {
 
   Widget _action(BuildContext context, {required String label,
     required IconData icon, required VoidCallback onTap, bool selected = false,
-    int count = 0}) {
+    int count = 0, Key? actionKey}) {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
+      key: actionKey,
       tooltip: count > 0 ? '$label ($count unread or pending)' : label,
       isSelected: selected,
       onPressed: onTap,
@@ -89,11 +98,13 @@ class EngiGlobalHeader extends StatelessWidget {
       menuPadding: const EdgeInsets.symmetric(vertical: 6),
       tooltip: 'Account menu',
       position: PopupMenuPosition.under,
-      constraints: const BoxConstraints(minWidth: 238, maxWidth: 300),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
+      offset: const Offset(0, 8),
+      constraints: const BoxConstraints(minWidth: 260, maxWidth: 320),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
+        side: BorderSide(color: theme.colorScheme.outlineVariant)),
       onSelected: onAccount,
       itemBuilder: (_) => [
-        PopupMenuItem<GlobalAccountAction>(enabled: false, child: Row(children: [
+        PopupMenuItem<GlobalAccountAction>(value: GlobalAccountAction.profile, height: 66, child: Row(children: [
           ProfileAvatar(name: name, url: avatarUrl, radius: 21),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,8 +141,12 @@ class EngiGlobalHeader extends StatelessWidget {
           if (showName) ...[
             const SizedBox(width: 9),
             ConstrainedBox(constraints: const BoxConstraints(maxWidth: 130),
-              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                if (username.isNotEmpty) Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ])),
             const SizedBox(width: 4),
             const Icon(Icons.keyboard_arrow_down, size: 18),
           ],
@@ -145,14 +160,14 @@ class EngiGlobalHeader extends StatelessWidget {
     children: [
       ValueListenableBuilder<int>(valueListenable: unread,
         builder: (context, count, _) => _action(context, label: 'Messages',
-          icon: Icons.chat_bubble_outline, onTap: onMessages, selected: activePage == 5, count: count)),
+          icon: Icons.chat_bubble_outline, onTap: onMessages, selected: activePage == 5 || messagesOpen, count: count, actionKey: messagesKey)),
       const SizedBox(width: 6),
       ValueListenableBuilder<int>(valueListenable: invitations,
         builder: (context, pending, _) => ValueListenableBuilder<int>(
           valueListenable: unread,
           builder: (context, count, _) => _action(context, label: 'Notifications',
             icon: Icons.notifications_outlined, onTap: onNotifications,
-            selected: activePage == 6, count: count + pending))),
+            selected: activePage == 6 || notificationsOpen, count: count + pending, actionKey: notificationsKey))),
       const SizedBox(width: 4),
       if (showName) ...[
         const SizedBox(height: 30, child: VerticalDivider(width: 16)),
@@ -183,7 +198,7 @@ class EngiGlobalHeader extends StatelessWidget {
             ])
           : Row(children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460),
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
                   child: _search(context)))),
               const SizedBox(width: 16),
               _actions(context, showName),
