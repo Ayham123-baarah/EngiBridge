@@ -20,7 +20,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     ('MARKETPLACE', 'Build something extraordinary.', 'Find components for your next engineering project.', 'Explore marketplace', Icons.memory, 2),
     ('PROJECTS', 'Great ideas start here.', 'Discover engineering ideas and find inspiration for your next project.', 'Browse projects', Icons.account_tree_outlined, 1),
     ('AI TOOLS', 'Engineer smarter.', 'Explore engineering tools for planning, design and problem-solving.', 'Explore AI tools', Icons.auto_awesome, 3),
-    ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Explore community', Icons.groups_outlined, -1),
+    ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Explore community', Icons.groups_outlined, 7),
   ];
   int _index = 0;
   int _direction = 1;
