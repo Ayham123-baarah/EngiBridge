@@ -23,7 +23,7 @@ class EngiWorkspaceHeader extends StatefulWidget {
   const EngiWorkspaceHeader({super.key, required this.controller,
     required this.onSubmitted, this.onChanged, this.onClear, this.displayName,
     this.hint = 'Search components...', this.showWelcome = true,
-    this.searchTooltip = 'Search marketplace', this.maxLength,
+    this.searchTooltip = 'Search marketplace', this.maxLength, this.scopeLabel,
     this.suggestions, this.onSuggestionSelected, this.recentSearches = const []});
 
   final TextEditingController controller;
@@ -35,6 +35,7 @@ class EngiWorkspaceHeader extends StatefulWidget {
   final bool showWelcome;
   final String searchTooltip;
   final int? maxLength;
+  final String? scopeLabel;
   final List<EngiSearchSuggestion> Function(String)? suggestions;
   final ValueChanged<EngiSearchSuggestion>? onSuggestionSelected;
   final List<String> recentSearches;
@@ -172,7 +173,16 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
       child: Center(heightFactor: 1, child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
-        child: wide ? Row(children: [
+        child: widget.scopeLabel != null && area.maxWidth >= 600
+          ? Row(children: [
+              Icon(Icons.tune, size: 20, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 10),
+              Expanded(child: Text(widget.scopeLabel!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
+              Flexible(flex: 2, child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520), child: search)),
+            ])
+          : wide ? Row(children: [
           Flexible(flex: 3, child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620), child: search)),
           const Spacer(),
