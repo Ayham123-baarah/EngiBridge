@@ -1077,7 +1077,7 @@ class _ProjectAuthor extends StatelessWidget {
               Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
               if (username.isNotEmpty) Text('@$username', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 3),
-              Text(memberId == null ? role : '${role} · View profile',
+              Text(memberId == null ? role : '$role · View profile',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: EngiColors.accentDark)),
             ])),
             if (memberId != null) const Icon(Icons.chevron_right, color: EngiColors.accentDark),
