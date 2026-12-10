@@ -31,6 +31,8 @@ import 'design_system/widgets/engi_workspace_header.dart';
 import 'design_system/widgets/engi_workspace_stack.dart';
 import 'screens/nest_administration_screen.dart';
 import 'screens/messages_screen.dart';
+import 'screens/recipient_search_dialog.dart';
+import 'screens/public_profile_screen.dart';
 import 'screens/hardware_projects_screen.dart';
 
 /// Responsive application shell. Navigation and authentication are separate
@@ -427,6 +429,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _findPeople() async {
+    final viewer = authSession.user;
+    if (viewer == null) return;
+    final member = await showDialog<ChatParticipant>(context: context,
+      builder: (_) => RecipientSearchDialog.profiles(
+        search: const ProfileIdentityRepository().search));
+    if (!mounted || member == null || !identical(authSession.user, viewer)) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+      PublicProfileScreen(userId: member.id, favorites: _favorites,
+        projectFavorites: _projectFavorites, onSavedChanged: _homeProjectSaved,
+        onListing: (id) {
+          if (mounted) _openCatalogComponent('listing:$id');
+        })));
+  }
+
   Future<void> _openAdministration() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => const NestAdministrationScreen(),
@@ -563,6 +580,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     children: [
                       for (final index in _navigationOrder)
                         _navItem(context, index),
+                      ListTile(
+                        key: const ValueKey('find-people'),
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        leading: const Icon(Icons.person_search_outlined, size: 21),
+                        title: const Text('Find people', style: TextStyle(fontSize: 13)),
+                        onTap: _findPeople,
+                      ),
                       if (authSession.user?.role == 'ADMIN' ||
                           authSession.user?.role == 'OWNER') ...[
                         Divider(color: rule, height: 20),
@@ -612,6 +637,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           appBar: desktop ? null : AppBar(
             title: const EngiBrand(compact: true),
             actions: [
+              IconButton(key: const ValueKey('find-people-mobile'),
+                tooltip: 'Find people', onPressed: _findPeople,
+                icon: const Icon(Icons.person_search_outlined)),
               if (authSession.user?.role == 'ADMIN' || authSession.user?.role == 'OWNER')
                 IconButton(tooltip: 'Administration', onPressed: _openAdministration,
                   icon: const Icon(Icons.admin_panel_settings_outlined)),
