@@ -477,7 +477,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       unread: _unread, invitations: _invitations,
       messagesKey: _messagesKey, notificationsKey: _notificationsKey,
       messagesOpen: _messagesOpen, notificationsOpen: _notificationsOpen,
-      pageLabel: _titles[currentIndex],
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
       onSearch: _globalSearch,
       onMessages: () => unawaited(_quickMessages()),
@@ -612,11 +611,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _catalogRevision++);
   }
 
-  Widget _brand(BuildContext context) => Row(children: [
-    const Expanded(child: EngiBrand(onBrown: true, compact: true)),
+  Widget _brand(BuildContext context) => SizedBox(height: 48, child: Row(children: [
+    const Expanded(child: EngiBrand(onBrown: true, compact: true, showMonogram: false)),
     const SizedBox(width: 4),
     _sidebarToggle(),
-  ]);
+  ]));
 
   Widget _sidebarToggle() => IconButton(
     key: const ValueKey('sidebar-toggle'),
@@ -635,7 +634,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
     key: ValueKey('primary-nav-$index'), label: _titles[index], icon: _icons[index],
-    selected: currentIndex == index, onTap: () => changePage(index),
+    selected: currentIndex == index, quietSelection: true, onTap: () => changePage(index),
   );
 
   Widget _mobileNavigation(BuildContext context) {
@@ -710,18 +709,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _brand(context),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
                 Divider(color: rule, height: 1),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Expanded(
                   child: ScrollConfiguration(behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                   child: ListView(
                     primary: false, padding: EdgeInsets.zero,
                     children: [
-                      Padding(padding: const EdgeInsets.fromLTRB(12, 8, 0, 14),
-                        child: Text('WORKSPACE', style: TextStyle(
-                          color: EngiColors.canvas.withValues(alpha: .65),
-                          fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 1.7))),
                       for (final index in _navigationOrder)
                         _navItem(context, index),
                     ],
@@ -743,22 +738,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Widget _compactSidebar(BuildContext context) => SizedBox(width: 76,
     child: Material(color: EngiColors.primary, child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+      padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
       child: Column(children: [
-        const SizedBox(width: 48, height: 38,
-          child: EngiBrand(onBrown: true, compact: true, markOnly: true)),
-        const SizedBox(height: 4),
-        _sidebarToggle(),
-        const SizedBox(height: 14),
+        Tooltip(message: 'Expand sidebar', child: InkWell(
+          key: const ValueKey('sidebar-toggle'),
+          borderRadius: BorderRadius.circular(EngiRadius.sm),
+          onTap: () => setState(() => _sidebarCollapsed = false),
+          child: const SizedBox(width: 56, height: 48, child: Stack(alignment: Alignment.center, children: [
+            EngiBrand(onBrown: true, compact: true, markOnly: true, showMonogram: false),
+            Positioned(right: 0, bottom: 0, child: Icon(Icons.keyboard_double_arrow_right,
+              size: 15, color: EngiColors.canvas)),
+          ])),
+        )),
+        const SizedBox(height: 12),
+        Divider(color: EngiColors.canvas.withValues(alpha: .22), height: 1),
+        const SizedBox(height: 16),
         Expanded(child: ListView(children: [
           for (final index in _navigationOrder)
-            Padding(padding: const EdgeInsets.only(bottom: 8), child: IconButton(
-              tooltip: _titles[index], onPressed: () => changePage(index),
-              style: IconButton.styleFrom(
-                backgroundColor: currentIndex == index ? EngiColors.accent : Colors.transparent,
-                foregroundColor: currentIndex == index ? EngiColors.accentInk : EngiColors.canvas,
-                minimumSize: const Size(48, 48)),
-              icon: Icon(_icons[index], size: 23))),
+            EngiSidebarItem(key: ValueKey('compact-nav-$index'), label: _titles[index],
+              icon: _icons[index], selected: currentIndex == index, quietSelection: true,
+              compact: true, onTap: () => changePage(index)),
         ])),
       ]),
     )),
