@@ -456,7 +456,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
       unread: _unread, invitations: _invitations,
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
-      onSearch: _globalSearch, onPeople: () => unawaited(_showGlobalSearch('', scope: WorkspaceSearchScope.people)),
+      onSearch: _globalSearch,
       onMessages: () => unawaited(_quickMessages()),
       onNotifications: () => unawaited(_quickNotifications()),
       onAccount: _accountAction,
