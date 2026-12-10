@@ -10,12 +10,13 @@ import '../services/messaging_repository.dart';
 
 class RecipientSearchDialog extends StatefulWidget {
   const RecipientSearchDialog({super.key, required MessagingRepository this.repository})
-    : profileSearch = null;
+    : profileSearch = null, initialQuery = '';
 
   const RecipientSearchDialog.profiles({super.key,
-    required Future<List<ChatParticipant>> Function(String) search})
+    required Future<List<ChatParticipant>> Function(String) search, this.initialQuery = ''})
     : repository = null, profileSearch = search;
 
+  final String initialQuery;
   final MessagingRepository? repository;
   final Future<List<ChatParticipant>> Function(String)? profileSearch;
 
@@ -24,12 +25,20 @@ class RecipientSearchDialog extends StatefulWidget {
 }
 
 class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
-  final _query = TextEditingController();
+  late final _query = TextEditingController(text: widget.initialQuery);
   List<ChatParticipant> _results = [];
   bool _loading = false, _searched = false;
   String? _error;
   int _version = 0;
   Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery.trim().isNotEmpty) {
+      _debounce = Timer(Duration.zero, _search);
+    }
+  }
 
   @override
   void dispose() {
