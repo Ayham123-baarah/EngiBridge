@@ -168,7 +168,7 @@ class AuthApi {
     String? username,
   }) => request('POST', '/auth/register',
       body: {'name': name, 'email': email, 'password': password,
-        if (username != null) 'username': username});
+        'username': ?username});
 
   Future<Map<String, dynamic>> login({
     required String email,
