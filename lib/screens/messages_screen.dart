@@ -173,7 +173,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)))),
           const SizedBox(height: 18),
-          Text('CONVERSATIONS · ${chats.length}', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant)),
+          Row(children: [
+            Expanded(child: Text('CONVERSATIONS', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant))),
+            Text('${chats.length}', style: theme.textTheme.labelSmall),
+          ]),
         ],
       )),
       if (_loading) const LinearProgressIndicator(minHeight: 2),
