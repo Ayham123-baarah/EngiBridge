@@ -54,13 +54,13 @@ export async function searchMembers(prisma: PrismaService, actorId: string, raw:
   const handleOnly = query.startsWith('@');
   const value = handleOnly ? query.slice(1) : query;
   const literal = value.replace(/[\\%_]/g, '\\$&');
-  const exactUsername = { username: { equals: value, mode: 'insensitive' as const } };
+  const exactUsername = { username: { equals: value.toLowerCase() } };
   const prefixUsername = { username: { startsWith: literal, mode: 'insensitive' as const } };
   const tiers: Prisma.UserWhereInput[] = handleOnly
     ? [exactUsername, fallback]
     : [
         exactUsername,
-        { name: { equals: value, mode: 'insensitive' } },
+        { name: { equals: literal, mode: 'insensitive' } },
         { OR: [prefixUsername, { name: { startsWith: literal, mode: 'insensitive' } }] },
         fallback,
       ];
@@ -69,7 +69,7 @@ export async function searchMembers(prisma: PrismaService, actorId: string, raw:
   for (const tier of tiers) {
     if (rows.length >= 20) break;
     const matches = await prisma.user.findMany({
-      where: { id: { notIn: excluded }, status: 'ACTIVE',
+      where: { id: { notIn: [...excluded] }, status: 'ACTIVE',
         emailVerifiedAt: { not: null }, ...tier },
       select: memberPhotoSelect,
       orderBy: [{ username: 'asc' }, { id: 'asc' }],
