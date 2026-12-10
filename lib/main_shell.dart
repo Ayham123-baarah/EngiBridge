@@ -611,7 +611,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _catalogRevision++);
   }
 
-  Widget _brand(BuildContext context) => const EngiBrand(onBrown: true);
+  Widget _brand(BuildContext context) => Row(children: [
+    const Expanded(child: EngiBrand(onBrown: true, compact: true)),
+    const SizedBox(width: 4),
+    _sidebarToggle(),
+  ]);
+
+  Widget _sidebarToggle() => IconButton(
+    key: const ValueKey('sidebar-toggle'),
+    tooltip: _sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+    onPressed: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+    style: IconButton.styleFrom(
+      foregroundColor: EngiColors.canvas,
+      minimumSize: const Size(32, 40),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm)),
+    ),
+    icon: Icon(_sidebarCollapsed ? Icons.keyboard_double_arrow_right
+      : Icons.keyboard_double_arrow_left, size: 20),
+  );
 
   Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
     key: ValueKey('primary-nav-$index'), label: _titles[index], icon: _icons[index],
@@ -712,10 +731,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: EngiBridgeDecoration(),
                   ),
-                TextButton.icon(
-                  onPressed: () => setState(() => _sidebarCollapsed = true),
-                  icon: const Icon(Icons.keyboard_double_arrow_left, color: EngiColors.canvas),
-                  label: const Text('Collapse sidebar', style: TextStyle(color: EngiColors.canvas))),
                 const SizedBox(height: 12),
               ],
             ),
@@ -731,7 +746,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       child: Column(children: [
         const Text('EB', style: TextStyle(color: EngiColors.canvas,
           fontSize: 23, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 24),
+        const SizedBox(height: 4),
+        _sidebarToggle(),
+        const SizedBox(height: 14),
         Expanded(child: ListView(children: [
           for (final index in _navigationOrder)
             Padding(padding: const EdgeInsets.only(bottom: 8), child: IconButton(
@@ -742,8 +759,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 minimumSize: const Size(48, 48)),
               icon: Icon(_icons[index], size: 23))),
         ])),
-        IconButton(tooltip: 'Expand sidebar', onPressed: () => setState(() => _sidebarCollapsed = false),
-          icon: const Icon(Icons.keyboard_double_arrow_right, color: EngiColors.canvas)),
       ]),
     )),
   );
