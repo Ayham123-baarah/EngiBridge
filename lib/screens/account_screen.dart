@@ -146,9 +146,13 @@ class _AccountScreenState extends State<AccountScreen> {
           color: _section == item.$1 ? EngiColors.accent.withValues(alpha: .15) : Colors.transparent,
           borderRadius: BorderRadius.circular(EngiRadius.md),
           child: ListTile(
+            selected: _section == item.$1,
+            selectedColor: EngiColors.accentDark,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
             dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
             leading: Icon(item.$2, size: 20),
             title: Text(item.$3, style: TextStyle(fontWeight: _section == item.$1 ? FontWeight.w700 : FontWeight.w500)),
+            trailing: _section == item.$1 ? const Icon(Icons.chevron_right, size: 18) : null,
             onTap: () => _select(item.$1),
           ),
         )),
