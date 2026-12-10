@@ -555,7 +555,8 @@ void main() {
       repository: repo, displayName: 'Test Student'))));
     await tester.pumpAndSettle();
     expect(find.byType(EngiWorkspaceHeader), findsOneWidget);
-    expect(find.text('Welcome, Test'), findsOneWidget);
+    expect(find.text('Filter projects'), findsOneWidget);
+    expect(find.text('Welcome, Test'), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'CNC');
     await tester.pump(const Duration(milliseconds: 400));
