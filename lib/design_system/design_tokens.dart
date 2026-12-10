@@ -7,15 +7,17 @@ import 'package:flutter/material.dart';
 abstract final class EngiColors {
   // Approved brand palette.
   static const canvas = Color(0xFFEBDAB5);
+  static const background = Color(0xFFFAF7F0);
+  static const softSurface = Color(0xFFF5F0E7);
   static const primary = Color(0xFF5A2414);
   static const accent = Color(0xFF26A8A1);
 
   // Supporting colors for readable text and distinct surfaces.
-  static const surface = Color(0xFFF5E8CF);
+  static const surface = Color(0xFFFFFFFF);
   static const ink = Color(0xFF332219);
   static const muted = Color(0xFF6C5141);
-  static const border = Color(0xFFBDA585);
-  static const strongBorder = Color(0xFF8C6E55);
+  static const border = Color(0xFFE4DBCD);
+  static const strongBorder = Color(0xFFAA9585);
   static const accentInk = Color(0xFF102D2B);
   static const accentDark = Color(0xFF146B67);
   static const darkCanvas = Color(0xFF211A16);
@@ -37,8 +39,8 @@ abstract final class EngiSpace {
 }
 
 abstract final class EngiRadius {
-  static const double sm = 6;
-  static const double md = 10;
+  static const double sm = 9;
+  static const double md = 12;
   static const double lg = 16;
 }
 
