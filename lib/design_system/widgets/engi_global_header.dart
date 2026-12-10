@@ -9,14 +9,14 @@ enum GlobalAccountAction { profile, listings, projects, favorites, settings, sec
 /// Global navigation utilities, separate from feature-specific search filters.
 class EngiGlobalHeader extends StatelessWidget {
   const EngiGlobalHeader({super.key, required this.controller,
-    required this.onSearch, required this.onPeople, required this.onMessages,
+    required this.onSearch, required this.onMessages,
     required this.onNotifications, required this.onAccount, required this.name,
     required this.unread, required this.invitations, this.username = '',
     this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0});
 
   final TextEditingController controller;
   final ValueChanged<String> onSearch;
-  final VoidCallback onPeople, onMessages, onNotifications;
+  final VoidCallback onMessages, onNotifications;
   final ValueChanged<GlobalAccountAction> onAccount;
   final String name, username;
   final String? avatarUrl;
@@ -28,16 +28,18 @@ class EngiGlobalHeader extends StatelessWidget {
     key: const ValueKey('global-search'),
     controller: controller,
     textInputAction: TextInputAction.search,
+    readOnly: true,
+    onTap: () => onSearch(controller.text),
     onSubmitted: onSearch,
     onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
     decoration: InputDecoration(
-      hintText: 'Search components or @people',
+      hintText: 'Search EngiBridge...',
       isDense: true, filled: true,
-      fillColor: Theme.of(context).colorScheme.surface,
+      fillColor: EngiColors.softSurface,
       prefixIcon: const Icon(Icons.search, size: 20),
       suffixIcon: IconButton(tooltip: 'Submit global search',
         onPressed: () => onSearch(controller.text),
-        icon: const Icon(Icons.arrow_forward, size: 18)),
+        icon: const Icon(Icons.open_in_new, size: 17)),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
       contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
     ),
@@ -52,14 +54,14 @@ class EngiGlobalHeader extends StatelessWidget {
       isSelected: selected,
       onPressed: onTap,
       style: IconButton.styleFrom(
-        minimumSize: const Size(40, 40),
+        minimumSize: const Size(44, 44),
         padding: const EdgeInsets.all(8),
         backgroundColor: selected ? EngiColors.accent.withValues(alpha: .16) : null,
         foregroundColor: selected ? EngiColors.accentDark : scheme.onSurface,
       ),
       icon: Badge(
         isLabelVisible: count > 0,
-        backgroundColor: EngiColors.primary,
+        backgroundColor: EngiColors.accentDark,
         textColor: Colors.white,
         label: Text(count > 99 ? '99+' : '$count'),
         child: Icon(icon, size: 23),
@@ -70,10 +72,11 @@ class EngiGlobalHeader extends StatelessWidget {
   PopupMenuItem<GlobalAccountAction> _menuItem(GlobalAccountAction action,
     IconData icon, String label) => PopupMenuItem(
       value: action,
+      height: 44,
       child: Row(children: [
-        Icon(icon, size: 19),
+        Icon(icon, size: 19, color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null),
         const SizedBox(width: 12),
-        Expanded(child: Text(label)),
+        Expanded(child: Text(label, style: TextStyle(color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null))),
       ]),
     );
 
@@ -81,6 +84,9 @@ class EngiGlobalHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return PopupMenuButton<GlobalAccountAction>(
       key: const ValueKey('global-account-menu'),
+      color: theme.colorScheme.surface,
+      elevation: 10,
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
       tooltip: 'Account menu',
       position: PopupMenuPosition.under,
       constraints: const BoxConstraints(minWidth: 238, maxWidth: 300),
@@ -114,8 +120,11 @@ class EngiGlobalHeader extends StatelessWidget {
         const PopupMenuDivider(),
         _menuItem(GlobalAccountAction.signOut, Icons.logout, 'Sign out'),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+      child: Container(
+        decoration: BoxDecoration(color: showName ? EngiColors.softSurface : Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+          border: showName ? Border.all(color: EngiColors.border) : null),
+        padding: EdgeInsets.symmetric(horizontal: showName ? 10 : 4, vertical: 5),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           ProfileAvatar(name: name, url: avatarUrl, radius: 18),
           if (showName) ...[
@@ -134,10 +143,10 @@ class EngiGlobalHeader extends StatelessWidget {
   Widget _actions(BuildContext context, bool showName) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _action(context, label: 'Find people', icon: Icons.person_search_outlined, onTap: onPeople),
       ValueListenableBuilder<int>(valueListenable: unread,
         builder: (context, count, _) => _action(context, label: 'Messages',
           icon: Icons.chat_bubble_outline, onTap: onMessages, selected: activePage == 5, count: count)),
+      const SizedBox(width: 6),
       ValueListenableBuilder<int>(valueListenable: invitations,
         builder: (context, pending, _) => ValueListenableBuilder<int>(
           valueListenable: unread,
@@ -158,6 +167,8 @@ class EngiGlobalHeader extends StatelessWidget {
     final showName = !compact && area.maxWidth >= 780;
     return Material(
       color: Theme.of(context).colorScheme.surface,
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: .12),
       child: Container(
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
         padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 24, vertical: compact ? 8 : 12),
@@ -172,7 +183,7 @@ class EngiGlobalHeader extends StatelessWidget {
             ])
           : Row(children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560),
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460),
                   child: _search(context)))),
               const SizedBox(width: 16),
               _actions(context, showName),
