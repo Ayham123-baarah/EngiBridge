@@ -4,6 +4,7 @@ import '../../screens/ai_tools_screen.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
 import 'engi_reveal.dart';
+import 'engi_section_heading.dart';
 
 /// Navigation to the existing AI tool screens, independent of AI services.
 class EngiHomeAiTools extends StatelessWidget {
@@ -39,20 +40,14 @@ class EngiHomeAiTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
-          Text('AI Engineering Tools', style: theme.textTheme.headlineSmall?.copyWith(
-            fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
-            fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
+      EngiSectionHeading(title: 'AI Engineering Tools',
+        subtitle: 'Intelligent tools for every stage of your engineering journey.',
+        actions: [
           EngiHover(child: TextButton.icon(onPressed: () => onOpen(AiToolsView.list),
             label: const Text('Explore tools'), icon: const Icon(Icons.arrow_forward, size: 18),
             iconAlignment: IconAlignment.end)),
         ]),
-      const SizedBox(height: 4),
-      Text('Intelligent tools for every stage of your engineering journey.',
-        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       const SizedBox(height: 16),
       LayoutBuilder(builder: (context, area) {
         if (area.maxWidth < 620) {
