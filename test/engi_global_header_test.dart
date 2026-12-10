@@ -10,21 +10,21 @@ void main() {
     final invitations = ValueNotifier(2);
     String? query;
     GlobalAccountAction? action;
-    var peopleOpened = false;
+    var messagesOpened = false;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: EngiGlobalHeader(
       controller: controller, onSearch: (value) => query = value,
-      onPeople: () => peopleOpened = true, onMessages: () {},
+      onMessages: () => messagesOpened = true,
       onNotifications: () {}, onAccount: (value) => action = value,
       name: 'Test Member', username: 'test.member', unread: unread,
       invitations: invitations, admin: true,
     ))));
     expect(find.text('3'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('global-search')), '@test');
-    await tester.tap(find.byTooltip('Submit global search'));
+    controller.text = '@test';
+    await tester.tap(find.byKey(const ValueKey('global-search')));
     expect(query, '@test');
-    await tester.tap(find.byTooltip('Find people'));
-    expect(peopleOpened, isTrue);
+    await tester.tap(find.byTooltip('Messages (3 unread or pending)'));
+    expect(messagesOpened, isTrue);
     await tester.tap(find.byKey(const ValueKey('global-account-menu')));
     await tester.pumpAndSettle();
     expect(find.text('Administration'), findsOneWidget);
@@ -46,7 +46,7 @@ void main() {
     final invitations = ValueNotifier(0);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: EngiGlobalHeader(
       compact: true, controller: controller, onSearch: (_) {},
-      onPeople: () {}, onMessages: () {}, onNotifications: () {},
+      onMessages: () {}, onNotifications: () {},
       onAccount: (_) {}, name: 'Member', unread: unread, invitations: invitations,
     ))));
     expect(tester.takeException(), isNull);
