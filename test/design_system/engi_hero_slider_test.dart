@@ -54,7 +54,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Explore community'), findsOneWidget);
       checkLayout('COMMUNITY', 'Connect. Create. Collaborate.');
-      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+      await tester.tap(find.text('Explore community'));
+      expect(selected, 7);
       expect(find.descendant(of: find.byType(EngiHeroSlider),
         matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: false);
