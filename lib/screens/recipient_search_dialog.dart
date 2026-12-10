@@ -131,12 +131,10 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
               ])),
           ),
           const SizedBox(height: 14),
-          AnimatedSize(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
+          SizedBox(
+            height: (MediaQuery.sizeOf(context).height * .32).clamp(120.0, 300.0).toDouble(),
             child: _results.isEmpty
-              ? SizedBox(height: 92, child: Center(child: Column(
+              ? Center(child: Column(
                   mainAxisSize: MainAxisSize.min, children: [
                     if (_loading) ...[
                       const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -151,12 +149,12 @@ class _RecipientSearchDialogState extends State<RecipientSearchDialog> {
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ],
-                )))
+                ))
               : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text('MEMBERS', style: theme.textTheme.labelSmall?.copyWith(
                     letterSpacing: 1.2, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
                   const SizedBox(height: 6),
-                  SizedBox(height: (_results.length * 66.0).clamp(66.0, 264.0).toDouble(),
+                  Expanded(
                     child: ListView.builder(primary: false, padding: EdgeInsets.zero,
                       itemCount: _results.length, itemBuilder: (context, index) {
                         final member = _results[index];
