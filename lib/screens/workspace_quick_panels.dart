@@ -10,21 +10,26 @@ import '../utils/group_message_notifications.dart';
 enum QuickPanelAction { openAll, compose, invitations }
 
 /// A dismissible utility panel; opening it does not navigate the workspace.
-Future<T?> showWorkspacePanel<T>(BuildContext context, Widget child) {
+Future<T?> showWorkspacePanel<T>(BuildContext context, Widget child, {Rect? anchor}) {
   return showDialog<T>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: .12),
+    barrierColor: Colors.black.withValues(alpha: .07),
     builder: (context) => LayoutBuilder(builder: (context, area) {
       final desktop = area.maxWidth >= 600;
+      final right = desktop && anchor != null
+        ? (area.maxWidth - anchor.right).clamp(12.0, area.maxWidth - 410).toDouble() : 20.0;
+      final top = desktop && anchor != null
+        ? (anchor.bottom + 12).clamp(12.0, 110.0).toDouble() : desktop ? 76.0 : 12.0;
       return Dialog(
         alignment: desktop ? Alignment.topRight : Alignment.center,
-        insetPadding: EdgeInsets.fromLTRB(12, desktop ? 76 : 12, 20, 12),
+        insetPadding: EdgeInsets.fromLTRB(12, top, right, 12),
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 12,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(width: 390,
-          height: (area.maxHeight - (desktop ? 100 : 36)).clamp(180.0, 510.0).toDouble(),
+          height: (area.maxHeight - top - 24).clamp(180.0, 510.0).toDouble(),
           child: child),
       );
     }),
@@ -42,6 +47,7 @@ class WorkspaceMessagesPanel extends StatefulWidget {
 class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
   late Future<ChatPage<ChatConversation>> _future = widget.repository.inbox(limit: 30);
   String _query = '';
+  bool _unreadOnly = false;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -52,11 +58,19 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
           icon: const Icon(Icons.edit_square)),
         IconButton(tooltip: 'Open messenger', onPressed: () => Navigator.pop(context, QuickPanelAction.openAll),
           icon: const Icon(Icons.open_in_full, size: 20)),
+        IconButton(tooltip: 'Close messages', onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close, size: 20)),
       ])),
       Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
         child: TextField(onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
           decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search),
             hintText: 'Search recent conversations'))),
+      Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: Wrap(spacing: 8, children: [
+        ChoiceChip(label: const Text('All'), selected: !_unreadOnly,
+          onSelected: (_) => setState(() => _unreadOnly = false)),
+        ChoiceChip(label: const Text('Unread'), selected: _unreadOnly,
+          onSelected: (_) => setState(() => _unreadOnly = true)),
+      ])),
       const Divider(height: 1),
       Expanded(child: FutureBuilder<ChatPage<ChatConversation>>(future: _future, builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
@@ -64,9 +78,20 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
           return Center(child: TextButton(onPressed: () =>
             setState(() { _future = widget.repository.inbox(limit: 30); }), child: const Text('Unable to load. Retry')));
         }
-        final chats = (snapshot.data?.items ?? []).where((chat) =>
-          chat.otherParticipant(widget.viewerId).name.toLowerCase().contains(_query)).toList();
-        if (chats.isEmpty) return const Center(child: Text('No matching conversations'));
+        final chats = (snapshot.data?.items ?? []).where((chat) {
+          final other = chat.otherParticipant(widget.viewerId);
+          return (!_unreadOnly || chat.unreadCount > 0) &&
+            (other.name.toLowerCase().contains(_query) || other.username.toLowerCase().contains(_query.replaceFirst(RegExp(r'^@'), '')));
+        }).toList();
+        if (chats.isEmpty) {
+          return Center(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+            mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.chat_bubble_outline, size: 36, color: theme.colorScheme.secondary),
+              const SizedBox(height: 12),
+              Text(_unreadOnly ? 'No unread conversations' : _query.isEmpty ? 'No conversations yet' : 'No matching conversations'),
+              if (!_unreadOnly && _query.isEmpty) TextButton(onPressed: () => Navigator.pop(context, QuickPanelAction.compose), child: const Text('Start a conversation')),
+            ])));
+        }
         return ListView.builder(padding: const EdgeInsets.symmetric(vertical: 6),
           itemCount: chats.length, itemBuilder: (context, i) {
             final chat = chats[i];
@@ -80,7 +105,8 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
               leading: ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 22),
               title: Text(other.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontWeight: chat.unreadCount > 0 ? FontWeight.w700 : FontWeight.w500)),
-              subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(last?.senderId == widget.viewerId ? 'You: $preview' : preview,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text(notificationAge(chat.updatedAt.toLocal(), DateTime.now()), style: theme.textTheme.labelSmall),
                 if (chat.unreadCount > 0) Badge(label: Text('${chat.unreadCount}')),
@@ -135,7 +161,12 @@ class _WorkspaceNotificationsPanelState extends State<WorkspaceNotificationsPane
         if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() { _future = widget.repository.notifications(); }), child: const Text('Unable to load. Retry')));
         final groups = groupMessageNotifications(snapshot.data ?? []).where((row) =>
           !_unreadOnly || (row['unreadCount'] as int) > 0).toList();
-        if (groups.isEmpty) return const Center(child: Text('You are all caught up'));
+        if (groups.isEmpty) {
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.notifications_none, size: 38, color: theme.colorScheme.secondary),
+            const SizedBox(height: 12), const Text('You are all caught up'),
+          ]));
+        }
         return ListView.builder(itemCount: groups.length, itemBuilder: (context, i) {
           final row = groups[i];
           final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(row['sender'] as Map));
