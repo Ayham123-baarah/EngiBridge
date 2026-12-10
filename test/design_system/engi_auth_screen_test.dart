@@ -82,6 +82,7 @@ void main() {
       of: password, matching: find.byType(EditableText)));
     expect(editable.controller.text, isEmpty);
     expect(find.byKey(const ValueKey('auth-confirm')), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-username')), findsOneWidget);
     final hint = find.byKey(const ValueKey('auth-password-hint'));
     expect(hint, findsNothing);
     expect(find.text('Join the engineering community.'), findsNothing);

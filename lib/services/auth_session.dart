@@ -165,8 +165,10 @@ class AuthApi {
     required String name,
     required String email,
     required String password,
+    String? username,
   }) => request('POST', '/auth/register',
-      body: {'name': name, 'email': email, 'password': password});
+      body: {'name': name, 'email': email, 'password': password,
+        if (username != null) 'username': username});
 
   Future<Map<String, dynamic>> login({
     required String email,
@@ -400,8 +402,8 @@ class AuthSession extends ChangeNotifier {
   }
 
   /// Registration does not issue a session. Log in with the new credentials.
-  Future<void> signUp(String name, String email, String password) async {
-    await _api.register(name: name, email: email, password: password);
+  Future<void> signUp(String name, String email, String password, {String? username}) async {
+    await _api.register(name: name, email: email, password: password, username: username);
     try {
       await login(email, password);
     } catch (_) {
