@@ -85,7 +85,7 @@ class EngiProductCard extends StatelessWidget {
 
   Widget _photo() {
     if (imageUrl == null || imageUrl!.isEmpty) return _placeholder();
-    return ClipRect(child: EngiHover(scale: 1.07, scrollAware: true, child: Image.network(
+    return ClipRect(child: EngiHover(scale: 1.04, scrollAware: true, child: Image.network(
       imageUrl!, fit: BoxFit.contain,
       webHtmlElementStrategy: imageStrategy(imageUrl!),
       errorBuilder: (_, _, _) => _placeholder(),
@@ -338,7 +338,7 @@ class EngiProductCard extends StatelessWidget {
     return EngiBrowseCard(
       cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
       media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
-        Padding(padding: EdgeInsets.fromLTRB(4, isStudentListing != null || onQuickView != null || _hasFavorite ? 30 : 4, 4, 4),
+        Padding(padding: EdgeInsets.fromLTRB(4, isStudentListing != null || onQuickView != null || _hasFavorite ? 39 : 4, 4, 4),
           child: _photo()),
         if (isStudentListing != null)
           Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
