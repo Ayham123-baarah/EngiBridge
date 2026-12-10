@@ -119,20 +119,24 @@ class _ProductLoopState extends State<_ProductLoop>
       return SizedBox(key: ValueKey(index), width: cardWidth, child: card);
     }
 
+    final controls = Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
+      Text('${_first + 1} / $count', style: Theme.of(context).textTheme.labelSmall),
+      const SizedBox(width: 6),
+      IconButton(tooltip: _paused ? 'Resume automatic browsing' : 'Pause automatic browsing',
+        onPressed: () => setState(() => _paused = !_paused),
+        icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 20)),
+      IconButton(tooltip: 'Previous product', onPressed: _moving ? null : () => _step(-1),
+        icon: const Icon(Icons.chevron_left)),
+      IconButton(tooltip: 'Next product', onPressed: _moving ? null : () => _step(1),
+        icon: const Icon(Icons.chevron_right)),
+    ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      widget.header,
-      if (widget.showControls && _canLoop)
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          Text('${_first + 1} / $count', style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(width: 6),
-          IconButton(tooltip: _paused ? 'Resume automatic browsing' : 'Pause automatic browsing',
-            onPressed: () => setState(() => _paused = !_paused),
-            icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 20)),
-          IconButton(tooltip: 'Previous product', onPressed: _moving ? null : () => _step(-1),
-            icon: const Icon(Icons.chevron_left)),
-          IconButton(tooltip: 'Next product', onPressed: _moving ? null : () => _step(1),
-            icon: const Icon(Icons.chevron_right)),
-        ]),
+      if (widget.showControls && _canLoop && widget.width >= 900)
+        Row(children: [Expanded(child: widget.header), const SizedBox(width: 12), controls])
+      else ...[
+        widget.header,
+        if (widget.showControls && _canLoop) Align(alignment: Alignment.centerRight, child: controls),
+      ],
       const SizedBox(height: 8),
       MouseRegion(
         onEnter: (_) => _hovered = true,
