@@ -20,17 +20,17 @@ import 'hardware_projects_screen.dart';
 import '../services/auth_session.dart';
 import '../widgets/delete_account_dialog.dart';
 
-enum _AccountSection { editIdentity, overview, listings, favorites, projects, posts, contact, security, preferences }
+enum AccountSection { editIdentity, overview, listings, favorites, projects, posts, contact, security, preferences }
 
 const _sections = [
-  (_AccountSection.overview, Icons.dashboard_outlined, 'Overview'),
-  (_AccountSection.listings, Icons.inventory_2_outlined, 'My listings'),
-  (_AccountSection.favorites, Icons.favorite_border, 'My favorites'),
-  (_AccountSection.projects, Icons.folder_open_outlined, 'My projects'),
-  (_AccountSection.posts, Icons.forum_outlined, 'My posts'),
-  (_AccountSection.contact, Icons.contact_phone_outlined, 'Contact & privacy'),
-  (_AccountSection.security, Icons.lock_outline, 'Security'),
-  (_AccountSection.preferences, Icons.settings_outlined, 'Preferences'),
+  (AccountSection.overview, Icons.dashboard_outlined, 'Overview'),
+  (AccountSection.listings, Icons.inventory_2_outlined, 'My listings'),
+  (AccountSection.favorites, Icons.favorite_border, 'My favorites'),
+  (AccountSection.projects, Icons.folder_open_outlined, 'My projects'),
+  (AccountSection.posts, Icons.forum_outlined, 'My posts'),
+  (AccountSection.contact, Icons.contact_phone_outlined, 'Contact & privacy'),
+  (AccountSection.security, Icons.lock_outline, 'Security'),
+  (AccountSection.preferences, Icons.settings_outlined, 'Preferences'),
 ];
 
 /// Private workspace for the signed-in account. Not a public seller profile.
@@ -39,7 +39,7 @@ class AccountScreen extends StatefulWidget {
     required this.role, required this.onEditName, required this.onChangePassword,
     required this.onSignOut,
     this.repository = const MarketplaceRepository(), this.identity, this.identityLoading = false,
-    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false, this.onCatalogChanged,
+    this.onIdentityChanged, this.onRetryIdentity, this.favorites, this.onProductDetails, this.initialFavorites = false, this.initialSection = AccountSection.overview, this.onCatalogChanged,
     this.projectFavorites, this.onProjectSavedChanged,
     this.projectsRepository = const HardwareProjectsRepository(), this.projectRevision = 0,
     this.onProjectsChanged});
@@ -51,6 +51,7 @@ class AccountScreen extends StatefulWidget {
   final int projectRevision;
   final VoidCallback? onProjectsChanged;
   final bool initialFavorites;
+  final AccountSection initialSection;
   final VoidCallback? onCatalogChanged;
   final ValueChanged<String>? onProductDetails;
   final String displayName;
@@ -70,25 +71,28 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  _AccountSection _section = _AccountSection.overview;
+  AccountSection _section = AccountSection.overview;
   late Future<List<MarketplaceListing>> _listings;
   bool _projectsVisited = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialFavorites && widget.favorites != null) {
-      _section = _AccountSection.favorites;
+    _section = widget.initialFavorites && widget.favorites != null
+        ? AccountSection.favorites : widget.initialSection;
+    if (_section == AccountSection.favorites && widget.favorites == null) {
+      _section = AccountSection.overview;
     }
+    _projectsVisited = _section == AccountSection.projects;
     _listings = widget.repository.getMyListings();
   }
 
-  void _select(_AccountSection section) {
+  void _select(AccountSection section) {
     if (_section == section) return;
     setState(() {
       _section = section;
-      if (section == _AccountSection.projects) _projectsVisited = true;
-      if (section == _AccountSection.overview) _listings = widget.repository.getMyListings();
+      if (section == AccountSection.projects) _projectsVisited = true;
+      if (section == AccountSection.overview) _listings = widget.repository.getMyListings();
     });
   }
 
@@ -110,7 +114,7 @@ class _AccountScreenState extends State<AccountScreen> {
     name: widget.displayName, identity: widget.identity, subtitle: '$_role · Your private account',
     actions: [
       OutlinedButton.icon(onPressed: widget.identityLoading ? null : widget.identity != null && widget.onIdentityChanged != null
-        ? () => _select(_AccountSection.editIdentity) : widget.onEditName,
+        ? () => _select(AccountSection.editIdentity) : widget.onEditName,
         icon: const Icon(Icons.edit_outlined), label: const Text('Edit profile')),
       if (widget.identity != null) OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => PublicProfileScreen(userId: widget.identity!.id, favorites: widget.favorites,
@@ -170,7 +174,7 @@ class _AccountScreenState extends State<AccountScreen> {
     const SizedBox(height: 24),
     Row(children: [
       Expanded(child: Text('Marketplace activity', style: _heading(context))),
-      TextButton(onPressed: () => _select(_AccountSection.listings), child: const Text('Manage listings')),
+      TextButton(onPressed: () => _select(AccountSection.listings), child: const Text('Manage listings')),
     ]),
     const SizedBox(height: 10),
     FutureBuilder<List<MarketplaceListing>>(future: _listings, builder: (context, snapshot) {
@@ -216,15 +220,15 @@ class _AccountScreenState extends State<AccountScreen> {
     _panel(Column(children: [
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.inventory_2_outlined),
         title: const Text('My listings'), subtitle: const Text('Manage the components you sell'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.listings)),
+        trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.listings)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.folder_open_outlined),
         title: const Text('My projects'), subtitle: const Text('Manage your own projects and shared projects'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.projects)),
+        trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.projects)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
         title: const Text('My posts'), subtitle: const Text('Community — in development'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => _select(_AccountSection.posts)),
+        trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.posts)),
     ])),
   ]);
 
@@ -284,25 +288,25 @@ class _AccountScreenState extends State<AccountScreen> {
   ]));
 
   Widget _content(BuildContext context) {
-    if (_section == _AccountSection.editIdentity && widget.identity != null && widget.onIdentityChanged != null) {
+    if (_section == AccountSection.editIdentity && widget.identity != null && widget.onIdentityChanged != null) {
       return ProfileIdentityEditor(profile: widget.identity!, onChanged: widget.onIdentityChanged!,
-        onEditName: widget.onEditName, onBack: () => _select(_AccountSection.overview));
+        onEditName: widget.onEditName, onBack: () => _select(AccountSection.overview));
     }
-    if (_section == _AccountSection.listings) {
+    if (_section == AccountSection.listings) {
       return MarketplaceScreen(repository: widget.repository, embedded: true, onListingsChanged: widget.onCatalogChanged);
     }
-    if (_section == _AccountSection.favorites && widget.favorites != null) {
+    if (_section == AccountSection.favorites && widget.favorites != null) {
       return FavoritesScreen(store: widget.favorites!, onDetails: widget.onProductDetails);
     }
-    if (_section == _AccountSection.contact) {
+    if (_section == AccountSection.contact) {
       return SellerContactPage(displayName: widget.displayName, embedded: true);
     }
     final body = switch (_section) {
-      _AccountSection.overview => _overview(context),
-      _AccountSection.posts => _futureSection(context, Icons.forum_outlined, 'My posts',
+      AccountSection.overview => _overview(context),
+      AccountSection.posts => _futureSection(context, Icons.forum_outlined, 'My posts',
         'Your community questions and contributions will appear here once the community is available.'),
-      _AccountSection.security => _security(context),
-      _AccountSection.preferences => _futureSection(context, Icons.settings_outlined, 'Preferences',
+      AccountSection.security => _security(context),
+      AccountSection.preferences => _futureSection(context, Icons.settings_outlined, 'Preferences',
         'Language, appearance and notification preferences will be added when those features are implemented.'),
       _ => const SizedBox.shrink(),
     };
@@ -312,7 +316,7 @@ class _AccountScreenState extends State<AccountScreen> {
   // Keep the project workspace mounted after the first visit so its query,
   // scroll position and cached results survive switches within the profile.
   Widget _workspaceContent(BuildContext context) {
-    final showProjects = _section == _AccountSection.projects;
+    final showProjects = _section == AccountSection.projects;
     return IndexedStack(index: showProjects ? 1 : 0, sizing: StackFit.expand, children: [
       showProjects ? const SizedBox.shrink() : _content(context),
       if (_projectsVisited)
