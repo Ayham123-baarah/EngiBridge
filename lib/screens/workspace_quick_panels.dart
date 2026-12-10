@@ -30,7 +30,10 @@ Future<T?> showWorkspacePanel<T>(BuildContext context, Widget child, {Rect? anch
         clipBehavior: Clip.antiAlias,
         child: SizedBox(width: 390,
           height: (area.maxHeight - top - 24).clamp(180.0, 510.0).toDouble(),
-          child: child),
+          child: LayoutBuilder(builder: (context, contentArea) =>
+            contentArea.maxHeight < 390
+              ? SingleChildScrollView(child: SizedBox(height: 460, child: child))
+              : child)),
       );
     }),
   );
