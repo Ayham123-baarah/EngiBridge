@@ -36,9 +36,15 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (!mounted || _paused || _hovered || _focused || _dragging ||
-          !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context)) {
+          !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context) ||
+          ModalRoute.of(context)?.isCurrent == false) {
         return;
       }
+      final scroll = Scrollable.maybeOf(context)?.position;
+      if (scroll?.isScrollingNotifier.value == true) return;
+      final box = context.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize &&
+          !(box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context))) return;
       _move(1);
     });
   }
