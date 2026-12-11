@@ -97,7 +97,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
         isDense: true, hintText: widget.hint,
         contentPadding: widget.inline ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null,
         counterText: widget.maxLength == null ? null : '',
-        prefixIcon: const Icon(Icons.search, size: 20),
+        prefixIcon: widget.inline ? null : const Icon(Icons.search, size: 20),
         suffixIcon: ListenableBuilder(listenable: widget.controller, builder: (context, _) {
           final canClear = widget.onClear != null && widget.controller.text.isNotEmpty;
           return Row(mainAxisSize: MainAxisSize.min, children: [
