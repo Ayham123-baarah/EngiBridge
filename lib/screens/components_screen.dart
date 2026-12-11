@@ -520,6 +520,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
 
   Widget _marketSearch() => EngiWorkspaceHeader(controller: _searchController,
     showWelcome: false, inline: true, hint: searchHint, onChanged: _updateSearch,
+    searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
     suggestions: _mine ? null : searchSuggestions,
     onSuggestionSelected: selectSearchSuggestion, recentSearches: _recentSearches,
     onSubmitted: _submitSearch, onClear: clearSearch);
@@ -738,7 +739,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     Widget categoryTile(String name, int? id, IconData icon, int count) =>
       EngiBrowseCategoryTile(compact: true, label: name, icon: icon, count: count,
         selected: category == id, onTap: () => _selectCategory(id));
-    return EngiBrowseSidebar(title: 'Categories', children: [
+    return EngiBrowseSidebar(quiet: widget.headerSearch != null, title: 'Categories', children: [
       categoryTile('All components', null, Icons.grid_view, data.products.length),
       for (final cat in data.categories)
         categoryTile(cat['name'].toString(), _id(cat['id']),
