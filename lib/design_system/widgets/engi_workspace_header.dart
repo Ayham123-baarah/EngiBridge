@@ -92,22 +92,22 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       controller: widget.controller,
       focusNode: _focus,
       textInputAction: TextInputAction.search,
+      textAlignVertical: widget.shellField ? TextAlignVertical.center : null,
       maxLength: widget.maxLength,
       onChanged: widget.onChanged,
       onSubmitted: (_) => submit(),
       onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
         isDense: true, hintText: widget.hint,
-        contentPadding: widget.inline ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null,
+        constraints: widget.shellField ? const BoxConstraints.tightFor(height: 48) : null,
+        contentPadding: widget.shellField ? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+          : widget.inline ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null,
         counterText: widget.maxLength == null ? null : '',
         prefixIcon: widget.inline && !widget.shellField ? null : const Icon(Icons.search, size: 20),
         filled: widget.shellField ? true : null,
         fillColor: widget.shellField ? EngiColors.softSurface : null,
         suffixIcon: ListenableBuilder(listenable: widget.controller, builder: (context, _) {
           final canClear = widget.onClear != null && widget.controller.text.isNotEmpty;
-          if (widget.shellField && !canClear && widget.recentSearches.isEmpty) {
-            return const SizedBox.shrink();
-          }
           return Row(mainAxisSize: MainAxisSize.min, children: [
             if (widget.recentSearches.isNotEmpty && widget.controller.text.isEmpty)
               PopupMenuButton<String>(
@@ -122,6 +122,12 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
                     PopupMenuItem(value: value, child: Text(value, overflow: TextOverflow.ellipsis)),
                 ],
               ),
+            if (widget.shellField && !canClear && area.maxWidth >= 280)
+              Padding(padding: const EdgeInsets.only(right: 10), child: Center(widthFactor: 1,
+                child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: EngiColors.border),
+                  borderRadius: BorderRadius.circular(5)), child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: Text(theme.platform == TargetPlatform.macOS ? '⌘ K' : 'Ctrl K', style: theme.textTheme.labelSmall))))),
             if (!widget.shellField || canClear) IconButton(
               tooltip: canClear ? 'Clear search' : widget.searchTooltip,
               onPressed: canClear ? widget.onClear : () => widget.onSubmitted(widget.controller.text),
