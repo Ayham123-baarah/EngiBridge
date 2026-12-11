@@ -123,19 +123,25 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
       ])),
   );
 
+  ButtonStyle _primaryAction() => FilledButton.styleFrom(
+    backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk,
+    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+  );
+
   Widget _summary(BuildContext context) => _panel(Padding(
     padding: const EdgeInsets.all(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          Flexible(child: DecoratedBox(decoration: BoxDecoration(
-            color: widget.isStudentListing ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
-            borderRadius: BorderRadius.circular(6)), child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              child: Text(widget.isStudentListing ? 'Student listing' : 'Store product',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: EngiColors.accentDark))))),
-          const Spacer(),
+          Expanded(child: Align(alignment: AlignmentDirectional.centerStart,
+            child: DecoratedBox(decoration: BoxDecoration(
+              color: widget.isStudentListing ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+              borderRadius: BorderRadius.circular(6)), child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                child: Text(widget.isStudentListing ? 'Student listing' : 'Store product',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: EngiColors.accentDark)))))),
+          const SizedBox(width: 8),
           ?widget.favorite,
         ]),
         const SizedBox(height: 12),
@@ -181,11 +187,12 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
           if (widget.isOwnListing) ...[
             Text('Your listing', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
-            FilledButton(onPressed: widget.onManageListing, child: const Text('Manage my listings')),
+            FilledButton(onPressed: widget.onManageListing, style: _primaryAction(), child: const Text('Manage my listings')),
           ] else ...[
             if (widget.onMessageSeller != null)
               FilledButton.icon(
                 onPressed: widget.messageBusy ? null : widget.onMessageSeller,
+                style: _primaryAction(),
                 icon: widget.messageBusy ? const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chat_bubble_outline, size: 19),
                 label: Text(widget.messageBusy ? 'Opening conversation…' : 'Message seller'),
@@ -263,7 +270,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
               const Divider(height: 1),
               const SizedBox(height: 16),
               Text('Technical specifications', style: _heading(context)),
-              if (widget.isStudentListing)
+              if (widget.isStudentListing && widget.specifications.any((row) => row.trim().isNotEmpty))
                 Text('Specifications provided by the seller.', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 10),
               if (widget.specifications.where((row) => row.trim().isNotEmpty).isEmpty)
