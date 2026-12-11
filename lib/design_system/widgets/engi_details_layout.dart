@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design_tokens.dart';
 
 class EngiDetailsPanel extends StatelessWidget {
   const EngiDetailsPanel({super.key, required this.child, this.padding = EdgeInsets.zero,
@@ -37,12 +38,16 @@ class EngiDetailsPair extends StatelessWidget {
 }
 
 class EngiDetailsBreadcrumb extends StatelessWidget {
-  const EngiDetailsBreadcrumb({super.key, required this.children});
+  const EngiDetailsBreadcrumb({super.key, required this.children, this.alignToContent = false});
   final List<Widget> children;
+  final bool alignToContent;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-    child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: children),
-  );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
+    final inset = alignToContent
+      ? ((area.maxWidth - EngiContent.maxWidth) / 2).clamp(16.0, double.infinity).toDouble()
+      : 24.0;
+    return Padding(padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: children));
+  });
 }
 
