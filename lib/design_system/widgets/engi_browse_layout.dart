@@ -236,7 +236,7 @@ class EngiBrowseCard extends StatelessWidget {
               child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media),
             );
             final content = Padding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 compact ? 11 : EngiBrowseMetrics.bodyPadding, compact ? 7 : 10,
                 compact ? 11 : EngiBrowseMetrics.bodyPadding, compact ? 5 : 8),
               child: Column(
