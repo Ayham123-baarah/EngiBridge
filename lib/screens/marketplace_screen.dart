@@ -1216,7 +1216,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
   void _advanceStep() {
     if (_saving || _picking) return;
     if (_step == 0 && (_loadingCategories || _categoryError != null ||
-        !_formKey.currentState!.validate() || _selectedCategory == null)) return;
+        !_formKey.currentState!.validate() || _selectedCategory == null)) {
+      return;
+    }
     if (_step == 1) {
       if (!_mediaKey.currentState!.validate()) return;
       if (_photoCount == 0) {
