@@ -26,9 +26,10 @@ class WorkspaceSearchResult {
 
 class WorkspaceGlobalSearch extends StatefulWidget {
   const WorkspaceGlobalSearch({super.key, this.initialQuery = '',
-    this.initialScope = WorkspaceSearchScope.all});
+    this.initialScope = WorkspaceSearchScope.all, this.lockedScope = false});
   final String initialQuery;
   final WorkspaceSearchScope initialScope;
+  final bool lockedScope;
   @override
   State<WorkspaceGlobalSearch> createState() => _WorkspaceGlobalSearchState();
 }
@@ -87,7 +88,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
     final query = _controller.text.trim();
     if (query.isEmpty || query == '@') return;
     final version = ++_version;
-    final scope = query.startsWith('@') ? WorkspaceSearchScope.people : _scope;
+    final scope = widget.lockedScope ? widget.initialScope : query.startsWith('@') ? WorkspaceSearchScope.people : _scope;
     setState(() { _loading = true; _results = []; _resultKeys = []; _selectedIndex = 0; _errors = []; });
     final errors = <String>[];
     Future<List<WorkspaceSearchResult>> safe(String label,
@@ -198,18 +199,18 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
         height: (MediaQuery.sizeOf(context).height * .75).clamp(240.0, 640.0).toDouble(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(18, 12, 8, 4), child: Row(children: [
-            Expanded(child: Text('Search EngiBridge', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+            Expanded(child: Text(widget.lockedScope ? 'Search ${_label(widget.initialScope).toLowerCase()}' : 'Search EngiBridge', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
             IconButton(tooltip: 'Close search', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(
             key: const ValueKey('workspace-search-query'), controller: _controller,
             autofocus: true, maxLength: 80, onChanged: _changed, onSubmitted: (_) => _submit(),
             decoration: InputDecoration(counterText: '', prefixIcon: const Icon(Icons.search),
-              hintText: 'Search components, projects or people...',
+              hintText: widget.lockedScope ? 'Search ${_label(widget.initialScope).toLowerCase()}...' : 'Search components, projects or people...',
               suffixIcon: IconButton(tooltip: 'Clear search', onPressed: () {
                 _controller.clear(); _changed('');
               }, icon: const Icon(Icons.close))))),
-          Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
+          if (!widget.lockedScope) Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
             for (final scope in WorkspaceSearchScope.values)
               ChoiceChip(label: Text(_label(scope)),
                 selected: (_controller.text.trim().startsWith('@') ? WorkspaceSearchScope.people : _scope) == scope,
@@ -231,7 +232,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
           Expanded(child: _results.isEmpty
             ? Center(child: Text(_loading ? 'Searching…' :
                 _controller.text.trim().isEmpty || _controller.text.trim() == '@'
-                  ? 'Type a name, component or project to get started.' : _errors.isNotEmpty
+                  ? (widget.lockedScope ? 'Type to search ${_label(widget.initialScope).toLowerCase()}.' : 'Type a name, component or project to get started.') : _errors.isNotEmpty
                     ? 'Some searches could not be completed.' : 'No matching results.',
                 textAlign: TextAlign.center))
             : SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
