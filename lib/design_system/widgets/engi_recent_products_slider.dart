@@ -4,17 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'engi_product_card.dart';
+import 'engi_carousel_clock.dart';
 
 /// Responsive, circular recent-product row. Moves one card at a time.
 class EngiRecentProductsSlider extends StatelessWidget {
   const EngiRecentProductsSlider({super.key, required this.cards, required this.header,
-    this.columnsForWidth, this.heightForWidth, this.showControls = false, this.showNavigationArrows = true, this.autoplayInitially = true});
+    this.columnsForWidth, this.heightForWidth, this.showControls = false, this.showNavigationArrows = true, this.autoplayInitially = true, this.clock});
   final List<Widget> cards;
   final Widget header;
   final int Function(double)? columnsForWidth;
   final bool showControls;
   final bool showNavigationArrows;
   final bool autoplayInitially;
+  final EngiCarouselClock? clock;
   final double Function(BuildContext, double)? heightForWidth;
 
   @override
@@ -24,14 +26,14 @@ class EngiRecentProductsSlider extends StatelessWidget {
       key: ValueKey('$columns-${cards.length}'),
       columns: columns, cards: cards, header: header, width: area.maxWidth,
       heightForWidth: heightForWidth, showControls: showControls, showNavigationArrows: showNavigationArrows,
-      autoplayInitially: autoplayInitially,
+      autoplayInitially: autoplayInitially, clock: clock,
     );
   });
 }
 
 class _ProductLoop extends StatefulWidget {
   const _ProductLoop({super.key, required this.columns, required this.cards,
-    required this.header, required this.width, this.heightForWidth, required this.showControls, required this.showNavigationArrows, required this.autoplayInitially});
+    required this.header, required this.width, this.heightForWidth, required this.showControls, required this.showNavigationArrows, required this.autoplayInitially, required this.clock});
   final int columns;
   final List<Widget> cards;
   final Widget header;
@@ -39,6 +41,7 @@ class _ProductLoop extends StatefulWidget {
   final bool showControls;
   final bool showNavigationArrows;
   final bool autoplayInitially;
+  final EngiCarouselClock? clock;
   final double Function(BuildContext, double)? heightForWidth;
 
   @override
@@ -65,7 +68,7 @@ class _ProductLoopState extends State<_ProductLoop>
   @override
   void initState() {
     super.initState();
-    _animation = AnimationController(vsync: this, duration: _duration)
+    _animation = AnimationController(vsync: this, duration: widget.clock == null ? _duration : EngiCarouselClock.transitionDuration)
       ..addStatusListener((status) {
         if (status != AnimationStatus.completed || !mounted) return;
         setState(() {
@@ -74,8 +77,29 @@ class _ProductLoopState extends State<_ProductLoop>
         });
         _animation.reset();
       });
-    if (_canLoop) {
+    _attachClock();
+  }
+
+  bool _isBusy() => _canLoop && (_moving || _paused || _hovered || _focused || _pointers.isNotEmpty);
+
+  void _attachClock() {
+    if (!_canLoop) return;
+    final clock = widget.clock;
+    if (clock != null) {
+      clock.attach(_advance, isBusy: _isBusy);
+    } else {
       _timer = Timer.periodic(_interval, (_) => _advance());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProductLoop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clock != widget.clock) {
+      oldWidget.clock?.detach(_advance);
+      _timer?.cancel();
+      _animation.duration = widget.clock == null ? _duration : EngiCarouselClock.transitionDuration;
+      _attachClock();
     }
   }
 
@@ -109,6 +133,7 @@ class _ProductLoopState extends State<_ProductLoop>
 
   @override
   void dispose() {
+    widget.clock?.detach(_advance);
     _timer?.cancel();
     _animation.dispose();
     super.dispose();
