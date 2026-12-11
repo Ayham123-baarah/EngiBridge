@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/engi_theme.dart';
+import 'package:engibridge/design_system/widgets/engi_product_card.dart';
 import 'package:engibridge/screens/components_screen.dart';
 import 'package:engibridge/services/auth_session.dart';
 
@@ -40,6 +41,7 @@ void main() {
     final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
     expect((grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount, 4);
     expect(find.text('Categories'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     expect(find.text('Filter marketplace'), findsNothing);
     final search = find.widgetWithText(TextField, 'Search components...');
     expect(search, findsOneWidget);
@@ -52,8 +54,9 @@ void main() {
     await tester.enterText(search, 'Component 11');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(find.text('Component 11'), findsOneWidget);
-    expect(find.text('Component 2'), findsNothing);
+    final cards = find.byType(EngiProductCard);
+    expect(find.descendant(of: cards, matching: find.text('Component 11')), findsOneWidget);
+    expect(find.descendant(of: cards, matching: find.text('Component 2')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
