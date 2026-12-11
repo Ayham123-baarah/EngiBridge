@@ -10,6 +10,9 @@ import '../design_system/widgets/engi_workspace_header.dart';
 import '../design_system/widgets/engi_context_search.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
 import '../services/auth_session.dart';
+import '../models/messaging.dart';
+import '../services/messaging_repository.dart';
+import 'messages_screen.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
@@ -32,11 +35,14 @@ import 'package:url_launcher/url_launcher.dart';
 class ComponentsScreen extends StatefulWidget {
   const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites, this.marketplaceRepository = const MarketplaceRepository(), this.active = true,
     this.navigationRequest = 0, this.onCatalogChanged,
-    this.projectFavorites, this.onProjectSavedChanged, this.headerSearch});
+    this.projectFavorites, this.onProjectSavedChanged, this.headerSearch,
+    this.onOpenConversation, this.messagingRepository});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
   final EngiContextSearch? headerSearch;
+  final ValueChanged<ChatConversation>? onOpenConversation;
+  final MessagingRepository? messagingRepository;
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onProjectSavedChanged;
@@ -82,6 +88,9 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   int? _categoryId;
   int? _subcategoryId;
   Map<String, dynamic>? _details;
+  bool _openingSellerChat = false;
+  (String, String)? _contactKey;
+  Future<bool>? _contactAvailability;
   String? _pendingComponentId;
   final _recentViews = <String>[];
   void _remember(Map<String, dynamic> product) {
@@ -91,7 +100,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     if (_recentViews.length > 8) _recentViews.removeLast();
   }
   void _openDetails(Map<String, dynamic> product) {
-    setState(() { _remember(product); _details = product; });
+    setState(() { _remember(product); _details = product; _contactKey = null; _contactAvailability = null; });
   }
 
   @override
@@ -925,7 +934,17 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     });
   }
 
-  Future<void> _contactSeller(String id) async {
+  Future<bool> _canContactOnWhatsApp(String id) {
+    final owner = authSession.user;
+    if (owner == null) return Future.value(false);
+    final key = (owner.id, id);
+    if (_contactKey != key || _contactAvailability == null) {
+      _contactKey = key;
+      _contactAvailability = authSession.authorizedRequest('GET', '/marketplace/$id/contact')
+        .then((contact) {
+          final number = contact['whatsappNumber'];
+          return identical(authSession.user, owner) &&
+              number is String && RegExp(r'^\+[1-9]\d{7,14}
     try {
       final contact = await authSession.authorizedRequest('GET', '/marketplace/$id/contact');
       if (!mounted) return;
@@ -947,6 +966,232 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       final latest = await authSession.authorizedRequest('GET', '/marketplace/$id/contact');
       if (!mounted) return;
       if (latest['whatsappNumber'] != number) {
+        EngiNotice.show(context, 'Contact settings changed. Please try again.');
+        return;
+      }
+      if (!await launchUrl(Uri.https('wa.me', '/${number.substring(1)}'), mode: LaunchMode.externalApplication)) {
+        throw StateError('Could not open WhatsApp');
+      }
+    } on AuthApiException catch (e) {
+      if (mounted) {
+        EngiNotice.show(context, e.message, kind: EngiNoticeKind.error);
+      }
+    } catch (_) {
+      if (mounted) {
+        EngiNotice.show(context, 'Could not open WhatsApp.', kind: EngiNoticeKind.error);
+      }
+    }
+  }
+
+  Widget _productDetails(_Catalog data) {
+    final p = _details!;
+    final student = p['is_student_listing'] == true;
+    final owner = authSession.user;
+    final sellerId = p['seller_id'];
+    final listingId = p['listing_id'];
+    final own = student && sellerId != null && sellerId == owner?.id;
+    final canMessage = student && !own && owner != null && sellerId is String && sellerId.isNotEmpty && listingId is String;
+    final canContact = student && !own && owner != null && listingId is String;
+    final url = Uri.tryParse(p['supplier_product_url']?.toString() ?? '');
+    final validLink = !student && url != null && url.scheme == 'https' &&
+        url.host.isNotEmpty && url.userInfo.isEmpty;
+
+    final related = relatedComponents(p, data.products, limit: 4);
+    final recent = [for (final id in _recentViews) if (id != p['catalog_id'].toString())
+      ...data.products.where((item) => item['catalog_id'].toString() == id)].take(4);
+    final photos = p['listing_images'] is List<String> ? p['listing_images'] as List<String>
+      : [if (p['image_url'] is String && (p['image_url'] as String).isNotEmpty) p['image_url'] as String];
+    final datasheet = Uri.tryParse(p['datasheet_url']?.toString() ?? '');
+    final validDatasheet = datasheet != null && datasheet.scheme == 'https' && datasheet.host.isNotEmpty && datasheet.userInfo.isEmpty;
+    return EngiPageScroll(
+      key: ValueKey('details-${p['catalog_id']}'),
+      showBackToTop: true,
+      child: EngiProductDetails(
+        relatedCards: [
+          for (final product in related) _card(product, data),
+        ],
+        recentCards: [for (final product in recent) _card(product, data)],
+        favorite: widget.favorites == null ? null : FavoriteButton(store: widget.favorites!,
+          productKey: student ? '${p['catalog_id']}' : 'catalog:${p['catalog_id']}'),
+        specifications: (p['specifications'] as List?)?.whereType<String>().toList() ?? const [],
+        onDatasheet: validDatasheet ? () async {
+          try {
+            if (!await launchUrl(datasheet, mode: LaunchMode.externalApplication)) throw StateError('Could not open datasheet');
+          } catch (_) {
+            if (mounted) EngiNotice.show(context, 'Could not open datasheet.', kind: EngiNoticeKind.error);
+          }
+        } : null,
+        name: p['name']?.toString() ?? 'Component',
+        category: student && p['category_id'] == null ? 'Student listing'
+            : p['subcategory_id'] == null ? data.category(_id(p['category_id']))
+            : '${data.category(_id(p['category_id']))} / '
+              '${data.subcategory(_id(p['subcategory_id']))}',
+        price: _price(p['price_nis']),
+        description: p['description']?.toString() ?? '',
+        supplier: p['supplier_name']?.toString() ?? '',
+        image: photos.isNotEmpty ? ListingPhotoGallery(key: ValueKey(p['catalog_id']), urls: photos) : _productImage(p),
+        hasImage: photos.isNotEmpty,
+        isStudentListing: student,
+        sellerAvatarUrl: p['seller_avatar_url'] as String?,
+        isOwnListing: own,
+        showCategory: p['category_id'] == null,
+        onMessageSeller: canMessage ? () => _messageSeller(sellerId, listingId) : null,
+        messageBusy: _openingSellerChat,
+        contactAvailable: canContact ? _canContactOnWhatsApp(listingId) : null,
+        onManageListing: () => _manageMyListings(),
+        onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PublicProfileScreen(userId: p['seller_id'] as String, favorites: widget.favorites,
+             projectFavorites: widget.projectFavorites, onSavedChanged: widget.onProjectSavedChanged, onListing: (id) {
+            if (!mounted) return;
+            final match = data.products.where((item) => item['listing_id'] == id).firstOrNull;
+            if (match != null) {
+              _openDetails(match);
+            } else {
+              _refresh();
+            }
+          }))) : null,
+        onContactSeller: canContact ? () => _contactSeller(listingId) : null,
+        condition: p['item_condition']?.toString(),
+        quantity: p['quantity_available']?.toString(),
+        onSupplierLink: validLink ? () async {
+          try {
+            final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+            if (!opened) throw StateError('Could not open link');
+          } catch (_) {
+            if (mounted) {
+              EngiNotice.show(context, 'Could not open supplier link.', kind: EngiNoticeKind.error);
+            }
+          }
+        } : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _syncHeaderSearch();
+    return FutureBuilder<_Catalog>(future: _future,
+      builder: (context, snapshot) {
+        final cached = _cachedCatalog ?? snapshot.data;
+        final data = cached ?? const _Catalog([], [], []);
+        final refreshing = snapshot.connectionState != ConnectionState.done;
+        final initialLoading = refreshing && cached == null;
+        final error = snapshot.hasError ? snapshot.error : null;
+        return Stack(fit: StackFit.expand, children: [
+          Visibility(visible: _details == null, maintainState: true, child: Column(children: [
+            Expanded(child: widget.favorites != null
+              ? ListenableBuilder(listenable: widget.favorites!, builder: (_, _) => _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error))
+              : _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error)),
+          ])),
+          if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          EngiDetailsBreadcrumb(alignToContent: true, children: [
+              TextButton.icon(onPressed: () => setState(() { _details = null; _contactKey = null; _contactAvailability = null; }),
+                icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')),
+              if (_details!['category_id'] != null) ...[
+                const Icon(Icons.chevron_right, size: 16),
+                TextButton(onPressed: () {
+                  final id = _id(_details!['category_id']);
+                  _clearFilters(); _selectCategory(id); setState(() => _details = null);
+                }, child: Text(data.category(_id(_details!['category_id'])))),
+              ],
+              if (_details!['subcategory_id'] != null) ...[
+                const Icon(Icons.chevron_right, size: 16),
+                TextButton(onPressed: () {
+                  final id = _id(_details!['category_id']); final sub = _id(_details!['subcategory_id']);
+                  _clearFilters(); _selectCategory(id); setState(() { _subcategoryId = sub; _details = null; });
+                }, child: Text(data.subcategory(_id(_details!['subcategory_id'])))),
+              ],
+            ]),
+          Expanded(child: _productDetails(data)),
+        ]),
+        ]);
+      },
+    );
+  }
+}
+
+class _Catalog {
+  final List<Map<String, dynamic>> categories;
+  final List<Map<String, dynamic>> subcategories;
+  final List<Map<String, dynamic>> products;
+
+  const _Catalog(this.categories, this.subcategories, this.products);
+
+  String category(int id) => _lookup(categories, id);
+  String subcategory(int id) => _lookup(subcategories, id);
+
+  String _lookup(List<Map<String, dynamic>> rows, int id) {
+    for (final row in rows) {
+      if (row['id'].toString() == '$id') return row['name'].toString();
+    }
+    return 'Other';
+  }
+}
+).hasMatch(number);
+        }).catchError((Object _) => false);
+    }
+    return _contactAvailability!;
+  }
+
+  Future<void> _messageSeller(String sellerId, String listingId) async {
+    final owner = authSession.user;
+    if (_openingSellerChat || owner == null || owner.id == sellerId || sellerId.isEmpty) return;
+    setState(() => _openingSellerChat = true);
+    final repository = widget.messagingRepository ?? MessagingRepository();
+    try {
+      final chat = await repository.open(sellerId);
+      if (!mounted || !widget.active || !identical(authSession.user, owner) ||
+          _details?['listing_id'] != listingId) return;
+      final open = widget.onOpenConversation;
+      if (open != null) {
+        open(chat);
+      } else {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Messages')),
+          body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
+            identical(authSession.user, owner)
+              ? MessagesScreen(viewerId: owner.id, repository: repository, initialConversation: chat)
+              : const Center(child: Text('Session ended.'))),
+        )));
+      }
+    } on AuthApiException catch (e) {
+      if (mounted && identical(authSession.user, owner)) {
+        EngiNotice.show(context, e.message, kind: EngiNoticeKind.error);
+      }
+    } catch (_) {
+      if (mounted && identical(authSession.user, owner)) {
+        EngiNotice.show(context, 'Could not open conversation.', kind: EngiNoticeKind.error);
+      }
+    } finally {
+      if (mounted) setState(() => _openingSellerChat = false);
+    }
+  }
+
+  Future<void> _contactSeller(String id) async {
+    final owner = authSession.user;
+    if (owner == null) return;
+    try {
+      final contact = await authSession.authorizedRequest('GET', '/marketplace/$id/contact');
+      if (!mounted || !identical(authSession.user, owner)) return;
+      final number = contact['whatsappNumber'];
+      if (number is! String || !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(number)) {
+        EngiNotice.show(context, 'The seller has not shared a WhatsApp number.');
+        return;
+      }
+      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('Contact via WhatsApp'),
+        content: Text('Open WhatsApp to contact ${contact['sellerName']}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Open WhatsApp')),
+        ],
+      ));
+      if (!mounted || !identical(authSession.user, owner) || confirmed != true) return;
+      // Recheck the seller's current consent after confirmation.
+      final latest = await authSession.authorizedRequest('GET', '/marketplace/$id/contact');
+      if (!mounted || !identical(authSession.user, owner)) return;
+      if (latest['whatsappNumber'] != number) {
+        setState(() { _contactKey = null; _contactAvailability = null; });
         EngiNotice.show(context, 'Contact settings changed. Please try again.');
         return;
       }
