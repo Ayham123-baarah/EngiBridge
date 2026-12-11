@@ -112,6 +112,19 @@ abstract final class EngiBrowseMetrics {
   }
 }
 
+/// Shared geometry for the marketplace tabs.
+abstract final class EngiMarketplaceMetrics {
+  static const double gap = 14;
+  static const double sidebarGap = 16;
+  static double sidebarWidth(double width) => width >= 1050 ? 220 : 210;
+  static int columns(double width) => width >= 900 ? 4 : width >= 660 ? 3 : width >= 440 ? 2 : 1;
+  static double cardWidth(double width) => (width - (columns(width) - 1) * gap) / columns(width);
+  static double cardHeight(BuildContext context, double width) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return (width < 214 ? 374.0 : 318.0) + (scale > 1 ? (scale - 1) * 220 : 0);
+  }
+}
+
 class EngiBrowseAction extends StatelessWidget {
   const EngiBrowseAction({super.key, required this.label, required this.onPressed, this.useAccent = false});
   final String label;
@@ -141,10 +154,10 @@ class EngiBrowseTabItem {
 }
 
 class EngiBrowseTabs extends StatelessWidget {
-  const EngiBrowseTabs({super.key, required this.items, required this.selectedIndex, this.compact = false});
+  const EngiBrowseTabs({super.key, required this.items, required this.selectedIndex, this.compact = false, this.tight = false});
   final List<EngiBrowseTabItem> items;
   final int selectedIndex;
-  final bool compact;
+  final bool compact, tight;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +165,7 @@ class EngiBrowseTabs extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
       child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: items.length * EngiBrowseMetrics.tabWidth),
+        constraints: BoxConstraints(maxWidth: items.length * (tight ? 132.0 : EngiBrowseMetrics.tabWidth)),
         child: Row(children: [
           for (var i = 0; i < items.length; i++) Expanded(child: Semantics(
             selected: i == selectedIndex, button: true, child: Material(
