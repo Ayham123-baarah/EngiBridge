@@ -968,13 +968,15 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       if (open != null) {
         open(chat);
       } else {
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Messages')),
-          body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
-            identical(authSession.user, owner)
-              ? MessagesScreen(viewerId: owner.id, repository: repository, initialConversation: chat)
-              : const Center(child: Text('Session ended.'))),
-        )));
+        await showEngiWorkspaceModal<void>(context, title: 'Messenger', maxWidth: 840, maxHeight: 660,
+          builder: (routeContext) => Scaffold(
+            appBar: AppBar(automaticallyImplyLeading: false, title: const Text('Messenger'),
+              actions: [IconButton(tooltip: 'Close messenger', onPressed: () => Navigator.pop(routeContext), icon: const Icon(Icons.close))]),
+            body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
+              identical(authSession.user, owner)
+                ? MessagesScreen(viewerId: owner.id, repository: repository, initialConversation: chat, floating: true)
+                : const Center(child: Text('Session ended.'))),
+          ));
       }
     } on AuthApiException catch (e) {
       if (mounted && identical(authSession.user, owner)) {
