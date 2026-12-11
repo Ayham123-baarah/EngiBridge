@@ -137,4 +137,16 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Home product carousel rotates automatically with no buttons', (tester) async {
+    await mount(tester, controls: false, arrows: false, autoplayInitially: true);
+    expect(find.byType(IconButton), findsNothing);
+    expect(find.text('Product 0'), findsOneWidget);
+    await advance(tester, first: true);
+    expect(find.text('Product 0'), findsNothing);
+    expect(find.text('Product 4'), findsOneWidget);
+    expect(find.byType(IconButton), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
 }
