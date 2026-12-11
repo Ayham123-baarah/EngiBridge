@@ -684,6 +684,9 @@ class _SpecificationEntry {
 
 class _CreateListingPageState extends State<CreateListingPage> {
   final _formKey = GlobalKey<FormState>();
+  final _mediaKey = GlobalKey<FormState>();
+  int _step = 0;
+  static const _steps = ['Component information', 'Photos & specifications', 'Review listing'];
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _price = TextEditingController();
@@ -956,12 +959,17 @@ class _CreateListingPageState extends State<CreateListingPage> {
   ]);
 
   Future<void> _submit() async {
-    if (_saving || _picking || _loadingCategories || _categoryError != null ||
-        !_formKey.currentState!.validate() || _selectedCategory == null) {
+    if (_saving || _picking || _loadingCategories || _categoryError != null) return;
+    if (!_formKey.currentState!.validate() || _selectedCategory == null) {
+      if (widget.modal) setState(() => _step = 0);
+      return;
+    }
+    if (widget.modal && !_mediaKey.currentState!.validate()) {
+      setState(() => _step = 1);
       return;
     }
     if (_photoCount == 0) {
-      setState(() { _photoError = 'Add at least one photo.'; _error = _photoError; });
+      setState(() { _photoError = 'Add at least one photo.'; _error = _photoError; if (widget.modal) _step = 1; });
       return;
     }
     setState(() { _saving = true; _error = null; _photoError = null; });
@@ -1075,13 +1083,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     ],
   );
 
-  Widget _form(BuildContext context) => _panel(Form(
-    key: _formKey,
-    onChanged: () => setState(() => _dirty = true),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _photoPicker(),
-      const Divider(),
-      const SizedBox(height: 16),
+  List<Widget> _informationFields(BuildContext context) => [
       Text('Component information', style: _heading(context)),
       const SizedBox(height: 18),
       TextFormField(
@@ -1151,6 +1153,103 @@ class _CreateListingPageState extends State<CreateListingPage> {
             onSelected: _saving ? null : (_) => setState(() { _condition = condition.$1; _dirty = true; })),
       ]),
       const SizedBox(height: 20),
+  ];
+
+  void _advanceStep() {
+    if (_saving || _picking) return;
+    if (_step == 0 && (_loadingCategories || _categoryError != null ||
+        !_formKey.currentState!.validate() || _selectedCategory == null)) return;
+    if (_step == 1) {
+      if (!_mediaKey.currentState!.validate()) return;
+      if (_photoCount == 0) {
+        setState(() => _photoError = 'Add at least one photo.');
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    setState(() { _step++; _error = null; });
+  }
+
+  Widget _wizard(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget stepPage(Widget child) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), child: child);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 10), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Step ${_step + 1} of ${_steps.length} · ${_steps[_step]}',
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Row(children: [
+            for (var index = 0; index < _steps.length; index++) ...[
+              if (index > 0) const SizedBox(width: 6),
+              Expanded(child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero : const Duration(milliseconds: 180), height: 4,
+                decoration: BoxDecoration(color: index <= _step ? EngiColors.accent : theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(4)))),
+            ],
+          ]),
+        ],
+      )),
+      const Divider(height: 1),
+      Expanded(child: IndexedStack(index: _step, children: [
+        stepPage(_panel(Form(key: _formKey, onChanged: () => setState(() => _dirty = true),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _informationFields(context))))),
+        stepPage(_panel(Form(key: _mediaKey, onChanged: () => setState(() => _dirty = true),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _photoPicker(), const Divider(), const SizedBox(height: 12), _specificationEditor(),
+          ])))),
+        stepPage(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _preview(context),
+          const SizedBox(height: 12),
+          _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Description', style: _heading(context)), const SizedBox(height: 8),
+            Text(_description.text.trim()),
+            if (_specifications.isNotEmpty) ...[
+              const Divider(), Text('Specifications', style: _heading(context)),
+              for (final row in _specifications) Padding(padding: const EdgeInsets.only(top: 6), child: Text(row)),
+            ],
+          ])),
+        ])),
+      ])),
+      const Divider(height: 1),
+      Material(color: theme.colorScheme.surface, child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8),
+            child: Text(_error!, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: theme.colorScheme.error))),
+          if (_saving) const LinearProgressIndicator(),
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8, runSpacing: 8, children: [
+            TextButton(onPressed: _saving || _picking ? null : _cancel, child: const Text('Cancel')),
+            Wrap(spacing: 8, children: [
+              if (_step > 0) TextButton(onPressed: _saving || _picking ? null : () {
+                FocusScope.of(context).unfocus();
+                setState(() { _step--; _error = null; });
+              }, child: const Text('Back')),
+              FilledButton.icon(
+                onPressed: _saving || _picking || _loadingCategories || _categoryError != null ? null
+                  : _step == 2 ? _submit : _advanceStep,
+                style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
+                icon: Icon(_step == 2 ? Icons.send_outlined : Icons.arrow_forward, size: 18),
+                label: Text(_saving ? 'Submitting…' : _step == 2
+                  ? (widget.existing == null ? 'Submit for review' : 'Save and submit for review') : 'Continue'),
+              ),
+            ]),
+          ]),
+        ]),
+      )),
+    ]);
+  }
+
+  Widget _form(BuildContext context) => _panel(Form(
+    key: _formKey,
+    onChanged: () => setState(() => _dirty = true),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _photoPicker(),
+      const Divider(),
+      const SizedBox(height: 16),
+      ..._informationFields(context),
       _specificationEditor(),
       if (_saving) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const Text('Submitting listing and photos…')],
       if (_error != null) ...[
@@ -1223,7 +1322,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   @override
   Widget build(BuildContext context) {
     final heading = widget.existing == null ? 'Create a listing' : 'Edit your listing';
-    final body = EngiPageScroll(maxWidth: 1080, showBackToTop: true,
+    final body = widget.modal ? _wizard(context) : EngiPageScroll(maxWidth: 1080, showBackToTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.embedded) ...[
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(
@@ -1260,9 +1359,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           backgroundColor: EngiColors.surface,
-          leading: IconButton(tooltip: 'Back',
+          leading: widget.modal ? null : IconButton(tooltip: 'Back',
             onPressed: _saving ? null : _cancel,
             icon: const Icon(Icons.arrow_back)),
+          actions: [if (widget.modal) IconButton(tooltip: 'Close listing editor',
+            onPressed: _saving || _picking ? null : _cancel, icon: const Icon(Icons.close)), const SizedBox(width: 8)],
           title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing'),
         ),
         body: body,
