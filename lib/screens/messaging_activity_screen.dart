@@ -24,13 +24,13 @@ String notificationAge(DateTime date, DateTime now) {
 /// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
   const MessagingActivityScreen({super.key, required this.repository, this.realtime,
-    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose});
+    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose, this.onReadChanged});
   final MessagingRepository repository;
   final MessagingRealtime? realtime;
   final bool moderation;
   final ValueChanged<String>? onOpenConversation;
   final ValueListenable<int>? unreadCount;
-  final VoidCallback? onProjectInvitationsChanged, onClose;
+  final VoidCallback? onProjectInvitationsChanged, onClose, onReadChanged;
   @override
   State<MessagingActivityScreen> createState() => _MessagingActivityScreenState();
 }
@@ -40,7 +40,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   bool _loading = true, _requesting = false, _unreadOnly = false, _resolving = false;
   String? _error;
   int? _pendingInvitations;
-  bool _checkingInvitations = false;
+  bool _checkingInvitations = false, _marking = false;
   StreamSubscription<Map<String, dynamic>>? _events;
   Timer? _timer;
   final _owner = authSession.user;
@@ -75,7 +75,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   }
 
   Future<void> _load({bool silent = false}) async {
-    if (_requesting || !identical(authSession.user, _owner)) return;
+    if (_requesting || _marking || !identical(authSession.user, _owner)) return;
     _requesting = true;
     if (!silent) setState(() { _loading = true; _error = null; });
     try {
@@ -130,6 +130,44 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       }
     } finally {
       if (mounted) setState(() => _resolving = false);
+    }
+  }
+
+  Future<void> _markRecentRead() async {
+    if (_marking || _requesting || !identical(authSession.user, _owner)) return;
+    final byChat = <String, List<String>>{};
+    for (final row in _items) {
+      final chat = row['conversationId'];
+      final id = row['id'];
+      if (row['readAt'] == null && chat is String && id is String) {
+        byChat.putIfAbsent(chat, () => []).add(id);
+      }
+    }
+    if (byChat.isEmpty) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Mark recent messages as read?'),
+      content: const Text('This marks the currently loaded message notifications as read, including their read receipts. Project invitations are not changed.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Mark as read')),
+      ],
+    ));
+    if (!mounted || confirmed != true || _marking || !identical(authSession.user, _owner)) return;
+    setState(() => _marking = true);
+    try {
+      for (final entry in byChat.entries) {
+        if (!mounted || !identical(authSession.user, _owner)) return;
+        await widget.repository.markRead(entry.key, entry.value);
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Some messages could not be marked as read. Please retry.')));
+    } finally {
+      if (mounted && identical(authSession.user, _owner)) {
+        setState(() => _marking = false);
+        widget.onReadChanged?.call();
+        await _load();
+      }
     }
   }
 
@@ -212,7 +250,12 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                       onTap: widget.onOpenConversation == null ? null : () => widget.onOpenConversation!(item['conversationId'] as String),
                     ));
                 })),
-            if (!widget.moderation) const Padding(padding: EdgeInsets.all(12), child: Text('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
+            if (!widget.moderation) ...[
+              if (widget.onClose != null) Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 4), child: OutlinedButton.icon(
+                onPressed: _marking || _loading || !_items.any((row) => row['readAt'] == null) ? null : _markRecentRead,
+                icon: const Icon(Icons.done_all, size: 18), label: Text(_marking ? 'Updating…' : 'Mark recent as read'))),
+              const Padding(padding: EdgeInsets.all(12), child: Text('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
+            ],
           ]),
         ),
       )),
