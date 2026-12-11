@@ -1031,13 +1031,19 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   Widget _productDetails(_Catalog data) {
     final p = _details!;
     final student = p['is_student_listing'] == true;
+    final viewer = authSession.user;
+    final sellerId = p['seller_id'] as String?;
+    final listingId = p['listing_id'] as String?;
+    final own = student && viewer != null && sellerId == viewer.id;
+    final canMessage = student && !own && viewer != null && sellerId != null && sellerId.isNotEmpty && listingId != null;
+    final canContact = student && !own && viewer != null && listingId != null;
     final url = Uri.tryParse(p['supplier_product_url']?.toString() ?? '');
     final validLink = !student && url != null && url.scheme == 'https' &&
         url.host.isNotEmpty && url.userInfo.isEmpty;
 
-    final related = relatedComponents(p, data.products);
+    final related = relatedComponents(p, data.products, limit: 4);
     final recent = [for (final id in _recentViews) if (id != p['catalog_id'].toString())
-      ...data.products.where((item) => item['catalog_id'].toString() == id)].take(3);
+      ...data.products.where((item) => item['catalog_id'].toString() == id)].take(4);
     final photos = p['listing_images'] is List<String> ? p['listing_images'] as List<String>
       : [if (p['image_url'] is String && (p['image_url'] as String).isNotEmpty) p['image_url'] as String];
     final datasheet = Uri.tryParse(p['datasheet_url']?.toString() ?? '');
@@ -1072,7 +1078,11 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         hasImage: photos.isNotEmpty,
         isStudentListing: student,
         sellerAvatarUrl: p['seller_avatar_url'] as String?,
-        isOwnListing: student && p['seller_id'] != null && p['seller_id'] == authSession.user?.id,
+        isOwnListing: own,
+        showCategory: false,
+        onMessageSeller: canMessage ? () => _messageSeller(sellerId, listingId) : null,
+        messageBusy: _openingSellerChat,
+        contactAvailable: canContact ? _canContactOnWhatsApp(listingId) : null,
         onManageListing: () => _manageMyListings(),
         onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => PublicProfileScreen(userId: p['seller_id'] as String, favorites: widget.favorites,
@@ -1085,7 +1095,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               _refresh();
             }
           }))) : null,
-        onContactSeller: student && p['listing_id'] is String ? () => _contactSeller(p['listing_id'] as String) : null,
+        onContactSeller: canContact ? () => _contactSeller(listingId) : null,
         condition: p['item_condition']?.toString(),
         quantity: p['quantity_available']?.toString(),
         onSupplierLink: validLink ? () async {
@@ -1119,8 +1129,8 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               : _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error)),
           ])),
           if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          EngiDetailsBreadcrumb(children: [
-              TextButton.icon(onPressed: () => setState(() => _details = null),
+          EngiDetailsBreadcrumb(alignToContent: true, children: [
+              TextButton.icon(onPressed: () => setState(() { _details = null; _contactKey = null; _contactAvailability = null; }),
                 icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')),
               if (_details!['category_id'] != null) ...[
                 const Icon(Icons.chevron_right, size: 16),
