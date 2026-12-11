@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/widgets/engi_recent_products_slider.dart';
 
-Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false, bool controls = false, bool autoplayInitially = true}) async {
+Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false, bool controls = false, bool autoplayInitially = true, bool arrows = true}) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -11,7 +11,7 @@ Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false, b
   await tester.pumpWidget(MaterialApp(home: MediaQuery(
     data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: reduced),
     child: Scaffold(body: EngiRecentProductsSlider(
-      header: const Text('Recently added'), showControls: controls, autoplayInitially: autoplayInitially,
+      header: const Text('Recently added'), showControls: controls, showNavigationArrows: arrows, autoplayInitially: autoplayInitially,
       cards: List.generate(count, (i) => Center(child: Text('Product $i'))),
     )),
   )));
@@ -117,6 +117,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Product 4'), findsOneWidget);
     expect(find.text('Product 0'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('arrow-free carousel supports swipe in both directions', (tester) async {
+    await mount(tester, controls: true, arrows: false, autoplayInitially: false);
+    expect(find.byTooltip('Next product'), findsNothing);
+    expect(find.byTooltip('Previous product'), findsNothing);
+    expect(find.byTooltip('Resume automatic browsing'), findsOneWidget);
+    await tester.drag(find.text('Product 2'), const Offset(-160, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Product 4'), findsOneWidget);
+    expect(find.text('Product 0'), findsNothing);
+    await tester.drag(find.text('Product 2'), const Offset(160, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Product 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
