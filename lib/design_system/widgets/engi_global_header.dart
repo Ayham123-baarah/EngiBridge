@@ -13,9 +13,12 @@ class EngiGlobalHeader extends StatelessWidget {
     required this.onNotifications, required this.onAccount, required this.name,
     required this.unread, required this.invitations, this.username = '',
     this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0,
-    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false});
+    this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false,
+    this.searchOverride, this.searchHint = 'Search EngiBridge...'});
 
   final TextEditingController controller;
+  final Widget? searchOverride;
+  final String searchHint;
   final ValueChanged<String> onSearch;
   final VoidCallback onMessages, onNotifications;
   final ValueChanged<GlobalAccountAction> onAccount;
@@ -27,7 +30,7 @@ class EngiGlobalHeader extends StatelessWidget {
   final Key? messagesKey, notificationsKey;
   final bool messagesOpen, notificationsOpen;
 
-  Widget _search(BuildContext context) => SizedBox(height: 48, child: TextField(
+  Widget _search(BuildContext context) => SizedBox(height: 48, child: searchOverride ?? TextField(
     key: const ValueKey('global-search'),
     controller: controller,
     textInputAction: TextInputAction.search,
@@ -37,7 +40,7 @@ class EngiGlobalHeader extends StatelessWidget {
     onSubmitted: onSearch,
     onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
     decoration: InputDecoration(
-      hintText: 'Search EngiBridge...',
+      hintText: searchHint,
       isDense: true, filled: true,
       fillColor: EngiColors.softSurface,
       prefixIcon: const Icon(Icons.search, size: 20),
