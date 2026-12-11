@@ -39,16 +39,18 @@ class _ListingPhotoGalleryState extends State<ListingPhotoGallery> {
     return Column(children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
         InkWell(onTap: () => _open(selected), child: _photo(urls[selected])),
-        Positioned(top: 0, right: 0, child: IconButton.filledTonal(
-          tooltip: 'Enlarge photo', onPressed: () => _open(selected), icon: const Icon(Icons.fullscreen))),
+        Positioned(top: 2, right: 2, child: Material(
+          color: Colors.white.withValues(alpha: .95), shape: const CircleBorder(side: BorderSide(color: Colors.black12)),
+          child: IconButton(tooltip: 'Enlarge photo', onPressed: () => _open(selected),
+            icon: const Icon(Icons.fullscreen, size: 21)))),
       ])),
-      if (urls.length > 1) SizedBox(height: 56, child: SingleChildScrollView(
+      if (urls.length > 1) SizedBox(height: 68, child: SingleChildScrollView(
         scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
           for (var i = 0; i < urls.length; i++) Padding(padding: const EdgeInsets.all(3),
             child: Semantics(label: 'Photo ${i + 1}', selected: i == selected, button: true,
               child: InkWell(onTap: () => setState(() => _selected = i), child: Container(
-                width: 50, height: 50, padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(border: Border.all(color: i == selected
+                width: 60, height: 60, padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: i == selected
                   ? Theme.of(context).colorScheme.primary : Colors.black12, width: i == selected ? 2 : 1)),
                 child: _photo(urls[i]))))),
         ]),
