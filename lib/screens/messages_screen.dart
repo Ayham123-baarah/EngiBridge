@@ -26,7 +26,7 @@ bool _canAcknowledge(BuildContext context) =>
     messagingCanAcknowledge(WidgetsBinding.instance.lifecycleState) && _canRefresh(context);
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing, this.floating = false, this.active = true});
+  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing, this.floating = false, this.active = true, this.conversationRequest = 0});
   final String viewerId;
   final MessagingRepository? repository;
   final ChatConversation? initialConversation;
@@ -34,6 +34,7 @@ class MessagesScreen extends StatefulWidget {
   final ValueChanged<String>? onOpenListing;
   final MessagingRealtime? realtime;
   final bool floating, active;
+  final int conversationRequest;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -70,7 +71,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   void didUpdateWidget(covariant MessagesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialConversation != null && oldWidget.initialConversation?.id != widget.initialConversation!.id) {
+    if (widget.initialConversation != null && (oldWidget.initialConversation?.id != widget.initialConversation!.id || oldWidget.conversationRequest != widget.conversationRequest)) {
       _selected = widget.initialConversation;
     }
     if (!oldWidget.active && widget.active) unawaited(_load(silent: true));
