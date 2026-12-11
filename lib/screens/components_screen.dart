@@ -7,6 +7,7 @@ import '../design_system/widgets/engi_back_to_top.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
+import '../design_system/widgets/engi_context_search.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
 import '../services/auth_session.dart';
 import '../design_system/widgets/engi_product_card.dart';
@@ -31,10 +32,11 @@ import 'package:url_launcher/url_launcher.dart';
 class ComponentsScreen extends StatefulWidget {
   const ComponentsScreen({super.key, this.initialSearch = '', this.initialComponentId, this.displayName, this.catalogRevision = 0, this.api, this.favorites, this.onOpenFavorites, this.marketplaceRepository = const MarketplaceRepository(), this.active = true,
     this.navigationRequest = 0, this.onCatalogChanged,
-    this.projectFavorites, this.onProjectSavedChanged});
+    this.projectFavorites, this.onProjectSavedChanged, this.headerSearch});
 
   /// Optional API client for tests; the screen owns its lifetime.
   final AuthApi? api;
+  final EngiContextSearch? headerSearch;
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onProjectSavedChanged;
@@ -51,10 +53,10 @@ class ComponentsScreen extends StatefulWidget {
   final String? initialComponentId;
 
   @override
-  State<ComponentsScreen> createState() => _ComponentsScreenState();
+  State<ComponentsScreen> createState() => ComponentsScreenState();
 }
 
-class _ComponentsScreenState extends State<ComponentsScreen> {
+class ComponentsScreenState extends State<ComponentsScreen> {
   late Future<_Catalog> _future;
   _Catalog? _cachedCatalog;
   DateTime? _loadedAt;
@@ -472,56 +474,83 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     required ValueChanged<T?>? onChanged,
   }) => EngiBrowseSelect<T>(label: label, value: value, items: items, onChanged: onChanged);
 
-  Widget _marketSearch(_Catalog data) => EngiWorkspaceHeader(controller: _searchController,
-              showWelcome: false, inline: true,
-              hint: _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...',
-              searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
-              onChanged: _updateSearch,
-              suggestions: _mine ? null : (query) => marketplaceProductSuggestions(_browseCatalog(data).products, query)
-                .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
-                  price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
-                  supplier: p['supplier_name']?.toString() ?? '')).toList(),
-              onSuggestionSelected: (option) {
-                final product = data.products.where((p) => '${p['catalog_id']}' == option.id).firstOrNull;
-                if (product == null) return;
-                _submitSearch(option.name);
-                _openDetails(product);
-              },
-              recentSearches: _recentSearches,
-              onSubmitted: _submitSearch,
-              onClear: () {
-                _searchController.clear();
-                _updateSearch('');
-              });
+  String get searchHint => _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...';
+
+  void searchChanged(String value) {
+    if (_searchController.text != value) _searchController.text = value;
+    if (_details != null) setState(() => _details = null);
+    _updateSearch(value);
+  }
+
+  void submitSearch(String value) {
+    if (_details != null) setState(() => _details = null);
+    _submitSearch(value);
+  }
+
+  void clearSearch() {
+    _searchController.clear();
+    searchChanged('');
+  }
+
+  List<EngiSearchSuggestion> searchSuggestions(String query) {
+    final data = _cachedCatalog;
+    if (_mine || data == null) return [];
+    return marketplaceProductSuggestions(_browseCatalog(data).products, query)
+      .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
+        price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
+        supplier: p['supplier_name']?.toString() ?? '')).toList();
+  }
+
+  void selectSearchSuggestion(EngiSearchSuggestion option) {
+    final product = _cachedCatalog?.products.where((p) => '${p['catalog_id']}' == option.id).firstOrNull;
+    if (product == null) return;
+    _submitSearch(option.name);
+    _openDetails(product);
+  }
+
+  void _syncHeaderSearch() {
+    final binding = widget.headerSearch;
+    if (binding == null || !widget.active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active && identical(binding, widget.headerSearch)) {
+        binding.sync(searchHint, _searchController.text, _recentSearches);
+      }
+    });
+  }
+
+  Widget _marketSearch() => EngiWorkspaceHeader(controller: _searchController,
+    showWelcome: false, inline: true, hint: searchHint, onChanged: _updateSearch,
+    suggestions: _mine ? null : searchSuggestions,
+    onSuggestionSelected: selectSearchSuggestion, recentSearches: _recentSearches,
+    onSubmitted: _submitSearch, onClear: clearSearch);
+
+  Widget _filterButton(_Catalog data) => OutlinedButton.icon(
+    onPressed: () => _openFilters(_browseCatalog(data)),
+    icon: const Icon(Icons.tune, size: 18),
+    label: const Text('Filters'),
+    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40),
+      backgroundColor: _hasAdvancedFilters ? EngiColors.accent.withValues(alpha: .10) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 10)),
+  );
 
   Widget _marketHeader(_Catalog data) {
     final tabs = EngiBrowseTabs(compact: true, selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
-      EngiBrowseTabItem('Explore components', Icons.explore_outlined, _showExplore),
+      EngiBrowseTabItem(widget.headerSearch == null ? 'Explore components' : 'Explore', Icons.explore_outlined, _showExplore),
       EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
       if (widget.favorites != null || widget.onOpenFavorites != null)
         EngiBrowseTabItem('Favorites', Icons.favorite_border, _showFavorites),
     ]);
-    final search = _marketSearch(data);
-    final toolbar = Row(children: [
-      Expanded(child: search),
-      if (!_mine) ...[
-        const SizedBox(width: 8),
-        OutlinedButton.icon(
-          onPressed: () => _openFilters(_browseCatalog(data)),
-          icon: const Icon(Icons.tune, size: 18),
-          label: const Text('Filters'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44),
-            backgroundColor: _hasAdvancedFilters ? EngiColors.accent.withValues(alpha: .10) : null,
-            padding: const EdgeInsets.symmetric(horizontal: 10)),
-        ),
-      ],
+    final contextual = widget.headerSearch != null;
+    final toolbar = contextual ? const SizedBox.shrink() : Row(children: [
+      Expanded(child: _marketSearch()),
+      if (!_mine) ...[const SizedBox(width: 8), _filterButton(data)],
     ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EngiBrowseHeading(compact: true, eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
+      EngiBrowseHeading(compact: true, eyebrow: contextual ? '' : 'ENGINEERING MARKETPLACE', title: 'Marketplace',
         subtitle: 'Find, buy, and share engineering components.',
         actions: EngiBrowseAction(useAccent: true, label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
       const SizedBox(height: 12),
-      LayoutBuilder(builder: (context, area) => area.maxWidth >= 960
+      if (contextual) tabs else LayoutBuilder(builder: (context, area) => area.maxWidth >= 960
         ? Row(children: [
             Expanded(flex: 6, child: tabs),
             const SizedBox(width: 16),
@@ -771,7 +800,26 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   Text(initialLoading ? 'Loading components…' : _saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
                 ]),
               ]),
-              Row(mainAxisSize: MainAxisSize.min, children: [
+              if (widget.headerSearch != null)
+                Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  _filterButton(data),
+                  PopupMenuButton<String>(
+                    tooltip: 'Sort or refresh products',
+                    onSelected: (value) {
+                      if (value == 'refresh') { _refresh(); return; }
+                      setState(() => _sort = MarketplaceSort.values.byName(value));
+                    },
+                    itemBuilder: (_) => [
+                      for (final order in MarketplaceSort.values)
+                        CheckedPopupMenuItem(value: order.name, checked: order == _effectiveSort, child: Text(order.label)),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(value: 'refresh', enabled: !refreshing, child: const Text('Refresh products')),
+                    ],
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [Text(_effectiveSort.label), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 18)])),
+                  ),
+                ])
+              else Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 176, child: _filterField<MarketplaceSort>(
                 label: 'Sort by', value: _effectiveSort,
                 items: [for (final order in MarketplaceSort.values)
@@ -991,6 +1039,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _syncHeaderSearch();
     return FutureBuilder<_Catalog>(future: _future,
       builder: (context, snapshot) {
         final cached = _cachedCatalog ?? snapshot.data;
