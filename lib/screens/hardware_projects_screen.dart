@@ -5,6 +5,7 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_details_layout.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
+import '../design_system/widgets/engi_context_search.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
 import '../design_system/widgets/engi_back_to_top.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
@@ -23,7 +24,7 @@ import '../design_system/widgets/profile_identity_header.dart';
 class HardwareProjectsScreen extends StatefulWidget {
   const HardwareProjectsScreen({super.key, this.repository = const HardwareProjectsRepository(),
     this.refreshVersion = 0, this.displayName, this.favorites, this.enableSaved = false, this.active = true,
-    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.mineVersion = 0, this.onProjectsChanged, this.onPreview, this.embedded = false, this.onProjectSavedChanged});
+    this.projectFavorites, this.savedVersion = 0, this.exploreVersion = 0, this.mineVersion = 0, this.onProjectsChanged, this.onPreview, this.embedded = false, this.onProjectSavedChanged, this.headerSearch});
   final HardwareProjectsRepository repository;
   final int refreshVersion;
   final String? displayName;
@@ -34,14 +35,15 @@ class HardwareProjectsScreen extends StatefulWidget {
   final int savedVersion, exploreVersion, mineVersion;
   final VoidCallback? onProjectsChanged;
   final bool embedded;
+  final EngiContextSearch? headerSearch;
   final VoidCallback? onProjectSavedChanged;
   final void Function(HardwareProject project, bool mine)? onPreview;
 
   @override
-  State<HardwareProjectsScreen> createState() => _HardwareProjectsScreenState();
+  State<HardwareProjectsScreen> createState() => HardwareProjectsScreenState();
 }
 
-class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
+class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   final _search = TextEditingController();
   final _browseScroll = ScrollController();
   final _sidebarScroll = ScrollController();
@@ -596,9 +598,38 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     ]),
   );
 
+  String get searchHint => _saved ? 'Search saved projects...' : _mine ? 'Search my projects...' : 'Search projects...';
+
+  void searchChanged(String value) {
+    if (_search.text != value) _search.text = value;
+    _searchChanged(value);
+  }
+
+  void submitSearch(String value) {
+    if (_search.text != value) _search.text = value;
+    _submitSearch(value);
+  }
+
+  void clearSearch() {
+    _search.clear();
+    unawaited(_load());
+  }
+
+  void _syncHeaderSearch() {
+    final binding = widget.headerSearch;
+    if (binding == null || !widget.active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active && identical(binding, widget.headerSearch)) {
+        binding.sync(searchHint, _search.text, _recentSearches);
+      }
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => widget.embedded ? _embeddedContent() : Column(children: [
-    EngiWorkspaceHeader(controller: _search, showWelcome: false, scopeLabel: 'Filter projects',
+  Widget build(BuildContext context) {
+    _syncHeaderSearch();
+    return widget.embedded ? _embeddedContent() : Column(children: [
+    if (widget.headerSearch == null) EngiWorkspaceHeader(controller: _search, showWelcome: false, scopeLabel: 'Filter projects',
       hint: _saved ? 'Search saved projects...' : _mine ? 'Search my projects...' : 'Search hardware projects...',
       searchTooltip: 'Search projects', maxLength: 160,
       onChanged: _searchChanged, onSubmitted: _submitSearch,
@@ -643,6 +674,7 @@ class _HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       );
     })),
   ]);
+  }
 }
 
 String? privateProjectCoverPath(HardwareProject project) {
