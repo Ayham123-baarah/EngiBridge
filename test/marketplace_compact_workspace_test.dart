@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:engibridge/design_system/engi_theme.dart';
+import 'package:engibridge/screens/components_screen.dart';
+import 'package:engibridge/services/auth_session.dart';
+
+class _CatalogApi extends AuthApi {
+  @override
+  Future<Map<String, dynamic>> request(String method, String route, {
+    Map<String, dynamic>? body, String? accessToken,
+  }) async {
+    final List<Map<String, dynamic>> items = switch (route) {
+      '/catalog/categories' => [
+        {'id': 1, 'name': 'Boards', 'sortOrder': 1},
+      ],
+      '/catalog/subcategories' => [],
+      '/marketplace/approved' => [],
+      '/catalog/components' => [
+        for (var i = 0; i < 12; i++)
+          {'id': 'part-$i', 'name': 'Component $i', 'categoryId': 1,
+            'priceNis': 40, 'supplierName': 'Test supplier',
+            'createdAt': '2026-12-01T00:00:00Z'},
+      ],
+      _ => throw StateError('Unexpected route: $route'),
+    };
+    return {'items': items};
+  }
+}
+
+void main() {
+  testWidgets('wide marketplace fits four cards and keeps search and filters functional', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: Scaffold(
+      body: ComponentsScreen(api: _CatalogApi()),
+    )));
+    await tester.pumpAndSettle();
+    final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+    expect((grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount, 4);
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.text('Filter marketplace'), findsNothing);
+    final search = find.widgetWithText(TextField, 'Search components...');
+    expect(search, findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Categories'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Categories'), findsOneWidget);
+    await tester.enterText(search, 'Component 11');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Component 11'), findsOneWidget);
+    expect(find.text('Component 2'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('mobile marketplace exposes categories and filters without a second toolbar', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: Scaffold(
+      body: ComponentsScreen(api: _CatalogApi()),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Categories'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.text('Boards'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
