@@ -143,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]);
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    EngiHeroSlider(onNavigate: widget.onNavigate),
+                    RepaintBoundary(child: EngiHeroSlider(onNavigate: widget.onNavigate)),
                     const SizedBox(height: 22),
                     if (preview.isEmpty)
                       header,
@@ -159,9 +159,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     else if (preview.isEmpty && !snapshot.hasError)
                       const Text('No marketplace products yet.')
                     else if (preview.isNotEmpty)
-                      EngiRecentProductsSlider(header: header, showControls: true,
+                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: true, autoplayInitially: false,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 14,
-                        cards: [for (final product in preview) _product(product)]),
+                        cards: [for (final product in preview) _product(product)])),
                     const SizedBox(height: 28),
                     EngiReveal(child: HomeLatestProjects(
                       onBrowse: widget.onBrowseProjects ?? () => widget.onNavigate(1),
