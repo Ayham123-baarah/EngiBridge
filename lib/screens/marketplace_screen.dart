@@ -131,7 +131,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<void> _openWorkspaceForm([MarketplaceListing? listing]) async {
-    final changed = await showEngiWorkspaceModal<bool>(context, title: listing == null ? 'Sell a component' : 'Edit listing', maxWidth: 820,
+    final changed = await showEngiWorkspaceModal<bool>(context, title: listing == null ? 'Sell a component' : 'Edit listing', maxWidth: 820, maxHeight: 760,
       builder: (routeContext) => CreateListingPage(
         modal: true,
         repository: widget.repository, existing: listing,
@@ -1172,8 +1172,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
 
   Widget _wizard(BuildContext context) {
     final theme = Theme.of(context);
-    Widget stepPage(Widget child) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), child: child);
+    Widget stepPage(int index, Widget child) => ExcludeFocus(excluding: index != _step,
+      child: SingleChildScrollView(primary: false,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), child: child));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 10), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1193,13 +1194,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
       )),
       const Divider(height: 1),
       Expanded(child: IndexedStack(index: _step, children: [
-        stepPage(_panel(Form(key: _formKey, onChanged: () => setState(() => _dirty = true),
+        stepPage(0, _panel(Form(key: _formKey, onChanged: () => setState(() => _dirty = true),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _informationFields(context))))),
-        stepPage(_panel(Form(key: _mediaKey, onChanged: () => setState(() => _dirty = true),
+        stepPage(1, _panel(Form(key: _mediaKey, onChanged: () => setState(() => _dirty = true),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _photoPicker(), const Divider(), const SizedBox(height: 12), _specificationEditor(),
           ])))),
-        stepPage(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        stepPage(2, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _preview(context),
           const SizedBox(height: 12),
           _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
