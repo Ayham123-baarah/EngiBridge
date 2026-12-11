@@ -126,6 +126,7 @@ void main() {
       expect(find.byKey(const ValueKey('marketplace-editorial-card')), findsOneWidget);
       expect(find.text('Store product'), findsOneWidget);
       expect(find.text('₪18'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_outward), findsNothing);
       await tester.tap(find.text('Details'));
       expect(opened, 1);
       expect(tester.takeException(), isNull);
@@ -151,6 +152,7 @@ void main() {
         ))),
       ));
       expect(find.text('₪40'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_outward), findsNothing);
       await tester.tap(find.text('Details'));
       expect(opened, 1);
       expect(tester.takeException(), isNull);
