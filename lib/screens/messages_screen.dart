@@ -26,13 +26,14 @@ bool _canAcknowledge(BuildContext context) =>
     messagingCanAcknowledge(WidgetsBinding.instance.lifecycleState) && _canRefresh(context);
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing});
+  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing, this.floating = false, this.active = true});
   final String viewerId;
   final MessagingRepository? repository;
   final ChatConversation? initialConversation;
   final VoidCallback? onUnreadChanged;
   final ValueChanged<String>? onOpenListing;
   final MessagingRealtime? realtime;
+  final bool floating, active;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -64,6 +65,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
         unawaited(_load(silent: true));
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant MessagesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialConversation != null && oldWidget.initialConversation?.id != widget.initialConversation!.id) {
+      _selected = widget.initialConversation;
+    }
+    if (!oldWidget.active && widget.active) unawaited(_load(silent: true));
   }
 
   @override
@@ -148,15 +158,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
         person.username.toLowerCase().contains(handle);
     }).toList();
     return ColoredBox(color: _inboxSurface(theme), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: const EdgeInsets.all(20), child: Column(
+      Padding(padding: EdgeInsets.all(widget.floating ? 12 : 20), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text('Messages', style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
+            Expanded(child: Text(widget.floating ? 'Conversations' : 'Messages', style: (widget.floating ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
             IconButton(tooltip: 'Refresh conversations', onPressed: _loading ? null : () => _load(),
               icon: const Icon(Icons.refresh)),
           ]),
           const SizedBox(height: 4),
-          Text('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          if (!widget.floating) Text('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _opening ? null : _newMessage,
@@ -229,10 +239,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(padding: const EdgeInsets.all(12), child: Card(
-      elevation: 2, shadowColor: theme.colorScheme.primary.withValues(alpha: .18),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
-        side: BorderSide(color: theme.colorScheme.outlineVariant)),
+    return Padding(padding: EdgeInsets.all(widget.floating ? 0 : 12), child: Card(
+      margin: widget.floating ? EdgeInsets.zero : null,
+      elevation: widget.floating ? 0 : 2, shadowColor: theme.colorScheme.primary.withValues(alpha: .18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.floating ? 0 : EngiRadius.lg),
+        side: BorderSide(color: widget.floating ? Colors.transparent : theme.colorScheme.outlineVariant)),
       child: LayoutBuilder(builder: (context, area) {
         final wide = area.maxWidth >= 690;
         final selected = _selected;
@@ -248,6 +259,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 if (!_loading) _load();
               },
               onBack: wide ? null : () => setState(() => _selected = null));
+        if (widget.floating) {
+          // Keep the conversation element in the same slot when resizing the window.
+          final showInbox = wide || selected == null;
+          final showChat = wide || selected != null;
+          final inboxWidth = wide ? (area.maxWidth >= 1000 ? 340.0 : 270.0) : area.maxWidth;
+          return Row(children: [
+            Offstage(offstage: !showInbox, child: SizedBox(width: showInbox ? inboxWidth : 0, child: showInbox ? _inbox() : const SizedBox.shrink())),
+            if (wide) VerticalDivider(width: 1, color: theme.colorScheme.outlineVariant) else const SizedBox.shrink(),
+            Expanded(child: showChat ? chat : const SizedBox.shrink()),
+          ]);
+        }
         if (!wide) return selected == null ? _inbox() : chat;
         return Row(children: [
           SizedBox(width: area.maxWidth >= 1000 ? 340 : 300, child: _inbox()),
