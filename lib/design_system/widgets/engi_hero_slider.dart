@@ -24,6 +24,8 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
     ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Explore community', Icons.groups_outlined, 7),
   ];
   int _index = 0;
+  int? _previousIndex;
+  int _direction = 1;
   bool _hovered = false;
   bool _focused = false;
   bool _paused = false;
@@ -37,8 +39,13 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
   void initState() {
     super.initState();
     _motion = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 420), value: 1);
-    _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
+      duration: const Duration(milliseconds: 520), value: 1)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted && _previousIndex != null) {
+          setState(() => _previousIndex = null);
+        }
+      });
+    _progress = CurvedAnimation(parent: _motion, curve: Curves.easeInOutCubic);
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (!mounted || _paused || _hovered || _focused || _dragging ||
           !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context) ||
@@ -64,36 +71,47 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
     super.dispose();
   }
 
-  void _move(int delta) => _select((_index + delta + _slides.length) % _slides.length);
-
-  void _select(int index) {
-    if (index == _index) return;
-    setState(() => _index = index);
+  void _move(int delta) {
+    if (_motion.isAnimating) return;
+    final next = (_index + delta + _slides.length) % _slides.length;
+    if (next == _index) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _motion.value = 1;
-    } else {
-      _motion.forward(from: 0);
+      setState(() {
+        _previousIndex = null;
+        _index = next;
+      });
+      return;
     }
+    setState(() {
+      _previousIndex = _index;
+      _direction = delta > 0 ? 1 : -1;
+      _index = next;
+    });
+    _motion.forward(from: 0);
   }
 
-  // Animate only paint properties, not layout. Keep a single image and
-  // readable copy throughout the entire transition.
-  Widget _animateCopy(Widget child) => AnimatedBuilder(
-    animation: _progress, child: child,
-    builder: (context, child) => Transform.translate(
-      key: const ValueKey('hero-copy-motion'),
-      offset: Offset(12 * (1 - _progress.value), 0),
-      child: Opacity(opacity: .68 + .32 * _progress.value, child: child),
+  // Move complete, adjacent slides together so the viewport stays covered.
+  // Child layout is retained throughout the short paint-only transition.
+  Widget _movingSlide(Widget child, {required bool incoming}) => AnimatedBuilder(
+    animation: _progress,
+    child: RepaintBoundary(child: child),
+    builder: (context, child) => FractionalTranslation(
+      key: ValueKey(incoming ? 'hero-incoming' : 'hero-outgoing'),
+      translation: Offset(_direction * (incoming ? 1 - _progress.value : -_progress.value), 0),
+      child: child,
     ),
   );
 
-  Widget _animateVisual(Widget child) => ClipRect(child: AnimatedBuilder(
-    animation: _progress, child: RepaintBoundary(child: child),
-    builder: (context, child) => Transform.scale(
-      scale: 1 + .025 * (1 - _progress.value),
-      alignment: Alignment.centerRight, child: child,
-    ),
-  ));
+  Widget _transition(BuildContext context, double width) {
+    final previous = _previousIndex;
+    if (previous == null) return _slide(context, width, _index);
+    return ClipRect(child: Stack(children: [
+      Positioned.fill(child: ExcludeSemantics(child: ExcludeFocus(child: IgnorePointer(
+        child: _movingSlide(_slide(context, width, previous), incoming: false),
+      )))),
+      _movingSlide(_slide(context, width, _index), incoming: true),
+    ]));
+  }
 
   static const _images = [
     'assets/brand/workbench.webp',
@@ -110,9 +128,9 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
 
   Widget _illustration(int index) => EngiHeroArt(scene: index);
 
-  Widget _slide(BuildContext context, double width) {
+  Widget _slide(BuildContext context, double width, int index) {
     final wide = width >= 720;
-    final item = _slides[_index];
+    final item = _slides[index];
     final theme = Theme.of(context);
     final inset = wide ? 24.0 : 18.0;
     final copyWidth = (wide ? width * .55 : width) - inset * 2;
@@ -192,7 +210,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
         // into the right-hand subject. Keep text above the image.
         Positioned(right: 0, top: 0, bottom: 0, width: width * .55,
           child: IgnorePointer(
-            child: _animateVisual(ShaderMask(
+            child: ShaderMask(
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) => const LinearGradient(
                 begin: Alignment.centerLeft,
@@ -200,18 +218,18 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
                 colors: [Colors.transparent, Color(0x33FFFFFF), Colors.white, Colors.white],
                 stops: [0, .18, .32, 1],
               ).createShader(bounds),
-              child: _visual(_index),
-            )),
+              child: _visual(index),
+            ),
           )),
         SizedBox(width: width * .55,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 290),
-            child: _animateCopy(copy),
+            child: copy,
           )),
       ]) : Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _animateCopy(copy),
-        AspectRatio(aspectRatio: 1.8, child: _animateVisual(_visual(_index))),
+        copy,
+        AspectRatio(aspectRatio: 1.8, child: _visual(index)),
       ]));
   }
 
@@ -272,9 +290,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
                     _move(distance < 0 ? 1 : -1);
                   }
                 },
-                // Keep one slide mounted; its copy and image have a short,
-                // paint-only entrance instead of a two-slide crossfade.
-                child: ClipRect(child: _slide(context, area.maxWidth)),
+                child: _transition(context, area.maxWidth),
               );
             }),
           ),
