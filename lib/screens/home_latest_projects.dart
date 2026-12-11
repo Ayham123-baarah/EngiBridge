@@ -119,7 +119,7 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
       final loading = snapshot.connectionState != ConnectionState.done;
       final header = EngiSectionHeading(
         title: 'Featured project',
-        subtitle: 'Discover what our engineering community is building.',
+        subtitle: 'Explore real engineering work, its team and the components behind it.',
         actions: [
           IconButton(tooltip: 'Refresh featured project',
             onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh, size: 20)),
@@ -129,7 +129,7 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
         ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         header,
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (loading && projects == null)
           const Padding(padding: EdgeInsets.symmetric(vertical: 18),
             child: LinearProgressIndicator(minHeight: 2, semanticsLabel: 'Loading featured project')),
