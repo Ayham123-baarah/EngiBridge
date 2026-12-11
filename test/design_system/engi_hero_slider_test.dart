@@ -91,8 +91,8 @@ void main() {
     ))));
     final banner = tester.getRect(find.byType(Card));
     final photo = tester.getRect(find.byType(Image));
-    expect(banner.height, greaterThanOrEqualTo(250));
-    expect(banner.height, lessThanOrEqualTo(300));
+    expect(banner.height, greaterThanOrEqualTo(290));
+    expect(banner.height, lessThanOrEqualTo(320));
     expect(photo.top, closeTo(banner.top, 1));
     expect(photo.bottom, closeTo(banner.bottom, 1));
     expect(photo.left, closeTo(banner.left + banner.width * .45, 1));
@@ -100,7 +100,7 @@ void main() {
     expect(find.byType(IconButton), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('hero never blanks or paints two slides during autoplay', (tester) async {
+  testWidgets('hero animates copy without blanking or painting two slides', (tester) async {
     tester.view.physicalSize = const Size(1180, 850);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -111,7 +111,9 @@ void main() {
     await tester.pumpAndSettle();
     final banner = tester.getRect(find.byType(Card));
     await tester.pump(const Duration(seconds: 6));
-    for (final ms in [0, 95, 95, 190]) {
+    final motion = find.byKey(const ValueKey('hero-copy-motion'));
+    expect(tester.widget<Transform>(motion).transform.storage[12], greaterThan(0));
+    for (final ms in [0, 95, 95, 190, 100]) {
       await tester.pump(Duration(milliseconds: ms));
       expect(find.text('Great ideas start here.'), findsOneWidget);
       expect(find.text('Build something extraordinary.'), findsNothing);
@@ -122,6 +124,7 @@ void main() {
       expect(tester.getRect(find.byType(Card)), banner);
       expect(tester.takeException(), isNull);
     }
+    expect(tester.widget<Transform>(motion).transform.storage[12], closeTo(0, .01));
     await tester.pumpWidget(const SizedBox());
   });
 
