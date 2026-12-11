@@ -29,6 +29,8 @@ import 'screens/ai_tools_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/components_screen.dart';
 import 'design_system/widgets/engi_global_header.dart';
+import 'design_system/widgets/engi_context_search.dart';
+import 'design_system/widgets/engi_workspace_header.dart';
 import 'screens/community_screen.dart';
 import 'screens/workspace_global_search.dart';
 import 'screens/workspace_quick_panels.dart';
@@ -117,6 +119,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   AccountSection _accountSection = AccountSection.overview;
   AiToolsView _initialAiView = AiToolsView.list;
   final _headerSearch = TextEditingController();
+  final _marketSearch = EngiContextSearch('Search components...');
+  final _projectsSearch = EngiContextSearch('Search projects...');
+  final _toolsSearch = EngiContextSearch('Search tools...');
+  final _marketKey = GlobalKey<ComponentsScreenState>();
+  final _projectsKey = GlobalKey<HardwareProjectsScreenState>();
+  final _toolsQuery = ValueNotifier<String>('');
   final _favorites = FavoritesStore(authSession);
   final _projectFavorites = ProjectFavoritesStore(const HardwareProjectsRepository());
   bool _isSigningOut = false;
@@ -177,6 +185,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _favorites.dispose();
     _projectFavorites.dispose();
     _headerSearch.dispose();
+    _marketSearch.dispose();
+    _projectsSearch.dispose();
+    _toolsSearch.dispose();
+    _toolsQuery.dispose();
     super.dispose();
   }
 
@@ -296,6 +308,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _openAiTool(AiToolsView view) {
+    _toolsSearch.controller.clear();
+    _toolsQuery.value = '';
     setState(() {
       _initialAiView = view;
       _catalogQuery = '';
@@ -358,9 +372,58 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
-  void _globalSearch(String value) => unawaited(_showGlobalSearch(value));
+  EngiContextSearch? get _contextSearch => switch (currentIndex) {
+    2 => _marketSearch,
+    1 => _projectDetail == null ? _projectsSearch : null,
+    3 => _toolsSearch,
+    _ => null,
+  };
 
-  Future<void> _showGlobalSearch(String value, {WorkspaceSearchScope scope = WorkspaceSearchScope.all}) async {
+  void _globalSearch(String value) {
+    final binding = _contextSearch;
+    if (binding != null) {
+      binding.focusNode.requestFocus();
+      return;
+    }
+    unawaited(_showGlobalSearch(value,
+      scope: currentIndex == 7 ? WorkspaceSearchScope.people
+        : currentIndex == 1 ? WorkspaceSearchScope.projects : WorkspaceSearchScope.all,
+      lockedScope: currentIndex == 7 || currentIndex == 1));
+  }
+
+  Widget? _contextSearchField() {
+    final binding = _contextSearch;
+    if (binding == null) return null;
+    final page = currentIndex;
+    return ValueListenableBuilder<String>(key: ValueKey('context-search-$page'),
+      valueListenable: binding, builder: (context, hint, _) => EngiWorkspaceHeader(
+        controller: binding.controller, focusNode: binding.focusNode,
+        inline: true, shellField: true, showWelcome: false, hint: hint,
+        recentSearches: binding.recentSearches,
+        maxLength: page == 1 ? 160 : null,
+        suggestions: page == 2 ? (query) => _marketKey.currentState?.searchSuggestions(query) ?? [] : null,
+        onSuggestionSelected: page == 2 ? (value) => _marketKey.currentState?.selectSearchSuggestion(value) : null,
+        onChanged: (value) {
+          if (page == 2) { _marketKey.currentState?.searchChanged(value); }
+          else if (page == 1) { _projectsKey.currentState?.searchChanged(value); }
+          else { _toolsQuery.value = value; }
+        },
+        onSubmitted: (value) {
+          if (page == 2) { _marketKey.currentState?.submitSearch(value); }
+          else if (page == 1) { _projectsKey.currentState?.submitSearch(value); }
+          else { _toolsQuery.value = value; }
+          binding.focusNode.unfocus();
+        },
+        onClear: () {
+          binding.controller.clear();
+          if (page == 2) { _marketKey.currentState?.clearSearch(); }
+          else if (page == 1) { _projectsKey.currentState?.clearSearch(); }
+          else { _toolsQuery.value = ''; }
+        },
+      ));
+  }
+
+  Future<void> _showGlobalSearch(String value, {WorkspaceSearchScope scope = WorkspaceSearchScope.all, bool lockedScope = false}) async {
     if (_panelOpen) return;
     final owner = authSession.user;
     if (owner == null) return;
@@ -371,7 +434,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       result = await showDialog<WorkspaceSearchResult>(context: context,
         builder: (_) => WorkspaceGlobalSearch(initialQuery: query.length <= 80 ? query : query.substring(0, 80),
-          initialScope: scope));
+          initialScope: scope, lockedScope: lockedScope));
     } finally { _panelOpen = false; }
     if (!mounted || !identical(authSession.user, owner) || result == null) return;
     _headerSearch.clear();
@@ -472,6 +535,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     future: _profileFuture,
     builder: (context, snapshot) => EngiGlobalHeader(
       controller: _headerSearch, compact: compact, activePage: currentIndex,
+      searchOverride: _contextSearchField(),
+      searchHint: currentIndex == 7 ? 'Search members...' : currentIndex == 1 ? 'Search projects...' : 'Search EngiBridge...',
       name: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'Account',
       username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
       unread: _unread, invitations: _invitations,
@@ -534,6 +599,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       1 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => HardwareProjectsScreen(
+          key: _projectsKey, headerSearch: _projectsSearch,
           refreshVersion: _catalogRevision + _projectRevision, active: currentIndex == 1,
           favorites: _favorites,
           enableSaved: true, projectFavorites: _projectFavorites,
@@ -544,6 +610,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(
+          key: _marketKey, headerSearch: _marketSearch,
           favorites: _favorites, onOpenFavorites: _openFavorites,
            projectFavorites: _projectFavorites, onProjectSavedChanged: _homeProjectSaved,
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
@@ -578,7 +645,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onOpenConversation: _openNotificationChat, unreadCount: _unread,
         onProjectInvitationsChanged: _projectsChanged),
       7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects),
-      _ => AiToolsScreen(initialView: _initialAiView),
+      _ => ValueListenableBuilder<String>(valueListenable: _toolsQuery,
+        builder: (_, query, _) => AiToolsScreen(initialView: _initialAiView, searchQuery: query)),
     };
     if (index <= 2) return page;
     return TweenAnimationBuilder<double>(
@@ -591,7 +659,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _findPeople() => _showGlobalSearch('', scope: WorkspaceSearchScope.people);
+  Future<void> _findPeople() => _showGlobalSearch('', scope: WorkspaceSearchScope.people, lockedScope: true);
 
   Future<void> _openMemberProfile(String id) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
