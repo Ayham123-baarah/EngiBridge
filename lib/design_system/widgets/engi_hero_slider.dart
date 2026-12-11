@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
+import 'engi_carousel_clock.dart';
 import 'engi_hero_art.dart';
 
 class EngiHeroSlider extends StatefulWidget {
-  const EngiHeroSlider({super.key, required this.onNavigate});
+  const EngiHeroSlider({super.key, required this.onNavigate, this.clock});
   final ValueChanged<int> onNavigate;
+  final EngiCarouselClock? clock;
 
   @override
   State<EngiHeroSlider> createState() => _EngiHeroSliderState();
@@ -39,14 +41,38 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
   void initState() {
     super.initState();
     _motion = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 520), value: 1)
+      duration: EngiCarouselClock.transitionDuration, value: 1)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted && _previousIndex != null) {
           setState(() => _previousIndex = null);
         }
       });
     _progress = CurvedAnimation(parent: _motion, curve: Curves.easeInOutCubic);
-    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+    _attachClock();
+  }
+
+  bool _isBusy() => _motion.isAnimating || _paused || _hovered || _focused || _dragging;
+
+  void _attachClock() {
+    final clock = widget.clock;
+    if (clock != null) {
+      clock.attach(_advance, isBusy: _isBusy);
+    } else {
+      _timer = Timer.periodic(EngiCarouselClock.interval, (_) => _advance());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant EngiHeroSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clock != widget.clock) {
+      oldWidget.clock?.detach(_advance);
+      _timer?.cancel();
+      _attachClock();
+    }
+  }
+
+  void _advance() {
       if (!mounted || _paused || _hovered || _focused || _dragging ||
           !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context) ||
           ModalRoute.of(context)?.isCurrent == false) {
@@ -60,11 +86,11 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
         return;
       }
       _move(1);
-    });
   }
 
   @override
   void dispose() {
+    widget.clock?.detach(_advance);
     _timer?.cancel();
     _progress.dispose();
     _motion.dispose();
