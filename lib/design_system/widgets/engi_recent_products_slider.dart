@@ -33,6 +33,7 @@ class _ProductLoop extends StatefulWidget {
   final Widget header;
   final double width;
   final bool showControls;
+  final bool autoplayInitially;
   final double Function(BuildContext, double)? heightForWidth;
 
   @override
