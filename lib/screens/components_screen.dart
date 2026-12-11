@@ -512,16 +512,23 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
       if (!_mine) ...[
         const SizedBox(width: 8),
         OutlinedButton.icon(
-          onPressed: () => setState(() {
-            if (desktop) {
-              _showDesktopSidebar = !_showDesktopSidebar;
-            } else {
-              _showMobileSidebar = !_showMobileSidebar;
+          onPressed: () {
+            setState(() {
+              if (desktop) {
+                _showDesktopSidebar = !_showDesktopSidebar;
+              } else {
+                _showMobileSidebar = !_showMobileSidebar;
+              }
+            });
+            if (!desktop && _showMobileSidebar && _scroll.hasClients) {
+              _scroll.jumpTo(0);
             }
-          }),
+          },
           icon: const Icon(Icons.tune, size: 18),
           label: const Text('Filters'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44),
+            backgroundColor: (desktop ? _showDesktopSidebar : _showMobileSidebar)
+              ? EngiColors.accent.withValues(alpha: .10) : null,
             padding: const EdgeInsets.symmetric(horizontal: 10)),
         ),
       ],
