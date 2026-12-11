@@ -5,10 +5,11 @@ import 'engi_hover.dart';
 /// Shared editorial title and action layout for the two browse workspaces.
 class EngiBrowseHeading extends StatelessWidget {
   const EngiBrowseHeading({super.key, required this.eyebrow, required this.title,
-    required this.subtitle, required this.actions, this.inlineAt = 680});
+    required this.subtitle, required this.actions, this.inlineAt = 680, this.compact = false});
   final String eyebrow, title, subtitle;
   final Widget actions;
   final double inlineAt;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
@@ -16,18 +17,18 @@ class EngiBrowseHeading extends StatelessWidget {
     final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(eyebrow, style: theme.textTheme.labelSmall?.copyWith(
         color: EngiColors.accentDark, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 8),
+      SizedBox(height: compact ? 3 : 8),
       Text(title, style: theme.textTheme.headlineMedium?.copyWith(
-        fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? 38 : 28,
+        fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
         letterSpacing: -.7, fontWeight: FontWeight.w700, color: EngiColors.primary)),
-      const SizedBox(height: 5),
+      SizedBox(height: compact ? 2 : 5),
       Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.onSurfaceVariant)),
     ]);
     return SizedBox(width: double.infinity, child: area.maxWidth >= inlineAt
       ? Row(children: [Expanded(child: heading), const SizedBox(width: 24), actions])
       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        heading, const SizedBox(height: 14), actions,
+        heading, SizedBox(height: compact ? 8 : 14), actions,
       ]));
   });
 }
@@ -36,12 +37,13 @@ class EngiBrowseHeading extends StatelessWidget {
 /// Content determines the height so two-line labels never get clipped.
 class EngiBrowseCategoryTile extends StatelessWidget {
   const EngiBrowseCategoryTile({super.key, required this.label, required this.icon,
-    required this.selected, required this.onTap, this.count});
+    required this.selected, required this.onTap, this.count, this.compact = false});
   final String label;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
   final int? count;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -54,14 +56,14 @@ class EngiBrowseCategoryTile extends StatelessWidget {
         child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(EngiRadius.md),
           child: AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
-            constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            constraints: BoxConstraints(minHeight: compact ? 34 : 36),
+            padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 5 : 6),
             decoration: BoxDecoration(
               color: selected ? EngiColors.accent.withValues(alpha: .14) : Colors.transparent,
               borderRadius: BorderRadius.circular(EngiRadius.md),
               border: Border.all(color: selected ? EngiColors.accentDark : Colors.transparent)),
             child: Row(children: [
-              Icon(icon, size: 19, color: color),
+              Icon(icon, size: compact ? 18 : 19, color: color),
               const SizedBox(width: 8),
               Expanded(child: Text(label, style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 13, height: 1.2, color: selected ? EngiColors.accentDark : scheme.onSurface,
@@ -136,9 +138,10 @@ class EngiBrowseTabItem {
 }
 
 class EngiBrowseTabs extends StatelessWidget {
-  const EngiBrowseTabs({super.key, required this.items, required this.selectedIndex});
+  const EngiBrowseTabs({super.key, required this.items, required this.selectedIndex, this.compact = false});
   final List<EngiBrowseTabItem> items;
   final int selectedIndex;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -154,11 +157,11 @@ class EngiBrowseTabs extends StatelessWidget {
               child: InkWell(onTap: items[i].onTap, child: AnimatedContainer(
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
                 curve: Curves.easeOutCubic,
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                constraints: BoxConstraints(minHeight: compact ? 42 : 48),
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: compact ? 9 : 12),
                 decoration: BoxDecoration(
-                  color: i == selectedIndex ? EngiColors.accent.withValues(alpha: .10) : Colors.transparent,
-                  border: Border(bottom: BorderSide(width: 3,
+                  color: i == selectedIndex && !compact ? EngiColors.accent.withValues(alpha: .10) : Colors.transparent,
+                  border: Border(bottom: BorderSide(width: compact ? 2 : 3,
                     color: i == selectedIndex ? EngiColors.accentDark : Colors.transparent))),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(items[i].icon, size: 19, color: i == selectedIndex ? EngiColors.accentDark : scheme.primary),
