@@ -334,7 +334,7 @@ class EngiProductCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final amount = Text(formatPrice(price), maxLines: 1, overflow: TextOverflow.ellipsis,
       style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800, letterSpacing: -.4));
-    final action = EngiBrowseCard.details(onDetails);
+    final action = EngiBrowseCard.details(onDetails, showArrow: false);
     return EngiBrowseCard(
       cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
       media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
@@ -442,9 +442,7 @@ class EngiProductCard extends StatelessWidget {
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('Details'), SizedBox(width: 3), Icon(Icons.arrow_outward, size: 15),
-                    ]),
+                    child: const Text('Details'),
                   );
                   if (size.maxWidth < 200 || MediaQuery.textScalerOf(context).scale(14) > 20) {
                     return Column(
