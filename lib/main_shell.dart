@@ -33,12 +33,10 @@ import 'design_system/widgets/engi_context_search.dart';
 import 'design_system/widgets/engi_workspace_header.dart';
 import 'screens/community_screen.dart';
 import 'screens/workspace_global_search.dart';
-import 'screens/workspace_quick_panels.dart';
-import 'screens/project_team_dialog.dart';
+import 'design_system/widgets/engi_floating_messenger.dart';
 import 'design_system/widgets/engi_workspace_stack.dart';
 import 'screens/nest_administration_screen.dart';
 import 'screens/messages_screen.dart';
-import 'screens/recipient_search_dialog.dart';
 import 'screens/public_profile_screen.dart';
 import 'screens/hardware_projects_screen.dart';
 
@@ -80,6 +78,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _sidebarCollapsed = false;
   bool _panelOpen = false;
   bool _messagesOpen = false, _notificationsOpen = false;
+  bool _messengerMinimized = false, _messengerExpanded = false;
+  int _chatRequest = 0;
   final _messagesKey = GlobalKey();
   final _notificationsKey = GlobalKey();
   int navigationVersion = 0;
@@ -207,7 +207,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       unawaited(_invitations.refresh());
     }
     if (event['type'] == 'changed' && event['incoming'] == true &&
-        currentIndex != 5 && currentIndex != 6 && (ModalRoute.isCurrentOf(context) ?? false) &&
+        (!_messagesOpen || _messengerMinimized) && !_notificationsOpen && (ModalRoute.isCurrentOf(context) ?? false) &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('You have a new message'),
@@ -232,12 +232,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           version != navigationVersion) {
         return;
       }
-      setState(() {
-        _initialChat = chat;
-        _projectDetail = null;
-      currentIndex = 5;
-        navigationVersion++;
-      });
+      _openChat(chat);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -292,6 +287,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void changePage(int index) {
+    if (index == 5) { _showMessenger(); return; }
+    if (index == 6) { unawaited(_quickNotifications()); return; }
     if (index == currentIndex && index != 3 && _projectDetail == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     if (index == 3) {
@@ -301,7 +298,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     setState(() {
       _projectDetail = null;
       currentIndex = index;
-      _initialChat = null;
       _accountSection = AccountSection.overview;
       _initialAiView = AiToolsView.list;
       _catalogQuery = '';
@@ -335,7 +331,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _catalogComponentId = null;
       _headerSearch.clear();
       _projectDetail = null;
-      _initialChat = null;
       currentIndex = 4;
       navigationVersion++;
     });
@@ -455,84 +450,97 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  void _showMessenger() {
+    if (authSession.user == null || _panelOpen) return;
+    setState(() { _messagesOpen = true; _messengerMinimized = false; });
+  }
+
   void _openChat(ChatConversation chat) {
+    if (authSession.user == null) return;
     setState(() {
       _initialChat = chat;
-      _projectDetail = null;
-      currentIndex = 5;
-      navigationVersion++;
+      _chatRequest++;
+      _messagesOpen = true;
+      _messengerMinimized = false;
     });
   }
 
-  Rect? _panelAnchor(GlobalKey key) {
-    final box = key.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
+  void _minimizeMessenger() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _messengerMinimized = !_messengerMinimized);
   }
 
-  Future<void> _quickMessages() async {
-    if (_panelOpen) return;
+  void _closeMessenger() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _messagesOpen = false;
+      _messengerMinimized = false;
+      _messengerExpanded = false;
+      _initialChat = null;
+    });
+  }
+
+  Widget _floatingMessenger() {
     final owner = authSession.user;
-    if (owner == null) return;
-    _panelOpen = true;
-    setState(() => _messagesOpen = true);
-    Object? result;
-    try {
-      result = await showWorkspacePanel<Object>(context,
-        WorkspaceMessagesPanel(repository: MessagingRepository(), viewerId: owner.id),
-        anchor: _panelAnchor(_messagesKey));
-    } finally {
-      _panelOpen = false;
-      if (mounted) setState(() => _messagesOpen = false);
-    }
-    if (!mounted || !identical(authSession.user, owner)) return;
-    if (result is ChatConversation) {
-      _openChat(result);
-    } else if (result == QuickPanelAction.openAll) {
-      changePage(5);
-    } else if (result == QuickPanelAction.compose) {
-      final repository = MessagingRepository();
-      try {
-        final member = await showDialog<ChatParticipant>(context: context,
-          builder: (_) => RecipientSearchDialog(repository: repository));
-        if (!mounted || member == null || !identical(authSession.user, owner)) return;
-        final chat = await repository.open(member.id);
-        if (mounted && identical(authSession.user, owner)) _openChat(chat);
-      } catch (_) {
-        if (mounted && identical(authSession.user, owner)) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open conversation.')));
-        }
-      }
-    }
+    if (owner == null) return const SizedBox.shrink();
+    return EngiFloatingMessenger(
+      key: const ValueKey('workspace-messenger'),
+      minimized: _messengerMinimized, expanded: _messengerExpanded,
+      onMinimize: _minimizeMessenger,
+      onExpand: () => setState(() => _messengerExpanded = !_messengerExpanded),
+      onClose: _closeMessenger,
+      child: MessagesScreen(
+        key: ValueKey(owner.id), viewerId: owner.id,
+        initialConversation: _initialChat, conversationRequest: _chatRequest,
+        floating: true, active: !_messengerMinimized,
+        realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh()),
+        onOpenListing: (id) {
+          if (MediaQuery.sizeOf(context).width < 760 && !_messengerMinimized) {
+            _minimizeMessenger();
+          }
+          _openCatalogComponent('listing:$id');
+        },
+      ),
+    );
   }
 
   Future<void> _quickNotifications() async {
     if (_panelOpen) return;
     final owner = authSession.user;
     if (owner == null) return;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     _panelOpen = true;
     setState(() => _notificationsOpen = true);
-    Object? result;
+    String? result;
     try {
-      result = await showWorkspacePanel<Object>(context,
-        WorkspaceNotificationsPanel(repository: MessagingRepository(),
-          pendingInvitations: _invitations.value), anchor: _panelAnchor(_notificationsKey));
+      result = await showGeneralDialog<String>(context: context,
+        barrierDismissible: true,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierColor: Colors.black.withValues(alpha: .18),
+        transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
+        pageBuilder: (routeContext, _, _) => Align(alignment: Alignment.centerRight,
+          child: Material(
+            color: Theme.of(routeContext).colorScheme.surface, elevation: 16,
+            child: SizedBox(width: MediaQuery.sizeOf(routeContext).width.clamp(0.0, 460.0).toDouble(),
+              height: double.infinity,
+              child: SafeArea(child: MessagingActivityScreen(
+                repository: MessagingRepository(), realtime: messagingRealtime, unreadCount: _unread,
+                onProjectInvitationsChanged: _projectsChanged,
+                onClose: () => Navigator.pop(routeContext),
+                onOpenConversation: (id) => Navigator.pop(routeContext, id),
+              ))),
+          )),
+        transitionBuilder: (_, animation, _, child) => SlideTransition(
+          position: Tween(begin: const Offset(1, 0), end: Offset.zero)
+            .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+          child: child),
+      );
     } finally {
       _panelOpen = false;
       if (mounted) setState(() => _notificationsOpen = false);
     }
     if (!mounted || !identical(authSession.user, owner)) return;
-    if (result is String) {
-      await _openNotificationChat(result);
-    } else if (result == QuickPanelAction.openAll) {
-      changePage(6);
-    } else if (result == QuickPanelAction.invitations) {
-      final changed = await showProjectInvitationsDialog(context, const HardwareProjectsRepository());
-      if (mounted && identical(authSession.user, owner)) {
-        if (changed == true) _projectsChanged();
-        unawaited(_invitations.refresh());
-      }
-    }
+    if (result != null) await _openNotificationChat(result);
   }
 
   Widget _globalHeader(bool compact) => FutureBuilder<UserProfile>(
@@ -548,7 +556,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       messagesOpen: _messagesOpen, notificationsOpen: _notificationsOpen,
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
       onSearch: _globalSearch,
-      onMessages: () => unawaited(_quickMessages()),
+      onMessages: () {
+        if (_messagesOpen) { _minimizeMessenger(); } else { _showMessenger(); }
+      },
       onNotifications: () => unawaited(_quickNotifications()),
       onAccount: _accountAction,
     ),
@@ -854,8 +864,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         return Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: SafeArea(
-            child: desktop
-                ? Row(children: [
+            child: Stack(fit: StackFit.expand, children: [
+              desktop ? Row(children: [
                     _desktopNavigation(context),
                     Expanded(child: Column(children: [
                       _globalHeader(false),
@@ -866,6 +876,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     _globalHeader(true),
                     Expanded(child: _activePage()),
                   ]),
+              if (_messagesOpen) _floatingMessenger(),
+            ]),
           ),
           bottomNavigationBar: desktop ? null : _mobileNavigation(context),
         );
