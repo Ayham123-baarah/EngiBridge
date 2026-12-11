@@ -13,7 +13,7 @@ enum QuickPanelAction { openAll, compose, invitations }
 Future<T?> showWorkspacePanel<T>(BuildContext context, Widget child, {Rect? anchor}) {
   return showDialog<T>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: .07),
+    barrierColor: Colors.transparent,
     builder: (context) => LayoutBuilder(builder: (context, area) {
       final desktop = area.maxWidth >= 600;
       final right = desktop && anchor != null
@@ -24,16 +24,19 @@ Future<T?> showWorkspacePanel<T>(BuildContext context, Widget child, {Rect? anch
         alignment: desktop ? Alignment.topRight : Alignment.center,
         insetPadding: EdgeInsets.fromLTRB(12, top, right, 12),
         backgroundColor: Theme.of(context).colorScheme.surface,
-        elevation: 12,
+        elevation: 18,
+        shadowColor: Theme.of(context).colorScheme.shadow.withValues(alpha: .24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(width: 390,
-          height: (area.maxHeight - top - 24).clamp(180.0, 510.0).toDouble(),
-          child: LayoutBuilder(builder: (context, contentArea) =>
-            contentArea.maxHeight < 390
-              ? SingleChildScrollView(child: SizedBox(height: 460, child: child))
-              : child)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: (area.maxHeight - top - 24).clamp(180.0, 510.0).toDouble()),
+            child: LayoutBuilder(builder: (context, contentArea) =>
+              contentArea.maxHeight < 360
+                ? SingleChildScrollView(child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 460), child: child))
+                : child))),
       );
     }),
   );
@@ -54,7 +57,7 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 10, 8, 6), child: Row(children: [
         Expanded(child: Text('Messages', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
         IconButton(tooltip: 'New message', onPressed: () => Navigator.pop(context, QuickPanelAction.compose),
@@ -67,8 +70,11 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
       ])),
       Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
         child: TextField(onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search),
-            hintText: 'Search recent conversations'))),
+          decoration: InputDecoration(isDense: true, prefixIcon: const Icon(Icons.search, size: 20),
+            hintText: 'Search conversations',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24),
+              borderSide: BorderSide(color: theme.colorScheme.outlineVariant))))),
       Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: Wrap(spacing: 8, children: [
         ChoiceChip(label: const Text('All'), selected: !_unreadOnly,
           onSelected: (_) => setState(() => _unreadOnly = false)),
@@ -76,10 +82,10 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
           onSelected: (_) => setState(() => _unreadOnly = true)),
       ])),
       const Divider(height: 1),
-      Expanded(child: FutureBuilder<ChatPage<ChatConversation>>(future: _future, builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      Flexible(child: FutureBuilder<ChatPage<ChatConversation>>(future: _future, builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 88, child: Center(child: CircularProgressIndicator()));
         if (snapshot.hasError) {
-          return Center(child: TextButton(onPressed: () =>
+          return Center(heightFactor: 1.8, child: TextButton(onPressed: () =>
             setState(() { _future = widget.repository.inbox(limit: 30); }), child: const Text('Unable to load. Retry')));
         }
         final chats = (snapshot.data?.items ?? []).where((chat) {
@@ -88,7 +94,7 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
             (other.name.toLowerCase().contains(_query) || other.username.toLowerCase().contains(_query.replaceFirst(RegExp(r'^@'), '')));
         }).toList();
         if (chats.isEmpty) {
-          return Center(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+          return Center(heightFactor: 1, child: Padding(padding: const EdgeInsets.all(16), child: Column(
             mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.chat_bubble_outline, size: 36, color: theme.colorScheme.secondary),
               const SizedBox(height: 12),
@@ -96,7 +102,7 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
               if (!_unreadOnly && _query.isEmpty) TextButton(onPressed: () => Navigator.pop(context, QuickPanelAction.compose), child: const Text('Start a conversation')),
             ])));
         }
-        return ListView.builder(padding: const EdgeInsets.symmetric(vertical: 6),
+        return ListView.builder(shrinkWrap: true, primary: false, padding: const EdgeInsets.symmetric(vertical: 6),
           itemCount: chats.length, itemBuilder: (context, i) {
             final chat = chats[i];
             final other = chat.otherParticipant(widget.viewerId);
@@ -104,6 +110,8 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
             final preview = last == null ? 'Start a conversation' :
               last.type == ChatMessageType.listing ? 'Shared a listing' : last.body;
             return ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               selected: chat.unreadCount > 0,
               selectedTileColor: EngiColors.accent.withValues(alpha: .08),
               leading: ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 22),
@@ -142,7 +150,7 @@ class _WorkspaceNotificationsPanelState extends State<WorkspaceNotificationsPane
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 10, 8, 6), child: Row(children: [
         Expanded(child: Text('Notifications', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
         IconButton(tooltip: 'Refresh notifications', onPressed: () => setState(() { _future = widget.repository.notifications(); }), icon: const Icon(Icons.refresh)),
@@ -161,24 +169,26 @@ class _WorkspaceNotificationsPanelState extends State<WorkspaceNotificationsPane
           onTap: () => Navigator.pop(context, QuickPanelAction.invitations),
         ),
       const Divider(height: 1),
-      Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: _future, builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return Center(child: TextButton(onPressed: () => setState(() { _future = widget.repository.notifications(); }), child: const Text('Unable to load. Retry')));
+      Flexible(child: FutureBuilder<List<Map<String, dynamic>>>(future: _future, builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 88, child: Center(child: CircularProgressIndicator()));
+        if (snapshot.hasError) return Center(heightFactor: 1.8, child: TextButton(onPressed: () => setState(() { _future = widget.repository.notifications(); }), child: const Text('Unable to load. Retry')));
         final groups = groupMessageNotifications(snapshot.data ?? []).where((row) =>
           !_unreadOnly || (row['unreadCount'] as int) > 0).toList();
         if (groups.isEmpty) {
-          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          return Center(heightFactor: 1.4, child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.notifications_none, size: 38, color: theme.colorScheme.secondary),
             const SizedBox(height: 12), const Text('You are all caught up'),
           ]));
         }
-        return ListView.builder(itemCount: groups.length, itemBuilder: (context, i) {
+        return ListView.builder(shrinkWrap: true, primary: false, padding: const EdgeInsets.symmetric(vertical: 6), itemCount: groups.length, itemBuilder: (context, i) {
           final row = groups[i];
           final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(row['sender'] as Map));
           final count = row['unreadCount'] as int;
           final total = row['messageCount'] as int;
           final date = DateTime.tryParse('${row['createdAt']}')?.toLocal();
           return ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             selected: count > 0, selectedTileColor: EngiColors.accent.withValues(alpha: .08),
             leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
             title: Text(sender.name, style: TextStyle(fontWeight: count > 0 ? FontWeight.w700 : FontWeight.w500)),
