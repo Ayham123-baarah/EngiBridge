@@ -15,7 +15,8 @@ class EngiHeroSlider extends StatefulWidget {
   State<EngiHeroSlider> createState() => _EngiHeroSliderState();
 }
 
-class _EngiHeroSliderState extends State<EngiHeroSlider> {
+class _EngiHeroSliderState extends State<EngiHeroSlider>
+    with SingleTickerProviderStateMixin {
   static const _slides = [
     ('MARKETPLACE', 'Build something extraordinary.', 'Find components for your next engineering project.', 'Explore marketplace', Icons.memory, 2),
     ('PROJECTS', 'Great ideas start here.', 'Discover engineering ideas and find inspiration for your next project.', 'Browse projects', Icons.account_tree_outlined, 1),
@@ -29,10 +30,15 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
   double _dragDistance = 0;
   bool _dragging = false;
   Timer? _timer;
+  late final AnimationController _motion;
+  late final CurvedAnimation _progress;
 
   @override
   void initState() {
     super.initState();
+    _motion = AnimationController(vsync: this,
+      duration: const Duration(milliseconds: 420), value: 1);
+    _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
     _timer = Timer.periodic(const Duration(seconds: 6), (_) {
       if (!mounted || _paused || _hovered || _focused || _dragging ||
           !TickerMode.valuesOf(context).enabled || MediaQuery.disableAnimationsOf(context) ||
@@ -53,6 +59,8 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
   @override
   void dispose() {
     _timer?.cancel();
+    _progress.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -61,7 +69,31 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
   void _select(int index) {
     if (index == _index) return;
     setState(() => _index = index);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _motion.value = 1;
+    } else {
+      _motion.forward(from: 0);
+    }
   }
+
+  // Animate only paint properties, not layout. Keep a single image and
+  // readable copy throughout the entire transition.
+  Widget _animateCopy(Widget child) => AnimatedBuilder(
+    animation: _progress, child: child,
+    builder: (context, child) => Transform.translate(
+      key: const ValueKey('hero-copy-motion'),
+      offset: Offset(12 * (1 - _progress.value), 0),
+      child: Opacity(opacity: .68 + .32 * _progress.value, child: child),
+    ),
+  );
+
+  Widget _animateVisual(Widget child) => ClipRect(child: AnimatedBuilder(
+    animation: _progress, child: RepaintBoundary(child: child),
+    builder: (context, child) => Transform.scale(
+      scale: 1 + .025 * (1 - _progress.value),
+      alignment: Alignment.centerRight, child: child,
+    ),
+  ));
 
   static const _images = [
     'assets/brand/workbench.webp',
@@ -154,13 +186,13 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     );
     // Let text determine the required height. The visual fills the remaining
     // desktop area without imposing a maximum height on translated/scaled text.
-    return SizedBox(key: ValueKey(_index), width: width,
+    return SizedBox(width: width,
       child: wide ? Stack(children: [
         // Extend the image behind the light copy area rather than fading
         // into the right-hand subject. Keep text above the image.
         Positioned(right: 0, top: 0, bottom: 0, width: width * .55,
           child: IgnorePointer(
-            child: ShaderMask(
+            child: _animateVisual(ShaderMask(
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) => const LinearGradient(
                 begin: Alignment.centerLeft,
@@ -169,17 +201,17 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                 stops: [0, .18, .32, 1],
               ).createShader(bounds),
               child: _visual(_index),
-            ),
+            )),
           )),
         SizedBox(width: width * .55,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 250),
-            child: copy,
+            child: _animateCopy(copy),
           )),
       ]) : Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        copy,
-        AspectRatio(aspectRatio: 2, child: _visual(_index)),
+        _animateCopy(copy),
+        AspectRatio(aspectRatio: 2, child: _animateVisual(_visual(_index))),
       ]));
   }
 
@@ -240,9 +272,8 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                     _move(distance < 0 ? 1 : -1);
                   }
                 },
-                // Keep exactly one fully visible slide. The old split fade
-                // made both slides transparent at the midpoint and painted
-                // two large images during each transition.
+                // Keep one slide mounted; its copy and image have a short,
+                // paint-only entrance instead of a two-slide crossfade.
                 child: ClipRect(child: _slide(context, area.maxWidth)),
               );
             }),
