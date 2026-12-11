@@ -160,8 +160,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
         await widget.repository.markRead(entry.key, entry.value);
       }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Some messages could not be marked as read. Please retry.')));
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Some messages could not be marked as read. Please retry.')));
+      }
     } finally {
       if (mounted && identical(authSession.user, _owner)) {
         setState(() => _marking = false);
