@@ -14,6 +14,7 @@ import '../services/auth_session.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
+import '../design_system/widgets/engi_workspace_modal.dart';
 import '../models/marketplace_listing.dart';
 import '../services/marketplace_repository.dart';
 
@@ -119,7 +120,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   void _edit(MarketplaceListing listing) {
-    if (widget.workspaceRightInset != null) {
+    if (widget.workspaceRightInset != null || widget.embedded) {
       _openWorkspaceForm(listing);
       return;
     }
@@ -130,14 +131,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<void> _openWorkspaceForm([MarketplaceListing? listing]) async {
-    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    final changed = await showEngiWorkspaceModal<bool>(context, title: listing == null ? 'Sell a component' : 'Edit listing', maxWidth: 820,
       builder: (routeContext) => CreateListingPage(
+        modal: true,
         repository: widget.repository, existing: listing,
         onSubmitted: (_) => Navigator.of(routeContext).pop(true),
         onEdited: () => Navigator.of(routeContext).pop(true),
         onCancel: () => Navigator.of(routeContext).pop(false),
       ),
-    ));
+    );
     if (!mounted || changed != true) return;
     setState(_reload);
     widget.onListingsChanged?.call();
@@ -388,7 +390,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               style: Theme.of(context).textTheme.titleMedium),
             if (listings.isEmpty) ...[
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: () => setState(() => _creating = true),
+              OutlinedButton(onPressed: () { if (widget.embedded) { _openWorkspaceForm(); } else { setState(() => _creating = true); } },
                 child: const Text('Create your first listing')),
             ],
           ]))
@@ -627,7 +629,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               const Text('Track your submissions and their review status.'),
             ]);
             final action = EngiBrowseAction(label: 'Create listing',
-              onPressed: () => setState(() => _creating = true));
+              onPressed: () { if (widget.embedded) { _openWorkspaceForm(); } else { setState(() => _creating = true); } });
             final actions = Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (widget.embedded) IconButton(tooltip: 'Refresh listings',
                 onPressed: () => setState(_reload), icon: const Icon(Icons.refresh)),
@@ -649,7 +651,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 class CreateListingPage extends StatefulWidget {
   const CreateListingPage({super.key, required this.repository,
     required this.onSubmitted, required this.onCancel, this.pickFiles,
-    this.existing, this.onEdited, this.embedded = false});
+    this.existing, this.onEdited, this.embedded = false, this.modal = false});
 
   final MarketplaceRepository repository;
   final ValueChanged<MarketplaceListing> onSubmitted;
@@ -657,7 +659,7 @@ class CreateListingPage extends StatefulWidget {
   final Future<List<XFile>> Function()? pickFiles;
   final MarketplaceListing? existing;
   final VoidCallback? onEdited;
-  final bool embedded;
+  final bool embedded, modal;
 
   @override
   State<CreateListingPage> createState() => _CreateListingPageState();
