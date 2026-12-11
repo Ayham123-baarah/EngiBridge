@@ -563,4 +563,47 @@ void main() {
     expect(find.text('Rejected motor'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('compact seller workspace shares four-column geometry and status summary filters', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _Repository();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MarketplaceScreen(
+      repository: repository, workspaceRightInset: 24, compactWorkspace: true,
+      workspaceCategories: const {
+        1: ('Boards', Icons.memory),
+        2: ('Motors', Icons.settings),
+      },
+    ))));
+    await tester.pumpAndSettle();
+    final grid = tester.widget<GridView>(find.byType(GridView));
+    expect((grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount, 4);
+    final categories = find.byType(EngiBrowseSidebar);
+    expect(tester.widget<EngiBrowseSidebar>(categories).quiet, isTrue);
+    expect(find.descendant(of: categories, matching: find.text('Boards')), findsOneWidget);
+    expect(find.descendant(of: categories, matching: find.text('Motors')), findsNothing);
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    final all = find.byKey(const ValueKey('listing-status-all'));
+    final rejected = find.byKey(const ValueKey('listing-status-rejected'));
+    final sold = find.byKey(const ValueKey('listing-status-sold'));
+    expect(find.descendant(of: all, matching: find.text('2')), findsOneWidget);
+    expect(find.descendant(of: rejected, matching: find.text('1')), findsOneWidget);
+    expect(find.descendant(of: sold, matching: find.text('0')), findsOneWidget);
+    await tester.tap(rejected);
+    await tester.pumpAndSettle();
+    expect(listingCard('Arduino Uno'), findsNothing);
+    expect(listingCard('Rejected motor'), findsOneWidget);
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    expect(listingCard('Arduino Uno'), findsOneWidget);
+    expect(listingCard('Rejected motor'), findsOneWidget);
+    await tester.tap(find.byTooltip('Listing actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refresh listings'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }
