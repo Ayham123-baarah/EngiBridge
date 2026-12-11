@@ -47,10 +47,26 @@ void main() {
     expect(search, findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Categories'), findsNothing);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Filter components'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Student listings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Categories'), findsOneWidget);
+    expect(find.text('All products'), findsOneWidget);
+    expect(find.byType(EngiProductCard), findsWidgets);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Categories'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Student listings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching components.'), findsOneWidget);
+    await tester.tap(find.text('Reset search and filters'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EngiProductCard), findsWidgets);
     await tester.enterText(search, 'Component 11');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -61,7 +77,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('mobile marketplace exposes categories and filters without a second toolbar', (tester) async {
+  testWidgets('mobile marketplace exposes categories in a separate filter dialog', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -73,8 +89,16 @@ void main() {
     expect(find.text('Categories'), findsNothing);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Categories'), findsOneWidget);
-    expect(find.text('Boards'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<int>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Boards').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply filters'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(EngiProductCard), findsWidgets);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
