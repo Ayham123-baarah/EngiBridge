@@ -78,7 +78,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     final wide = width >= 720;
     final item = _slides[_index];
     final theme = Theme.of(context);
-    final inset = wide ? 28.0 : 18.0;
+    final inset = wide ? 24.0 : 18.0;
     final copyWidth = (wide ? width * .55 : width) - inset * 2;
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       letterSpacing: 2, fontWeight: FontWeight.w700,
@@ -169,7 +169,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
           )),
         SizedBox(width: width * .55,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 300),
+            constraints: const BoxConstraints(minHeight: 250),
             child: copy,
           )),
       ]) : Column(mainAxisSize: MainAxisSize.min,
