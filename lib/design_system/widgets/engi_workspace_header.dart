@@ -88,6 +88,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
     final name = widget.displayName?.trim() ?? '';
     final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
     Widget field(VoidCallback submit) => TextField(
+      key: widget.shellField ? const ValueKey('global-search') : null,
       controller: widget.controller,
       focusNode: _focus,
       textInputAction: TextInputAction.search,
