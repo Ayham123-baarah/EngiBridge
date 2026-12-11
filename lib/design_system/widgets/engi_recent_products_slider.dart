@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'engi_product_card.dart';
 
 /// Responsive, circular recent-product row. Moves one card at a time.
 class EngiRecentProductsSlider extends StatelessWidget {
   const EngiRecentProductsSlider({super.key, required this.cards, required this.header,
-    this.columnsForWidth, this.heightForWidth, this.showControls = false, this.autoplayInitially = true});
+    this.columnsForWidth, this.heightForWidth, this.showControls = false, this.showNavigationArrows = true, this.autoplayInitially = true});
   final List<Widget> cards;
   final Widget header;
   final int Function(double)? columnsForWidth;
   final bool showControls;
+  final bool showNavigationArrows;
   final bool autoplayInitially;
   final double Function(BuildContext, double)? heightForWidth;
 
@@ -20,19 +23,21 @@ class EngiRecentProductsSlider extends StatelessWidget {
     return _ProductLoop(
       key: ValueKey('$columns-${cards.length}'),
       columns: columns, cards: cards, header: header, width: area.maxWidth,
-      heightForWidth: heightForWidth, showControls: showControls, autoplayInitially: autoplayInitially,
+      heightForWidth: heightForWidth, showControls: showControls, showNavigationArrows: showNavigationArrows,
+      autoplayInitially: autoplayInitially,
     );
   });
 }
 
 class _ProductLoop extends StatefulWidget {
   const _ProductLoop({super.key, required this.columns, required this.cards,
-    required this.header, required this.width, this.heightForWidth, required this.showControls, required this.autoplayInitially});
+    required this.header, required this.width, this.heightForWidth, required this.showControls, required this.showNavigationArrows, required this.autoplayInitially});
   final int columns;
   final List<Widget> cards;
   final Widget header;
   final double width;
   final bool showControls;
+  final bool showNavigationArrows;
   final bool autoplayInitially;
   final double Function(BuildContext, double)? heightForWidth;
 
@@ -53,6 +58,7 @@ class _ProductLoopState extends State<_ProductLoop>
   bool _focused = false;
   late bool _paused = !widget.autoplayInitially;
   final Set<int> _pointers = {};
+  double _dragDistance = 0;
 
   bool get _canLoop => widget.cards.length > widget.columns;
 
@@ -137,10 +143,10 @@ class _ProductLoopState extends State<_ProductLoop>
         onPressed: () => setState(() => _paused = !_paused),
         icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 18),
         constraints: const BoxConstraints(minWidth: 40, minHeight: 40)),
-      IconButton(tooltip: 'Previous product', onPressed: _moving ? null : () => _step(-1),
+      if (widget.showNavigationArrows) IconButton(tooltip: 'Previous product', onPressed: _moving ? null : () => _step(-1),
         icon: const Icon(Icons.chevron_left, size: 20),
         constraints: const BoxConstraints(minWidth: 40, minHeight: 40)),
-      IconButton(tooltip: 'Next product', onPressed: _moving ? null : () => _step(1),
+      if (widget.showNavigationArrows) IconButton(tooltip: 'Next product', onPressed: _moving ? null : () => _step(1),
         icon: const Icon(Icons.chevron_right, size: 20),
         constraints: const BoxConstraints(minWidth: 40, minHeight: 40)),
     ]));
@@ -158,11 +164,46 @@ class _ProductLoopState extends State<_ProductLoop>
         child: Focus(
           onFocusChange: (value) => _focused = value,
           canRequestFocus: false,
+          onKeyEvent: (_, event) {
+            if (widget.showNavigationArrows || !_canLoop || event is! KeyDownEvent) {
+              return KeyEventResult.ignored;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+              _step(-1);
+              return KeyEventResult.handled;
+            }
+            if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+              _step(1);
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
           child: Listener(
             onPointerDown: (event) => _pointers.add(event.pointer),
             onPointerUp: (event) => _pointers.remove(event.pointer),
             onPointerCancel: (event) => _pointers.remove(event.pointer),
-            child: SizedBox(height: height + 16, child: ClipRect(
+            child: Semantics(
+              customSemanticsActions: !widget.showNavigationArrows && _canLoop ? {
+                const CustomSemanticsAction(label: 'Previous product'): () => _step(-1),
+                const CustomSemanticsAction(label: 'Next product'): () => _step(1),
+              } : null,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: _canLoop && !widget.showNavigationArrows
+                  ? (_) => _dragDistance = 0 : null,
+                onHorizontalDragUpdate: _canLoop && !widget.showNavigationArrows
+                  ? (details) => _dragDistance += details.primaryDelta ?? 0 : null,
+                onHorizontalDragEnd: _canLoop && !widget.showNavigationArrows
+                  ? (details) {
+                      final velocity = details.primaryVelocity ?? 0;
+                      final distance = _dragDistance;
+                      _dragDistance = 0;
+                      if (distance.abs() >= 42 || (distance.abs() >= 16 && velocity.abs() >= 450)) {
+                        _step(distance < 0 ? 1 : -1);
+                      }
+                    } : null,
+                onHorizontalDragCancel: () => _dragDistance = 0,
+                child: SizedBox(height: height + 16, child: ClipRect(
               child: OverflowBox(
                 alignment: Alignment.topLeft,
                 minWidth: slots * step - _gap,
@@ -188,6 +229,8 @@ class _ProductLoopState extends State<_ProductLoop>
                 ),
               ),
             )),
+              ),
+            ),
           ),
         ),
       ),
