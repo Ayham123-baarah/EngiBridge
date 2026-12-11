@@ -462,6 +462,13 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
     return url == null ? error : Image.network(url, fit: fit, errorBuilder: (_, _, _) => error);
   }
 
+  Widget _galleryButton(String tooltip, IconData icon, VoidCallback onTap) => Material(
+    color: Colors.white.withValues(alpha: .95),
+    shape: const CircleBorder(side: BorderSide(color: Colors.black12)),
+    child: IconButton(tooltip: tooltip, onPressed: onTap, icon: Icon(icon, size: 21),
+      color: EngiColors.primary),
+  );
+
   Future<void> _expand() async {
     var index = _index;
     await showDialog<void>(context: context, builder: (context) => Dialog.fullscreen(
@@ -494,12 +501,11 @@ class _ProjectGalleryState extends State<_ProjectGallery> {
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
               child: SizedBox.expand(key: ValueKey(_index), child: _photo(_index, BoxFit.contain)),
             )))),
-        Positioned(top: 10, right: 10, child: IconButton.filledTonal(
-          tooltip: 'Enlarge project photo', onPressed: _expand, icon: const Icon(Icons.fullscreen))),
-        if (_index > 0) Positioned(left: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
-          tooltip: 'Previous image', onPressed: () => setState(() => _index--), icon: const Icon(Icons.chevron_left)))),
-        if (_index < widget.rows.length - 1) Positioned(right: 8, top: 0, bottom: 0, child: Center(child: IconButton.filledTonal(
-          tooltip: 'Next image', onPressed: () => setState(() => _index++), icon: const Icon(Icons.chevron_right)))),
+        Positioned(top: 10, right: 10, child: _galleryButton('Enlarge project photo', Icons.fullscreen, _expand)),
+        if (_index > 0) Positioned(left: 8, top: 0, bottom: 0, child: Center(child: _galleryButton(
+          'Previous image', Icons.chevron_left, () => setState(() => _index--)))),
+        if (_index < widget.rows.length - 1) Positioned(right: 8, top: 0, bottom: 0, child: Center(child: _galleryButton(
+          'Next image', Icons.chevron_right, () => setState(() => _index++)))),
       ]))),
     const SizedBox(height: 10),
     Row(children: [
