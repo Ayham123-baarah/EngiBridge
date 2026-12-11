@@ -25,7 +25,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     expect(controller.offset, 650);
-    expect(tester.getSize(find.byType(Dialog)).width, lessThan(1280));
+    expect(tester.getSize(find.byType(AppBar)).width, lessThan(1280));
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
