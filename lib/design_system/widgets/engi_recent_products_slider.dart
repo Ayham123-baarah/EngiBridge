@@ -6,11 +6,12 @@ import 'engi_product_card.dart';
 /// Responsive, circular recent-product row. Moves one card at a time.
 class EngiRecentProductsSlider extends StatelessWidget {
   const EngiRecentProductsSlider({super.key, required this.cards, required this.header,
-    this.columnsForWidth, this.heightForWidth, this.showControls = false});
+    this.columnsForWidth, this.heightForWidth, this.showControls = false, this.autoplayInitially = true});
   final List<Widget> cards;
   final Widget header;
   final int Function(double)? columnsForWidth;
   final bool showControls;
+  final bool autoplayInitially;
   final double Function(BuildContext, double)? heightForWidth;
 
   @override
@@ -19,14 +20,14 @@ class EngiRecentProductsSlider extends StatelessWidget {
     return _ProductLoop(
       key: ValueKey('$columns-${cards.length}'),
       columns: columns, cards: cards, header: header, width: area.maxWidth,
-      heightForWidth: heightForWidth, showControls: showControls,
+      heightForWidth: heightForWidth, showControls: showControls, autoplayInitially: autoplayInitially,
     );
   });
 }
 
 class _ProductLoop extends StatefulWidget {
   const _ProductLoop({super.key, required this.columns, required this.cards,
-    required this.header, required this.width, this.heightForWidth, required this.showControls});
+    required this.header, required this.width, this.heightForWidth, required this.showControls, required this.autoplayInitially});
   final int columns;
   final List<Widget> cards;
   final Widget header;
@@ -49,7 +50,7 @@ class _ProductLoopState extends State<_ProductLoop>
   bool _moving = false;
   bool _hovered = false;
   bool _focused = false;
-  bool _paused = false;
+  late bool _paused = !widget.autoplayInitially;
   final Set<int> _pointers = {};
 
   bool get _canLoop => widget.cards.length > widget.columns;
@@ -76,6 +77,14 @@ class _ProductLoopState extends State<_ProductLoop>
         _pointers.isNotEmpty || MediaQuery.disableAnimationsOf(context) ||
         !TickerMode.valuesOf(context).enabled || ModalRoute.of(context)?.isCurrent == false) {
       return;
+    }
+    final scroll = Scrollable.maybeOf(context)?.position;
+    if (scroll?.isScrollingNotifier.value == true) return;
+    final box = context.findRenderObject();
+    if (box is RenderBox && box.attached && box.hasSize) {
+      final bounds = box.localToGlobal(Offset.zero) & box.size;
+      final viewport = Offset.zero & MediaQuery.sizeOf(context);
+      if (!bounds.overlaps(viewport)) return;
     }
     setState(() => _moving = true);
     _animation.forward(from: 0);
