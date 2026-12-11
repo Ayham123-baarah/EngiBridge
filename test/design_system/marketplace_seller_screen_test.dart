@@ -520,29 +520,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('embedded create and edit use an inline back action, not a second app bar', (tester) async {
+  testWidgets('embedded create and edit preserve listings beneath a staged modal', (tester) async {
     tester.view.physicalSize = const Size(1100, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _Repository();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Row(children: [
       const SizedBox(width: 260),
-      Expanded(child: MarketplaceScreen(repository: _Repository(), embedded: true)),
+      Expanded(child: MarketplaceScreen(repository: repository, embedded: true)),
     ]))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create listing'));
     await tester.pumpAndSettle();
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.text('Create a listing'), findsOneWidget);
-    await tester.tap(find.text('Back to my listings'));
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Step 1 of 3 · Component information'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    expect(find.text('Use 5–120 characters'), findsOneWidget);
+    expect(repository.calls, 0);
+    await tester.tap(find.byTooltip('Close listing editor'));
+    await tester.pumpAndSettle();
+    if (find.text('Discard').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(Dialog), findsNothing);
     expect(find.text('Arduino Uno'), findsOneWidget);
+
     await selectListingAction(tester, 'Arduino Uno', 'Edit');
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.text('Edit your listing'), findsOneWidget);
-    await tester.tap(find.text('Back to my listings'));
     await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Edit listing'), findsOneWidget);
+    final title = find.widgetWithText(TextFormField, 'Arduino Uno');
+    expect(title, findsOneWidget);
+    await tester.enterText(title, 'Arduino Uno updated');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 3 · Photos & specifications'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Arduino Uno updated'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 3 · Review listing'), findsOneWidget);
+    expect(find.text('Arduino Uno updated'), findsOneWidget);
+    expect(repository.editCalls, 0);
+    await tester.tap(find.byTooltip('Close listing editor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 3 · Review listing'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close listing editor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
     expect(find.text('Your listings'), findsOneWidget);
+    expect(repository.editCalls, 0);
     expect(tester.takeException(), isNull);
   });
 
