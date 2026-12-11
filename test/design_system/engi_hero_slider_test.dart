@@ -91,7 +91,8 @@ void main() {
     ))));
     final banner = tester.getRect(find.byType(Card));
     final photo = tester.getRect(find.byType(Image));
-    expect(banner.height, greaterThanOrEqualTo(300));
+    expect(banner.height, greaterThanOrEqualTo(250));
+    expect(banner.height, lessThanOrEqualTo(300));
     expect(photo.top, closeTo(banner.top, 1));
     expect(photo.bottom, closeTo(banner.bottom, 1));
     expect(photo.left, closeTo(banner.left + banner.width * .45, 1));
