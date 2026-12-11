@@ -535,7 +535,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   );
 
   Widget _marketHeader(_Catalog data) {
-    final tabs = EngiBrowseTabs(compact: true, selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
+    final tabs = EngiBrowseTabs(compact: true, tight: widget.headerSearch != null, selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
       EngiBrowseTabItem(widget.headerSearch == null ? 'Explore components' : 'Explore', Icons.explore_outlined, _showExplore),
       EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
       if (widget.favorites != null || widget.onOpenFavorites != null)
@@ -742,6 +742,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     return EngiBrowseSidebar(quiet: widget.headerSearch != null, title: 'Categories', children: [
       categoryTile('All components', null, Icons.grid_view, data.products.length),
       for (final cat in data.categories)
+        if (widget.headerSearch == null || !_saved || category == _id(cat['id']) || data.products.any((p) => _id(p['category_id']) == _id(cat['id'])))
         categoryTile(cat['name'].toString(), _id(cat['id']),
           _categoryIcon(cat['name'].toString()),
           data.products.where((p) => _id(p['category_id']) == _id(cat['id'])).length),
@@ -764,6 +765,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       Widget listings() => MarketplaceScreen(
               repository: widget.marketplaceRepository,
               workspaceRightInset: horizontalInset,
+              compactWorkspace: widget.headerSearch != null,
               searchQuery: _mine ? _search : '',
               active: widget.active && _mine,
               refreshVersion: widget.catalogRevision + _listingRevision,
@@ -777,15 +779,13 @@ class ComponentsScreenState extends State<ComponentsScreen> {
                   _id(cat['id']): (cat['name'].toString(), _categoryIcon(cat['name'].toString())),
               },
             );
-      final sidebarWidth = contentWidth >= 1050 ? 220.0 : 210.0;
-      const gridGap = 14.0;
-      const sidebarGap = 16.0;
+      final sidebarWidth = EngiMarketplaceMetrics.sidebarWidth(contentWidth);
+      const gridGap = EngiMarketplaceMetrics.gap;
+      const sidebarGap = EngiMarketplaceMetrics.sidebarGap;
       final showSidebar = desktop;
       final productWidth = showSidebar ? contentWidth - sidebarWidth - sidebarGap : contentWidth;
-      final cols = productWidth >= 900 ? 4 : productWidth >= 660 ? 3 : productWidth >= 440 ? 2 : 1;
-      final cardWidth = (productWidth - (cols - 1) * gridGap) / cols;
-      final scale = MediaQuery.textScalerOf(context).scale(1);
-      final cardHeight = (cardWidth < 214 ? 374.0 : 318.0) + (scale > 1 ? (scale - 1) * 220 : 0);
+      final cols = EngiMarketplaceMetrics.columns(productWidth);
+      final cardHeight = EngiMarketplaceMetrics.cardHeight(context, EngiMarketplaceMetrics.cardWidth(productWidth));
       final textTheme = Theme.of(context).textTheme;
       final slivers = <Widget>[
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 8),
