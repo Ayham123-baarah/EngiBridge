@@ -74,6 +74,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   bool _mine = false;
   bool _saved = false;
   int _listingRevision = 0;
+  final _listingDraft = ListingEditorDraft();
   final _recentSearches = <String>[];
   String _mode = 'all';
   bool _featuredOnly = false;
@@ -305,7 +306,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     if (create) {
       final created = await showEngiWorkspaceModal<bool>(context, title: 'Sell a component', maxWidth: 820, maxHeight: 760,
         builder: (routeContext) => CreateListingPage(
-          modal: true,
+          modal: true, draft: _listingDraft,
           repository: widget.marketplaceRepository,
           onSubmitted: (_) => Navigator.of(routeContext).pop(true),
           onCancel: () => Navigator.of(routeContext).pop(false),
@@ -776,6 +777,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               repository: widget.marketplaceRepository,
               workspaceRightInset: horizontalInset,
               compactWorkspace: widget.headerSearch != null,
+              creationDraft: _listingDraft,
               searchQuery: _mine ? _search : '',
               active: widget.active && _mine,
               refreshVersion: widget.catalogRevision + _listingRevision,
