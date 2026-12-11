@@ -526,6 +526,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               child: SafeArea(child: MessagingActivityScreen(
                 repository: MessagingRepository(), realtime: messagingRealtime, unreadCount: _unread,
                 onProjectInvitationsChanged: _projectsChanged,
+                onReadChanged: () => unawaited(_unread.refresh()),
                 onClose: () => Navigator.pop(routeContext),
                 onOpenConversation: (id) => Navigator.pop(routeContext, id),
               ))),
