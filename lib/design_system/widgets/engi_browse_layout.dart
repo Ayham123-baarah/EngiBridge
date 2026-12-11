@@ -111,9 +111,10 @@ abstract final class EngiBrowseMetrics {
 }
 
 class EngiBrowseAction extends StatelessWidget {
-  const EngiBrowseAction({super.key, required this.label, required this.onPressed});
+  const EngiBrowseAction({super.key, required this.label, required this.onPressed, this.useAccent = false});
   final String label;
   final VoidCallback onPressed;
+  final bool useAccent;
 
   @override
   Widget build(BuildContext context) {
@@ -122,8 +123,8 @@ class EngiBrowseAction extends StatelessWidget {
       width: 192.0 + (scale > 1 ? (scale - 1) * 140 : 0.0),
       child: FilledButton.icon(
         onPressed: onPressed,
-        style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
-          foregroundColor: Colors.white, minimumSize: const Size(0, 42),
+        style: FilledButton.styleFrom(backgroundColor: useAccent ? EngiColors.accent : EngiColors.accentDark,
+          foregroundColor: useAccent ? EngiColors.accentInk : Colors.white, minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
         icon: const Icon(Icons.add, size: 20), label: Text(label, textAlign: TextAlign.center)),
     ));
