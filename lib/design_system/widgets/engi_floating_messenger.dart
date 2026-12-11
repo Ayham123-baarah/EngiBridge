@@ -41,10 +41,10 @@ class EngiFloatingMessenger extends StatelessWidget {
                 const SizedBox(width: 4),
               ])),
             )),
-            Visibility(visible: !minimized && bodyHeight >= 160, maintainState: true,
-              child: TickerMode(enabled: !minimized && bodyHeight >= 160, child: ExcludeFocus(
-                excluding: minimized || bodyHeight < 160, child: SizedBox(
-                  width: width, height: bodyHeight.clamp(160.0, double.infinity).toDouble(), child: Material(
+            Visibility(visible: !minimized && bodyHeight >= 240, maintainState: true,
+              child: TickerMode(enabled: !minimized && bodyHeight >= 240, child: ExcludeFocus(
+                excluding: minimized || bodyHeight < 240, child: SizedBox(
+                  width: width, height: bodyHeight < 240 ? 300 : bodyHeight, child: Material(
                     elevation: 8, color: theme.colorScheme.surface,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
