@@ -85,11 +85,11 @@ class EngiProductCard extends StatelessWidget {
 
   Widget _photo() {
     if (imageUrl == null || imageUrl!.isEmpty) return _placeholder();
-    return ClipRect(child: EngiHover(scale: 1.04, scrollAware: true, child: Image.network(
+    return ClipRect(child: Image.network(
       imageUrl!, fit: BoxFit.contain,
       webHtmlElementStrategy: imageStrategy(imageUrl!),
       errorBuilder: (_, _, _) => _placeholder(),
-    )));
+    ));
   }
 
   Widget _sourceLabel(BuildContext context) {
