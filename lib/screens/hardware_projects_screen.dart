@@ -6,6 +6,7 @@ import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_details_layout.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../design_system/widgets/engi_context_search.dart';
+import '../design_system/widgets/engi_workspace_modal.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
 import '../design_system/widgets/engi_back_to_top.dart';
 import '../design_system/widgets/hardware_project_visuals.dart';
@@ -251,12 +252,11 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         return;
       }
     }
-    final created = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
-      PublishHardwareProjectScreen(repository: widget.repository, categories: _categories)));
+    final created = await showEngiWorkspaceModal<bool>(context, title: 'Publish a project', maxWidth: 1180,
+      builder: (_) => PublishHardwareProjectScreen(modal: true, repository: widget.repository, categories: _categories));
     if (!mounted || created != true) return;
     widget.onProjectsChanged?.call();
     _cache.clear();
-    setState(() { _mine = true; _saved = false; _search.clear(); _category = null; _type = null; _status = null; });
     await _load();
   }
 
@@ -286,8 +286,8 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
         return;
       }
-      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) =>
-        PublishHardwareProjectScreen(repository: widget.repository, categories: _categories, initial: project)));
+      await showEngiWorkspaceModal<bool>(context, title: 'Edit project', maxWidth: 1180,
+        builder: (_) => PublishHardwareProjectScreen(modal: true, repository: widget.repository, categories: _categories, initial: project));
       if (mounted) {
         widget.onProjectsChanged?.call();
         _invalidateCache();
