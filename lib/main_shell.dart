@@ -294,6 +294,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void changePage(int index) {
     if (index == currentIndex && index != 3 && _projectDetail == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    if (index == 3) {
+      _toolsSearch.controller.clear();
+      _toolsQuery.value = '';
+    }
     setState(() {
       _projectDetail = null;
       currentIndex = index;
