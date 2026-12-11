@@ -269,13 +269,14 @@ class EngiBrowseCard extends StatelessWidget {
   static TextStyle? titleStyle(BuildContext context) => Theme.of(context).textTheme.titleSmall?.copyWith(
     fontWeight: FontWeight.w700);
 
-  static Widget details(VoidCallback onTap) => TextButton(
+  static Widget details(VoidCallback onTap, {bool showArrow = true}) => TextButton(
     onPressed: onTap,
     style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark,
       padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 44),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-      Text('Details'), SizedBox(width: 4), Icon(Icons.arrow_outward, size: 17),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      const Text('Details'),
+      if (showArrow) ...[const SizedBox(width: 4), const Icon(Icons.arrow_outward, size: 17)],
     ]));
 }
 
