@@ -205,13 +205,13 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
           )),
         SizedBox(width: width * .55,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 250),
+            constraints: const BoxConstraints(minHeight: 290),
             child: _animateCopy(copy),
           )),
       ]) : Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _animateCopy(copy),
-        AspectRatio(aspectRatio: 2, child: _animateVisual(_visual(_index))),
+        AspectRatio(aspectRatio: 1.8, child: _animateVisual(_visual(_index))),
       ]));
   }
 
