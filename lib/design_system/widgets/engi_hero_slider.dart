@@ -43,7 +43,9 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
       if (scroll?.isScrollingNotifier.value == true) return;
       final box = context.findRenderObject();
       if (box is RenderBox && box.attached && box.hasSize &&
-          !(box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context))) return;
+          !(box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & MediaQuery.sizeOf(context))) {
+        return;
+      }
       _move(1);
     });
   }
