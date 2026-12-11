@@ -157,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     else if (preview.isEmpty && !snapshot.hasError)
                       const Text('No marketplace products yet.')
                     else if (preview.isNotEmpty)
-                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: true, showNavigationArrows: false, autoplayInitially: false,
+                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: false, showNavigationArrows: false, autoplayInitially: true,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 14,
                         cards: [for (final product in preview) _product(product)])),
                     const SizedBox(height: 28),
