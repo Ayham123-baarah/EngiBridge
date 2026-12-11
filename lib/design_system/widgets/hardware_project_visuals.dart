@@ -69,29 +69,31 @@ class HardwareBlueprintPainter extends CustomPainter {
 }
 
 class HardwareProjectsHero extends StatelessWidget {
-  const HardwareProjectsHero({super.key, required this.onCreate});
+  const HardwareProjectsHero({super.key, required this.onCreate, this.compact = false});
   final VoidCallback onCreate;
+  final bool compact;
   @override
   Widget build(BuildContext context) => EngiBrowseHeading(
-    eyebrow: 'ENGINEERING COMMUNITY', title: 'Hardware Projects',
+    compact: compact, eyebrow: compact ? '' : 'ENGINEERING COMMUNITY', title: 'Hardware Projects',
     subtitle: 'Real builds. Shared knowledge. Better engineering.',
-    actions: EngiBrowseAction(label: 'Publish a project', onPressed: onCreate),
+    actions: EngiBrowseAction(label: 'Publish a project', onPressed: onCreate, useAccent: compact),
   );
 }
 
 class HardwareProjectsTabs extends StatelessWidget {
-  const HardwareProjectsTabs({super.key, required this.mine, required this.onChanged, this.saved = false, this.onSaved});
+  const HardwareProjectsTabs({super.key, required this.mine, required this.onChanged, this.saved = false, this.onSaved, this.compact = false});
   final bool mine;
   final ValueChanged<bool> onChanged;
-  final bool saved;
+  final bool saved, compact;
   final VoidCallback? onSaved;
   @override
   Widget build(BuildContext context) => EngiBrowseTabs(
+    compact: compact, tight: compact,
     selectedIndex: saved ? 2 : mine ? 1 : 0,
     items: [
-      EngiBrowseTabItem('Explore projects', Icons.explore_outlined, () => onChanged(false)),
+      EngiBrowseTabItem(compact ? 'Explore' : 'Explore projects', Icons.explore_outlined, () => onChanged(false)),
       EngiBrowseTabItem('My projects', Icons.folder_open_outlined, () => onChanged(true)),
-      if (onSaved != null) EngiBrowseTabItem('Saved projects', Icons.bookmark_border, onSaved!),
+      if (onSaved != null) EngiBrowseTabItem(compact ? 'Saved' : 'Saved projects', Icons.bookmark_border, onSaved!),
     ],
   );
 }
