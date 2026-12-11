@@ -4,8 +4,9 @@ import 'marketplace_sort.dart';
 /// Uncategorized listings do not have enough data for a relevant suggestion.
 List<Map<String, dynamic>> relatedComponents(
   Map<String, dynamic> current,
-  Iterable<Map<String, dynamic>> products,
-) {
+  Iterable<Map<String, dynamic>> products, {
+  int limit = 3,
+}) {
   final category = current['category_id']?.toString();
   final subcategory = current['subcategory_id']?.toString();
   final id = current['catalog_id']?.toString();
@@ -23,5 +24,5 @@ List<Map<String, dynamic>> relatedComponents(
     ...candidates.where((p) => subcategory == null ||
       p['subcategory_id']?.toString() != subcategory),
   ];
-  return ordered.take(3).toList();
+  return ordered.take(limit).toList();
 }
