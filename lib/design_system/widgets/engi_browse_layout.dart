@@ -183,25 +183,26 @@ class EngiBrowseTabs extends StatelessWidget {
 }
 
 class EngiBrowseSidebar extends StatelessWidget {
-  const EngiBrowseSidebar({super.key, required this.title, required this.children});
+  const EngiBrowseSidebar({super.key, required this.title, required this.children, this.quiet = false});
   final String title;
   final List<Widget> children;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Material(
-      color: scheme.surface, elevation: 1,
+      color: quiet ? Colors.transparent : scheme.surface, elevation: quiet ? 0 : 1,
       shadowColor: scheme.shadow.withValues(alpha: .12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
-        side: BorderSide(color: scheme.outlineVariant)),
-      child: Padding(padding: const EdgeInsets.all(EngiBrowseMetrics.sidebarPadding),
+        side: BorderSide(color: quiet ? Colors.transparent : scheme.outlineVariant)),
+      child: Padding(padding: EdgeInsets.all(quiet ? 4 : EngiBrowseMetrics.sidebarPadding),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(title, style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800, color: scheme.onSurface))),
-            Icon(Icons.grid_view, size: 18, color: scheme.onSurfaceVariant),
+            if (!quiet) Icon(Icons.grid_view, size: 18, color: scheme.onSurfaceVariant),
           ]),
           const SizedBox(height: 10),
           ...children,
