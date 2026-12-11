@@ -100,4 +100,29 @@ void main() {
     expect(find.byType(IconButton), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+  testWidgets('hero never blanks or paints two slides during autoplay', (tester) async {
+    tester.view.physicalSize = const Size(1180, 850);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: EngiHeroSlider(onNavigate: (_) {}),
+    ))));
+    await tester.pumpAndSettle();
+    final banner = tester.getRect(find.byType(Card));
+    await tester.pump(const Duration(seconds: 6));
+    for (final ms in [0, 95, 95, 190]) {
+      await tester.pump(Duration(milliseconds: ms));
+      expect(find.text('Great ideas start here.'), findsOneWidget);
+      expect(find.text('Build something extraordinary.'), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.descendant(of: find.byType(EngiHeroSlider),
+        matching: find.byType(AnimatedSwitcher)), findsNothing);
+      expect(tester.getRect(find.byType(Card)), banner);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
 }
