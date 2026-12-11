@@ -9,6 +9,8 @@ import '../services/auth_session.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import 'messages_screen.dart';
+import '../models/messaging.dart';
+import '../design_system/widgets/engi_floating_messenger.dart';
 import 'profile_published_projects.dart';
 import 'profile_portfolio_listings.dart';
 import 'components_screen.dart';
@@ -37,6 +39,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   late Future<ProfileIdentity> _profile = widget.repository.view(widget.userId);
   bool _contacting = false;
   bool _openingChat = false;
+  ChatConversation? _chat;
+  AuthUser? _chatOwner;
+  bool _chatMinimized = false, _chatExpanded = false;
+  int _chatRequest = 0;
   bool _refreshing = false;
 
   Future<void> _refreshListings() async {
@@ -93,16 +99,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     if (user == null || user.id == widget.userId) return;
     setState(() => _openingChat = true);
     try {
-      final repository = MessagingRepository();
+      final repository = MessagingRepository(session: _session);
       final chat = await repository.open(widget.userId);
       if (!mounted || !identical(_session.user, user)) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('Messages')),
-        body: ListenableBuilder(listenable: _session, builder: (_, _) =>
-          identical(_session.user, user)
-            ? MessagesScreen(viewerId: user.id, repository: repository, initialConversation: chat, realtime: messagingRealtime)
-            : const Center(child: Text('Session changed. Return to sign in.'))),
-      )));
+      setState(() { _chat = chat; _chatOwner = user; _chatRequest++; _chatMinimized = false; });
     } catch (error) {
       if (mounted) EngiNotice.show(context, error is AuthApiException ? error.message : 'Could not open conversation.', kind: EngiNoticeKind.error);
     } finally {
@@ -148,7 +148,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     appBar: AppBar(title: const Text('Member profile')),
     body: ListenableBuilder(listenable: _session, builder: (context, _) {
       if (!_session.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
-      return FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
+      return Stack(fit: StackFit.expand, children: [
+        FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
         if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) return const EngiPageScroll(child: EngiSkeletonRows());
         if (!snapshot.hasData) {
           return Center(child: TextButton(onPressed: () => setState(() {
@@ -192,7 +193,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               }
             }),
           ));
-      });
+      }),
+        if (_chat != null && identical(_session.user, _chatOwner)) EngiFloatingMessenger(
+          minimized: _chatMinimized, expanded: _chatExpanded,
+          onMinimize: () { FocusManager.instance.primaryFocus?.unfocus(); setState(() => _chatMinimized = !_chatMinimized); },
+          onExpand: () => setState(() => _chatExpanded = !_chatExpanded),
+          onClose: () { FocusManager.instance.primaryFocus?.unfocus(); setState(() { _chat = null; _chatOwner = null; _chatMinimized = false; _chatExpanded = false; }); },
+          child: MessagesScreen(viewerId: _chatOwner!.id, repository: MessagingRepository(session: _session),
+            initialConversation: _chat, conversationRequest: _chatRequest, realtime: messagingRealtime,
+            floating: true, active: !_chatMinimized),
+        ),
+      ]);
     }),
   );
 }
