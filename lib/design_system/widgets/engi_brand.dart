@@ -12,6 +12,7 @@ class EngiBrand extends StatelessWidget {
     this.vertical = false,
     this.markOnly = false,
     this.showMonogram = true,
+    this.markSize,
   });
 
   final bool onBrown;
@@ -19,6 +20,7 @@ class EngiBrand extends StatelessWidget {
   final bool vertical;
   final bool markOnly;
   final bool showMonogram;
+  final double? markSize;
 
   @override
   Widget build(BuildContext context) {
@@ -57,8 +59,8 @@ class EngiBrand extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: compact ? 34 : 48,
-            height: compact ? 34 : 48,
+            width: markSize ?? (compact ? 34 : 48),
+            height: markSize ?? (compact ? 34 : 48),
             decoration: BoxDecoration(
               color: background,
               borderRadius: BorderRadius.circular(EngiRadius.sm),
@@ -86,7 +88,7 @@ class EngiBrand extends StatelessWidget {
                   )
                 : CustomPaint(painter: _BridgePainter(foreground)),
           ),
-          if (!markOnly) const SizedBox(width: 10),
+          if (!markOnly) SizedBox(width: compact ? 8 : 10),
           if (!markOnly) Flexible(
             child: Text(
               'EngiBridge',
