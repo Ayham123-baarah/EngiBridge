@@ -24,7 +24,7 @@ class EngiWorkspaceHeader extends StatefulWidget {
     required this.onSubmitted, this.onChanged, this.onClear, this.displayName,
     this.hint = 'Search components...', this.showWelcome = true,
     this.searchTooltip = 'Search marketplace', this.maxLength, this.scopeLabel,
-    this.suggestions, this.onSuggestionSelected, this.recentSearches = const []});
+    this.suggestions, this.onSuggestionSelected, this.recentSearches = const [], this.inline = false});
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
@@ -36,6 +36,7 @@ class EngiWorkspaceHeader extends StatefulWidget {
   final String searchTooltip;
   final int? maxLength;
   final String? scopeLabel;
+  final bool inline;
   final List<EngiSearchSuggestion> Function(String)? suggestions;
   final ValueChanged<EngiSearchSuggestion>? onSuggestionSelected;
   final List<String> recentSearches;
@@ -94,6 +95,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
         isDense: true, hintText: widget.hint,
+        contentPadding: widget.inline ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null,
         counterText: widget.maxLength == null ? null : '',
         prefixIcon: const Icon(Icons.search, size: 20),
         suffixIcon: ListenableBuilder(listenable: widget.controller, builder: (context, _) {
@@ -115,7 +117,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
             IconButton(
               tooltip: canClear ? 'Clear search' : widget.searchTooltip,
               onPressed: canClear ? widget.onClear : () => widget.onSubmitted(widget.controller.text),
-              icon: Icon(canClear ? Icons.close : Icons.arrow_forward, size: 18),
+              icon: Icon(canClear ? Icons.close : widget.inline ? Icons.search : Icons.arrow_forward, size: 18),
             ),
           ]);
         }),
@@ -168,6 +170,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
           )),
         ),
       ));
+    if (widget.inline) return search;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
