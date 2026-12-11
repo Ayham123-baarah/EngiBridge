@@ -603,15 +603,17 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Icon(Icons.tune, size: 18),
-            const SizedBox(width: 6),
-            const Expanded(child: Text('Filters', style: TextStyle(fontWeight: FontWeight.w700))),
-            TextButton(onPressed: _clearFilters,
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-              child: const Text('Reset all')),
+            const Expanded(child: Text('Filters', maxLines: 1,
+              overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700))),
+            IconButton(tooltip: 'Reset all', onPressed: _clearFilters,
+              icon: const Icon(Icons.restart_alt, size: 19),
+              style: IconButton.styleFrom(minimumSize: const Size(36, 40),
+                padding: EdgeInsets.zero)),
             IconButton(tooltip: _showFilters ? 'Hide filters' : 'Show filters',
               onPressed: () => setState(() => _showFilters = !_showFilters),
-              icon: Icon(_showFilters ? Icons.expand_less : Icons.expand_more)),
+              icon: Icon(_showFilters ? Icons.expand_less : Icons.expand_more, size: 20),
+              style: IconButton.styleFrom(minimumSize: const Size(36, 40),
+                padding: EdgeInsets.zero)),
           ]),
           if (_showFilters) ...[
             const SizedBox(height: 12),
