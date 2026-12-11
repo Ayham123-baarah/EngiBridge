@@ -611,8 +611,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _catalogRevision++);
   }
 
-  Widget _brand(BuildContext context) => SizedBox(height: 48, child: Row(children: [
-    const Expanded(child: EngiBrand(onBrown: true, compact: true, showMonogram: false)),
+  Widget _brand(BuildContext context) => SizedBox(height: 64, child: Row(children: [
+    const Expanded(child: EngiBrand(onBrown: true, compact: true, showMonogram: false, markSize: 40)),
     const SizedBox(width: 4),
     _sidebarToggle(),
   ]));
@@ -623,13 +623,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     onPressed: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
     style: IconButton.styleFrom(
       foregroundColor: EngiColors.canvas,
-      minimumSize: const Size(32, 40),
+      minimumSize: Size(_sidebarCollapsed ? 44 : 32, 32),
       padding: EdgeInsets.zero,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm)),
     ),
     icon: Icon(_sidebarCollapsed ? Icons.keyboard_double_arrow_right
-      : Icons.keyboard_double_arrow_left, size: 20),
+      : Icons.keyboard_double_arrow_left, size: 22),
   );
 
   Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
@@ -705,7 +705,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         child: Padding(
           padding: EngiSidebar.padding,
           child: LayoutBuilder(
-            builder: (context, area) => Column(
+            builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _brand(context),
@@ -722,11 +722,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ],
                   )),
                 ),
-                if (area.maxHeight >= 480)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: EngiBridgeDecoration(),
-                  ),
                 const SizedBox(height: 12),
               ],
             ),
@@ -740,16 +735,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     child: Material(color: EngiColors.primary, child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
       child: Column(children: [
-        Tooltip(message: 'Expand sidebar', child: InkWell(
-          key: const ValueKey('sidebar-toggle'),
-          borderRadius: BorderRadius.circular(EngiRadius.sm),
-          onTap: () => setState(() => _sidebarCollapsed = false),
-          child: const SizedBox(width: 56, height: 48, child: Stack(alignment: Alignment.center, children: [
-            EngiBrand(onBrown: true, compact: true, markOnly: true, showMonogram: false),
-            Positioned(right: 0, bottom: 0, child: Icon(Icons.keyboard_double_arrow_right,
-              size: 15, color: EngiColors.canvas)),
-          ])),
-        )),
+        SizedBox(height: 64, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const EngiBrand(onBrown: true, compact: true, markOnly: true,
+            showMonogram: false, markSize: 32),
+          Expanded(child: Center(child: _sidebarToggle())),
+        ])),
         const SizedBox(height: 12),
         Divider(color: EngiColors.canvas.withValues(alpha: .22), height: 1),
         const SizedBox(height: 16),
