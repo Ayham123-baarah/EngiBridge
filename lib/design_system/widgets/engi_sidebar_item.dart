@@ -26,7 +26,7 @@ class EngiSidebarItem extends StatelessWidget {
     final selectedBackground = quietSelection ? EngiColors.accent.withValues(alpha: .16) : scheme.primaryContainer;
     final pending = count ?? 0;
     final item = Padding(
-      padding: EdgeInsets.only(bottom: quietSelection ? 5 : EngiSpace.sm),
+      padding: EdgeInsets.only(bottom: quietSelection ? 3 : EngiSpace.sm),
       child: Semantics(selected: selected, button: true, label: compact ? label : null, child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(EngiRadius.sm),
@@ -47,7 +47,7 @@ class EngiSidebarItem extends StatelessWidget {
                 Positioned(left: 0, top: 3, bottom: 3, child: Container(width: 3,
                   decoration: BoxDecoration(color: EngiColors.accent, borderRadius: BorderRadius.circular(3)))),
               Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
-              if (quietSelection && !compact) const SizedBox(width: 10),
+              if (quietSelection && !compact) const SizedBox(width: 6),
               Icon(icon, size: 21, color: quietSelection && selected ? EngiColors.accent : foreground),
               if (!compact) ...[
                 const SizedBox(width: 12),
