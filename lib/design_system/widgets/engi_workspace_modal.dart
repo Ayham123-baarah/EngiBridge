@@ -6,6 +6,7 @@ Future<T?> showEngiWorkspaceModal<T>(BuildContext context, {
   required String title,
   required WidgetBuilder builder,
   double maxWidth = 900,
+  double maxHeight = 820,
 }) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
   return showGeneralDialog<T>(
@@ -21,7 +22,7 @@ Future<T?> showEngiWorkspaceModal<T>(BuildContext context, {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(compact ? 12 : 20)),
-        child: SizedBox(width: maxWidth, height: area.maxHeight - (compact ? 16 : 48),
+        child: SizedBox(width: maxWidth, height: (area.maxHeight - (compact ? 16 : 48)).clamp(0.0, maxHeight).toDouble(),
           child: Builder(builder: builder)),
       );
     }),
