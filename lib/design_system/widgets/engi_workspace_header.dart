@@ -24,7 +24,7 @@ class EngiWorkspaceHeader extends StatefulWidget {
     required this.onSubmitted, this.onChanged, this.onClear, this.displayName,
     this.hint = 'Search components...', this.showWelcome = true,
     this.searchTooltip = 'Search marketplace', this.maxLength, this.scopeLabel,
-    this.suggestions, this.onSuggestionSelected, this.recentSearches = const [], this.inline = false});
+    this.suggestions, this.onSuggestionSelected, this.recentSearches = const [], this.inline = false, this.focusNode, this.shellField = false});
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
@@ -36,7 +36,8 @@ class EngiWorkspaceHeader extends StatefulWidget {
   final String searchTooltip;
   final int? maxLength;
   final String? scopeLabel;
-  final bool inline;
+  final bool inline, shellField;
+  final FocusNode? focusNode;
   final List<EngiSearchSuggestion> Function(String)? suggestions;
   final ValueChanged<EngiSearchSuggestion>? onSuggestionSelected;
   final List<String> recentSearches;
@@ -46,11 +47,12 @@ class EngiWorkspaceHeader extends StatefulWidget {
 }
 
 class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
-  final _focus = FocusNode();
+  final _localFocus = FocusNode();
+  FocusNode get _focus => widget.focusNode ?? _localFocus;
 
   @override
   void dispose() {
-    _focus.dispose();
+    _localFocus.dispose();
     super.dispose();
   }
 
@@ -97,9 +99,14 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
         isDense: true, hintText: widget.hint,
         contentPadding: widget.inline ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null,
         counterText: widget.maxLength == null ? null : '',
-        prefixIcon: widget.inline ? null : const Icon(Icons.search, size: 20),
+        prefixIcon: widget.inline && !widget.shellField ? null : const Icon(Icons.search, size: 20),
+        filled: widget.shellField ? true : null,
+        fillColor: widget.shellField ? EngiColors.softSurface : null,
         suffixIcon: ListenableBuilder(listenable: widget.controller, builder: (context, _) {
           final canClear = widget.onClear != null && widget.controller.text.isNotEmpty;
+          if (widget.shellField && !canClear && widget.recentSearches.isEmpty) {
+            return const SizedBox.shrink();
+          }
           return Row(mainAxisSize: MainAxisSize.min, children: [
             if (widget.recentSearches.isNotEmpty && widget.controller.text.isEmpty)
               PopupMenuButton<String>(
@@ -114,7 +121,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
                     PopupMenuItem(value: value, child: Text(value, overflow: TextOverflow.ellipsis)),
                 ],
               ),
-            IconButton(
+            if (!widget.shellField || canClear) IconButton(
               tooltip: canClear ? 'Clear search' : widget.searchTooltip,
               onPressed: canClear ? widget.onClear : () => widget.onSubmitted(widget.controller.text),
               icon: Icon(canClear ? Icons.close : widget.inline ? Icons.search : Icons.arrow_forward, size: 18),
