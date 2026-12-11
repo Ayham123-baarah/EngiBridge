@@ -64,6 +64,10 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   int _request = 0, _page = 1;
   int? _category;
   String? _type;
+  String? _status;
+  bool get _compact => widget.headerSearch != null;
+  List<HardwareProject> get _visibleItems => _mine && _status != null
+    ? _items.where((p) => p.status == _status).toList() : _items;
   bool _mine = false, _saved = false, _loading = true, _more = false, _loadingMore = false;
   late final _projectFavorites = widget.projectFavorites ?? ProjectFavoritesStore(widget.repository);
   String? _error, _categoryError;
@@ -86,7 +90,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     final exploreRequested = oldWidget.exploreVersion != widget.exploreVersion;
     final mineRequested = oldWidget.mineVersion != widget.mineVersion;
     if (!widget.embedded && (exploreRequested || mineRequested)) {
-      _mine = mineRequested; _saved = false; _search.clear(); _category = null; _type = null;
+      _mine = mineRequested; _saved = false; _search.clear(); _category = null; _type = null; _status = null;
       _debounce?.cancel();
       if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
     }
@@ -191,14 +195,14 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   void _changeTab(bool mine) {
     if (_mine == mine && !_saved) return;
     if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
-    setState(() { _mine = mine; _saved = false; _search.clear(); _category = null; _type = null; });
+    setState(() { _mine = mine; _saved = false; _search.clear(); _category = null; _type = null; _status = null; });
     unawaited(_load(useFreshCache: true));
   }
 
   void _showSaved() {
     if (_saved) return;
     if (_browseScroll.hasClients) _browseScroll.jumpTo(0);
-    setState(() { _mine = false; _saved = true; _search.clear(); _category = null; _type = null; });
+    setState(() { _mine = false; _saved = true; _search.clear(); _category = null; _type = null; _status = null; });
     unawaited(_projectFavorites.load());
     unawaited(_load(useFreshCache: true));
   }
@@ -252,7 +256,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     if (!mounted || created != true) return;
     widget.onProjectsChanged?.call();
     _cache.clear();
-    setState(() { _mine = true; _saved = false; _search.clear(); _category = null; _type = null; });
+    setState(() { _mine = true; _saved = false; _search.clear(); _category = null; _type = null; _status = null; });
     await _load();
   }
 
@@ -401,7 +405,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   void _resetFilters() {
-    setState(() { _category = null; _type = null; _search.clear(); });
+    setState(() { _category = null; _type = null; _status = null; _search.clear(); });
     unawaited(_load());
   }
 
@@ -433,12 +437,15 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     },
   );
 
-  bool get _filtered => _category != null || _type != null || _search.text.trim().isNotEmpty;
+  bool get _filtered => _category != null || _type != null || _search.text.trim().isNotEmpty || (_mine && _status != null);
 
   Widget _categoriesPanel({required bool vertical}) {
-    final entries = <HardwareProjectCategory?>[null, ..._categories];
+    final entries = <HardwareProjectCategory?>[null,
+      for (final category in _categories)
+        if (!_compact || (!_mine && !_saved) || _categoryCounts == null ||
+          category.id == _category || (_categoryCounts![category.id] ?? 0) > 0) category];
     Widget tile(HardwareProjectCategory? category) => EngiBrowseCategoryTile(
-      label: category?.name ?? 'All fields', icon: hardwareFieldIcon(category?.name),
+      compact: _compact, label: category?.name ?? 'All fields', icon: hardwareFieldIcon(category?.name),
       selected: _category == category?.id,
       count: _categoryCounts == null ? null : category == null
         ? _categoryCounts!.values.fold<int>(0, (sum, count) => sum + count)
@@ -457,7 +464,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   }
 
   Widget _filters({required bool vertical}) => EngiBrowseSidebar(
-    title: 'Engineering fields', children: [
+    quiet: _compact, title: 'Engineering fields', children: [
       _categoriesPanel(vertical: vertical),
       if (_categoryError != null)
         TextButton.icon(onPressed: _loadCategories, icon: const Icon(Icons.refresh), label: Text(_categoryError!)),
@@ -473,26 +480,36 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       if (_saved) {
         return Card(child: Padding(padding: const EdgeInsets.all(32), child: Center(child: Column(
           mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.bookmark_border, size: 40), const SizedBox(height: 12),
-            Text(filtered ? 'No matching saved projects.' : 'No saved projects yet.'),
-            TextButton(onPressed: filtered ? _resetFilters : () => _changeTab(false),
+            Container(width: 64, height: 64, decoration: BoxDecoration(color: EngiColors.accent.withValues(alpha: .12), shape: BoxShape.circle),
+              child: const Icon(Icons.bookmark_border, size: 32, color: EngiColors.accentDark)),
+            const SizedBox(height: 14),
+            Text(filtered ? 'No matching saved projects.' : 'No saved projects yet.', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(filtered ? 'Try another search or clear the filters.' : 'Discover engineering projects and save your inspiration for later.', textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
+              onPressed: filtered ? _resetFilters : () => _changeTab(false),
               child: Text(filtered ? 'Reset filters' : 'Explore projects')),
           ]))));
       }
       return HardwareProjectsEmpty(
         mine: _mine, filtered: filtered, onCreate: _create, onReset: _resetFilters);
     }
+    final visible = _visibleItems;
     return Column(children: [
-      if (_items.isNotEmpty)
+      if (visible.isEmpty && _items.isNotEmpty && _error == null)
+        Padding(padding: const EdgeInsets.all(24), child: Text(_more
+          ? 'No matching projects loaded yet. Load more to continue.' : 'No projects in this status.')),
+      if (visible.isNotEmpty)
         LayoutBuilder(builder: (context, area) {
           final columns = EngiBrowseMetrics.columns(area.maxWidth);
           return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            primary: false, clipBehavior: Clip.none, itemCount: _items.length,
+            primary: false, clipBehavior: Clip.none, itemCount: visible.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns,
               crossAxisSpacing: EngiBrowseMetrics.gap, mainAxisSpacing: EngiBrowseMetrics.gap,
               mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(area.maxWidth))),
             itemBuilder: (context, index) {
-              final project = _items[index];
+              final project = visible[index];
               return HardwareProjectCard(key: ValueKey(project.id),
                 project: project, repository: widget.repository, onTap: () => _open(project),
                 onAuthor: project.ownerId == null ? null : () => Navigator.of(context).push<void>(
@@ -511,6 +528,42 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     ]);
   }
 
+  Widget _statusSummary() {
+    final entries = <(String?, String, Color)>[
+      (null, 'All projects', EngiColors.primary),
+      ('APPROVED', 'Published', EngiColors.accentDark),
+      ('DRAFT', 'Draft', EngiColors.muted),
+      ('PENDING', 'Pending', const Color(0xFF825510)),
+      ('REJECTED', 'Rejected', Theme.of(context).colorScheme.error),
+    ];
+    return LayoutBuilder(builder: (context, area) {
+      final cols = area.maxWidth >= 680 ? 5 : area.maxWidth >= 360 ? 3 : 2;
+      final width = (area.maxWidth - (cols - 1) * 8) / cols;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final entry in entries) SizedBox(width: width, child: Semantics(
+            selected: _status == entry.$1, button: true, child: Material(
+              color: _status == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: _status == entry.$1 ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant)),
+              child: InkWell(key: ValueKey('project-status-${entry.$1 ?? 'all'}'),
+                borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _status = entry.$1),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${entry.$1 == null ? _items.length : _items.where((p) => p.status == entry.$1).length}',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(color: entry.$3, fontWeight: FontWeight.w700)),
+                    Text(entry.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: entry.$3)),
+                  ])),
+              ),
+            ),
+          )),
+        ]),
+        if (_more) const Padding(padding: EdgeInsets.only(top: 5), child: Text('Counts reflect loaded projects.')),
+      ]);
+    });
+  }
+
   Widget _gallery({required bool wide}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     if (!wide) ...[
       OutlinedButton.icon(
@@ -527,13 +580,30 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       spacing: 12, runSpacing: 8, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!widget.embedded) Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            style: (_compact ? Theme.of(context).textTheme.titleMedium : Theme.of(context).textTheme.titleLarge)?.copyWith(
               fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
           if (_hasResults && _error == null)
-            Text('${_items.length} ${_items.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
+            Text('${_visibleItems.length} ${_visibleItems.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
               style: Theme.of(context).textTheme.bodySmall),
         ]),
-        Row(mainAxisSize: MainAxisSize.min, children: [
+        if (_compact) Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (_mine) TextButton.icon(onPressed: _openInvitations, icon: const Icon(Icons.group_outlined, size: 18), label: const Text('Invitations')),
+          PopupMenuButton<String>(tooltip: 'Project type and refresh',
+            onSelected: (value) {
+              if (value == 'REFRESH') {
+                if (widget.enableSaved) unawaited(_projectFavorites.load());
+              } else { setState(() => _type = value == 'ALL' ? null : value); }
+              unawaited(_load());
+            }, itemBuilder: (_) => [
+              for (final type in ['ALL', 'GRADUATION', 'COURSE', 'PERSONAL'])
+                CheckedPopupMenuItem(value: type, checked: (_type ?? 'ALL') == type,
+                  child: Text(type == 'ALL' ? 'All project types' : hardwareProjectTypeLabel(type))),
+              const PopupMenuDivider(),
+              PopupMenuItem(value: 'REFRESH', enabled: !_loading, child: const Text('Refresh projects')),
+            ], child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(_type == null ? 'All project types' : hardwareProjectTypeLabel(_type!)), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 18),
+            ]))),
+        ]) else Row(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: 176, child: _typeFilter()),
           const SizedBox(width: 4),
           IconButton(onPressed: _loading ? null : () {
@@ -542,8 +612,9 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           }, tooltip: 'Refresh projects', icon: const Icon(Icons.refresh)),
         ]),
       ])),
-    if (_mine) Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+    if (_mine && !_compact) Align(alignment: Alignment.centerLeft, child: TextButton.icon(
       onPressed: _openInvitations, icon: const Icon(Icons.group_outlined), label: const Text('Project invitations'))),
+    if (_compact && _mine && _hasResults) ...[const SizedBox(height: 10), _statusSummary()],
     if (_filtered) Align(alignment: Alignment.centerLeft,
       child: TextButton(onPressed: _resetFilters, child: const Text('Reset filters'))),
     const SizedBox(height: 12),
@@ -636,29 +707,31 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       recentSearches: _recentSearches,
       onClear: () { _search.clear(); unawaited(_load()); }),
     Expanded(child: LayoutBuilder(builder: (context, area) {
-      final inset = EngiContent.insetFor(area.maxWidth);
+      final inset = _compact ? (area.maxWidth < 600 ? 10.0 : 12.0) : EngiContent.insetFor(area.maxWidth);
       final horizontalInset = EngiBrowseMetrics.horizontalInset(area.maxWidth);
       final contentWidth = area.maxWidth - 2 * horizontalInset;
       final desktop = EngiBrowseMetrics.desktop(contentWidth);
+      final emptySaved = _compact && _saved && _hasResults && !_loading && _error == null && _items.isEmpty && !_filtered;
+      final showSidebar = desktop && !emptySaved;
       return Padding(padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: EdgeInsets.only(right: horizontalInset), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              HardwareProjectsHero(onCreate: _create),
-              const SizedBox(height: 20),
+              HardwareProjectsHero(onCreate: _create, compact: _compact),
+              SizedBox(height: _compact ? 12 : 20),
               HardwareProjectsTabs(mine: _mine, onChanged: _changeTab, saved: _saved,
-                onSaved: widget.enableSaved ? _showSaved : null),
-              const SizedBox(height: 22),
+                compact: _compact, onSaved: widget.enableSaved ? _showSaved : null),
+              SizedBox(height: _compact ? 14 : 22),
             ],
           )),
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (desktop) ...[
-              SizedBox(width: EngiBrowseMetrics.sidebarWidth(contentWidth), child: ScrollConfiguration(
+            if (showSidebar) ...[
+              SizedBox(width: _compact ? EngiMarketplaceMetrics.sidebarWidth(contentWidth) : EngiBrowseMetrics.sidebarWidth(contentWidth), child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: SingleChildScrollView(controller: _sidebarScroll, primary: false,
                   padding: const EdgeInsets.only(bottom: 20), child: _filters(vertical: true)),
               )),
-              const SizedBox(width: EngiBrowseMetrics.sidebarGap),
+              SizedBox(width: _compact ? EngiMarketplaceMetrics.sidebarGap : EngiBrowseMetrics.sidebarGap),
             ],
             Expanded(child: EngiBackToTop(controller: _browseScroll, child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -666,7 +739,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
                 thumbVisibility: desktop, child: SingleChildScrollView(
                   controller: _browseScroll, primary: false,
                   padding: EdgeInsets.only(right: horizontalInset, bottom: 24),
-                  child: _gallery(wide: desktop),
+                  child: _gallery(wide: desktop || emptySaved),
                 )),
             ))),
           ])),
@@ -812,7 +885,7 @@ class HardwareProjectCard extends StatelessWidget {
         final author = onAuthor == null ? authorContent : InkWell(
           onTap: onAuthor, mouseCursor: SystemMouseCursors.click,
           child: authorContent);
-        final action = EngiBrowseCard.details(onTap);
+        final action = EngiBrowseCard.details(onTap, showArrow: false);
         if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             author, Align(alignment: Alignment.centerRight, child: action),
@@ -908,11 +981,11 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
 
   Widget _intro(HardwareProject p) => _panel(child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+    mainAxisAlignment: MainAxisAlignment.start, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: [
-          _tag(p.category.name), _tag(hardwareProjectTypeLabel(p.type)),
+          if (p.status == null) _tag('Engineering project'),
           if (p.status != null) _tag(hardwareProjectStatusLabel(p.status!)),
         ])),
         if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
@@ -963,6 +1036,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     crossAxisAlignment: CrossAxisAlignment.start, children: [
       _heading('Technical information', Icons.memory_outlined),
       _fact(Icons.category_outlined, 'Engineering field', p.category.name),
+      _fact(Icons.folder_outlined, 'Project type', hardwareProjectTypeLabel(p.type)),
       if (p.processor.trim().isNotEmpty)
         _fact(Icons.developer_board_outlined, 'Controller / processor', p.processor),
       if (p.university.trim().isNotEmpty)
@@ -1028,7 +1102,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       EngiDetailsPair(
         left: EngiDetailsPanel(padding: const EdgeInsets.all(10), child: gallery),
-        right: _intro(p), wide: wide, equalHeight: wide),
+        right: _intro(p), wide: wide, equalHeight: false),
       const SizedBox(height: 20),
       EngiDetailsPair(left: _description(p), right: _technical(p), wide: wide,
         leftFlex: 6, rightFlex: 4),
@@ -1041,7 +1115,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
   @override
   Widget build(BuildContext context) {
     final page = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      EngiDetailsBreadcrumb(children: [
+      EngiDetailsBreadcrumb(alignToContent: true, children: [
         TextButton.icon(onPressed: widget.onBack ?? () => Navigator.maybePop(context),
           icon: const Icon(Icons.arrow_back), label: Text(widget.backLabel)),
         const Icon(Icons.chevron_right, size: 16),
@@ -1094,7 +1168,7 @@ class _ProjectAuthor extends StatelessWidget {
   Widget build(BuildContext context) {
       final memberId = userId;
       return Material(
-        color: Colors.transparent,
+        color: EngiColors.softSurface.withValues(alpha: .65),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
