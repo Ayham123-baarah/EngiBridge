@@ -24,13 +24,13 @@ String notificationAge(DateTime date, DateTime now) {
 /// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
   const MessagingActivityScreen({super.key, required this.repository, this.realtime,
-    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged});
+    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose});
   final MessagingRepository repository;
   final MessagingRealtime? realtime;
   final bool moderation;
   final ValueChanged<String>? onOpenConversation;
   final ValueListenable<int>? unreadCount;
-  final VoidCallback? onProjectInvitationsChanged;
+  final VoidCallback? onProjectInvitationsChanged, onClose;
   @override
   State<MessagingActivityScreen> createState() => _MessagingActivityScreenState();
 }
@@ -143,9 +143,9 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     final grouped = widget.moderation ? _items : groupMessageNotifications(_items);
     final items = _unreadOnly && !widget.moderation ? grouped.where((row) => row['readAt'] == null).toList() : grouped;
     if (!active) return const Center(child: Text('Session ended.'));
-    return Padding(padding: EdgeInsets.all(widget.moderation ? 0 : 16),
+    return Padding(padding: EdgeInsets.all(widget.moderation || widget.onClose != null ? 0 : 16),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
-        child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(16),
+        child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(widget.onClose == null ? 16 : 0),
           clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -155,6 +155,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   unawaited(_load());
                   if (!widget.moderation) unawaited(_loadInvitations());
                 }, icon: const Icon(Icons.refresh)),
+                if (widget.onClose != null) IconButton(tooltip: 'Close notifications', onPressed: widget.onClose, icon: const Icon(Icons.close)),
               ]),
               Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
