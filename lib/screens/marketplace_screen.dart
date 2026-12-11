@@ -333,7 +333,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         final price = Text(EngiProductCard.formatPrice(listing.priceIls),
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800));
-        final action = EngiBrowseCard.details(() => _previewListing(listing));
+        final action = EngiBrowseCard.details(() => _previewListing(listing), showArrow: false);
         if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             price, Align(alignment: Alignment.centerRight, child: action),
