@@ -74,6 +74,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   final _maxPrice = TextEditingController();
   bool _showFilters = true;
   bool _showMobileSidebar = false;
+  bool _showDesktopSidebar = true;
   final _sidebarScroll = ScrollController();
   final _scroll = ScrollController();
   MarketplaceSort? _sort;
@@ -476,19 +477,72 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     required ValueChanged<T?>? onChanged,
   }) => EngiBrowseSelect<T>(label: label, value: value, items: items, onChanged: onChanged);
 
-  Widget _marketHeader() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    EngiBrowseHeading(eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
-      subtitle: 'Find, buy, and share engineering components.',
-      actions: EngiBrowseAction(label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
-    const SizedBox(height: 20),
-    EngiBrowseTabs(selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
+  Widget _marketSearch(_Catalog data) => EngiWorkspaceHeader(controller: _searchController,
+              showWelcome: false, inline: true,
+              hint: _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...',
+              searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
+              onChanged: _updateSearch,
+              suggestions: _mine ? null : (query) => marketplaceProductSuggestions(_browseCatalog(data).products, query)
+                .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
+                  price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
+                  supplier: p['supplier_name']?.toString() ?? '')).toList(),
+              onSuggestionSelected: (option) {
+                final product = data.products.where((p) => '${p['catalog_id']}' == option.id).firstOrNull;
+                if (product == null) return;
+                _submitSearch(option.name);
+                _openDetails(product);
+              },
+              recentSearches: _recentSearches,
+              onSubmitted: _submitSearch,
+              onClear: () {
+                _searchController.clear();
+                _updateSearch('');
+              });
+
+  Widget _marketHeader(_Catalog data, {required bool desktop}) {
+    final tabs = EngiBrowseTabs(compact: true, selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
       EngiBrowseTabItem('Explore components', Icons.explore_outlined, _showExplore),
       EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
       if (widget.favorites != null || widget.onOpenFavorites != null)
         EngiBrowseTabItem('Favorites', Icons.favorite_border, _showFavorites),
-    ]),
-    const SizedBox(height: 22),
-  ]);
+    ]);
+    final search = _marketSearch(data);
+    final toolbar = Row(children: [
+      Expanded(child: search),
+      if (!_mine) ...[
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: () => setState(() {
+            if (desktop) {
+              _showDesktopSidebar = !_showDesktopSidebar;
+            } else {
+              _showMobileSidebar = !_showMobileSidebar;
+            }
+          }),
+          icon: const Icon(Icons.tune, size: 18),
+          label: const Text('Filters'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10)),
+        ),
+      ],
+    ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      EngiBrowseHeading(compact: true, eyebrow: 'ENGINEERING MARKETPLACE', title: 'Marketplace',
+        subtitle: 'Find, buy, and share engineering components.',
+        actions: EngiBrowseAction(label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, area) => area.maxWidth >= 960
+        ? Row(children: [
+            Expanded(flex: 6, child: tabs),
+            const SizedBox(width: 16),
+            Expanded(flex: 5, child: toolbar),
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            tabs, const SizedBox(height: 8), toolbar,
+          ])),
+      const SizedBox(height: 14),
+    ]);
+  }
 
   Widget _activeFilters(_Catalog data) {
     final entries = <(String, VoidCallback)>[
@@ -648,7 +702,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
   Widget _sidebar(_Catalog data, int? category, int? subcategory,
       List<Map<String, dynamic>> subs) {
     Widget categoryTile(String name, int? id, IconData icon, int count) =>
-      EngiBrowseCategoryTile(label: name, icon: icon, count: count,
+      EngiBrowseCategoryTile(compact: true, label: name, icon: icon, count: count,
         selected: category == id, onTap: () => _selectCategory(id));
     return EngiBrowseSidebar(title: 'Categories', children: [
       categoryTile('All components', null, Icons.grid_view, data.products.length),
@@ -676,7 +730,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
     final validSub = subs.any((c) => _id(c['id']) == _subcategoryId)
         ? _subcategoryId : null;
     return LayoutBuilder(builder: (context, size) {
-      final inset = EngiContent.insetFor(size.maxWidth);
+      final inset = size.maxWidth < 600 ? 10.0 : 12.0;
       final horizontalInset = EngiBrowseMetrics.horizontalInset(size.maxWidth);
       final contentWidth = size.maxWidth - 2 * horizontalInset;
       final desktop = EngiBrowseMetrics.desktop(contentWidth);
@@ -696,31 +750,27 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
                   _id(cat['id']): (cat['name'].toString(), _categoryIcon(cat['name'].toString())),
               },
             );
-      final sidebarWidth = EngiBrowseMetrics.sidebarWidth(contentWidth);
-      final productWidth = desktop ? contentWidth - sidebarWidth - EngiBrowseMetrics.sidebarGap : contentWidth;
-      final cols = EngiBrowseMetrics.columns(productWidth);
-      final cardWidth = EngiBrowseMetrics.cardWidth(productWidth);
+      final sidebarWidth = contentWidth >= 1050 ? 220.0 : 210.0;
+      const gridGap = 14.0;
+      const sidebarGap = 16.0;
+      final showSidebar = desktop && _showDesktopSidebar;
+      final productWidth = showSidebar ? contentWidth - sidebarWidth - sidebarGap : contentWidth;
+      final cols = productWidth >= 900 ? 4 : productWidth >= 660 ? 3 : productWidth >= 440 ? 2 : 1;
+      final cardWidth = (productWidth - (cols - 1) * gridGap) / cols;
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      final cardHeight = (cardWidth < 214 ? 374.0 : 318.0) + (scale > 1 ? (scale - 1) * 220 : 0);
       final textTheme = Theme.of(context).textTheme;
       final slivers = <Widget>[
-        if (!desktop)
-          SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            OutlinedButton.icon(
-              onPressed: () => setState(() => _showMobileSidebar = !_showMobileSidebar),
-              icon: const Icon(Icons.tune),
-              label: Text(_showMobileSidebar ? 'Hide categories & filters' : 'Categories & filters')),
-            if (_showMobileSidebar) ...[
-              const SizedBox(height: 8),
-              _sidebar(browse, validCategory, validSub, subs),
-            ],
-            const SizedBox(height: 12),
-          ])),
-        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 6),
+        if (!desktop && _showMobileSidebar)
+          SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 12),
+            child: _sidebar(browse, validCategory, validSub, subs))),
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 2),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
             children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleLarge?.copyWith(
+                Text(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleMedium?.copyWith(
                   fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   if (!initialLoading) EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
@@ -741,7 +791,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               ]),
             ]),
           _activeFilters(data),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
         ]))),
         SliverToBoxAdapter(child: refreshing && !initialLoading
           ? const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2))
@@ -793,21 +843,21 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
               },
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cols, mainAxisSpacing: EngiBrowseMetrics.gap, crossAxisSpacing: EngiBrowseMetrics.gap,
-              mainAxisExtent: EngiProductCard.marketplaceHeight(context, cardWidth),
+              crossAxisCount: cols, mainAxisSpacing: gridGap, crossAxisSpacing: gridGap,
+              mainAxisExtent: cardHeight,
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ];
       final explore = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (desktop) ...[
+            if (showSidebar) ...[
               SizedBox(width: sidebarWidth, child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: SingleChildScrollView(controller: _sidebarScroll,
                   primary: false, padding: const EdgeInsets.only(bottom: 20),
                   child: _sidebar(browse, validCategory, validSub, subs)),
               )),
-              const SizedBox(width: EngiBrowseMetrics.sidebarGap),
+              const SizedBox(width: sidebarGap),
             ],
             Expanded(child: EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -821,7 +871,7 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
           ]);
       return Padding(padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader()),
+          Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader(data, desktop: desktop)),
           Expanded(child: IndexedStack(index: _mine ? 1 : 0, sizing: StackFit.expand, children: [
             TickerMode(enabled: !_mine, child: ExcludeFocus(excluding: _mine, child: explore)),
             if (_visitedListings)
@@ -956,27 +1006,6 @@ class _ComponentsScreenState extends State<ComponentsScreen> {
         final error = snapshot.hasError ? snapshot.error : null;
         return Stack(fit: StackFit.expand, children: [
           Visibility(visible: _details == null, maintainState: true, child: Column(children: [
-            EngiWorkspaceHeader(controller: _searchController,
-              showWelcome: false, scopeLabel: 'Filter marketplace',
-              hint: _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...',
-              searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
-              onChanged: _updateSearch,
-              suggestions: _mine ? null : (query) => marketplaceProductSuggestions(_browseCatalog(data).products, query)
-                .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
-                  price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
-                  supplier: p['supplier_name']?.toString() ?? '')).toList(),
-              onSuggestionSelected: (option) {
-                final product = data.products.where((p) => '${p['catalog_id']}' == option.id).firstOrNull;
-                if (product == null) return;
-                _submitSearch(option.name);
-                _openDetails(product);
-              },
-              recentSearches: _recentSearches,
-              onSubmitted: _submitSearch,
-              onClear: () {
-                _searchController.clear();
-                _updateSearch('');
-              }),
             Expanded(child: widget.favorites != null
               ? ListenableBuilder(listenable: widget.favorites!, builder: (_, _) => _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error))
               : _grid(data, initialLoading: initialLoading, refreshing: refreshing, error: error)),
