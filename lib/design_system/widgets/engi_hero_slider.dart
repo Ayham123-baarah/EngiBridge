@@ -23,7 +23,6 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     ('COMMUNITY', 'Connect. Create. Collaborate.', 'A space for engineering students to share ideas and knowledge.', 'Explore community', Icons.groups_outlined, 7),
   ];
   int _index = 0;
-  int _direction = 1;
   bool _hovered = false;
   bool _focused = false;
   bool _paused = false;
@@ -55,14 +54,11 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
     super.dispose();
   }
 
-  void _move(int delta) => _select((_index + delta + _slides.length) % _slides.length, delta);
+  void _move(int delta) => _select((_index + delta + _slides.length) % _slides.length);
 
-  void _select(int index, int direction) {
+  void _select(int index) {
     if (index == _index) return;
-    setState(() {
-      _direction = direction;
-      _index = index;
-    });
+    setState(() => _index = index);
   }
 
   static const _images = [
@@ -189,10 +185,10 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) => _hovered = true,
+      onExit: (_) => _hovered = false,
       child: Focus(
-        onFocusChange: (value) => setState(() => _focused = value),
+        onFocusChange: (value) => _focused = value,
         onKeyEvent: (_, event) {
           if (event is! KeyDownEvent) return KeyEventResult.ignored;
           if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
@@ -242,28 +238,10 @@ class _EngiHeroSliderState extends State<EngiHeroSlider> {
                     _move(distance < 0 ? 1 : -1);
                   }
                 },
-                child: ClipRect(child: AnimatedSwitcher(
-                  duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    // Fade out the previous copy before fading in the next one.
-                    // Reverse playback uses the same interval, so text never overlaps.
-                    opacity: animation.drive(CurveTween(curve:
-                      const Interval(.5, 1, curve: Curves.easeInOut))),
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: Offset(reduced ? 0 : .075 * _direction, 0),
-                        end: Offset.zero).animate(animation),
-                      child: child)),
-                  layoutBuilder: (currentChild, previousChildren) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [
-                      for (final child in previousChildren)
-                        IgnorePointer(child: ExcludeSemantics(child: child)),
-                      ?currentChild,
-                    ],
-                  ),
-                  child: _slide(context, area.maxWidth),
-                )),
+                // Keep exactly one fully visible slide. The old split fade
+                // made both slides transparent at the midpoint and painted
+                // two large images during each transition.
+                child: ClipRect(child: _slide(context, area.maxWidth)),
               );
             }),
           ),
