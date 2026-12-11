@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
-import 'engi_product_card.dart';
+import 'engi_browse_layout.dart';
 import 'engi_details_layout.dart';
 import 'profile_identity_header.dart';
 
@@ -20,6 +20,10 @@ class EngiProductDetails extends StatefulWidget {
     this.isOwnListing = false,
     this.onManageListing,
     this.onContactSeller,
+    this.onMessageSeller,
+    this.messageBusy = false,
+    this.contactAvailable,
+    this.showCategory = true,
     this.onSellerProfile,
     this.sellerAvatarUrl,
     this.condition,
@@ -42,7 +46,9 @@ class EngiProductDetails extends StatefulWidget {
   final bool isStudentListing;
   final bool isOwnListing;
   final VoidCallback? onManageListing;
-  final VoidCallback? onContactSeller;
+  final VoidCallback? onContactSeller, onMessageSeller;
+  final bool messageBusy, showCategory;
+  final Future<bool>? contactAvailable;
   final VoidCallback? onSellerProfile;
   final String? sellerAvatarUrl;
   final String? condition;
@@ -58,8 +64,6 @@ class EngiProductDetails extends StatefulWidget {
 }
 
 class _EngiProductDetailsState extends State<EngiProductDetails> {
-  bool _showSpecs = false;
-
   Widget _panel(Widget child) => EngiDetailsPanel(child: child);
 
   TextStyle? _heading(BuildContext context, {bool large = false}) {
@@ -67,6 +71,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
     return (large ? theme.headlineMedium : theme.titleLarge)?.copyWith(
       fontFamily: 'EngiSerif',
       fontWeight: FontWeight.w700,
+      fontSize: large ? 32 : null,
       color: EngiColors.primary,
     );
   }
@@ -76,7 +81,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
       height: height,
       child: ColoredBox(
         color: Colors.white,
-        child: Padding(padding: const EdgeInsets.all(18), child: widget.image),
+        child: Padding(padding: const EdgeInsets.all(12), child: widget.image),
       ),
     );
     return _panel(Column(
@@ -107,61 +112,94 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
     ),
   );
 
+  Widget _summaryFact(BuildContext context, String label, String value) => DecoratedBox(
+    decoration: BoxDecoration(border: Border.all(color: EngiColors.border),
+      borderRadius: BorderRadius.circular(8)),
+    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 3),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ])),
+  );
+
   Widget _summary(BuildContext context) => _panel(Padding(
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          Text(widget.isStudentListing ? 'Student listing' : 'Store product',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: EngiColors.accentDark)),
+          Flexible(child: DecoratedBox(decoration: BoxDecoration(
+            color: widget.isStudentListing ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+            borderRadius: BorderRadius.circular(6)), child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              child: Text(widget.isStudentListing ? 'Student listing' : 'Store product',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: EngiColors.accentDark))))),
           const Spacer(),
           ?widget.favorite,
         ]),
         const SizedBox(height: 12),
-        Text(widget.category, style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: EngiColors.muted)),
-        const SizedBox(height: 10),
+        if (widget.showCategory) ...[
+          Text(widget.category, style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: EngiColors.muted)),
+          const SizedBox(height: 6),
+        ],
         Text(widget.name, style: _heading(context, large: true)),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         Text(widget.price, style: Theme.of(context).textTheme.headlineMedium
-          ?.copyWith(color: EngiColors.primary, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 20),
+          ?.copyWith(color: EngiColors.primary, fontWeight: FontWeight.w800, fontSize: 34)),
+        const SizedBox(height: 16),
         const Divider(height: 1, color: EngiColors.border),
         const SizedBox(height: 16),
-        Row(children: [
-          if (widget.isStudentListing)
-            ProfileAvatar(name: widget.supplier, url: widget.sellerAvatarUrl, radius: 20)
-          else const CircleAvatar(backgroundColor: EngiColors.surface,
-            foregroundColor: EngiColors.primary, child: Icon(Icons.storefront_outlined)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.isStudentListing ? 'Seller' : 'Supplier',
-                style: Theme.of(context).textTheme.bodySmall),
-              if (widget.onSellerProfile != null)
-                InkWell(onTap: widget.onSellerProfile, child: Text(widget.supplier, style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: EngiColors.accentDark, decoration: TextDecoration.underline, fontWeight: FontWeight.w700)))
-              else Text(widget.supplier.trim().isEmpty ? 'Not listed' : widget.supplier,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-            ],
-          )),
-        ]),
-        const SizedBox(height: 16),
         if (widget.isStudentListing) ...[
-          _fact(context, 'Condition', widget.condition ?? 'Not specified'),
-          _fact(context, 'Available quantity', widget.quantity ?? 'Not specified'),
-          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _summaryFact(context, 'Condition', widget.condition ?? 'Not specified'),
+            _summaryFact(context, 'Available quantity', widget.quantity ?? 'Not specified'),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        Material(color: EngiColors.softSurface.withValues(alpha: .65),
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(borderRadius: BorderRadius.circular(10), onTap: widget.onSellerProfile,
+            child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+              if (widget.isStudentListing)
+                ProfileAvatar(name: widget.supplier, url: widget.sellerAvatarUrl, radius: 21)
+              else const CircleAvatar(backgroundColor: EngiColors.surface,
+                foregroundColor: EngiColors.primary, child: Icon(Icons.storefront_outlined)),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.isStudentListing ? 'Seller' : 'Supplier', style: Theme.of(context).textTheme.bodySmall),
+                Text(widget.supplier.trim().isEmpty ? 'Not listed' : widget.supplier,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                if (widget.onSellerProfile != null)
+                  Text('View profile', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: EngiColors.accentDark)),
+              ])),
+              if (widget.onSellerProfile != null) const Icon(Icons.chevron_right),
+            ])))),
+        const SizedBox(height: 14),
+        if (widget.isStudentListing) ...[
           if (widget.isOwnListing) ...[
-            const Text('Your listing'),
-            OutlinedButton(onPressed: widget.onManageListing, child: const Text('Manage my listings')),
-          ] else if (widget.onContactSeller != null) ...[
-            OutlinedButton.icon(onPressed: widget.onContactSeller, icon: const Icon(Icons.chat_outlined),
-              label: const Text('Contact via WhatsApp')),
-            const Text('Available only if the seller chooses to share their number.'),
-          ] else
-            const Text('Direct contact with student sellers is not available yet.'),
+            Text('Your listing', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 4),
+            FilledButton(onPressed: widget.onManageListing, child: const Text('Manage my listings')),
+          ] else ...[
+            if (widget.onMessageSeller != null)
+              FilledButton.icon(
+                onPressed: widget.messageBusy ? null : widget.onMessageSeller,
+                icon: widget.messageBusy ? const SizedBox(width: 18, height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chat_bubble_outline, size: 19),
+                label: Text(widget.messageBusy ? 'Opening conversation…' : 'Message seller'),
+              ),
+            if (widget.onContactSeller != null)
+              FutureBuilder<bool>(future: widget.contactAvailable, builder: (context, snapshot) {
+                if (widget.contactAvailable != null && snapshot.data != true) return const SizedBox.shrink();
+                return Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(
+                  onPressed: widget.onContactSeller, icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: const Text('Contact via WhatsApp')));
+              }),
+            if (widget.onMessageSeller == null && widget.onContactSeller == null)
+              const Text('Contact details unavailable.'),
+          ],
         ] else ...[
           if (widget.onSupplierLink != null)
             FilledButton.icon(
@@ -193,10 +231,8 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
   // Both sections share the same sizing contract as the marketplace grid.
   Widget _productCards(List<Widget> cards) => LayoutBuilder(
     builder: (context, space) {
-      final columns = space.maxWidth >= 1000 ? 3
-          : space.maxWidth >= 680 ? 2 : 1;
-      final width = (space.maxWidth - (columns - 1) * 14) / columns;
-      final height = EngiProductCard.previewHeight(context, width);
+      final width = EngiMarketplaceMetrics.cardWidth(space.maxWidth);
+      final height = EngiMarketplaceMetrics.cardHeight(context, width);
       return Wrap(spacing: 14, runSpacing: 14, children: [
         for (final card in cards)
           SizedBox(width: width, height: height, child: card),
@@ -208,41 +244,35 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, area) {
       final wide = area.maxWidth >= 740;
-      final photo = _photo(wide ? 350 : 240, stretch: wide);
+      final photo = _photo(wide ? 330 : 280, stretch: wide);
       final summary = _summary(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          EngiDetailsPair(left: photo, right: summary, wide: wide, equalHeight: wide),
+          ConstrainedBox(constraints: BoxConstraints(minHeight: wide ? 340 : 0),
+            child: EngiDetailsPair(left: photo, right: summary, wide: wide, equalHeight: wide)),
           const SizedBox(height: 20),
           _panel(Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(spacing: 8, children: [
-                  ChoiceChip(label: const Text('Overview'), selected: !_showSpecs,
-                    onSelected: (_) => setState(() => _showSpecs = false)),
-                  ChoiceChip(label: const Text('Specifications'), selected: _showSpecs,
-                    onSelected: (_) => setState(() => _showSpecs = true)),
-                ]),
-                const Divider(height: 24),
-                if (_showSpecs) ...[
-                  Text('Technical specifications', style: _heading(context)),
-                  if (widget.isStudentListing) const Text('Specifications provided by the seller.'),
-                  const SizedBox(height: 12),
-                  if (widget.specifications.isEmpty) const Text('No verified technical specifications available.'),
-                  for (final row in widget.specifications)
-                    if (row.indexOf(':') > 0) _fact(context, row.substring(0, row.indexOf(':')).trim(), row.substring(row.indexOf(':') + 1).trim()),
-                ] else ...[
-                Text('Product description', style: _heading(context)),
-                const SizedBox(height: 12),
-                Text(widget.description.trim().isEmpty
-                  ? 'Description not available yet.' : widget.description,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
-                ],
-              ],
-            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Product description', style: _heading(context)),
+              const SizedBox(height: 10),
+              Text(widget.description.trim().isEmpty ? 'Description not available yet.' : widget.description,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
+              const SizedBox(height: 18),
+              const Divider(height: 1),
+              const SizedBox(height: 16),
+              Text('Technical specifications', style: _heading(context)),
+              if (widget.isStudentListing)
+                Text('Specifications provided by the seller.', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              if (widget.specifications.where((row) => row.trim().isNotEmpty).isEmpty)
+                const Text('No verified technical specifications available.'),
+              for (final row in widget.specifications.where((row) => row.trim().isNotEmpty))
+                if (row.indexOf(':') > 0)
+                  _fact(context, row.substring(0, row.indexOf(':')).trim(), row.substring(row.indexOf(':') + 1).trim())
+                else Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(row)),
+            ]),
           )),
           if (widget.relatedCards.isNotEmpty) ...[
             const SizedBox(height: 24),
