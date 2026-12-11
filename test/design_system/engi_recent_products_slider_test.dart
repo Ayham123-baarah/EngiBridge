@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/design_system/widgets/engi_recent_products_slider.dart';
 
-Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false, bool controls = false}) async {
+Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false, bool controls = false, bool autoplayInitially = true}) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -11,7 +11,7 @@ Future<void> mount(WidgetTester tester, {int count = 12, bool reduced = false, b
   await tester.pumpWidget(MaterialApp(home: MediaQuery(
     data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: reduced),
     child: Scaffold(body: EngiRecentProductsSlider(
-      header: const Text('Recently added'), showControls: controls,
+      header: const Text('Recently added'), showControls: controls, autoplayInitially: autoplayInitially,
       cards: List.generate(count, (i) => Center(child: Text('Product $i'))),
     )),
   )));
@@ -105,6 +105,19 @@ void main() {
     await tester.pump(const Duration(seconds: 8));
     expect(find.text('Product 0'), findsOneWidget);
     expect(find.byTooltip('Resume automatic browsing'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Home can start paused while keeping manual navigation', (tester) async {
+    await mount(tester, controls: true, autoplayInitially: false);
+    await tester.pump(const Duration(seconds: 12));
+    expect(find.text('Product 0'), findsOneWidget);
+    expect(find.byTooltip('Resume automatic browsing'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next product'));
+    await tester.pumpAndSettle();
+    expect(find.text('Product 4'), findsOneWidget);
+    expect(find.text('Product 0'), findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 
