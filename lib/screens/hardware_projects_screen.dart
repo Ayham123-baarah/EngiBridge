@@ -631,7 +631,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   ]);
 
   Widget _embeddedContent() => EngiPageScroll(
-    maxWidth: 1180, maxHeight: 900, showBackToTop: true,
+    maxWidth: 1180, showBackToTop: true,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
         final title = Text('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
