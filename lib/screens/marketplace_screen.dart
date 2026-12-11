@@ -34,7 +34,7 @@ class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
     this.repository = const MarketplaceRepository(), this.embedded = false,
     this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}, this.onClearWorkspaceSearch,
-    this.active = true, this.refreshVersion = 0, this.onListingsChanged, this.compactWorkspace = false});
+    this.active = true, this.refreshVersion = 0, this.onListingsChanged, this.compactWorkspace = false, this.creationDraft});
 
   final bool openCreate;
   final bool active;
@@ -42,6 +42,7 @@ class MarketplaceScreen extends StatefulWidget {
   final VoidCallback? onListingsChanged;
   final bool embedded;
   final bool compactWorkspace;
+  final ListingEditorDraft? creationDraft;
   final double? workspaceRightInset;
   final String searchQuery;
   final VoidCallback? onClearWorkspaceSearch;
@@ -64,6 +65,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   int? _workspaceCategory;
   bool _showWorkspaceFilters = false;
   final _workspaceScroll = ScrollController();
+  final _newDraft = ListingEditorDraft();
+  final _editDrafts = <String, ListingEditorDraft>{};
   final _workspaceSidebarScroll = ScrollController();
 
   @override
@@ -131,9 +134,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<void> _openWorkspaceForm([MarketplaceListing? listing]) async {
+    final draft = listing == null ? widget.creationDraft ?? _newDraft
+      : _editDrafts.putIfAbsent(listing.id, ListingEditorDraft.new);
     final changed = await showEngiWorkspaceModal<bool>(context, title: listing == null ? 'Sell a component' : 'Edit listing', maxWidth: 820, maxHeight: 760,
       builder: (routeContext) => CreateListingPage(
-        modal: true,
+        modal: true, draft: draft,
         repository: widget.repository, existing: listing,
         onSubmitted: (_) => Navigator.of(routeContext).pop(true),
         onEdited: () => Navigator.of(routeContext).pop(true),
@@ -648,10 +653,23 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 }
 
+/// Session-local listing draft. Raw photo bytes stay in memory and are never
+/// uploaded until the seller explicitly submits the listing.
+class ListingEditorDraft {
+  ({
+    String? owner, int? revision, String title, String description, String price, String quantity,
+    String condition, int? category, int? subcategory, int step,
+    List<ListingPhoto> photos, List<String> retained, List<Object> ordered,
+    List<(String, String)> specs,
+  })? _snapshot;
+
+  void clear() => _snapshot = null;
+}
+
 class CreateListingPage extends StatefulWidget {
   const CreateListingPage({super.key, required this.repository,
     required this.onSubmitted, required this.onCancel, this.pickFiles,
-    this.existing, this.onEdited, this.embedded = false, this.modal = false});
+    this.existing, this.onEdited, this.embedded = false, this.modal = false, this.draft});
 
   final MarketplaceRepository repository;
   final ValueChanged<MarketplaceListing> onSubmitted;
@@ -660,6 +678,7 @@ class CreateListingPage extends StatefulWidget {
   final MarketplaceListing? existing;
   final VoidCallback? onEdited;
   final bool embedded, modal;
+  final ListingEditorDraft? draft;
 
   @override
   State<CreateListingPage> createState() => _CreateListingPageState();
@@ -694,7 +713,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   final _specRows = <_SpecificationEntry>[];
   final List<Object> _ordered = [];
   bool _dirty = false;
-  bool _leaving = false;
+  bool _leaving = false, _confirmingClose = false;
   List<String> get _specifications => _specRows.where((row) => !row.empty)
     .map((row) => row.serialized).toList();
   List<int> get _photoOrder => _ordered.map((item) => item is String ? _retained.indexOf(item) : _retained.length + _photos.indexOf(item as ListingPhoto)).toList();
@@ -730,6 +749,24 @@ class _CreateListingPageState extends State<CreateListingPage> {
       _retained.addAll(existing.imageUrls);
       _ordered.addAll(existing.imageUrls);
       _specRows.addAll(existing.specifications.map(_SpecificationEntry.fromStored));
+    }
+    final draft = widget.draft?._snapshot;
+    if (draft != null && draft.owner == authSession.user?.id && draft.revision == existing?.revision) {
+      _title.text = draft.title;
+      _description.text = draft.description;
+      _price.text = draft.price;
+      _quantity.text = draft.quantity;
+      _condition = draft.condition;
+      _categoryId = draft.category;
+      _subcategoryId = draft.subcategory;
+      _step = draft.step;
+      _photos..clear()..addAll(draft.photos);
+      _retained..clear()..addAll(draft.retained);
+      _ordered..clear()..addAll(draft.ordered);
+      _specRows..clear()..addAll(draft.specs.map((row) => _SpecificationEntry(name: row.$1, value: row.$2)));
+      _dirty = true;
+    } else {
+      widget.draft?.clear();
     }
     if (_specRows.isEmpty) _specRows.add(_SpecificationEntry());
     _loadCategories();
@@ -901,18 +938,37 @@ class _CreateListingPageState extends State<CreateListingPage> {
     });
   }
 
+  void _saveLocalDraft() {
+    widget.draft?._snapshot = (
+      owner: authSession.user?.id, revision: widget.existing?.revision,
+      title: _title.text, description: _description.text, price: _price.text, quantity: _quantity.text,
+      condition: _condition, category: _categoryId, subcategory: _subcategoryId, step: _step,
+      photos: List.of(_photos), retained: List.of(_retained), ordered: List.of(_ordered),
+      specs: _specRows.map((row) => (row.name, row.value)).toList(),
+    );
+  }
+
   Future<void> _cancel() async {
-    if (_saving || _picking || _leaving) return;
+    if (_saving || _picking || _leaving || _confirmingClose) return;
     if (_dirty) {
-      final discard = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your unsaved listing changes will be lost.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Discard')),
-        ],
-      ));
-      if (!mounted || discard != true) return;
+      _confirmingClose = true;
+      String? decision;
+      try {
+        decision = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+          title: const Text('Discard changes?'),
+          content: Text(widget.draft == null ? 'Your unsaved listing changes will be lost.'
+            : 'You can keep a temporary draft in this session, discard changes, or continue editing. Drafts are not uploaded.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Keep editing')),
+            TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: const Text('Discard')),
+            if (widget.draft != null) FilledButton(onPressed: () => Navigator.pop(context, 'draft'), child: const Text('Save draft & close')),
+          ],
+        ));
+      } finally {
+        _confirmingClose = false;
+      }
+      if (!mounted || decision == null) return;
+      if (decision == 'draft') { _saveLocalDraft(); } else { widget.draft?.clear(); }
     }
     setState(() => _leaving = true);
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) widget.onCancel(); });
@@ -983,6 +1039,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           photoOrder: _photoOrder, specifications: _specifications,
           categoryId: _categoryId!, subcategoryId: _subcategoryId);
         if (!mounted) return;
+        widget.draft?.clear();
         setState(() { _saving = false; _dirty = false; });
         EngiNotice.show(context, 'Changes submitted for admin review.', kind: EngiNoticeKind.success);
         widget.onEdited?.call();
@@ -995,6 +1052,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         specifications: _specifications,
       );
       if (!mounted) return;
+      widget.draft?.clear();
       setState(() { _saving = false; _dirty = false; });
       widget.onSubmitted(listing);
     } on AuthApiException catch (e) {
