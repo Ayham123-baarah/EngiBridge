@@ -577,6 +577,15 @@ void main() {
     expect(find.text('Step 3 of 3 · Review listing'), findsOneWidget);
     await tester.tap(find.byTooltip('Close listing editor'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Save draft & close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    await selectListingAction(tester, 'Arduino Uno', 'Edit');
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 3 · Review listing'), findsOneWidget);
+    expect(find.text('Arduino Uno updated'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close listing editor'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
