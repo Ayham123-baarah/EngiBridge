@@ -33,13 +33,14 @@ class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
     this.repository = const MarketplaceRepository(), this.embedded = false,
     this.workspaceRightInset, this.searchQuery = '', this.workspaceCategories = const {}, this.onClearWorkspaceSearch,
-    this.active = true, this.refreshVersion = 0, this.onListingsChanged});
+    this.active = true, this.refreshVersion = 0, this.onListingsChanged, this.compactWorkspace = false});
 
   final bool openCreate;
   final bool active;
   final int refreshVersion;
   final VoidCallback? onListingsChanged;
   final bool embedded;
+  final bool compactWorkspace;
   final double? workspaceRightInset;
   final String searchQuery;
   final VoidCallback? onClearWorkspaceSearch;
@@ -409,6 +410,43 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     },
   );
 
+  Widget _statusSummary(List<MarketplaceListing> listings) {
+    final scheme = Theme.of(context).colorScheme;
+    final entries = [
+      ('all', 'All listings', EngiColors.primary),
+      ('approved', 'Published', EngiColors.accentDark),
+      ('pending', 'Pending', const Color(0xFF825510)),
+      ('rejected', 'Rejected', scheme.error),
+      ('sold', 'Sold', EngiColors.muted),
+    ];
+    return LayoutBuilder(builder: (context, area) {
+      final cols = area.maxWidth >= 680 ? 5 : area.maxWidth >= 360 ? 3 : 2;
+      final width = (area.maxWidth - (cols - 1) * 8) / cols;
+      return Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final entry in entries)
+          SizedBox(width: width, child: Semantics(
+            selected: _filter == entry.$1, button: true,
+            child: Material(
+              color: _filter == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+                side: BorderSide(color: _filter == entry.$1 ? EngiColors.accentDark : scheme.outlineVariant)),
+              child: InkWell(key: ValueKey('listing-status-${entry.$1}'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => _filter = entry.$1),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${entry.$1 == 'all' ? listings.length : listings.where((l) => l.displayStatus == entry.$1).length}',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(color: entry.$3, fontWeight: FontWeight.w700)),
+                    Text(entry.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: entry.$3)),
+                  ])),
+              ),
+            ),
+          )),
+      ]);
+    });
+  }
+
   Widget _workspace() => FutureBuilder<List<MarketplaceListing>>(
     future: _myListings,
     builder: (context, snapshot) {
@@ -426,13 +464,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           listing.title, listing.description, listing.itemCondition,
           widget.workspaceCategories[listing.categoryId]?.$1 ?? '',
         ].any((value) => value.toLowerCase().contains(query)))).toList();
-      final sidebar = EngiBrowseSidebar(title: 'Categories', children: [
-        EngiBrowseCategoryTile(label: 'All components', icon: Icons.grid_view,
+      final sidebar = EngiBrowseSidebar(quiet: widget.compactWorkspace, title: 'Categories', children: [
+        EngiBrowseCategoryTile(compact: widget.compactWorkspace, label: 'All components', icon: Icons.grid_view,
           count: loading || snapshot.hasError ? null : listings.length,
           selected: category == null,
           onTap: () => _selectWorkspaceCategory(null)),
         for (final entry in widget.workspaceCategories.entries)
-          EngiBrowseCategoryTile(label: entry.value.$1, icon: entry.value.$2,
+          if (!widget.compactWorkspace || loading || snapshot.hasError || category == entry.key || listings.any((l) => l.categoryId == entry.key))
+          EngiBrowseCategoryTile(compact: widget.compactWorkspace, label: entry.value.$1, icon: entry.value.$2,
             count: loading || snapshot.hasError ? null : listings.where((l) => l.categoryId == entry.key).length,
             selected: category == entry.key,
             onTap: () => _selectWorkspaceCategory(entry.key)),
@@ -444,12 +483,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         final theme = Theme.of(context);
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (desktop) ...[
-            SizedBox(width: EngiBrowseMetrics.sidebarWidth(width), child: ScrollConfiguration(
+            SizedBox(width: widget.compactWorkspace ? EngiMarketplaceMetrics.sidebarWidth(width) : EngiBrowseMetrics.sidebarWidth(width), child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
               child: SingleChildScrollView(controller: _workspaceSidebarScroll,
                 primary: false, padding: const EdgeInsets.only(bottom: 20), child: sidebar),
             )),
-            const SizedBox(width: EngiBrowseMetrics.sidebarGap),
+            SizedBox(width: widget.compactWorkspace ? EngiMarketplaceMetrics.sidebarGap : EngiBrowseMetrics.sidebarGap),
           ],
           Expanded(child: EngiBackToTop(controller: _workspaceScroll, child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -465,17 +504,23 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     if (_showWorkspaceFilters) ...[const SizedBox(height: 8), sidebar],
                     const SizedBox(height: 12),
                   ],
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(
+                  Padding(padding: EdgeInsets.only(top: widget.compactWorkspace ? 8 : 6), child: Wrap(
                     alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 12, runSpacing: 8, children: [
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Your listings', style: theme.textTheme.titleLarge?.copyWith(
+                        Text('Your listings', style: (widget.compactWorkspace ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
                           fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
                         if (!loading && !snapshot.hasError)
                           Text('${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
                             style: theme.textTheme.bodySmall),
                       ]),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (widget.compactWorkspace) PopupMenuButton<String>(
+                        tooltip: 'Listing actions',
+                        onSelected: (_) => setState(_reload),
+                        itemBuilder: (_) => [PopupMenuItem(value: 'refresh', enabled: !refreshing,
+                          child: const Text('Refresh listings'))],
+                        icon: const Icon(Icons.more_horiz),
+                      ) else Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(width: 176, child: EngiBrowseSelect<String>(
                           label: 'Status', value: _filter,
                           items: [
@@ -495,6 +540,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                       ]),
                     ],
                   )),
+                  if (widget.compactWorkspace && !loading && cached != null) ...[
+                    const SizedBox(height: 10),
+                    _statusSummary(listings),
+                  ],
                   if (category != null || _filter != 'all' || query.isNotEmpty)
                     Align(alignment: Alignment.centerLeft, child: TextButton(
                       onPressed: () {
@@ -521,9 +570,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     shrinkWrap: true, primary: false, physics: const NeverScrollableScrollPhysics(),
                     clipBehavior: Clip.none, itemCount: visible.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: EngiBrowseMetrics.columns(grid.maxWidth),
-                      mainAxisSpacing: EngiBrowseMetrics.gap, crossAxisSpacing: EngiBrowseMetrics.gap,
-                      mainAxisExtent: EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(grid.maxWidth))),
+                      crossAxisCount: widget.compactWorkspace ? EngiMarketplaceMetrics.columns(grid.maxWidth) : EngiBrowseMetrics.columns(grid.maxWidth),
+                      mainAxisSpacing: widget.compactWorkspace ? EngiMarketplaceMetrics.gap : EngiBrowseMetrics.gap,
+                      crossAxisSpacing: widget.compactWorkspace ? EngiMarketplaceMetrics.gap : EngiBrowseMetrics.gap,
+                      mainAxisExtent: widget.compactWorkspace ? EngiMarketplaceMetrics.cardHeight(context, EngiMarketplaceMetrics.cardWidth(grid.maxWidth)) : EngiBrowseMetrics.cardHeight(context, EngiBrowseMetrics.cardWidth(grid.maxWidth))),
                     itemBuilder: (_, index) => KeyedSubtree(key: ValueKey(visible[index].id), child: _listingCard(visible[index])),
                   )),
                 ]),
