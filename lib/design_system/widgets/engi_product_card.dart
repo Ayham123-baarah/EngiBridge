@@ -18,6 +18,7 @@ class EngiProductCard extends StatelessWidget {
     required this.imageUrl,
     required this.onDetails,
     this.reserveTitleSpace = false,
+    this.alignSeller = false,
     this.horizontal = false,
     this.marketplace = false,
     this.isStudentListing,
@@ -36,6 +37,7 @@ class EngiProductCard extends StatelessWidget {
   final String? imageUrl;
   final VoidCallback onDetails;
   final bool reserveTitleSpace;
+  final bool alignSeller;
   final bool horizontal;
   final bool marketplace;
   final bool? isStudentListing;
@@ -158,6 +160,16 @@ class EngiProductCard extends StatelessWidget {
       final height = painter.height;
       painter.dispose();
       return height;
+    }
+
+    if (alignSeller) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: textHeight('Ag\nAg', titleStyle, 2).ceilToDouble() + 1,
+          child: Align(alignment: AlignmentDirectional.topStart, child: title)),
+        const SizedBox(height: 2),
+        SizedBox(height: textHeight('Ag', supplierStyle, 1).clamp(18.0, double.infinity).ceilToDouble() + 1,
+          child: Align(alignment: AlignmentDirectional.centerStart, child: seller)),
+      ]);
     }
 
     // Keep the supplier adjacent to the title. Reserve any extra line below
@@ -338,7 +350,9 @@ class EngiProductCard extends StatelessWidget {
     return EngiBrowseCard(
       cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
       media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
-        Padding(padding: EdgeInsets.fromLTRB(3, isStudentListing != null || onQuickView != null || _hasFavorite ? 32 : 4, 3, 3),
+        Padding(padding: EdgeInsets.fromLTRB(alignSeller ? 1 : 3,
+          isStudentListing != null || onQuickView != null || _hasFavorite ? (alignSeller ? 28 : 32) : 4,
+          alignSeller ? 1 : 3, alignSeller ? 1 : 3),
           child: _photo()),
         if (isStudentListing != null)
           Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
