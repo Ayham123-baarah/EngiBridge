@@ -303,7 +303,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
 
   Future<void> _manageMyListings({bool create = false}) async {
     if (create) {
-      final created = await showEngiWorkspaceModal<bool>(context, title: 'Sell a component', maxWidth: 820,
+      final created = await showEngiWorkspaceModal<bool>(context, title: 'Sell a component', maxWidth: 820, maxHeight: 760,
         builder: (routeContext) => CreateListingPage(
           modal: true,
           repository: widget.marketplaceRepository,
@@ -318,19 +318,14 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       return;
     }
     if (!mounted) return;
-    if (_mine && !create && _details == null) return;
+    if (_mine && _details == null) return;
     setState(() {
       _mine = true;
       _visitedListings = true;
       _saved = false;
       _details = null;
       _resetBrowseFilters();
-      if (create) _listingRevision++;
     });
-    if (create) {
-      widget.onCatalogChanged?.call();
-      EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
-    }
   }
 
   void _selectCategory(Object? id) {
