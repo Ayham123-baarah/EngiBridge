@@ -16,9 +16,10 @@ enum AiToolsView {
 }
 
 class AiToolsScreen extends StatefulWidget {
-  const AiToolsScreen({super.key, this.initialView = AiToolsView.list});
+  const AiToolsScreen({super.key, this.initialView = AiToolsView.list, this.searchQuery = ''});
 
   final AiToolsView initialView;
+  final String searchQuery;
 
   @override
   State<AiToolsScreen> createState() => _AiToolsScreenState();
@@ -32,6 +33,26 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
     super.initState();
     currentView = widget.initialView;
   }
+
+  @override
+  void didUpdateWidget(covariant AiToolsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchQuery != widget.searchQuery && widget.searchQuery.trim().isNotEmpty) {
+      currentView = AiToolsView.list;
+    }
+  }
+
+  bool _matches(String text) {
+    final words = widget.searchQuery.toLowerCase().trim().split(RegExp(r'\s+'));
+    return words.every((word) => text.toLowerCase().contains(word));
+  }
+
+  static const _toolSearchText = [
+    'AI Project Advisor Find the right engineering project for you',
+    'Project Planner Plan projects and generate component lists',
+    'Compatibility Checker Check hardware component compatibility',
+    'Component Identifier Identify electronic components using images',
+  ];
 
   void changeView(AiToolsView view) {
     setState(() {
@@ -70,8 +91,9 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
           ),
 
           const SizedBox(height: 25),
+          if (!_toolSearchText.any(_matches)) const Text('No matching tools.'),
 
-          Card(
+          if (_matches(_toolSearchText[0])) Card(
             child: ListTile(
               leading: const Icon(Icons.lightbulb_outline),
               title: const Text('AI Project Advisor'),
@@ -83,7 +105,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ),
           ),
 
-          Card(
+          if (_matches(_toolSearchText[1])) Card(
             child: ListTile(
               leading: const Icon(Icons.assignment_outlined),
               title: const Text('Project Planner'),
@@ -95,7 +117,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ),
           ),
 
-          Card(
+          if (_matches(_toolSearchText[2])) Card(
             child: ListTile(
               leading: const Icon(Icons.electrical_services),
               title: const Text('Compatibility Checker'),
@@ -107,7 +129,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ),
           ),
 
-          Card(
+          if (_matches(_toolSearchText[3])) Card(
             child: ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
               title: const Text('Component Identifier'),
