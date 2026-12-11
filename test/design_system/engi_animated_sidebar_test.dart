@@ -4,7 +4,7 @@ import 'package:engibridge/design_system/design_tokens.dart';
 import 'package:engibridge/design_system/widgets/engi_animated_sidebar.dart';
 
 void main() {
-  testWidgets('sidebar animates between widths without overflowing its content', (tester) async {
+  testWidgets('sidebar switches directly to the final width without clipped intermediate layouts', (tester) async {
     const key = ValueKey('animated-sidebar');
     Future<void> mount(bool collapsed, {bool reduced = false}) async {
       await tester.pumpWidget(MaterialApp(home: MediaQuery(
@@ -22,14 +22,14 @@ void main() {
     await mount(false);
     expect(tester.getSize(find.byKey(key)).width, EngiSidebar.width);
     await mount(true);
-    await tester.pump(const Duration(milliseconds: 120));
-    final mid = tester.getSize(find.byKey(key)).width;
-    expect(mid, greaterThan(EngiAnimatedSidebar.compactWidth));
-    expect(mid, lessThan(EngiSidebar.width));
+    expect(tester.getSize(find.byKey(key)).width, EngiAnimatedSidebar.compactWidth);
+    expect(find.text('Workspace navigation'), findsNothing);
+    expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(key)).width, EngiAnimatedSidebar.compactWidth);
     await mount(false);
-    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.getSize(find.byKey(key)).width, EngiSidebar.width);
+    expect(find.text('Workspace navigation'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(key)).width, EngiSidebar.width);
