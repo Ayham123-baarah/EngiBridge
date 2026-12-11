@@ -8,7 +8,7 @@ import 'package:engibridge/services/auth_session.dart';
 import 'package:engibridge/utils/marketplace_filter.dart';
 
 void main() {
-  testWidgets('browse fields stay in place when changing source or featured', (tester) async {
+  testWidgets('filter dialog preserves fields and applies source and featured filters', (tester) async {
     tester.view.physicalSize = const Size(1440, 1500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -31,33 +31,54 @@ void main() {
       w.scrollbarOrientation == ScrollbarOrientation.right);
     expect(scrollbar, findsOneWidget);
     expect(tester.getRect(scrollbar).right, 1440);
-    final condition = find.byType(DropdownButton<MarketplaceCondition>);
-    final subcategory = find.text('Subcategory');
-    final original = tester.getRect(condition);
     expect(tester.getTopLeft(find.text('Categories')).dx, lessThan(tester.getTopLeft(find.text('Store Arduino')).dx));
-    final originalSub = tester.getRect(subcategory);
     expect(find.text('Store Arduino'), findsOneWidget);
     expect(find.text('Student Arduino'), findsOneWidget);
-    await tester.tap(find.text('Store products  1'));
+    final dialog = find.byType(AlertDialog);
+    final condition = find.descendant(of: dialog, matching: find.byType(DropdownButton<MarketplaceCondition>));
+    final subcategory = find.descendant(of: dialog, matching: find.text('Subcategory'));
+    Future<void> openFilters() async {
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Filters'));
+      await tester.pumpAndSettle();
+      expect(dialog, findsOneWidget);
+    }
+    Future<void> applyFilters() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Apply filters'));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+    }
+
+    await openFilters();
+    expect(condition, findsOneWidget);
+    expect(subcategory, findsOneWidget);
+    expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNotNull);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Store products'));
     await tester.pumpAndSettle();
     expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNull);
-    expect(tester.getRect(condition), original);
-    expect(tester.getRect(subcategory), originalSub);
-    expect(find.text('Student Arduino'), findsNothing);
-    expect(find.text('Search: Arduino'), findsOneWidget);
-    await tester.tap(find.text('Featured only'));
+    expect(subcategory, findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(FilterChip, 'Featured only'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Featured only'));
     await tester.pumpAndSettle();
-    expect(tester.getRect(condition), original);
+    expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Featured only')).selected, isTrue);
+    expect(condition, findsOneWidget);
+    await applyFilters();
+    expect(find.text('Student Arduino'), findsNothing);
     expect(find.text('Store Arduino'), findsOneWidget);
+    expect(find.text('Search: Arduino'), findsOneWidget);
     expect(find.text('Featured'), findsOneWidget);
     await tester.tap(find.byTooltip('Remove Featured filter'));
     await tester.pumpAndSettle();
     expect(find.text('Featured'), findsNothing);
     expect(find.text('Search: Arduino'), findsOneWidget);
+
+    await openFilters();
+    expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNull);
     await tester.tap(find.text('Reset all'));
     await tester.pumpAndSettle();
     expect(tester.widget<DropdownButton<MarketplaceCondition>>(condition).onChanged, isNotNull);
+    await applyFilters();
     expect(find.text('Student Arduino'), findsOneWidget);
+    expect(find.text('Search: Arduino'), findsOneWidget);
     await tester.ensureVisible(find.text('Sensors').first);
     await tester.tap(find.text('Sensors').first);
     await tester.pumpAndSettle();
