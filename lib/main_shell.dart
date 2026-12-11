@@ -611,26 +611,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _catalogRevision++);
   }
 
-  Widget _brand(BuildContext context) => SizedBox(height: 64, child: Row(children: [
-    const Expanded(child: EngiBrand(onBrown: true, compact: true, showMonogram: false, markSize: 40)),
-    const SizedBox(width: 4),
-    _sidebarToggle(),
-  ]));
+  Widget _brand(BuildContext context) => const SizedBox(height: 64,
+    child: Align(alignment: Alignment.centerLeft, child: EngiBrand(onBrown: true, showMonogram: false)));
 
-  Widget _sidebarToggle() => IconButton(
-    key: const ValueKey('sidebar-toggle'),
-    tooltip: _sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
-    onPressed: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
-    style: IconButton.styleFrom(
-      foregroundColor: EngiColors.canvas,
-      minimumSize: Size(_sidebarCollapsed ? 44 : 32, 32),
-      padding: EdgeInsets.zero,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm)),
-    ),
-    icon: Icon(_sidebarCollapsed ? Icons.keyboard_double_arrow_right
-      : Icons.keyboard_double_arrow_left, size: 22),
-  );
+  Widget _sidebarToggle() {
+    final label = _sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    final icon = _sidebarCollapsed ? Icons.keyboard_double_arrow_right : Icons.keyboard_double_arrow_left;
+    return Tooltip(message: label, child: TextButton(
+      key: const ValueKey('sidebar-toggle'),
+      onPressed: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+      style: TextButton.styleFrom(foregroundColor: EngiColors.canvas,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm))),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 22),
+        if (!_sidebarCollapsed) ...[
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ],
+      ]),
+    ));
+  }
 
   Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
     key: ValueKey('primary-nav-$index'), label: _titles[index], icon: _icons[index],
@@ -722,7 +724,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ],
                   )),
                 ),
-                const SizedBox(height: 12),
+                Divider(color: rule, height: 1),
+                const SizedBox(height: 6),
+                _sidebarToggle(),
+                const SizedBox(height: 4),
               ],
             ),
           ),
@@ -735,11 +740,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     child: Material(color: EngiColors.primary, child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
       child: Column(children: [
-        SizedBox(height: 64, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const EngiBrand(onBrown: true, compact: true, markOnly: true,
-            showMonogram: false, markSize: 32),
-          Expanded(child: Center(child: _sidebarToggle())),
-        ])),
+        const SizedBox(height: 64, child: Center(child: EngiBrand(onBrown: true,
+          compact: true, markOnly: true, showMonogram: false, markSize: 40))),
         const SizedBox(height: 12),
         Divider(color: EngiColors.canvas.withValues(alpha: .22), height: 1),
         const SizedBox(height: 16),
@@ -749,6 +751,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               icon: _icons[index], selected: currentIndex == index, quietSelection: true,
               compact: true, onTap: () => changePage(index)),
         ])),
+        Divider(color: EngiColors.canvas.withValues(alpha: .22), height: 1),
+        const SizedBox(height: 6),
+        _sidebarToggle(),
+        const SizedBox(height: 4),
       ]),
     )),
   );
