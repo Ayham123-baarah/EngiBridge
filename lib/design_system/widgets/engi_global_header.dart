@@ -82,9 +82,10 @@ class EngiGlobalHeader extends StatelessWidget {
   PopupMenuItem<GlobalAccountAction> _menuItem(GlobalAccountAction action,
     IconData icon, String label) => PopupMenuItem(
       value: action,
-      height: 44,
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(children: [
-        Icon(icon, size: 19, color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null),
+        Icon(icon, size: 20, color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null),
         const SizedBox(width: 12),
         Expanded(child: Text(label, style: TextStyle(color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null))),
       ]),
@@ -95,18 +96,19 @@ class EngiGlobalHeader extends StatelessWidget {
     return PopupMenuButton<GlobalAccountAction>(
       key: const ValueKey('global-account-menu'),
       color: theme.colorScheme.surface,
-      elevation: 10,
-      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      elevation: 14,
+      shadowColor: theme.colorScheme.shadow.withValues(alpha: .20),
+      menuPadding: const EdgeInsets.symmetric(vertical: 8),
       tooltip: 'Account menu',
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
-      constraints: const BoxConstraints(minWidth: 260, maxWidth: 320),
+      constraints: const BoxConstraints(minWidth: 270, maxWidth: 320),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
         side: BorderSide(color: theme.colorScheme.outlineVariant)),
       onSelected: onAccount,
       itemBuilder: (_) => [
-        PopupMenuItem<GlobalAccountAction>(value: GlobalAccountAction.profile, height: 66, child: Row(children: [
-          ProfileAvatar(name: name, url: avatarUrl, radius: 21),
+        PopupMenuItem<GlobalAccountAction>(value: GlobalAccountAction.profile, height: 76, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+          ProfileAvatar(name: name, url: avatarUrl, radius: 24),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min, children: [
@@ -116,20 +118,21 @@ class EngiGlobalHeader extends StatelessWidget {
                 Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall),
             ])),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
         ])),
-        const PopupMenuDivider(),
+        const PopupMenuDivider(height: 9),
         _menuItem(GlobalAccountAction.profile, Icons.person_outline, 'My profile'),
         _menuItem(GlobalAccountAction.listings, Icons.inventory_2_outlined, 'My listings'),
         _menuItem(GlobalAccountAction.projects, Icons.folder_open_outlined, 'My projects'),
         _menuItem(GlobalAccountAction.favorites, Icons.favorite_border, 'Favorites'),
-        const PopupMenuDivider(),
+        const PopupMenuDivider(height: 9),
         _menuItem(GlobalAccountAction.settings, Icons.settings_outlined, 'Settings & privacy'),
         _menuItem(GlobalAccountAction.security, Icons.lock_outline, 'Security'),
         if (admin) ...[
-          const PopupMenuDivider(),
           _menuItem(GlobalAccountAction.administration, Icons.admin_panel_settings_outlined, 'Administration'),
         ],
-        const PopupMenuDivider(),
+        const PopupMenuDivider(height: 9),
         _menuItem(GlobalAccountAction.signOut, Icons.logout, 'Sign out'),
       ],
       child: Container(
@@ -163,7 +166,7 @@ class EngiGlobalHeader extends StatelessWidget {
       ValueListenableBuilder<int>(valueListenable: unread,
         builder: (context, count, _) => _action(context, label: 'Messages',
           icon: Icons.chat_bubble_outline, onTap: onMessages, selected: activePage == 5 || messagesOpen, count: count, actionKey: messagesKey)),
-      const SizedBox(width: 6),
+      const SizedBox(width: 10),
       ValueListenableBuilder<int>(valueListenable: invitations,
         builder: (context, pending, _) => ValueListenableBuilder<int>(
           valueListenable: unread,
@@ -202,7 +205,7 @@ class EngiGlobalHeader extends StatelessWidget {
             ])
           : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(child: Align(alignment: Alignment.centerLeft,
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600),
+                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
                   child: _search(context)))),
               const SizedBox(width: 24),
               _actions(context, showName),
