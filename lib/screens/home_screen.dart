@@ -11,6 +11,7 @@ import '../design_system/widgets/engi_recent_products_slider.dart';
 import '../design_system/widgets/engi_quick_view.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_hero_slider.dart';
+import '../design_system/widgets/engi_carousel_clock.dart';
 import 'home_latest_projects.dart';
 import '../services/project_favorites_store.dart';
 import '../models/hardware_project.dart';
@@ -41,6 +42,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _api = AuthApi();
+  late final EngiCarouselClock _carouselClock;
   late Future<List<Map<String, dynamic>>> _catalog;
   List<Map<String, dynamic>>? _cached;
   DateTime? _loadedAt;
@@ -49,11 +51,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _carouselClock = EngiCarouselClock(active: widget.active);
     _catalog = _loadCatalog();
   }
 
   @override
   void dispose() {
+    _carouselClock.dispose();
     _api.close();
     super.dispose();
   }
@@ -61,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _carouselClock.active = widget.active;
     if (oldWidget.catalogRevision != widget.catalogRevision ||
         (!oldWidget.active && widget.active && (_loadedAt == null ||
           DateTime.now().difference(_loadedAt!) >= const Duration(minutes: 1)))) {
@@ -141,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]);
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RepaintBoundary(child: EngiHeroSlider(onNavigate: widget.onNavigate)),
+                    RepaintBoundary(child: EngiHeroSlider(onNavigate: widget.onNavigate, clock: _carouselClock)),
                     const SizedBox(height: 22),
                     if (preview.isEmpty)
                       header,
@@ -157,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     else if (preview.isEmpty && !snapshot.hasError)
                       const Text('No marketplace products yet.')
                     else if (preview.isNotEmpty)
-                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: false, showNavigationArrows: false, autoplayInitially: true,
+                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: false, showNavigationArrows: false, autoplayInitially: true, clock: _carouselClock,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 14,
                         cards: [for (final product in preview) _product(product)])),
                     const SizedBox(height: 28),
