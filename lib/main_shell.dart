@@ -614,7 +614,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       2 => FutureBuilder<UserProfile>(
         future: _profileFuture,
         builder: (context, snapshot) => ComponentsScreen(
-          key: _marketKey, headerSearch: _marketSearch,
+          key: _marketKey, headerSearch: _marketSearch, onOpenConversation: _openChat,
           favorites: _favorites, onOpenFavorites: _openFavorites,
            projectFavorites: _projectFavorites, onProjectSavedChanged: _homeProjectSaved,
           initialSearch: _catalogQuery, initialComponentId: _catalogComponentId,
