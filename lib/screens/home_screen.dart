@@ -136,10 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? () => setState(() => _catalog = _loadCatalog()) : null,
                       icon: const Icon(Icons.refresh, size: 20),
                     ),
-                    TextButton.icon(onPressed: () => widget.onNavigate(2),
-                      label: const Text('View marketplace'),
-                      icon: const Icon(Icons.arrow_forward, size: 18),
-                      iconAlignment: IconAlignment.end),
+                    TextButton(onPressed: () => widget.onNavigate(2),
+                      child: const Text('View marketplace')),
                   ]);
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -159,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     else if (preview.isEmpty && !snapshot.hasError)
                       const Text('No marketplace products yet.')
                     else if (preview.isNotEmpty)
-                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: true, autoplayInitially: false,
+                      RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: true, showNavigationArrows: false, autoplayInitially: false,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 14,
                         cards: [for (final product in preview) _product(product)])),
                     const SizedBox(height: 28),
