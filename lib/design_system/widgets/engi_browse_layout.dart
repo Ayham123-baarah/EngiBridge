@@ -15,9 +15,11 @@ class EngiBrowseHeading extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
     final theme = Theme.of(context);
     final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(eyebrow, style: theme.textTheme.labelSmall?.copyWith(
-        color: EngiColors.accentDark, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
-      SizedBox(height: compact ? 3 : 8),
+      if (eyebrow.isNotEmpty) ...[
+        Text(eyebrow, style: theme.textTheme.labelSmall?.copyWith(
+          color: EngiColors.accentDark, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
+        SizedBox(height: compact ? 3 : 8),
+      ],
       Text(title, style: theme.textTheme.headlineMedium?.copyWith(
         fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
         letterSpacing: -.7, fontWeight: FontWeight.w700, color: EngiColors.primary)),
