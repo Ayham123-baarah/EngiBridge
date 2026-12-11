@@ -115,6 +115,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('favorite stays at the trailing edge of the summary', (tester) async {
+    tester.view.physicalSize = const Size(1180, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: EngiProductDetails(
+        name: 'Component', category: 'Boards', price: '₪20', description: 'Description',
+        supplier: 'Supplier', image: const Icon(Icons.memory), hasImage: true,
+        isStudentListing: false, showCategory: false,
+        favorite: IconButton(key: const ValueKey('detail-favorite'),
+          onPressed: () {}, icon: const Icon(Icons.favorite_border)),
+      ),
+    ))));
+    final favorite = tester.getRect(find.byKey(const ValueKey('detail-favorite')));
+    final summary = tester.getRect(find.byType(Card).at(1));
+    expect(summary.right - favorite.right, lessThanOrEqualTo(24));
+    expect(find.text('Boards'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('related and recently viewed cards use the same fixed column width', (tester) async {
     tester.view.physicalSize = const Size(1180, 1000);
     tester.view.devicePixelRatio = 1;
