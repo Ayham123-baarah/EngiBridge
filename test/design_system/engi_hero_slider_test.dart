@@ -100,7 +100,7 @@ void main() {
     expect(find.byType(IconButton), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('hero animates copy without blanking or painting two slides', (tester) async {
+  testWidgets('hero slides horizontally with continuous viewport coverage', (tester) async {
     tester.view.physicalSize = const Size(1180, 850);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -111,20 +111,27 @@ void main() {
     await tester.pumpAndSettle();
     final banner = tester.getRect(find.byType(Card));
     await tester.pump(const Duration(seconds: 6));
-    final motion = find.byKey(const ValueKey('hero-copy-motion'));
-    expect(tester.widget<Transform>(motion).transform.storage[12], greaterThan(0));
-    for (final ms in [0, 95, 95, 190, 100]) {
+    final incoming = find.byKey(const ValueKey('hero-incoming'));
+    final outgoing = find.byKey(const ValueKey('hero-outgoing'));
+    for (final ms in [0, 130, 130, 130]) {
       await tester.pump(Duration(milliseconds: ms));
       expect(find.text('Great ideas start here.'), findsOneWidget);
-      expect(find.text('Build something extraordinary.'), findsNothing);
-      expect(find.byType(FilledButton), findsOneWidget);
-      expect(find.byType(Image), findsOneWidget);
-      expect(find.descendant(of: find.byType(EngiHeroSlider),
-        matching: find.byType(AnimatedSwitcher)), findsNothing);
+      expect(find.text('Build something extraordinary.'), findsOneWidget);
+      final enter = tester.widget<FractionalTranslation>(incoming).translation.dx;
+      final leave = tester.widget<FractionalTranslation>(outgoing).translation.dx;
+      expect(enter, inInclusiveRange(0, 1));
+      expect(leave, inInclusiveRange(-1, 0));
+      expect(enter - leave, closeTo(1, .0001));
       expect(tester.getRect(find.byType(Card)), banner);
       expect(tester.takeException(), isNull);
     }
-    expect(tester.widget<Transform>(motion).transform.storage[12], closeTo(0, .01));
+    await tester.pumpAndSettle();
+    expect(outgoing, findsNothing);
+    expect(incoming, findsNothing);
+    expect(find.text('Build something extraordinary.'), findsNothing);
+    expect(find.text('Great ideas start here.'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(tester.getRect(find.byType(Card)), banner);
     await tester.pumpWidget(const SizedBox());
   });
 
