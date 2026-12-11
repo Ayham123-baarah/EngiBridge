@@ -12,10 +12,11 @@ import 'project_team_dialog.dart';
 
 class PublishHardwareProjectScreen extends StatefulWidget {
   const PublishHardwareProjectScreen({super.key, required this.repository,
-    required this.categories, this.initial});
+    required this.categories, this.initial, this.modal = false});
   final HardwareProjectsRepository repository;
   final List<HardwareProjectCategory> categories;
   final HardwareProject? initial;
+  final bool modal;
   @override
   State<PublishHardwareProjectScreen> createState() => _PublishHardwareProjectScreenState();
 }
@@ -713,9 +714,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       onPopInvokedWithResult: (didPop, _) { if (!didPop) _leave(); },
       child: Scaffold(
         appBar: AppBar(automaticallyImplyLeading: false,
-          leading: IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
+          leading: widget.modal ? null : IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
             icon: const Icon(Icons.arrow_back)),
-          title: const Text('Project workspace')),
+          title: Text(widget.modal ? (widget.initial == null ? 'Publish a project' : 'Edit project') : 'Project workspace'),
+          actions: [if (widget.modal) IconButton(tooltip: 'Close project editor',
+            onPressed: _busy || _initializing ? null : _leave, icon: const Icon(Icons.close)), const SizedBox(width: 8)]),
         bottomNavigationBar: _initializing || _loadFailed ? null : SafeArea(top: false,
           child: DecoratedBox(
             decoration: BoxDecoration(color: scheme.surface,
@@ -736,7 +739,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                   Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 10, runSpacing: 8, children: [
                     OutlinedButton.icon(onPressed: _busy ? null : () => _next(exit: true),
-                      icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Save & exit')),
+                      icon: const Icon(Icons.save_outlined, size: 18), label: Text(widget.modal ? 'Save as draft' : 'Save & exit')),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       if (_step > 0) TextButton.icon(onPressed: _busy ? null : () => _goToStep(_step - 1),
                         icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back')),
