@@ -8,6 +8,7 @@ import '../design_system/widgets/engi_loading_cards.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_workspace_header.dart';
 import '../design_system/widgets/engi_context_search.dart';
+import '../design_system/widgets/engi_workspace_modal.dart';
 import '../design_system/widgets/engi_browse_layout.dart';
 import '../services/auth_session.dart';
 import '../models/messaging.dart';
@@ -302,14 +303,19 @@ class ComponentsScreenState extends State<ComponentsScreen> {
 
   Future<void> _manageMyListings({bool create = false}) async {
     if (create) {
-      final created = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      final created = await showEngiWorkspaceModal<bool>(context, title: 'Sell a component', maxWidth: 820,
         builder: (routeContext) => CreateListingPage(
+          modal: true,
           repository: widget.marketplaceRepository,
           onSubmitted: (_) => Navigator.of(routeContext).pop(true),
           onCancel: () => Navigator.of(routeContext).pop(false),
         ),
-      ));
+      );
       if (!mounted || created != true) return;
+      setState(() { _listingRevision++; });
+      widget.onCatalogChanged?.call();
+      EngiNotice.show(context, 'Listing submitted for admin review.', kind: EngiNoticeKind.success);
+      return;
     }
     if (!mounted) return;
     if (_mine && !create && _details == null) return;
