@@ -252,11 +252,11 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         return;
       }
     }
-    final created = await showEngiWorkspaceModal<bool>(context, title: 'Publish a project', maxWidth: 1180,
+    final created = await showEngiWorkspaceModal<bool>(context, title: 'Publish a project', maxWidth: 1180, maxHeight: 900,
       builder: (_) => PublishHardwareProjectScreen(modal: true, repository: widget.repository, categories: _categories));
     if (!mounted || created != true) return;
     widget.onProjectsChanged?.call();
-    _cache.clear();
+    _invalidateCache();
     await _load();
   }
 
@@ -286,7 +286,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
         return;
       }
-      await showEngiWorkspaceModal<bool>(context, title: 'Edit project', maxWidth: 1180,
+      await showEngiWorkspaceModal<bool>(context, title: 'Edit project', maxWidth: 1180, maxHeight: 900,
         builder: (_) => PublishHardwareProjectScreen(modal: true, repository: widget.repository, categories: _categories, initial: project));
       if (mounted) {
         widget.onProjectsChanged?.call();
@@ -631,7 +631,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
   ]);
 
   Widget _embeddedContent() => EngiPageScroll(
-    maxWidth: 1180, showBackToTop: true,
+    maxWidth: 1180, maxHeight: 900, showBackToTop: true,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
         final title = Text('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
