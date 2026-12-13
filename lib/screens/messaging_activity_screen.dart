@@ -11,7 +11,6 @@ import '../services/messaging_realtime.dart';
 import '../services/messaging_visibility.dart';
 import '../models/messaging.dart';
 import '../utils/group_message_notifications.dart';
-import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
 String notificationAge(DateTime date, DateTime now) {
