@@ -45,7 +45,7 @@ class _EngiHoverState extends State<EngiHover> {
               borderRadius: BorderRadius.circular(10),
               boxShadow: active ? [
                 BoxShadow(color: Theme.of(context).colorScheme.shadow.withValues(alpha: .16),
-                  blurRadius: 16, offset: const Offset(0, 5)),
+                  blurRadius: 22, offset: const Offset(0, 6)),
               ] : const [],
             ) : null,
             child: widget.child,

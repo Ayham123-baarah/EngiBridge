@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
 
-/// Original line-drawn bridge and a compact EB monogram.
+/// Engineering bridge mark with a copper arch and a compact EB monogram.
 /// Both variants are rendered in Flutter, without an image or font dependency.
 class EngiBrand extends StatelessWidget {
   const EngiBrand({
@@ -24,8 +24,11 @@ class EngiBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onBrown ? EngiColors.canvas : Theme.of(context).colorScheme.onSurface;
-    final background = onBrown ? (Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary) : Theme.of(context).colorScheme.surface;
+    final theme = Theme.of(context);
+    final foreground = onBrown ? EngiColors.canvas : theme.colorScheme.onSurface;
+    final background = onBrown ? EngiColors.primary : Colors.transparent;
+    final copper = theme.brightness == Brightness.dark || onBrown
+        ? EngiColors.darkAction : EngiColors.accent;
     if (vertical) {
       return Semantics(
         label: 'EngiBridge',
@@ -40,9 +43,9 @@ class EngiBrand extends StatelessWidget {
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: foreground.withValues(alpha: .35)),
+                border: Border.all(color: copper.withValues(alpha: .25)),
               ),
-              child: CustomPaint(painter: _BridgePainter(foreground)),
+              child: CustomPaint(painter: _BridgePainter(foreground, accent: copper)),
             ),
             SizedBox(height: compact ? 6 : 10),
             Text('EngiBridge', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -64,7 +67,7 @@ class EngiBrand extends StatelessWidget {
             decoration: BoxDecoration(
               color: background,
               borderRadius: BorderRadius.circular(EngiRadius.sm),
-              border: Border.all(color: foreground.withValues(alpha: 0.45)),
+              border: Border.all(color: copper.withValues(alpha: .25)),
             ),
             padding: const EdgeInsets.all(5),
             child: compact && showMonogram
@@ -73,7 +76,7 @@ class EngiBrand extends StatelessWidget {
                     children: [
                       Expanded(
                         child: CustomPaint(
-                          painter: _BridgePainter(foreground),
+                          painter: _BridgePainter(foreground, accent: copper),
                           child: const SizedBox.expand(),
                         ),
                       ),
@@ -86,7 +89,7 @@ class EngiBrand extends StatelessWidget {
                       )),
                     ],
                   )
-                : CustomPaint(painter: _BridgePainter(foreground)),
+                : CustomPaint(painter: _BridgePainter(foreground, accent: copper)),
           ),
           if (!markOnly) SizedBox(width: compact ? 8 : 10),
           if (!markOnly) Flexible(
@@ -96,7 +99,7 @@ class EngiBrand extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: foreground,
-                fontFamilyFallback: const ['Inter', 'Arial'],
+                fontFamily: 'Manrope',
                 fontWeight: FontWeight.w700,
                 fontSize: compact ? 20 : 22,
                 letterSpacing: -0.6,
@@ -155,21 +158,24 @@ class _BridgePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
+    // Two towers, tension cables and the rising copper deck.
     final bridge = Path()
-      ..moveTo(2, 27)..lineTo(42, 27)
-      ..moveTo(11, 30)..lineTo(11, 5)
-      ..moveTo(33, 30)..lineTo(33, 5)
-      ..moveTo(2, 17)..lineTo(11, 8)
-      ..quadraticBezierTo(22, 32, 33, 8)
-      ..lineTo(42, 17);
+      ..moveTo(4, 24)..lineTo(4, 20)..lineTo(14, 8)
+      ..lineTo(14, 25)
+      ..moveTo(14, 4)..lineTo(14, 8)
+      ..lineTo(22, 16)..lineTo(30, 8)
+      ..lineTo(30, 25)
+      ..moveTo(30, 4)..lineTo(30, 8)
+      ..lineTo(40, 20)..lineTo(40, 24)
+      ..moveTo(8, 21)..lineTo(14, 12)
+      ..moveTo(18, 14)..lineTo(18, 25)
+      ..moveTo(22, 16)..lineTo(22, 24)
+      ..moveTo(26, 14)..lineTo(26, 25)
+      ..moveTo(36, 21)..lineTo(30, 12);
     canvas.drawPath(bridge, stroke);
-    for (final x in [16.0, 22.0, 28.0]) {
-      final t = (x - 11) / 22;
-      final y = 8 + 48 * t * (1 - t);
-      canvas.drawLine(Offset(x, y), Offset(x, 27), stroke);
-    }
-    canvas.drawLine(const Offset(2, 31), const Offset(42, 31),
-        stroke..color = accent..strokeWidth = lineWidth);
+    final deck = Path()..moveTo(2, 30)
+      ..quadraticBezierTo(22, 19, 42, 30);
+    canvas.drawPath(deck, stroke..color = accent..strokeWidth = lineWidth * 1.45);
     canvas.restore();
   }
 

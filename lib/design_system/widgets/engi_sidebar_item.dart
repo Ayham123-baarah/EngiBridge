@@ -23,7 +23,8 @@ class EngiSidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = selected ? scheme.primary : scheme.onSurface;
+    final selectedInk = dark ? EngiColors.darkAction : EngiColors.actionText;
+    final foreground = selected ? selectedInk : scheme.onSurface;
     final selectedBackground = dark ? EngiColors.darkSelection : EngiColors.lightSelection;
     final pending = count ?? 0;
     final item = Padding(
@@ -46,7 +47,7 @@ class EngiSidebarItem extends StatelessWidget {
             child: Stack(alignment: AlignmentDirectional.centerStart, children: [
               if (quietSelection && selected)
                 PositionedDirectional(start: 0, top: 3, bottom: 3, child: Container(width: 3,
-                  decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(3)))),
+                  decoration: BoxDecoration(color: selectedInk, borderRadius: BorderRadius.circular(3)))),
               Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
               if (quietSelection && !compact) const SizedBox(width: 6),
               Icon(icon, size: 21, color: foreground),

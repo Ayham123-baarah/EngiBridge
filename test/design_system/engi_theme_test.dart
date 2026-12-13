@@ -12,12 +12,16 @@ double contrast(Color a, Color b) {
 void main() {
   test('light theme uses approved warm palette', () {
     final theme = EngiTheme.light;
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFF9F6F1));
-    expect(theme.colorScheme.surface, const Color(0xFFFFF9F2));
-    expect(theme.colorScheme.outlineVariant, const Color(0xFFE7DCCD));
-    expect(theme.colorScheme.primary, const Color(0xFF85491F));
-    expect(theme.colorScheme.primaryContainer, const Color(0xFFC2854D));
+    expect(theme.scaffoldBackgroundColor, const Color(0xFFF9F6F2));
+    expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
+    expect(theme.colorScheme.outlineVariant, const Color(0xFFE8DCCF));
+    expect(theme.colorScheme.primary, const Color(0xFF172A37));
+    expect(theme.colorScheme.primaryContainer, const Color(0xFFB87333));
     expect(theme.navigationBarTheme.backgroundColor, EngiColors.surface);
+  });
+  test('Arabic and English use bundled identity fonts', () {
+    expect(EngiTheme.light.textTheme.bodyMedium?.fontFamily, 'Manrope');
+    expect(EngiTheme.forLocale(Brightness.dark, const Locale('ar')).textTheme.bodyMedium?.fontFamily, 'IBMPlexSansArabic');
   });
   test('dark theme headings and card actions have readable contrast', () {
     final theme = EngiTheme.dark;

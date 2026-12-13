@@ -163,10 +163,10 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
     final copyWidth = (wide ? width * .55 : width) - inset * 2;
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       letterSpacing: 2, fontWeight: FontWeight.w700,
-      color: theme.colorScheme.primary);
+      color: theme.brightness == Brightness.dark ? EngiColors.darkAction : EngiColors.actionText);
     final titleStyle = theme.textTheme.headlineLarge?.copyWith(
       fontWeight: FontWeight.w700,
-      color: theme.colorScheme.primary, height: 1.19, letterSpacing: .35);
+      color: theme.colorScheme.primary, height: 1.19, letterSpacing: -.5);
     final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
       height: 1.5, letterSpacing: .25);
 
@@ -203,8 +203,8 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
     final action = FilledButton.icon(
       onPressed: item.$6 >= 0 ? () => widget.onNavigate(item.$6) : null,
       style: FilledButton.styleFrom(
-        backgroundColor: EngiColors.accent,
-        foregroundColor: EngiColors.accentInk,
+        backgroundColor: theme.colorScheme.primaryContainer,
+        foregroundColor: theme.colorScheme.onPrimaryContainer,
       ),
       icon: const Icon(Icons.arrow_forward, size: 18),
       label: EngiText(item.$4),
@@ -250,7 +250,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
           )),
         SizedBox(width: width * .55,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 290),
+            constraints: const BoxConstraints(minHeight: 270),
             child: copy,
           )),
       ]) : Column(mainAxisSize: MainAxisSize.min,

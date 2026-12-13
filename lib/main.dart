@@ -26,8 +26,8 @@ class MyApp extends StatelessWidget {
     return ListenableBuilder(listenable: appPreferences, builder: (context, _) => MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'EngiBridge',
-      theme: EngiTheme.light,
-      darkTheme: EngiTheme.dark,
+      theme: EngiTheme.forLocale(Brightness.light, appPreferences.locale),
+      darkTheme: EngiTheme.forLocale(Brightness.dark, appPreferences.locale),
       themeMode: appPreferences.themeMode,
       locale: appPreferences.locale,
       supportedLocales: const [Locale('en'), Locale('ar')],

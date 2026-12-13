@@ -237,8 +237,8 @@ class EngiProductCard extends StatelessWidget {
                           final button = FilledButton(
                             onPressed: onDetails,
                             style: FilledButton.styleFrom(
-                              backgroundColor: EngiColors.accent,
-                              foregroundColor: EngiColors.accentInk,
+                              backgroundColor: theme.colorScheme.primaryContainer,
+                              foregroundColor: theme.colorScheme.onPrimaryContainer,
                               minimumSize: const Size(0, 40),
                               padding: const EdgeInsets.symmetric(horizontal: 12)),
                             child: const EngiText('Details'),
@@ -294,8 +294,8 @@ class EngiProductCard extends StatelessWidget {
         final button = FilledButton(
           onPressed: onDetails,
           style: FilledButton.styleFrom(
-            backgroundColor: EngiColors.accent,
-            foregroundColor: EngiColors.accentInk,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            foregroundColor: theme.colorScheme.onPrimaryContainer,
             minimumSize: const Size(0, 36),
             padding: const EdgeInsets.symmetric(horizontal: 10)),
           child: const EngiText('Details', maxLines: 1));
@@ -311,7 +311,8 @@ class EngiProductCard extends StatelessWidget {
                   tooltip: context.tr('Quick view'), onPressed: onQuickView,
                   icon: const Icon(Icons.visibility_outlined, size: 18),
                   style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).brightness == Brightness.dark
+                        ? EngiColors.darkAction : EngiColors.actionText,
                     minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
               ]))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
@@ -366,7 +367,8 @@ class EngiProductCard extends StatelessWidget {
             tooltip: context.tr('Quick view'), onPressed: onQuickView,
             icon: const Icon(Icons.visibility_outlined, size: 18),
             style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-              foregroundColor: Theme.of(context).colorScheme.primary, minimumSize: const Size(36, 36),
+              foregroundColor: Theme.of(context).brightness == Brightness.dark
+                        ? EngiColors.darkAction : EngiColors.actionText, minimumSize: const Size(36, 36),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
       ])),
       body: Column(mainAxisSize: MainAxisSize.min,
@@ -426,7 +428,8 @@ class EngiProductCard extends StatelessWidget {
                     icon: const Icon(Icons.visibility_outlined, size: 18),
                     style: IconButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.surface,
-                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).brightness == Brightness.dark
+                        ? EngiColors.darkAction : EngiColors.actionText,
                       minimumSize: const Size(36, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   )),
@@ -453,8 +456,8 @@ class EngiProductCard extends StatelessWidget {
                   final button = FilledButton(
                     onPressed: onDetails,
                     style: FilledButton.styleFrom(
-                      backgroundColor: EngiColors.accent,
-                      foregroundColor: EngiColors.accentInk,
+                      backgroundColor: theme.colorScheme.primaryContainer,
+                      foregroundColor: theme.colorScheme.onPrimaryContainer,
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),

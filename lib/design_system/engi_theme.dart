@@ -5,11 +5,14 @@ import 'design_tokens.dart';
 /// Central Material 3 theme. New screens should consume Theme.of(context),
 /// not hardcoded widget colors, so visual changes remain low-cost.
 abstract final class EngiTheme {
-  static ThemeData get light => _build(Brightness.light);
-  static ThemeData get dark => _build(Brightness.dark);
+  static ThemeData get light => forLocale(Brightness.light, const Locale('en'));
+  static ThemeData get dark => forLocale(Brightness.dark, const Locale('en'));
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData forLocale(Brightness brightness, Locale locale) {
     final isDark = brightness == Brightness.dark;
+    final arabic = locale.languageCode == 'ar';
+    final font = arabic ? 'IBMPlexSansArabic' : 'Manrope';
+    final fallback = arabic ? 'Manrope' : 'IBMPlexSansArabic';
     final surface = isDark ? EngiColors.darkSurface : EngiColors.surface;
     final background = isDark ? EngiColors.darkCanvas : EngiColors.background;
     final border = isDark ? EngiColors.darkBorder : EngiColors.border;
@@ -18,8 +21,8 @@ abstract final class EngiTheme {
       seedColor: EngiColors.caramel,
       brightness: brightness,
     ).copyWith(
-      primary: isDark ? EngiColors.darkAction : EngiColors.actionText,
-      onPrimary: isDark ? EngiColors.accentInk : Colors.white,
+      primary: isDark ? EngiColors.darkInk : EngiColors.primary,
+      onPrimary: isDark ? EngiColors.darkCanvas : Colors.white,
       primaryContainer: isDark ? EngiColors.darkAction : EngiColors.caramel,
       onPrimaryContainer: EngiColors.accentInk,
       secondary: isDark ? EngiColors.darkSuccess : EngiColors.success,
@@ -33,7 +36,7 @@ abstract final class EngiTheme {
       surfaceContainerLow: isDark ? EngiColors.darkRaised : EngiColors.softSurface,
       surfaceContainer: surface,
       surfaceContainerHigh: isDark ? EngiColors.darkRaised : EngiColors.lightSelection,
-      surfaceContainerHighest: isDark ? EngiColors.darkBorder : const Color(0xFFE7D0B7),
+      surfaceContainerHighest: isDark ? EngiColors.darkBorder : const Color(0xFFEDE5DC),
       onSurface: isDark ? EngiColors.darkInk : EngiColors.ink,
       onSurfaceVariant: isDark ? EngiColors.darkMuted : EngiColors.muted,
       outline: isDark ? const Color(0xFF758595) : EngiColors.strongBorder,
@@ -47,6 +50,7 @@ abstract final class EngiTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
+      fontFamily: font,
       visualDensity: VisualDensity.adaptivePlatformDensity,
     );
 
@@ -54,7 +58,7 @@ abstract final class EngiTheme {
       textTheme: base.textTheme.apply(
         bodyColor: scheme.onSurface,
         displayColor: scheme.onSurface,
-        fontFamilyFallback: const ['Inter', 'Tajawal', 'Arial'],
+        fontFamilyFallback: [fallback, 'Arial'],
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: surface,
@@ -66,8 +70,8 @@ abstract final class EngiTheme {
       ),
       cardTheme: CardThemeData(
         color: surface,
-        elevation: 1,
-        shadowColor: Colors.black.withValues(alpha: .09),
+        elevation: isDark ? 0 : 1,
+        shadowColor: Colors.black.withValues(alpha: .07),
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
@@ -77,7 +81,7 @@ abstract final class EngiTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: isDark ? EngiColors.darkRaised : surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: EngiSpace.md,
           vertical: EngiSpace.md,
@@ -91,7 +95,7 @@ abstract final class EngiTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(EngiRadius.sm),
-          borderSide: BorderSide(color: scheme.primary, width: 1.8),
+          borderSide: BorderSide(color: scheme.secondary, width: 1.8),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -108,6 +112,20 @@ abstract final class EngiTheme {
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: isDark ? EngiColors.darkAction : EngiColors.actionText,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: isDark ? 12 : 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.lg),
+          side: BorderSide(color: border)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(

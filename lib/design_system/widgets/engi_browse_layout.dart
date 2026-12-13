@@ -62,7 +62,7 @@ class EngiBrowseCategoryTile extends StatelessWidget {
             constraints: BoxConstraints(minHeight: compact ? 34 : 36),
             padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 5 : 6),
             decoration: BoxDecoration(
-              color: selected ? EngiColors.accent.withValues(alpha: .14) : Colors.transparent,
+              color: selected ? scheme.secondaryContainer : Colors.transparent,
               borderRadius: BorderRadius.circular(EngiRadius.md),
               border: Border.all(color: selected ? scheme.secondary : Colors.transparent)),
             child: Row(children: [
@@ -240,8 +240,8 @@ class EngiBrowseCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return EngiHover(scale: 1.008, lift: .008, shadow: true, scrollAware: true,
       child: Card(
-        key: cardKey, margin: EdgeInsets.zero, elevation: 2,
-        shadowColor: scheme.shadow.withValues(alpha: .20),
+        key: cardKey, margin: EdgeInsets.zero, elevation: theme.brightness == Brightness.dark ? 0 : 1,
+        shadowColor: scheme.shadow.withValues(alpha: .10),
         surfaceTintColor: Colors.transparent,
         color: scheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiBrowseMetrics.cardRadius),
