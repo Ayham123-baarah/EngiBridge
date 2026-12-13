@@ -172,7 +172,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           ]),
           if (!widget.floating) ...[
           const SizedBox(height: 4),
-          Text('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          EngiText('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _opening ? null : _newMessage,
@@ -798,7 +798,7 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
           icon: const Icon(Icons.add_circle_outline)),
         Expanded(child: Focus(onKeyEvent: _composerKey, child: TextField(key: const ValueKey('chat-draft'), controller: _draft,
           readOnly: _pendingId != null || _blocked, minLines: 1, maxLines: 4, maxLength: 2000,
-          decoration: InputDecoration(hintText: 'Write a message…', counterText: '', isDense: true,
+          decoration: InputDecoration(hintText: context.tr('Write a message…'), counterText: '', isDense: true,
             fillColor: _chatSurface(theme),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)),
