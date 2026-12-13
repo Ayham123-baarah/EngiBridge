@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_notice.dart';
 import '../design_system/widgets/engi_skeleton_rows.dart';
@@ -122,10 +123,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         throw const AuthApiException('This seller has not shared a WhatsApp number.');
       }
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Open WhatsApp?'),
-        content: const Text('You will leave EngiBridge to contact this seller.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continue'))],
+        title: const EngiText('Open WhatsApp?'),
+        content: const EngiText('You will leave EngiBridge to contact this seller.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Continue'))],
       ));
       if (!mounted || confirmed != true) return;
       final latest = await _session.authorizedRequest('GET', path);
@@ -145,16 +146,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Member profile')),
+    appBar: AppBar(title: const EngiText('Member profile')),
     body: ListenableBuilder(listenable: _session, builder: (context, _) {
-      if (!_session.isAuthenticated) return const Center(child: Text('Sign in to view this profile.'));
+      if (!_session.isAuthenticated) return const Center(child: EngiText('Sign in to view this profile.'));
       return Stack(fit: StackFit.expand, children: [
         FutureBuilder<ProfileIdentity>(future: _profile, builder: (context, snapshot) {
         if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) return const EngiPageScroll(child: EngiSkeletonRows());
         if (!snapshot.hasData) {
           return Center(child: TextButton(onPressed: () => setState(() {
             _profile = widget.repository.view(widget.userId);
-          }), child: const Text('Profile unavailable. Retry')));
+          }), child: const EngiText('Profile unavailable. Retry')));
         }
         final p = snapshot.data!;
         return EngiPageScroll(maxWidth: 1050, showBackToTop: true,
@@ -174,10 +175,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   }),
                 if (p.id != _session.user?.id)
                   FilledButton.icon(onPressed: _openingChat ? null : _message,
-                    icon: const Icon(Icons.chat_bubble_outline), label: const Text('Send message')),
+                    icon: const Icon(Icons.chat_bubble_outline), label: const EngiText('Send message')),
                 if (p.id != _session.user?.id && p.listings.isNotEmpty)
                   OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
-                    label: const Text('Contact via WhatsApp')),
+                    label: const EngiText('Contact via WhatsApp')),
               ]),
             listings: ProfilePortfolioListings(profile: p, favorites: widget.favorites,
               onRefresh: _refreshListings, refreshing: _refreshing, onOpen: (id) {
@@ -186,7 +187,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 widget.onListing!(id);
               } else {
                 Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Marketplace product')),
+                  appBar: AppBar(title: const EngiText('Marketplace product')),
                   body: ComponentsScreen(initialComponentId: 'listing:$id', favorites: widget.favorites,
                     projectFavorites: widget.projectFavorites, onProjectSavedChanged: widget.onSavedChanged),
                 )));
