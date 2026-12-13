@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,7 @@ class ProjectPlannerScreen extends StatelessWidget {
           children: [
             Icon(Icons.assignment_outlined, size: 60),
             SizedBox(height: 20),
-            Text(
+            EngiText(
               'AI Project Planner',
               style: TextStyle(
                 fontSize: 30,
