@@ -566,7 +566,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       Wrap(spacing: 10, runSpacing: 8, children: [
         OutlinedButton.icon(onPressed: () => _reviewDetails(item), icon: const Icon(Icons.visibility_outlined), label: const EngiText('Full details')),
         OutlinedButton.icon(onPressed: () => _reviewListing(item, false), icon: const Icon(Icons.close), label: const EngiText('Reject')),
-        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark),
+        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
           onPressed: () => _reviewListing(item, true), icon: const Icon(Icons.check), label: const EngiText('Approve')),
       ]),
     ]));
