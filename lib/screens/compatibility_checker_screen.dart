@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,7 @@ class CompatibilityCheckerScreen extends StatelessWidget {
           children: [
             Icon(Icons.electrical_services, size: 60),
             SizedBox(height: 20),
-            Text(
+            EngiText(
               'Compatibility Checker',
               textAlign: TextAlign.center,
               style: TextStyle(
