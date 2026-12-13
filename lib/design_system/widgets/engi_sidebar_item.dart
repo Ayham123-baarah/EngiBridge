@@ -42,16 +42,16 @@ class EngiSidebarItem extends StatelessWidget {
               borderRadius: BorderRadius.circular(EngiRadius.sm)),
             constraints: const BoxConstraints(minHeight: 48),
             padding: EdgeInsets.symmetric(horizontal: compact ? 0 : quietSelection ? 12 : EngiSpace.md, vertical: 8),
-            child: Stack(alignment: Alignment.centerLeft, children: [
+            child: Stack(alignment: AlignmentDirectional.centerStart, children: [
               if (quietSelection && selected)
-                Positioned(left: 0, top: 3, bottom: 3, child: Container(width: 3,
+                PositionedDirectional(start: 0, top: 3, bottom: 3, child: Container(width: 3,
                   decoration: BoxDecoration(color: EngiColors.accent, borderRadius: BorderRadius.circular(3)))),
               Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
               if (quietSelection && !compact) const SizedBox(width: 6),
               Icon(icon, size: 21, color: quietSelection && selected ? EngiColors.accent : foreground),
               if (!compact) ...[
                 const SizedBox(width: 12),
-                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: foreground))),
               ],
