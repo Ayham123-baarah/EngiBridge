@@ -9,7 +9,8 @@ class EngiDetailsPanel extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero, color: color, clipBehavior: Clip.antiAlias,
+    margin: EdgeInsets.zero, color: color == const Color(0xFFFFFBF3) && Theme.of(context).brightness == Brightness.dark
+      ? Theme.of(context).colorScheme.surface : color, clipBehavior: Clip.antiAlias,
     child: Padding(padding: padding, child: child),
   );
 }
