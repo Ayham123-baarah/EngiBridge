@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../screens/ai_tools_screen.dart';
@@ -45,7 +46,7 @@ class EngiHomeAiTools extends StatelessWidget {
         subtitle: 'Intelligent tools for every stage of your engineering journey.',
         actions: [
           EngiHover(child: TextButton.icon(onPressed: () => onOpen(AiToolsView.list),
-            label: const Text('Explore tools'), icon: const Icon(Icons.arrow_forward, size: 18),
+            label: const EngiText('Explore tools'), icon: const Icon(Icons.arrow_forward, size: 18),
             iconAlignment: IconAlignment.end)),
         ]),
       const SizedBox(height: 16),
@@ -154,15 +155,15 @@ class _AiToolCardState extends State<_AiToolCard> {
                             child: CustomPaint(painter: _EngineeringArtwork(widget.index)))),
                         ]),
                         const SizedBox(height: 14),
-                        Text(widget.title, style: titleStyle),
+                        EngiText(widget.title, style: titleStyle),
                         const SizedBox(height: 7),
                         ConstrainedBox(constraints: BoxConstraints(minHeight: 2 * lineHeight(bodyStyle, 14)),
-                          child: Text(widget.description, style: bodyStyle)),
+                          child: EngiText(widget.description, style: bodyStyle)),
                         const SizedBox(height: 8),
                         Divider(height: 16, color: Colors.white.withValues(alpha: .22)),
                         const SizedBox(height: 5),
                         Row(children: [
-                          Expanded(child: Text(widget.action, style: theme.textTheme.labelLarge?.copyWith(
+                          Expanded(child: EngiText(widget.action, style: theme.textTheme.labelLarge?.copyWith(
                             color: EngiColors.surface, fontWeight: FontWeight.w700))),
                           AnimatedSlide(offset: active ? const Offset(.15, -.15) : Offset.zero,
                             duration: duration, curve: Curves.easeOut,
