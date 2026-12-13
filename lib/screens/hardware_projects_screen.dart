@@ -482,7 +482,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         return Card(child: Padding(padding: const EdgeInsets.all(32), child: Center(child: Column(
           mainAxisSize: MainAxisSize.min, children: [
             Container(width: 64, height: 64, decoration: BoxDecoration(color: EngiColors.accent.withValues(alpha: .12), shape: BoxShape.circle),
-              child: const Icon(Icons.bookmark_border, size: 32, color: EngiColors.accentDark)),
+              child: const Icon(Icons.bookmark_border, size: 32, color: Theme.of(context).colorScheme.secondary)),
             const SizedBox(height: 14),
             EngiText(filtered ? 'No matching saved projects.' : 'No saved projects yet.', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
             const SizedBox(height: 8),
@@ -531,9 +531,9 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
 
   Widget _statusSummary() {
     final entries = <(String?, String, Color)>[
-      (null, 'All projects', EngiColors.primary),
-      ('APPROVED', 'Published', EngiColors.accentDark),
-      ('DRAFT', 'Draft', EngiColors.muted),
+      (null, 'All projects', Theme.of(context).colorScheme.primary),
+      ('APPROVED', 'Published', Theme.of(context).colorScheme.secondary),
+      ('DRAFT', 'Draft', Theme.of(context).colorScheme.onSurfaceVariant),
       ('PENDING', 'Pending', const Color(0xFF825510)),
       ('REJECTED', 'Rejected', Theme.of(context).colorScheme.error),
     ];
@@ -546,7 +546,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             selected: _status == entry.$1, button: true, child: Material(
               color: _status == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : Theme.of(context).colorScheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
-                side: BorderSide(color: _status == entry.$1 ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant)),
+                side: BorderSide(color: _status == entry.$1 ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.outlineVariant)),
               child: InkWell(key: ValueKey('project-status-${entry.$1 ?? 'all'}'),
                 borderRadius: BorderRadius.circular(10), onTap: () => setState(() => _status = entry.$1),
                 child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), child: Column(
@@ -927,9 +927,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
   Widget _heading(String label, IconData icon) => Row(children: [
     Container(width: 38, height: 38, decoration: BoxDecoration(
       color: EngiColors.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
-      child: Icon(icon, color: EngiColors.accentDark, size: 21)),
+      child: Icon(icon, color: Theme.of(context).colorScheme.secondary, size: 21)),
     const SizedBox(width: 10),
-    Expanded(child: Text(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
+    Expanded(child: EngiText(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
       fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
   ]);
 
@@ -940,7 +940,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       borderRadius: BorderRadius.circular(8),
     ),
     child: Text(label, style: const TextStyle(
-      color: EngiColors.accentDark, fontWeight: FontWeight.w700, fontSize: 12)),
+      color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700, fontSize: 12)),
   );
 
   Widget _fact(IconData icon, String label, String value) => Padding(
@@ -948,10 +948,10 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(width: 34, height: 34, decoration: BoxDecoration(
         color: EngiColors.accent.withValues(alpha: .09), borderRadius: BorderRadius.circular(9)),
-        child: Icon(icon, color: EngiColors.accentDark, size: 19)),
+        child: Icon(icon, color: Theme.of(context).colorScheme.secondary, size: 19)),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        EngiText(label, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 4),
         Text(value, style: Theme.of(context).textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.w700)),
@@ -1185,9 +1185,9 @@ class _ProjectAuthor extends StatelessWidget {
               if (username.isNotEmpty) Text('@$username', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 3),
               Text(memberId == null ? role : '$role · View profile',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: EngiColors.accentDark)),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.secondary)),
             ])),
-            if (memberId != null) const Icon(Icons.chevron_right, color: EngiColors.accentDark),
+            if (memberId != null) Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.secondary),
           ])),
         ),
       );
