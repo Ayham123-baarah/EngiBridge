@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,7 @@ class AiProjectAdvisorScreen extends StatelessWidget {
           children: [
             Icon(Icons.lightbulb_outline, size: 60),
             SizedBox(height: 20),
-            Text(
+            EngiText(
               'AI Project Advisor',
               style: TextStyle(
                 fontSize: 30,
