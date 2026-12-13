@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/favorites_store.dart';
-import '../design_tokens.dart';
+import '../../l10n/engi_localization.dart';
 
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({super.key, required this.store, required this.productKey});
@@ -13,7 +13,7 @@ class FavoriteButton extends StatelessWidget {
     builder: (context, _) {
       final saved = store.contains(productKey);
       return IconButton(
-        tooltip: saved ? 'Remove from favorites' : 'Add to favorites',
+        tooltip: context.tr(saved ? 'Remove from favorites' : 'Add to favorites'),
         onPressed: store.loading || store.busy(productKey) ? null : () async {
           if (!store.ready) await store.load();
           if (!context.mounted) return;
@@ -30,8 +30,8 @@ class FavoriteButton extends StatelessWidget {
             }
           }
         },
-        style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
-          foregroundColor: saved ? Colors.red.shade700 : EngiColors.primary,
+        style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
+          foregroundColor: saved ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary,
           minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         icon: Icon(saved ? Icons.favorite : Icons.favorite_border, size: 18),
       );
