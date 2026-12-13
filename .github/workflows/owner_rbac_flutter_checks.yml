@@ -1,13 +1,8 @@
 name: EngiBridge checks
 
+# Run the full checks on demand to conserve hosted Actions minutes.
 on:
-  pull_request:
-  push:
-    branches:
-      - main
-      - 'feature/**'
-      - 'chore/**'
-      - 'fix/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
