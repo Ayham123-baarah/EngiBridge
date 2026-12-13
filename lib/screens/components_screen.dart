@@ -708,7 +708,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
                 child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error))),
               const SizedBox(height: 12),
-              Align(alignment: Alignment.centerLeft, child: FilterChip(
+              Align(alignment: AlignmentDirectional.centerStart, child: FilterChip(
                 label: const EngiText('Featured only'), selected: featured,
                 onSelected: (value) => update(() => featured = value))),
             ],
@@ -811,7 +811,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
                   fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   if (!initialLoading) EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
-                  Text(initialLoading ? 'Loading components…' : _saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
+                  EngiText(initialLoading ? 'Loading components…' : _saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
                 ]),
               ]),
               if (widget.headerSearch != null)
@@ -825,19 +825,19 @@ class ComponentsScreenState extends State<ComponentsScreen> {
                     },
                     itemBuilder: (_) => [
                       for (final order in MarketplaceSort.values)
-                        CheckedPopupMenuItem(value: order.name, checked: order == _effectiveSort, child: Text(order.label)),
+                        CheckedPopupMenuItem(value: order.name, checked: order == _effectiveSort, child: EngiText(order.label)),
                       const PopupMenuDivider(),
-                      PopupMenuItem(value: 'refresh', enabled: !refreshing, child: const Text('Refresh products')),
+                      PopupMenuItem(value: 'refresh', enabled: !refreshing, child: const EngiText('Refresh products')),
                     ],
                     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [Text(_effectiveSort.label), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 18)])),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [EngiText(_effectiveSort.label), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 18)])),
                   ),
                 ])
               else Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 176, child: _filterField<MarketplaceSort>(
                 label: 'Sort by', value: _effectiveSort,
                 items: [for (final order in MarketplaceSort.values)
-                  DropdownMenuItem(value: order, child: Text(order.label, overflow: TextOverflow.ellipsis))],
+                  DropdownMenuItem(value: order, child: EngiText(order.label, overflow: TextOverflow.ellipsis))],
                 onChanged: (value) {
                   if (value != null) setState(() => _sort = value);
                 },
@@ -854,7 +854,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
           : const SizedBox.shrink()),
         SliverToBoxAdapter(child: error != null
           ? Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(children: [
-              const Expanded(child: Text('Could not refresh components.')),
+              const Expanded(child: EngiText('Could not refresh components.')),
               TextButton(onPressed: _refresh, child: const EngiText('Try again')),
             ])) : const SizedBox.shrink()),
         if (initialLoading)
@@ -873,7 +873,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             padding: const EdgeInsets.all(32), child: Center(child: Column(
               mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.favorite_border, size: 40), const SizedBox(height: 12),
-                Text(browse.products.isEmpty ? 'No favorite components yet.' : 'No matching favorites.'),
+                EngiText(browse.products.isEmpty ? 'No favorite components yet.' : 'No matching favorites.'),
                 TextButton(onPressed: browse.products.isEmpty ? _showExplore : _clearFilters,
                   child: EngiText(browse.products.isEmpty ? 'Explore components' : 'Reset filters')),
               ],
@@ -884,8 +884,8 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             child: Center(child: Column(children: [
               const Icon(Icons.search_off, size: 40),
               const SizedBox(height: 12),
-              Text(_priceError ?? 'No matching components.'),
-              TextButton(onPressed: _clearFilters, child: const Text('Reset search and filters')),
+              EngiText(_priceError ?? 'No matching components.'),
+              TextButton(onPressed: _clearFilters, child: const EngiText('Reset search and filters')),
             ]))))
         else if (items.isNotEmpty)
           SliverGrid(
@@ -917,17 +917,17 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             ],
             Expanded(child: EngiBackToTop(controller: _scroll, child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: Scrollbar(controller: _scroll, scrollbarOrientation: ScrollbarOrientation.right,
+              child: Scrollbar(controller: _scroll, scrollbarOrientation: context.isArabic ? ScrollbarOrientation.left : ScrollbarOrientation.right,
                 thumbVisibility: desktop, child: CustomScrollView(
                 controller: _scroll, primary: false,
                 slivers: [for (final sliver in slivers)
-                  SliverPadding(padding: EdgeInsets.only(right: horizontalInset), sliver: sliver)],
+                  SliverPadding(padding: EdgeInsetsDirectional.only(end: horizontalInset), sliver: sliver)],
               )),
             ))),
           ]);
-      return Padding(padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
+      return Padding(padding: EdgeInsetsDirectional.fromSTEB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: EdgeInsets.only(right: horizontalInset), child: _marketHeader(data)),
+          Padding(padding: EdgeInsetsDirectional.only(end: horizontalInset), child: _marketHeader(data)),
           Expanded(child: IndexedStack(index: _mine ? 1 : 0, sizing: StackFit.expand, children: [
             TickerMode(enabled: !_mine, child: ExcludeFocus(excluding: _mine, child: explore)),
             if (_visitedListings)
@@ -976,7 +976,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
               identical(authSession.user, owner)
                 ? MessagesScreen(viewerId: owner.id, repository: repository, initialConversation: chat, floating: true)
-                : const Center(child: Text('Session ended.'))),
+                : const Center(child: EngiText('Session ended.'))),
           ));
       }
     } on AuthApiException catch (e) {
@@ -1009,7 +1009,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         content: Text('Open WhatsApp to contact ${contact['sellerName']}?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Open WhatsApp')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Open WhatsApp')),
         ],
       ));
       if (!mounted || !identical(authSession.user, owner) || confirmed != true) return;
@@ -1143,14 +1143,14 @@ class ComponentsScreenState extends State<ComponentsScreen> {
                 TextButton(onPressed: () {
                   final id = _id(_details!['category_id']);
                   _clearFilters(); _selectCategory(id); setState(() => _details = null);
-                }, child: Text(data.category(_id(_details!['category_id'])))),
+                }, child: EngiText(data.category(_id(_details!['category_id'])))),
               ],
               if (_details!['subcategory_id'] != null) ...[
                 const Icon(Icons.chevron_right, size: 16),
                 TextButton(onPressed: () {
                   final id = _id(_details!['category_id']); final sub = _id(_details!['subcategory_id']);
                   _clearFilters(); _selectCategory(id); setState(() { _subcategoryId = sub; _details = null; });
-                }, child: Text(data.subcategory(_id(_details!['subcategory_id'])))),
+                }, child: EngiText(data.subcategory(_id(_details!['subcategory_id'])))),
               ],
             ]),
           Expanded(child: _productDetails(data)),
