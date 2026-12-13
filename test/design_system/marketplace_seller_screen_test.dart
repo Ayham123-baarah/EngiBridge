@@ -535,6 +535,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('Step 1 of 3 · Component information'), findsOneWidget);
+    final price = find.widgetWithText(TextFormField, 'Price per item');
+    final quantity = find.widgetWithText(TextFormField, 'Available quantity');
+    final description = find.widgetWithText(TextFormField, 'Description');
+    expect(tester.getTopLeft(price).dy, closeTo(tester.getTopLeft(quantity).dy, 1));
+    expect(tester.getTopLeft(description).dy, greaterThan(tester.getTopLeft(price).dy));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Use 5–120 characters'), findsOneWidget);
