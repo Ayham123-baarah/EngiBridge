@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -116,7 +117,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Resolve report?'),
       content: const Text('Confirm only after reviewing the reported issue. This does not automatically suspend the member.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Resolve'))],
     ));
     if (confirm != true || !mounted || _resolving || !identical(authSession.user, _owner)) return;
@@ -148,7 +149,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       title: const Text('Mark recent messages as read?'),
       content: const Text('This marks the currently loaded message notifications as read, including their read receipts. Project invitations are not changed.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Mark as read')),
       ],
     ));
@@ -189,7 +190,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
           clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: EdgeInsets.all(widget.onClose != null ? 14 : 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(widget.moderation ? 'Open reports' : 'Notifications',
+                Expanded(child: EngiText(widget.moderation ? 'Open reports' : 'Notifications',
                   style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
                 IconButton(tooltip: 'Refresh', onPressed: _loading ? null : () {
                   unawaited(_load());
@@ -207,14 +208,14 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                 ],
                 SizedBox(height: widget.onClose != null ? 6 : 16),
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  ChoiceChip(label: const Text('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
-                  ChoiceChip(label: const Text('Unread'), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),
+                  ChoiceChip(label: const EngiText('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
+                  ChoiceChip(label: const EngiText('Unread'), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),
                   if (widget.unreadCount != null)
                     ValueListenableBuilder<int>(valueListenable: widget.unreadCount!, builder: (_, count, _) => _countLabel(count)),
                 ]),
                 if (widget.onClose != null) Align(alignment: Alignment.centerRight, child: TextButton.icon(
                   onPressed: _marking || _loading || !_items.any((row) => row['readAt'] == null) ? null : _markRecentRead,
-                  icon: const Icon(Icons.done_all, size: 18), label: Text(_marking ? 'Updating…' : 'Mark recent as read'))),
+                  icon: const Icon(Icons.done_all, size: 18), label: EngiText(_marking ? 'Updating…' : 'Mark recent as read'))),
               ],
             ])),
             const Divider(height: 1),
@@ -226,7 +227,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                 borderRadius: BorderRadius.circular(10), child: ListTile(
                   leading: CircleAvatar(backgroundColor: theme.colorScheme.secondary.withValues(alpha: .12),
                     foregroundColor: theme.colorScheme.secondary, child: const Icon(Icons.group_add_outlined)),
-                  title: const Text('Project invitations'),
+                  title: const EngiText('Project invitations'),
                   subtitle: Text((_pendingInvitations ?? 0) > 0 ? '$_pendingInvitations pending' : 'View your invitations'),
                   trailing: const Icon(Icons.chevron_right), onTap: _openProjectInvitations,
                 ))),
