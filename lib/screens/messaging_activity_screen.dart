@@ -146,11 +146,11 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     }
     if (byChat.isEmpty) return;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Mark recent messages as read?'),
+      title: const EngiText('Mark recent messages as read?'),
       content: const Text('This marks the currently loaded message notifications as read, including their read receipts. Project invitations are not changed.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Mark as read')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Mark as read')),
       ],
     ));
     if (!mounted || confirmed != true || _marking || !identical(authSession.user, _owner)) return;
@@ -175,7 +175,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   }
 
   Widget _countLabel(int count) => Text('$count unread',
-    style: const TextStyle(color: EngiColors.accentDark, fontWeight: FontWeight.w700));
+    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: authSession, builder: (_, _) {
@@ -228,14 +228,14 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   leading: CircleAvatar(backgroundColor: theme.colorScheme.secondary.withValues(alpha: .12),
                     foregroundColor: theme.colorScheme.secondary, child: const Icon(Icons.group_add_outlined)),
                   title: const EngiText('Project invitations'),
-                  subtitle: Text((_pendingInvitations ?? 0) > 0 ? '$_pendingInvitations pending' : 'View your invitations'),
+                  subtitle: EngiText((_pendingInvitations ?? 0) > 0 ? '$_pendingInvitations pending' : 'View your invitations'),
                   trailing: const Icon(Icons.chevron_right), onTap: _openProjectInvitations,
                 ))),
             Expanded(child: items.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(widget.moderation ? Icons.flag_outlined : Icons.notifications_none, size: 46, color: theme.colorScheme.secondary),
                 const SizedBox(height: 12),
-                Text(_loading ? 'Loading…' : widget.moderation ? 'No open reports' : _unreadOnly ? 'You are all caught up' : 'No notifications yet'),
+                EngiText(_loading ? 'Loading…' : widget.moderation ? 'No open reports' : _unreadOnly ? 'You are all caught up' : 'No notifications yet'),
               ])))
               : ListView.separated(padding: const EdgeInsets.all(12), itemCount: items.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 5), itemBuilder: (context, index) {
