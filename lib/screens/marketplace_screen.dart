@@ -803,8 +803,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       );
     }
     final subs = _selectedCategory?.subcategories ?? [];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      DropdownButtonFormField<int>(
+    final category = DropdownButtonFormField<int>(
         key: const ValueKey('listing-category'),
         initialValue: _categoryId, isExpanded: true,
         decoration: const InputDecoration(labelText: 'Category'),
@@ -818,10 +817,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
           _subcategoryId = null;
         }),
         validator: (value) => value == null ? 'Select a category' : null,
-      ),
-      if (subs.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        DropdownButtonFormField<int>(
+      );
+    final subcategory = subs.isEmpty ? null : DropdownButtonFormField<int>(
           key: ValueKey('listing-subcategory-$_categoryId'),
           initialValue: _subcategoryId, isExpanded: true,
           decoration: const InputDecoration(labelText: 'Subcategory'),
@@ -832,12 +829,20 @@ class _CreateListingPageState extends State<CreateListingPage> {
           ],
           onChanged: _saving ? null : (id) => setState(() => _subcategoryId = id),
           validator: (value) => value == null ? 'Select a subcategory' : null,
-        ),
-      ],
-      if (_selectedCategory != null && subs.isEmpty)
-        const Padding(padding: EdgeInsets.only(top: 8),
-          child: Text('No subcategories for this category.')),
-    ]);
+        );
+    return LayoutBuilder(builder: (context, area) {
+      if (widget.modal && area.maxWidth >= 480 && subcategory != null) {
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: category), const SizedBox(width: 12), Expanded(child: subcategory),
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        category,
+        if (subcategory != null) ...[const SizedBox(height: 12), subcategory],
+        if (_selectedCategory != null && subs.isEmpty && !widget.modal)
+          const Padding(padding: EdgeInsets.only(top: 8), child: Text('No subcategories for this category.')),
+      ]);
+    });
   }
 
   @override
@@ -1142,8 +1147,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   );
 
   List<Widget> _informationFields(BuildContext context) => [
-      Text('Component information', style: _heading(context)),
-      const SizedBox(height: 18),
+      if (!widget.modal) ...[Text('Component information', style: _heading(context)), const SizedBox(height: 18)],
       TextFormField(
         controller: _title, enabled: !_saving, maxLength: 120,
         decoration: const InputDecoration(labelText: 'Component name',
@@ -1156,6 +1160,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       const SizedBox(height: 12),
       _categoryFields(),
       const SizedBox(height: 16),
+      if (!widget.modal) ...[
       TextFormField(
         controller: _description, enabled: !_saving,
         minLines: 4, maxLines: 6, maxLength: 5000,
@@ -1167,11 +1172,9 @@ class _CreateListingPageState extends State<CreateListingPage> {
           return n < 10 || n > 5000 ? 'Use 10–5000 characters' : null;
         },
       ),
-      const SizedBox(height: 16),
-      const Divider(),
-      const SizedBox(height: 12),
-      Text('Price and condition', style: _heading(context)),
-      const SizedBox(height: 16),
+        const SizedBox(height: 16), const Divider(), const SizedBox(height: 12),
+      ],
+      if (!widget.modal) ...[Text('Price and condition', style: _heading(context)), const SizedBox(height: 16)],
       LayoutBuilder(builder: (context, area) {
         final price = TextFormField(
           controller: _price, enabled: !_saving,
@@ -1201,7 +1204,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
               Expanded(child: price), const SizedBox(width: 16), Expanded(child: quantity)])
           : Column(children: [price, const SizedBox(height: 16), quantity]);
       }),
-      const SizedBox(height: 20),
+      SizedBox(height: widget.modal ? 10 : 20),
       const Text('Condition', style: TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       Wrap(spacing: 12, runSpacing: 8, children: [
@@ -1210,7 +1213,21 @@ class _CreateListingPageState extends State<CreateListingPage> {
             selectedColor: EngiColors.accent, showCheckmark: false,
             onSelected: _saving ? null : (_) => setState(() { _condition = condition.$1; _dirty = true; })),
       ]),
-      const SizedBox(height: 20),
+      if (widget.modal) ...[
+        const SizedBox(height: 12),
+      TextFormField(
+        controller: _description, enabled: !_saving,
+        minLines: 2, maxLines: 4, maxLength: 5000,
+        decoration: const InputDecoration(labelText: 'Description',
+          hintText: 'Describe the component, its condition and any known issues.',
+          alignLabelWithHint: true),
+        validator: (v) {
+          final n = (v ?? '').trim().runes.length;
+          return n < 10 || n > 5000 ? 'Use 10–5000 characters' : null;
+        },
+      ),
+      ],
+      SizedBox(height: widget.modal ? 0 : 20),
   ];
 
   void _advanceStep() {
@@ -1234,7 +1251,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final theme = Theme.of(context);
     Widget stepPage(int index, Widget child) => ExcludeFocus(excluding: index != _step,
       child: SingleChildScrollView(primary: false,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), child: child));
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16), child: child));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 10), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1244,18 +1261,23 @@ class _CreateListingPageState extends State<CreateListingPage> {
           Row(children: [
             for (var index = 0; index < _steps.length; index++) ...[
               if (index > 0) const SizedBox(width: 6),
-              Expanded(child: AnimatedContainer(duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero : const Duration(milliseconds: 180), height: 4,
-                decoration: BoxDecoration(color: index <= _step ? EngiColors.accent : theme.colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(4)))),
+              Expanded(child: Row(children: [
+                CircleAvatar(radius: 12, backgroundColor: index <= _step ? EngiColors.accent : theme.colorScheme.surface,
+                  foregroundColor: index <= _step ? EngiColors.accentInk : theme.colorScheme.onSurface,
+                  child: index < _step ? const Icon(Icons.check, size: 15) : Text('${index + 1}', style: theme.textTheme.labelSmall)),
+                const SizedBox(width: 6),
+                Expanded(child: Text(const ['Information', 'Photos & specs', 'Review'][index],
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: index == _step ? FontWeight.w700 : FontWeight.w400))),
+              ])),
             ],
           ]),
         ],
       )),
       const Divider(height: 1),
       Expanded(child: IndexedStack(index: _step, children: [
-        stepPage(0, _panel(Form(key: _formKey, onChanged: () => setState(() => _dirty = true),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _informationFields(context))))),
+        stepPage(0, Form(key: _formKey, onChanged: () => setState(() => _dirty = true),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _informationFields(context)))),
         stepPage(1, _panel(Form(key: _mediaKey, onChanged: () => setState(() => _dirty = true),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _photoPicker(), const Divider(), const SizedBox(height: 12), _specificationEditor(),
@@ -1425,7 +1447,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
             icon: const Icon(Icons.arrow_back)),
           actions: [if (widget.modal) IconButton(tooltip: 'Close listing editor',
             onPressed: _saving || _picking ? null : _cancel, icon: const Icon(Icons.close)), const SizedBox(width: 8)],
-          title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing'),
+          title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing',
+            style: widget.modal ? Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary) : null),
         ),
         body: body,
       ),
