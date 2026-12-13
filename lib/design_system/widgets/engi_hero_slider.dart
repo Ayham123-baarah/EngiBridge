@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
@@ -162,10 +163,10 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
     final copyWidth = (wide ? width * .55 : width) - inset * 2;
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       letterSpacing: 2, fontWeight: FontWeight.w700,
-      color: EngiColors.accentDark);
+      color: theme.colorScheme.secondary);
     final titleStyle = theme.textTheme.headlineLarge?.copyWith(
       fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
-      color: EngiColors.primary, height: 1.19, letterSpacing: .35);
+      color: theme.colorScheme.primary, height: 1.19, letterSpacing: .35);
     final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
       height: 1.5, letterSpacing: .25);
 
@@ -176,7 +177,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
       final defaults = DefaultTextStyle.of(context);
       for (final value in values) {
         final painter = TextPainter(
-          text: TextSpan(text: value, style: defaults.style.merge(style)),
+          text: TextSpan(text: context.tr(value), style: defaults.style.merge(style)),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
           locale: Localizations.maybeLocaleOf(context),
@@ -195,7 +196,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
           height: slotHeight(values, style),
           child: Align(
             alignment: AlignmentDirectional.topStart,
-            child: Text(value, style: style),
+            child: EngiText(value, style: style),
           ),
         );
 
@@ -206,7 +207,7 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
         foregroundColor: EngiColors.accentInk,
       ),
       icon: const Icon(Icons.arrow_forward, size: 18),
-      label: Text(item.$4),
+      label: EngiText(item.$4),
     );
     final copy = Padding(
       padding: EdgeInsets.all(inset),
@@ -234,16 +235,16 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
       child: wide ? Stack(children: [
         // Extend the image behind the light copy area rather than fading
         // into the right-hand subject. Keep text above the image.
-        Positioned(right: 0, top: 0, bottom: 0, width: width * .55,
+        PositionedDirectional(end: 0, top: 0, bottom: 0, width: width * .55,
           child: IgnorePointer(
             child: ShaderMask(
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
                 colors: [Colors.transparent, Color(0x33FFFFFF), Colors.white, Colors.white],
                 stops: [0, .18, .32, 1],
-              ).createShader(bounds),
+              ).createShader(bounds, textDirection: Directionality.of(context)),
               child: _visual(index),
             ),
           )),
