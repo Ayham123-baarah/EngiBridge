@@ -523,7 +523,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
         barrierColor: Colors.black.withValues(alpha: .10),
         transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
-        pageBuilder: (routeContext, _, _) => Align(alignment: Alignment.centerRight,
+        pageBuilder: (routeContext, _, _) => Align(alignment: AlignmentDirectional.centerEnd,
           child: Material(
             color: Theme.of(routeContext).colorScheme.surface, elevation: 16,
             child: SizedBox(width: MediaQuery.sizeOf(routeContext).width.clamp(0.0, 400.0).toDouble(),
@@ -537,7 +537,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ))),
           )),
         transitionBuilder: (_, animation, _, child) => SlideTransition(
-          position: Tween(begin: const Offset(1, 0), end: Offset.zero)
+          position: Tween(begin: Offset(context.isArabic ? -1 : 1, 0), end: Offset.zero)
             .animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
           child: child),
       );
