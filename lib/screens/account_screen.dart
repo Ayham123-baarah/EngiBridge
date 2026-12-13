@@ -110,7 +110,7 @@ class _AccountScreenState extends State<AccountScreen> {
   );
 
   TextStyle? _heading(BuildContext context) => Theme.of(context).textTheme.headlineSmall?.copyWith(
-    fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary);
+    fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary);
 
   Widget _identity(BuildContext context) => ProfileIdentityHeader(
     name: widget.displayName, identity: widget.identity, subtitle: '${context.tr(_role)} · ${context.tr('Your private account')}',
