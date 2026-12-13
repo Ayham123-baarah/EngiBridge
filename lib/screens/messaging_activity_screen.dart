@@ -187,7 +187,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
         child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(widget.onClose == null ? 16 : 0),
           clipBehavior: Clip.antiAlias, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: EdgeInsets.all(widget.onClose != null ? 14 : 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: Text(widget.moderation ? 'Open reports' : 'Notifications',
                   style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
@@ -197,24 +197,39 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                 }, icon: const Icon(Icons.refresh)),
                 if (widget.onClose != null) IconButton(tooltip: 'Close notifications', onPressed: widget.onClose, icon: const Icon(Icons.close)),
               ]),
-              Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
+              if (widget.onClose == null) Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
+                if (widget.onClose == null) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(onPressed: _openProjectInvitations,
                   icon: const Icon(Icons.group_add_outlined), label: Text((_pendingInvitations ?? 0) > 0
                     ? 'Project invitations ($_pendingInvitations)' : 'Project invitations')),
-                const SizedBox(height: 16),
+                ],
+                SizedBox(height: widget.onClose != null ? 6 : 16),
                 Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   ChoiceChip(label: const Text('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
                   ChoiceChip(label: const Text('Unread'), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),
                   if (widget.unreadCount != null)
                     ValueListenableBuilder<int>(valueListenable: widget.unreadCount!, builder: (_, count, _) => _countLabel(count)),
                 ]),
+                if (widget.onClose != null) Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                  onPressed: _marking || _loading || !_items.any((row) => row['readAt'] == null) ? null : _markRecentRead,
+                  icon: const Icon(Icons.done_all, size: 18), label: Text(_marking ? 'Updating…' : 'Mark recent as read'))),
               ],
             ])),
             const Divider(height: 1),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
             if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
+            if (widget.onClose != null && (!_unreadOnly || (_pendingInvitations ?? 0) > 0)) Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Material(
+                color: (_pendingInvitations ?? 0) > 0 ? theme.colorScheme.secondary.withValues(alpha: .09) : Colors.transparent,
+                borderRadius: BorderRadius.circular(10), child: ListTile(
+                  leading: CircleAvatar(backgroundColor: theme.colorScheme.secondary.withValues(alpha: .12),
+                    foregroundColor: theme.colorScheme.secondary, child: const Icon(Icons.group_add_outlined)),
+                  title: const Text('Project invitations'),
+                  subtitle: Text((_pendingInvitations ?? 0) > 0 ? '$_pendingInvitations pending' : 'View your invitations'),
+                  trailing: const Icon(Icons.chevron_right), onTap: _openProjectInvitations,
+                ))),
             Expanded(child: items.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(widget.moderation ? Icons.flag_outlined : Icons.notifications_none, size: 46, color: theme.colorScheme.secondary),
@@ -239,7 +254,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   final summary = count > 0 ? '$count unread' : '$total recent';
                   return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha: .09) : theme.colorScheme.surface,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .4) : theme.colorScheme.outlineVariant)),
+                      side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .35) : widget.onClose != null ? Colors.transparent : theme.colorScheme.outlineVariant)),
                     child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                       leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
                       title: Text(sender.name, style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
@@ -252,12 +267,8 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                       onTap: widget.onOpenConversation == null ? null : () => widget.onOpenConversation!(item['conversationId'] as String),
                     ));
                 })),
-            if (!widget.moderation) ...[
-              if (widget.onClose != null) Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 4), child: OutlinedButton.icon(
-                onPressed: _marking || _loading || !_items.any((row) => row['readAt'] == null) ? null : _markRecentRead,
-                icon: const Icon(Icons.done_all, size: 18), label: Text(_marking ? 'Updating…' : 'Mark recent as read'))),
+            if (!widget.moderation && widget.onClose == null)
               const Padding(padding: EdgeInsets.all(12), child: Text('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
-            ],
           ]),
         ),
       )),
