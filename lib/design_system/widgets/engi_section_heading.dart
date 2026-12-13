@@ -1,6 +1,5 @@
 import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
-import '../design_tokens.dart';
 
 /// Shared section hierarchy with actions that reflow on narrow screens.
 class EngiSectionHeading extends StatelessWidget {
@@ -19,7 +18,7 @@ class EngiSectionHeading extends StatelessWidget {
         fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
       if (subtitle != null) ...[
         const SizedBox(height: 5),
-        Text(subtitle!, style: theme.textTheme.bodyMedium?.copyWith(
+        EngiText(subtitle!, style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant)),
       ],
     ]);
