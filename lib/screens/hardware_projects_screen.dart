@@ -482,7 +482,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         return Card(child: Padding(padding: const EdgeInsets.all(32), child: Center(child: Column(
           mainAxisSize: MainAxisSize.min, children: [
             Container(width: 64, height: 64, decoration: BoxDecoration(color: EngiColors.accent.withValues(alpha: .12), shape: BoxShape.circle),
-              child: const Icon(Icons.bookmark_border, size: 32, color: Theme.of(context).colorScheme.secondary)),
+              child: Icon(Icons.bookmark_border, size: 32, color: Theme.of(context).colorScheme.secondary)),
             const SizedBox(height: 14),
             EngiText(filtered ? 'No matching saved projects.' : 'No saved projects yet.', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
             const SizedBox(height: 8),
