@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 
 class EngiFloatingMessenger extends StatefulWidget {
@@ -47,10 +48,10 @@ class _EngiFloatingMessengerState extends State<EngiFloatingMessenger> with Sing
     final width = (widget.expanded ? maxWidth.clamp(0.0, 1240.0) : maxWidth.clamp(0.0, 680.0)).toDouble();
     final bodyHeight = ((widget.expanded ? maxHeight : maxHeight.clamp(0.0, 520.0)) - 52).clamp(0.0, double.infinity).toDouble();
     return Stack(children: [
-      Positioned(right: margin, bottom: margin, width: width,
+      PositionedDirectional(end: margin, bottom: margin, width: width,
         child: FadeTransition(opacity: _motion, child: SlideTransition(
           position: Tween(begin: const Offset(0, .025), end: Offset.zero).animate(_motion),
-          child: Align(alignment: Alignment.bottomRight, child: Column(
+          child: Align(alignment: AlignmentDirectional.bottomEnd, child: Column(
           mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
             SizedBox(key: const ValueKey('messenger-titlebar'),
               width: widget.minimized ? width.clamp(0.0, 310.0).toDouble() : width, child: Material(
@@ -64,7 +65,7 @@ class _EngiFloatingMessengerState extends State<EngiFloatingMessenger> with Sing
                 const SizedBox(width: 12),
                 Icon(Icons.chat_bubble_outline, size: 19, color: theme.colorScheme.secondary),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Messenger', maxLines: 1, overflow: TextOverflow.ellipsis,
+                Expanded(child: EngiText('Messenger', maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                 IconButton(tooltip: widget.minimized ? 'Restore messenger' : 'Minimize messenger',
                   onPressed: widget.onMinimize, icon: Icon(widget.minimized ? Icons.keyboard_arrow_up : Icons.remove)),
