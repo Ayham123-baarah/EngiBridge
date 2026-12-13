@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
@@ -24,12 +25,12 @@ class CommunityScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12)),
               child: Icon(icon, color: EngiColors.accentDark, size: 26)),
             const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            EngiText(title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text(description, style: theme.textTheme.bodyMedium),
+            EngiText(description, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 20),
             OutlinedButton.icon(onPressed: onTap, icon: const Icon(Icons.arrow_forward, size: 18),
-              label: Text(button)),
+              label: EngiText(button)),
           ])),
       );
     return LayoutBuilder(builder: (context, viewport) => EngiPageScroll(
@@ -43,17 +44,17 @@ class CommunityScreen extends StatelessWidget {
           decoration: BoxDecoration(color: EngiColors.primary,
             borderRadius: BorderRadius.circular(EngiRadius.lg)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('ENGINEERING NETWORK', style: TextStyle(
+            const EngiText('ENGINEERING NETWORK', style: TextStyle(
               color: EngiColors.darkMuted, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
             const SizedBox(height: 12),
-            Text('Great ideas grow together.', style: theme.textTheme.headlineSmall?.copyWith(
+            EngiText('Great ideas grow together.', style: theme.textTheme.headlineSmall?.copyWith(
               color: EngiColors.canvas, fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            const Text('Find members by name or username, explore their profiles and connect through messages.',
+            const EngiText('Find members by name or username, explore their profiles and connect through messages.',
               style: TextStyle(color: EngiColors.canvas)),
           ])),
         const SizedBox(height: 24),
-        Text('Explore the network', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        EngiText('Explore the network', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         LayoutBuilder(builder: (context, area) {
           final cards = [
@@ -72,7 +73,7 @@ class CommunityScreen extends StatelessWidget {
         Row(children: [
           Icon(Icons.info_outline, size: 18, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: 8),
-          Expanded(child: Text('Community posts and discussions are not available yet.',
+          Expanded(child: EngiText('Community posts and discussions are not available yet.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
         ]),
       ]),
