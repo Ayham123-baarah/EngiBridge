@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_notice.dart';
@@ -161,7 +162,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ? 'This marks all remaining units as sold and removes the listing from the marketplace.'
         : 'This removes the listing from the marketplace and your listings.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true),
           child: Text(sold ? 'Mark as sold' : 'Remove listing')),
       ],
@@ -229,7 +230,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             Text('${EngiProductCard.formatPrice(listing.priceIls)} per item',
               style: const TextStyle(color: EngiColors.primary, fontWeight: FontWeight.w700)),
             Text('Quantity: ${listing.quantityAvailable}'),
-            Text(listing.itemCondition == 'new' ? 'New' : 'Used'),
+            EngiText(listing.itemCondition == 'new' ? 'New' : 'Used'),
           ]),
           if (listing.createdAt != null)
             Text('Listed ${MaterialLocalizations.of(context).formatShortDate(listing.createdAt!.toLocal())}',
@@ -249,12 +250,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       Wrap(spacing: 8, runSpacing: 6, children: [
         if (listing.availability == 'available')
           OutlinedButton.icon(onPressed: _mutating ? null : () { beforeAction?.call(); _edit(listing); },
-            icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
+            icon: const Icon(Icons.edit_outlined), label: const EngiText('Edit')),
         if (listing.displayStatus == 'approved')
           OutlinedButton(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: true); },
             child: const Text('Mark as sold')),
         TextButton.icon(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: false); },
-          icon: const Icon(Icons.delete_outline), label: const Text('Remove'),
+          icon: const Icon(Icons.delete_outline), label: const EngiText('Remove'),
           style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)),
       ]),
     ]));
@@ -315,11 +316,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'preview', child: Text('Preview listing')),
                 if (listing.availability == 'available')
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  const PopupMenuItem(value: 'edit', child: EngiText('Edit')),
                 if (listing.displayStatus == 'approved')
                   const PopupMenuItem(value: 'sold', child: Text('Mark as sold')),
                 const PopupMenuDivider(),
-                PopupMenuItem(value: 'remove', child: Text('Remove', style: TextStyle(color: scheme.error))),
+                PopupMenuItem(value: 'remove', child: EngiText('Remove', style: TextStyle(color: scheme.error))),
               ],
             ),
           ),
@@ -364,7 +365,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Could not load your listings.'),
           TextButton.icon(onPressed: () => setState(_reload),
-            icon: const Icon(Icons.refresh), label: const Text('Try again')),
+            icon: const Icon(Icons.refresh), label: const EngiText('Try again')),
         ]));
       }
       final listings = cached ?? [];
@@ -434,7 +435,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           SizedBox(width: width, child: Semantics(
             selected: _filter == entry.$1, button: true,
             child: Material(
-              color: _filter == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+              color: _filter == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : Theme.of(context).colorScheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
                 side: BorderSide(color: _filter == entry.$1 ? EngiColors.accentDark : scheme.outlineVariant)),
               child: InkWell(key: ValueKey('listing-status-${entry.$1}'),
@@ -444,7 +445,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${entry.$1 == 'all' ? listings.length : listings.where((l) => l.displayStatus == entry.$1).length}',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(color: entry.$3, fontWeight: FontWeight.w700)),
-                    Text(entry.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    EngiText(entry.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(color: entry.$3)),
                   ])),
               ),
@@ -515,7 +516,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 12, runSpacing: 8, children: [
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Your listings', style: (widget.compactWorkspace ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
+                        EngiText('Your listings', style: (widget.compactWorkspace ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
                           fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
                         if (!loading && !snapshot.hasError)
                           Text('${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
@@ -557,13 +558,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                         setState(() { _filter = 'all'; _workspaceCategory = null; });
                         widget.onClearWorkspaceSearch?.call();
                       },
-                      child: const Text('Reset filters'))),
+                      child: const EngiText('Reset filters'))),
                   const SizedBox(height: 12),
                   if (refreshing && !loading)
                     const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2)),
                   if (snapshot.hasError) _panel(Column(children: [
                     const Text('Could not load your listings.'),
-                    TextButton(onPressed: () => setState(_reload), child: const Text('Try again')),
+                    TextButton(onPressed: () => setState(_reload), child: const EngiText('Try again')),
                   ])),
                   if (loading) const EngiSkeletonRows()
                   else if (visible.isEmpty && !snapshot.hasError) _panel(Column(children: [
@@ -621,15 +622,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     }
     return Scaffold(
       appBar: widget.embedded ? null : AppBar(
-        title: const Text('My listings'),
-        backgroundColor: EngiColors.surface,
+        title: const EngiText('My listings'),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         actions: [IconButton(tooltip: 'Refresh listings',
           onPressed: () => setState(_reload), icon: const Icon(Icons.refresh))],
       ),
       body: EngiPageScroll(maxWidth: 1000, showBackToTop: true, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           LayoutBuilder(builder: (context, area) {
             final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your listings', style: _heading(context)),
+              EngiText('Your listings', style: _heading(context)),
               const SizedBox(height: 6),
               const Text('Track your submissions and their review status.'),
             ]);
@@ -807,7 +808,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         key: const ValueKey('listing-category'),
         initialValue: _categoryId, isExpanded: true,
         decoration: const InputDecoration(labelText: 'Category'),
-        hint: const Text('Select category'),
+        hint: const EngiText('Select category'),
         items: [
           for (final c in _categories ?? <ListingCategory>[])
             DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis)),
@@ -822,7 +823,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           key: ValueKey('listing-subcategory-$_categoryId'),
           initialValue: _subcategoryId, isExpanded: true,
           decoration: const InputDecoration(labelText: 'Subcategory'),
-          hint: const Text('Select subcategory'),
+          hint: const EngiText('Select subcategory'),
           items: [
             for (final sub in subs)
               DropdownMenuItem(value: sub.id, child: Text(sub.name, overflow: TextOverflow.ellipsis)),
@@ -960,13 +961,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
       String? decision;
       try {
         decision = await showDialog<String>(context: context, builder: (context) => AlertDialog(
-          title: const Text('Discard changes?'),
+          title: const EngiText('Discard changes?'),
           content: Text(widget.draft == null ? 'Your unsaved listing changes will be lost.'
             : 'You can keep a temporary draft in this session, discard changes, or continue editing. Drafts are not uploaded.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Keep editing')),
-            TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: const Text('Discard')),
-            if (widget.draft != null) FilledButton(onPressed: () => Navigator.pop(context, 'draft'), child: const Text('Save draft & close')),
+            TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Keep editing')),
+            TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: const EngiText('Discard')),
+            if (widget.draft != null) FilledButton(onPressed: () => Navigator.pop(context, 'draft'), child: const EngiText('Save draft & close')),
           ],
         ));
       } finally {
@@ -1128,7 +1129,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   Widget _specificationEditor() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('Technical specifications', style: _heading(context)),
+      EngiText('Technical specifications', style: _heading(context)),
       const SizedBox(height: 8),
       const Text('Optional — add specifications you know about your component.'),
       const SizedBox(height: 14),
@@ -1147,7 +1148,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
   );
 
   List<Widget> _informationFields(BuildContext context) => [
-      if (!widget.modal) ...[Text('Component information', style: _heading(context)), const SizedBox(height: 18)],
+      if (!widget.modal) ...[EngiText('Component information', style: _heading(context)), const SizedBox(height: 18)],
       TextFormField(
         controller: _title, enabled: !_saving, maxLength: 120,
         decoration: const InputDecoration(labelText: 'Component name',
@@ -1174,7 +1175,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ),
         const SizedBox(height: 16), const Divider(), const SizedBox(height: 12),
       ],
-      if (!widget.modal) ...[Text('Price and condition', style: _heading(context)), const SizedBox(height: 16)],
+      if (!widget.modal) ...[EngiText('Price and condition', style: _heading(context)), const SizedBox(height: 16)],
       LayoutBuilder(builder: (context, area) {
         final price = TextFormField(
           controller: _price, enabled: !_saving,
@@ -1205,7 +1206,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           : Column(children: [price, const SizedBox(height: 16), quantity]);
       }),
       SizedBox(height: widget.modal ? 10 : 20),
-      const Text('Condition', style: TextStyle(fontWeight: FontWeight.w600)),
+      const EngiText('Condition', style: TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       Wrap(spacing: 12, runSpacing: 8, children: [
         for (final condition in [('new', 'New'), ('used', 'Used')])
@@ -1286,10 +1287,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
           _preview(context),
           const SizedBox(height: 12),
           _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Description', style: _heading(context)), const SizedBox(height: 8),
+            EngiText('Description', style: _heading(context)), const SizedBox(height: 8),
             Text(_description.text.trim()),
             if (_specifications.isNotEmpty) ...[
-              const Divider(), Text('Specifications', style: _heading(context)),
+              const Divider(), EngiText('Specifications', style: _heading(context)),
               for (final row in _specifications) Padding(padding: const EdgeInsets.only(top: 6), child: Text(row)),
             ],
           ])),
@@ -1304,12 +1305,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
           if (_saving) const LinearProgressIndicator(),
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8, runSpacing: 8, children: [
-            TextButton(onPressed: _saving || _picking ? null : _cancel, child: const Text('Cancel')),
+            TextButton(onPressed: _saving || _picking ? null : _cancel, child: const EngiText('Cancel')),
             Wrap(spacing: 8, children: [
               if (_step > 0) TextButton(onPressed: _saving || _picking ? null : () {
                 FocusScope.of(context).unfocus();
                 setState(() { _step--; _error = null; });
-              }, child: const Text('Back')),
+              }, child: const EngiText('Back')),
               FilledButton.icon(
                 onPressed: _saving || _picking || _loadingCategories || _categoryError != null ? null
                   : _step == 2 ? _submit : _advanceStep,
@@ -1341,7 +1342,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       ],
       const SizedBox(height: 24),
       Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 10, children: [
-        TextButton(onPressed: _saving ? null : _cancel, child: const Text('Cancel')),
+        TextButton(onPressed: _saving ? null : _cancel, child: const EngiText('Cancel')),
         FilledButton.icon(
           onPressed: _saving || _picking || _loadingCategories || _categoryError != null ? null : _submit,
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accent,
@@ -1441,14 +1442,14 @@ class _CreateListingPageState extends State<CreateListingPage> {
       child: widget.embedded ? body : Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          backgroundColor: EngiColors.surface,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           leading: widget.modal ? null : IconButton(tooltip: 'Back',
             onPressed: _saving ? null : _cancel,
             icon: const Icon(Icons.arrow_back)),
           actions: [if (widget.modal) IconButton(tooltip: 'Close listing editor',
             onPressed: _saving || _picking ? null : _cancel, icon: const Icon(Icons.close)), const SizedBox(width: 8)],
-          title: Text(widget.existing == null ? 'Sell a component' : 'Edit listing',
-            style: widget.modal ? Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary) : null),
+          title: EngiText(widget.existing == null ? 'Sell a component' : 'Edit listing',
+            style: widget.modal ? Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary) : null),
         ),
         body: body,
       ),
