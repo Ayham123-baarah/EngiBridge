@@ -285,7 +285,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                     style: theme.textTheme.headlineSmall?.copyWith(fontSize: 25,
                       fontWeight: FontWeight.w700, color: scheme.primary)),
                   const SizedBox(height: 6),
-                  Text(_verified ? 'Your account is ready. Please sign in again.'
+                  EngiText(_verified ? 'Your account is ready. Please sign in again.'
                       : _challenge == null
                           ? 'Request a six-digit code to verify your email address.'
                           : 'Enter the six-digit code sent to your email address.',
@@ -335,9 +335,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Icon(Icons.schedule, size: 16, color: scheme.onSurfaceVariant),
                         const SizedBox(width: 5),
-                        Flexible(child: Text(_locked ? 'Request a new code.'
+                        Flexible(child: EngiText(_locked ? 'Request a new code.'
                             : _expired ? 'Code expired. Request a new one.'
-                            : 'Code expires in ${_clock(_remaining)}',
+                            : (context.isArabic ? 'تنتهي صلاحية الرمز خلال ${_clock(_remaining)}' : 'Code expires in ${_clock(_remaining)}'),
                           textAlign: TextAlign.center, style: theme.textTheme.bodySmall)),
                       ]),
                     ],
