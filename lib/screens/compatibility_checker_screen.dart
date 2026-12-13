@@ -24,9 +24,7 @@ class CompatibilityCheckerScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: 15),
-            Text(
-              'Check compatibility between electronic components '
-              'and identify potential hardware conflicts.',
+            EngiText("Check compatibility between electronic components and identify potential hardware conflicts.",
               textAlign: TextAlign.center,
             ),
           ],
