@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/project_favorites_store.dart';
-import '../design_tokens.dart';
+import '../../l10n/engi_localization.dart';
 
 class ProjectSaveButton extends StatelessWidget {
   const ProjectSaveButton({super.key, required this.store, required this.projectId, this.onChanged,
@@ -14,6 +14,7 @@ class ProjectSaveButton extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(listenable: store,
     builder: (context, _) {
       final saved = store.contains(projectId);
+      final scheme = Theme.of(context).colorScheme;
       final label = saved ? 'Remove saved project' : 'Save project';
       Future<void> toggle() async {
         try {
@@ -34,15 +35,15 @@ class ProjectSaveButton extends StatelessWidget {
       }
       final enabled = !store.loading && !store.busy(projectId);
       final icon = Icon(saved ? Icons.bookmark : Icons.bookmark_border,
-        color: saved ? EngiColors.accentDark : EngiColors.primary);
+        color: saved ? scheme.secondary : scheme.primary);
       if (showLabel) {
         return OutlinedButton.icon(onPressed: enabled ? toggle : null,
-          icon: icon, label: Text(saved ? 'Saved project' : 'Save project'));
+          icon: icon, label: EngiText(saved ? 'Saved project' : 'Save project'));
       }
-      return IconButton(tooltip: label, onPressed: enabled ? toggle : null,
-        style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
+      return IconButton(tooltip: context.tr(label), onPressed: enabled ? toggle : null,
+        style: IconButton.styleFrom(backgroundColor: scheme.surface,
           minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border,
-          size: 18, color: saved ? EngiColors.accentDark : EngiColors.primary));
+          size: 18, color: saved ? scheme.secondary : scheme.primary));
     });
 }
