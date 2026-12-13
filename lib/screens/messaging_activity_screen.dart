@@ -203,7 +203,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                 }, icon: const Icon(Icons.refresh)),
                 if (widget.onClose != null) IconButton(tooltip: 'Close notifications', onPressed: widget.onClose, icon: const Icon(Icons.close)),
               ]),
-              if (widget.onClose == null) Text(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
+              if (widget.onClose == null) EngiText(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
                 if (widget.onClose == null) ...[
                 const SizedBox(height: 12),
