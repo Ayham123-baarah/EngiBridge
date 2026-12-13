@@ -1,3 +1,4 @@
+import 'l10n/engi_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -702,7 +703,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     child: Align(alignment: Alignment.centerLeft, child: EngiBrand(onBrown: true, showMonogram: false)));
 
   Widget _sidebarToggle() {
-    final label = _sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    final label = context.tr(_sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
     final icon = _sidebarCollapsed ? Icons.keyboard_double_arrow_right : Icons.keyboard_double_arrow_left;
     return Tooltip(message: label, child: TextButton(
       key: const ValueKey('sidebar-toggle'),
@@ -722,7 +723,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
-    key: ValueKey('primary-nav-$index'), label: _titles[index], icon: _icons[index],
+    key: ValueKey('primary-nav-$index'), label: context.tr(_titles[index]), icon: _icons[index],
     selected: currentIndex == index, quietSelection: true, onTap: () => changePage(index),
   );
 
@@ -730,7 +731,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final scheme = Theme.of(context).colorScheme;
     return Material(color: scheme.surface, child: SafeArea(top: false,
       child: Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: EngiColors.border))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
         child: Row(children: [
           for (final index in _navigationOrder)
             Expanded(child: Semantics(selected: currentIndex == index, button: true,
@@ -743,12 +744,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         color: currentIndex == index ? EngiColors.accent.withValues(alpha: .16) : Colors.transparent,
                         borderRadius: BorderRadius.circular(20)),
                       child: Icon(_icons[index], size: 21,
-                        color: currentIndex == index ? EngiColors.accentDark : scheme.onSurfaceVariant)),
+                        color: currentIndex == index ? scheme.secondary : scheme.onSurfaceVariant)),
                     const SizedBox(height: 4),
-                    Text(_titles[index], maxLines: 1, overflow: TextOverflow.ellipsis,
+                    Text(context.tr(_titles[index]), maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 10, fontWeight: currentIndex == index
                         ? FontWeight.w700 : FontWeight.w500,
-                        color: currentIndex == index ? EngiColors.accentDark : scheme.onSurfaceVariant)),
+                        color: currentIndex == index ? scheme.secondary : scheme.onSurfaceVariant)),
                   ])),
               ))),
         ]),
@@ -759,7 +760,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget _desktopNavigation(BuildContext context) {
     final base = Theme.of(context);
     final scheme = base.colorScheme.copyWith(
-      surface: EngiColors.primary,
+      surface: base.brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary,
       onSurface: EngiColors.canvas,
       onSurfaceVariant: EngiColors.canvas,
       primary: EngiColors.canvas,
@@ -790,7 +791,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return SizedBox(
       width: EngiSidebar.width,
       child: Material(
-        color: EngiColors.primary,
+        color: Theme.of(context).colorScheme.surface,
         child: Padding(
           padding: EngiSidebar.padding,
           child: LayoutBuilder(
@@ -824,7 +825,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _compactSidebar(BuildContext context) => SizedBox(width: 76,
-    child: Material(color: EngiColors.primary, child: Padding(
+    child: Material(color: Theme.of(context).colorScheme.surface, child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
       child: Column(children: [
         const SizedBox(height: 64, child: Center(child: EngiBrand(onBrown: true,
@@ -834,7 +835,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         const SizedBox(height: 16),
         Expanded(child: ListView(children: [
           for (final index in _navigationOrder)
-            EngiSidebarItem(key: ValueKey('compact-nav-$index'), label: _titles[index],
+            EngiSidebarItem(key: ValueKey('compact-nav-$index'), label: context.tr(_titles[index]),
               icon: _icons[index], selected: currentIndex == index, quietSelection: true,
               compact: true, onTap: () => changePage(index)),
         ])),
