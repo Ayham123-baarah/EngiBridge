@@ -21,15 +21,15 @@ import '../services/marketplace_repository.dart';
 
 TextStyle? _heading(BuildContext context) =>
     Theme.of(context).textTheme.headlineSmall?.copyWith(
-      fontFamily: 'EngiSerif', color: EngiColors.primary,
+      fontFamily: 'EngiSerif', color: Theme.of(context).colorScheme.primary,
       fontWeight: FontWeight.w700,
     );
 
-Widget _panel(Widget child) => Card(
-  color: const Color(0xFFFFFBF3),
+Widget _panel(Widget child) => Builder(builder: (context) => Card(
+  color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surface : const Color(0xFFFFFBF3),
   margin: EdgeInsets.zero,
   child: Padding(padding: const EdgeInsets.all(20), child: child),
-);
+));
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key, this.openCreate = false,
@@ -228,7 +228,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           const SizedBox(height: 6),
           Wrap(spacing: 12, runSpacing: 4, children: [
             Text('${EngiProductCard.formatPrice(listing.priceIls)} per item',
-              style: const TextStyle(color: EngiColors.primary, fontWeight: FontWeight.w700)),
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
             Text('Quantity: ${listing.quantityAvailable}'),
             EngiText(listing.itemCondition == 'new' ? 'New' : 'Used'),
           ]),
@@ -517,7 +517,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     spacing: 12, runSpacing: 8, children: [
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         EngiText('Your listings', style: (widget.compactWorkspace ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
-                          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+                          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                         if (!loading && !snapshot.hasError)
                           Text('${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
                             style: theme.textTheme.bodySmall),
@@ -807,7 +807,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final category = DropdownButtonFormField<int>(
         key: const ValueKey('listing-category'),
         initialValue: _categoryId, isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Category'),
+        decoration: InputDecoration(labelText: context.tr('Category')),
         hint: const EngiText('Select category'),
         items: [
           for (final c in _categories ?? <ListingCategory>[])
@@ -817,12 +817,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
           _categoryId = id;
           _subcategoryId = null;
         }),
-        validator: (value) => value == null ? 'Select a category' : null,
+        validator: (value) => value == null ? context.tr('Select a category') : null,
       );
     final subcategory = subs.isEmpty ? null : DropdownButtonFormField<int>(
           key: ValueKey('listing-subcategory-$_categoryId'),
           initialValue: _subcategoryId, isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Subcategory'),
+          decoration: InputDecoration(labelText: context.tr('Subcategory')),
           hint: const EngiText('Select subcategory'),
           items: [
             for (final sub in subs)
@@ -988,13 +988,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
     const SizedBox(height: 6),
     const Text('Add at least one clear photo. The first photo is your cover.'),
     const SizedBox(height: 12),
-    Container(decoration: BoxDecoration(color: EngiColors.surface,
+    Container(decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(12), border: Border.all(color: EngiColors.border)),
       padding: const EdgeInsets.all(16), child: Column(children: [
         const Icon(Icons.cloud_upload_outlined, size: 34, color: EngiColors.accentDark),
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: _saving || _picking || _photoCount >= ListingPhoto.maxCount ? null : _pickPhotos,
-          icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(_picking ? 'Selecting…' : 'Add photos')),
+          icon: const Icon(Icons.add_photo_alternate_outlined), label: EngiText(_picking ? 'Selecting…' : 'Add photos')),
       ])),
     const SizedBox(height: 12),
     Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1016,7 +1016,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         SizedBox(width: 64, height: 64, child: OutlinedButton(onPressed: _saving || _picking ? null : _pickPhotos,
           style: OutlinedButton.styleFrom(padding: EdgeInsets.zero), child: const Icon(Icons.add_photo_alternate_outlined))),
     ]),
-    if (_photoError != null) Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    if (_photoError != null) EngiText(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
     const SizedBox(height: 12),
   ]);
 
@@ -1076,7 +1076,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final name = TextFormField(
       key: ObjectKey(entry),
       initialValue: entry.name, enabled: !_saving,
-      decoration: const InputDecoration(labelText: 'Specification',
+      decoration: InputDecoration(labelText: context.tr('Specification'),
         hintText: 'e.g. Voltage'),
       onChanged: (value) => entry.name = value,
       validator: (_) {
@@ -1088,7 +1088,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     );
     final value = TextFormField(
       initialValue: entry.value, enabled: !_saving,
-      decoration: const InputDecoration(labelText: 'Value', hintText: 'e.g. 5 V'),
+      decoration: InputDecoration(labelText: context.tr('Value'), hintText: 'e.g. 5 V'),
       onChanged: (value) => entry.value = value,
       validator: (_) {
         if (entry.empty) return null;
@@ -1151,11 +1151,11 @@ class _CreateListingPageState extends State<CreateListingPage> {
       if (!widget.modal) ...[EngiText('Component information', style: _heading(context)), const SizedBox(height: 18)],
       TextFormField(
         controller: _title, enabled: !_saving, maxLength: 120,
-        decoration: const InputDecoration(labelText: 'Component name',
+        decoration: InputDecoration(labelText: context.tr('Component name'),
           hintText: 'e.g. Arduino Uno R3'),
         validator: (v) {
           final n = (v ?? '').trim().runes.length;
-          return n < 5 || n > 120 ? 'Use 5–120 characters' : null;
+          return n < 5 || n > 120 ? context.tr('Use 5–120 characters') : null;
         },
       ),
       const SizedBox(height: 12),
@@ -1165,12 +1165,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
       TextFormField(
         controller: _description, enabled: !_saving,
         minLines: 4, maxLines: 6, maxLength: 5000,
-        decoration: const InputDecoration(labelText: 'Description',
-          hintText: 'Describe the component, its condition and any known issues.',
+        decoration: InputDecoration(labelText: context.tr('Description'),
+          hintText: context.tr('Describe the component, its condition and any known issues.'),
           alignLabelWithHint: true),
         validator: (v) {
           final n = (v ?? '').trim().runes.length;
-          return n < 10 || n > 5000 ? 'Use 10–5000 characters' : null;
+          return n < 10 || n > 5000 ? context.tr('Use 10–5000 characters') : null;
         },
       ),
         const SizedBox(height: 16), const Divider(), const SizedBox(height: 12),
@@ -1180,13 +1180,13 @@ class _CreateListingPageState extends State<CreateListingPage> {
         final price = TextFormField(
           controller: _price, enabled: !_saving,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Price per item', prefixText: '₪ '),
+          decoration: InputDecoration(labelText: context.tr('Price per item'), prefixText: '₪ '),
           validator: (v) {
             final input = (v ?? '').trim();
             final number = num.tryParse(input);
             if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(input) ||
                 number == null || number < .01 || number > 9999999999.99) {
-              return 'Enter a valid price (up to 2 decimals)';
+              return context.tr('Enter a valid price (up to 2 decimals)');
             }
             return null;
           },
@@ -1194,10 +1194,10 @@ class _CreateListingPageState extends State<CreateListingPage> {
         final quantity = TextFormField(
           controller: _quantity, enabled: !_saving,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Available quantity'),
+          decoration: InputDecoration(labelText: context.tr('Available quantity')),
           validator: (v) {
             final n = int.tryParse((v ?? '').trim());
-            return n == null || n < 1 || n > 10000 ? 'Enter 1–10000' : null;
+            return n == null || n < 1 || n > 10000 ? context.tr('Enter 1–10000') : null;
           },
         );
         return area.maxWidth >= 440
@@ -1210,7 +1210,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       const SizedBox(height: 8),
       Wrap(spacing: 12, runSpacing: 8, children: [
         for (final condition in [('new', 'New'), ('used', 'Used')])
-          ChoiceChip(label: Text(condition.$2), selected: _condition == condition.$1,
+          ChoiceChip(label: EngiText(condition.$2), selected: _condition == condition.$1,
             selectedColor: EngiColors.accent, showCheckmark: false,
             onSelected: _saving ? null : (_) => setState(() { _condition = condition.$1; _dirty = true; })),
       ]),
@@ -1219,12 +1219,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
       TextFormField(
         controller: _description, enabled: !_saving,
         minLines: 2, maxLines: 4, maxLength: 5000,
-        decoration: const InputDecoration(labelText: 'Description',
-          hintText: 'Describe the component, its condition and any known issues.',
+        decoration: InputDecoration(labelText: context.tr('Description'),
+          hintText: context.tr('Describe the component, its condition and any known issues.'),
           alignLabelWithHint: true),
         validator: (v) {
           final n = (v ?? '').trim().runes.length;
-          return n < 10 || n > 5000 ? 'Use 10–5000 characters' : null;
+          return n < 10 || n > 5000 ? context.tr('Use 10–5000 characters') : null;
         },
       ),
       ],
@@ -1256,7 +1256,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 10), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Step ${_step + 1} of ${_steps.length} · ${_steps[_step]}',
+          Text('${context.tr('Step')} ${_step + 1} ${context.tr('of')} ${_steps.length} · ${context.tr(_steps[_step])}',
             style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           Row(children: [
@@ -1267,7 +1267,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
                   foregroundColor: index <= _step ? EngiColors.accentInk : theme.colorScheme.onSurface,
                   child: index < _step ? const Icon(Icons.check, size: 15) : Text('${index + 1}', style: theme.textTheme.labelSmall)),
                 const SizedBox(width: 6),
-                Expanded(child: Text(const ['Information', 'Photos & specs', 'Review'][index],
+                Expanded(child: EngiText(const ['Information', 'Photos & specs', 'Review'][index],
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: index == _step ? FontWeight.w700 : FontWeight.w400))),
               ])),
@@ -1316,7 +1316,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
                   : _step == 2 ? _submit : _advanceStep,
                 style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
                 icon: Icon(_step == 2 ? Icons.send_outlined : Icons.arrow_forward, size: 18),
-                label: Text(_saving ? 'Submitting…' : _step == 2
+                label: EngiText(_saving ? 'Submitting…' : _step == 2
                   ? (widget.existing == null ? 'Submit for review' : 'Save and submit for review') : 'Continue'),
               ),
             ]),
@@ -1349,7 +1349,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
             foregroundColor: EngiColors.accentInk),
           icon: _saving ? const SizedBox(width: 18, height: 18,
             child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_outlined),
-          label: Text(_saving ? 'Submitting…' : widget.existing == null ? 'Submit for review' : 'Save and submit for review'),
+          label: EngiText(_saving ? 'Submitting…' : widget.existing == null ? 'Submit for review' : 'Save and submit for review'),
         ),
       ]),
     ]),
@@ -1369,8 +1369,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
           child: _ordered.isEmpty ? const Icon(Icons.memory_outlined, size: 46, color: EngiColors.muted)
             : _photo(_ordered.first)),
         const SizedBox(height: 12),
-        Text(_selectedCategory?.name ?? 'Student listing',
-          style: const TextStyle(color: EngiColors.muted, fontSize: 12)),
+        EngiText(_selectedCategory?.name ?? 'Student listing',
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
         const SizedBox(height: 6),
         Text(name.isEmpty ? 'Your component name' : name, maxLines: 3,
           overflow: TextOverflow.ellipsis,
