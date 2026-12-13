@@ -103,7 +103,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+        Expanded(child: EngiText(label, style: Theme.of(context).textTheme.bodySmall)),
         const SizedBox(width: 12),
         Expanded(
           child: Text(value, textAlign: TextAlign.end,
@@ -118,7 +118,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
       borderRadius: BorderRadius.circular(8)),
     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        EngiText(label, style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 3),
         Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
       ])),
@@ -147,7 +147,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
         ]),
         const SizedBox(height: 12),
         if (widget.showCategory) ...[
-          Text(widget.category, style: Theme.of(context).textTheme.bodySmall
+          Text(widget.category.split(' / ').map(context.tr).join(' / '), style: Theme.of(context).textTheme.bodySmall
             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 6),
         ],
@@ -176,7 +176,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 EngiText(widget.isStudentListing ? 'Seller' : 'Supplier', style: Theme.of(context).textTheme.bodySmall),
-                Text(widget.supplier.trim().isEmpty ? 'Not listed' : widget.supplier,
+                Text(widget.supplier.trim().isEmpty ? context.tr('Not listed') : widget.supplier,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 if (widget.onSellerProfile != null)
                   EngiText('View profile', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.secondary)),
@@ -206,7 +206,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
                   label: const EngiText('Contact via WhatsApp')));
               }),
             if (widget.onMessageSeller == null && widget.onContactSeller == null)
-              const Text('Contact details unavailable.'),
+              const EngiText('Contact details unavailable.'),
           ],
         ] else ...[
           if (widget.onSupplierLink != null)
@@ -221,9 +221,9 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
               label: const EngiText('View supplier product'),
             )
           else
-            const Text('Supplier product link unavailable.'),
+            const EngiText('Supplier product link unavailable.'),
           const SizedBox(height: 10),
-          Text('Purchase directly from the supplier. EngiBridge lists this product for reference.',
+          EngiText('Purchase directly from the supplier. EngiBridge lists this product for reference.',
             style: Theme.of(context).textTheme.bodySmall),
         ],
         if (widget.onDatasheet != null) ...[
@@ -265,7 +265,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               EngiText('Product description', style: _heading(context)),
               const SizedBox(height: 10),
-              Text(widget.description.trim().isEmpty ? 'Description not available yet.' : widget.description,
+              Text(widget.description.trim().isEmpty ? context.tr('Description not available yet.') : widget.description,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
               const SizedBox(height: 18),
               const Divider(height: 1),
