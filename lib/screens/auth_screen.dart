@@ -487,8 +487,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           onPressed: switchDisabled ? null : _submit,
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
-                            backgroundColor: EngiColors.accent,
-                            foregroundColor: EngiColors.accentInk,
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.onPrimaryContainer,
                             minimumSize: Size(0, _isSignUp ? 48 : 58),
                             textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
@@ -500,7 +500,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               states.contains(WidgetState.hovered) ? 5 : 0),
                           ),
                           child: _isLoading
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(

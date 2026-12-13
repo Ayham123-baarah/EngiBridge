@@ -139,8 +139,8 @@ class EngiBrowseAction extends StatelessWidget {
       width: 192.0 + (scale > 1 ? (scale - 1) * 140 : 0.0),
       child: FilledButton.icon(
         onPressed: onPressed,
-        style: FilledButton.styleFrom(backgroundColor: useAccent ? EngiColors.accent : EngiColors.accentDark,
-          foregroundColor: useAccent ? EngiColors.accentInk : Colors.white, minimumSize: const Size(0, 42),
+        style: FilledButton.styleFrom(backgroundColor: useAccent ? Theme.of(context).colorScheme.primaryContainer : EngiColors.accentDark,
+          foregroundColor: useAccent ? Theme.of(context).colorScheme.onPrimaryContainer : Colors.white, minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
         icon: const Icon(Icons.add, size: 20), label: EngiText(label, textAlign: TextAlign.center)),
     ));
