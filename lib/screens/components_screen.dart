@@ -808,7 +808,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 EngiText(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleMedium?.copyWith(
-                  fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                  fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   if (!initialLoading) EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
                   EngiText(initialLoading ? 'Loading components…' : _saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
