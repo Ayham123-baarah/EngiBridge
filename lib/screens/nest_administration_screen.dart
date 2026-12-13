@@ -234,7 +234,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               if (sub) DropdownButtonFormField<int>(
                 initialValue: categoryId,
                 items: _categories.map((c) => DropdownMenuItem<int>(
-                  value: c['id'] as int, child: Text('${c['name']}'),
+                  value: c['id'] as int, child: EngiText('${c['name']}'),
                 )).toList(),
                 onChanged: (v) => setDialogState(() => categoryId = v),
                 decoration: const InputDecoration(labelText: 'Category'),
@@ -406,7 +406,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _categoryFilter() => DropdownButton<int>(value: _category,
     hint: const EngiText('All categories'), items: [
       const DropdownMenuItem<int>(value: null, child: EngiText('All categories')),
-      for (final c in _categories) DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['name']}')),
+      for (final c in _categories) DropdownMenuItem<int>(value: c['id'] as int, child: EngiText('${c['name']}')),
     ], onChanged: (v) => setState(() { _category = v; _page = 0; }));
 
   Widget _table(List<String> headers, List<DataRow> rows) => _panel(
@@ -421,9 +421,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     rows.skip(_page * 15).take(15).toList();
 
   Widget _pagination(int total) => Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-    Text('$total results'),
+    Text(context.isArabic ? 'عدد النتائج: $total' : '$total results'),
     IconButton(tooltip: 'Previous page', onPressed: _page > 0 ? () => setState(() => _page--) : null, icon: const Icon(Icons.chevron_left)),
-    Text('Page ${_page + 1}'),
+    Text(context.isArabic ? 'الصفحة ${_page + 1}' : 'Page ${_page + 1}'),
     IconButton(tooltip: 'Next page', onPressed: (_page + 1) * 15 < total ? () => setState(() => _page++) : null, icon: const Icon(Icons.chevron_right)),
   ]);
 
@@ -450,7 +450,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           ])),
           DataCell(_statusTag('${u['role']}', u['role'] == 'USER' ? EngiColors.muted : EngiColors.primary)),
           DataCell(_statusTag('${u['status']}', u['status'] == 'ACTIVE' ? EngiColors.accentDark : Theme.of(context).colorScheme.error)),
-          DataCell(Text(_date(u['createdAt']))),
+          DataCell(Text(_date(u['createdAt']), textDirection: TextDirection.ltr)),
           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
             if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
               PopupMenuButton<String>(tooltip: 'Change role', onSelected: (v) => _changeRole(u, v),
@@ -524,7 +524,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       _categoryName(item['categoryId']), (item['seller'] as Map?)?['name']])).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 12, children: [
-        ChoiceChip(label: Text('Pending (${_pendingListings.length})'), selected: !_reviewHistory,
+        ChoiceChip(label: Text('${context.tr('Pending')} (${_pendingListings.length})'), selected: !_reviewHistory,
           onSelected: (_) => setState(() { _reviewHistory = false; _resetAudit(); })),
         ChoiceChip(label: const EngiText('Decision history'), selected: _reviewHistory,
           onSelected: (_) { setState(() { _reviewHistory = true; _resetAudit(); }); _reload(); }),
@@ -605,7 +605,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             const SizedBox(width: 10),
             SizedBox(width: 200, child: Text('${item['name']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
           ])),
-          DataCell(Text(_categoryName(item['categoryId']))),
+          DataCell(EngiText(_categoryName(item['categoryId']))),
           DataCell(Text('${item['supplierName'] ?? '—'}')),
           DataCell(Text('₪${item['priceNis'] ?? '—'}')),
           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
@@ -636,13 +636,13 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (sub) _categoryFilter(),
         FilledButton.icon(onPressed: sub && _categories.isEmpty ? null : () => _createCategory(sub: sub),
-          icon: const Icon(Icons.add), label: Text(sub ? 'Add subcategory' : 'Add category')),
+          icon: const Icon(Icons.add), label: EngiText(sub ? 'Add subcategory' : 'Add category')),
       ]),
       const SizedBox(height: 12),
       _table(['Name', if (sub) 'Parent category', 'Catalog components', 'Student listings', if (!sub) 'Subcategories', 'Actions'], [
         for (final item in _slice(rows)) DataRow(cells: [
-          DataCell(Text('${item['name']}')),
-          if (sub) DataCell(Text(_categoryName(item['categoryId']))),
+          DataCell(EngiText('${item['name']}')),
+          if (sub) DataCell(EngiText(_categoryName(item['categoryId']))),
           DataCell(Text('${_components.where((p) => p[sub ? 'subcategoryId' : 'categoryId'] == item['id']).length}')),
           DataCell(Text('${(sub ? _subcategoryCounts : _categoryCounts)[item['id']] ?? 0}')),
           if (!sub) DataCell(Text('${_subcategories.where((p) => p['categoryId'] == item['id']).length}')),
@@ -727,7 +727,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _auditView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     TextField(controller: _auditSearch, maxLength: 200,
       onSubmitted: (_) => _applyAudit(),
-      decoration: InputDecoration(hintText: 'Search actions, targets, or reasons',
+      decoration: InputDecoration(hintText: context.tr('Search actions, targets, or reasons'),
         prefixIcon: const Icon(Icons.search), counterText: '',
         suffixIcon: IconButton(tooltip: 'Search audit log', onPressed: _applyAudit, icon: const Icon(Icons.arrow_forward)))),
     const SizedBox(height: 12),
@@ -736,14 +736,14 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         const DropdownMenuItem(value: '', child: EngiText('All actions')),
         for (final entry in _actionNames.entries)
           if (!_reviewHistory || entry.key.startsWith('listing.'))
-            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            DropdownMenuItem(value: entry.key, child: EngiText(entry.value)),
       ], onChanged: (value) { if (value != null) { setState(() => _auditAction = value); _applyAudit(); } }),
       DropdownButton<String>(value: _auditActor, items: [
         const DropdownMenuItem(value: '', child: EngiText('All actors')),
         for (final actor in _auditActors.entries)
           DropdownMenuItem(value: actor.key, child: Text(actor.value)),
       ], onChanged: (value) { if (value != null) { setState(() => _auditActor = value); _applyAudit(); } }),
-      OutlinedButton.icon(icon: const Icon(Icons.date_range), label: Text(_auditRange == null ? 'All dates'
+      OutlinedButton.icon(icon: const Icon(Icons.date_range), label: EngiText(_auditRange == null ? 'All dates'
         : '${_date(_auditRange!.start)} – ${_date(_auditRange!.end)}'), onPressed: () async {
           final now = DateTime.now();
           final range = await showDateRangePicker(context: context, firstDate: DateTime(2020),
@@ -756,9 +756,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (_audit.isEmpty) _panel(const EngiText('No matching audit events.'))
     else _table(['Date and time', 'Action', 'Actor', 'Target', 'Detail'], [
       for (final row in _audit) DataRow(cells: [
-        DataCell(Text(_dateTime(row['createdAt']))),
+        DataCell(Text(_dateTime(row['createdAt']), textDirection: TextDirection.ltr)),
         DataCell(_statusTag(_actionName(row['action']), _auditActionColor(row['action']))),
-        DataCell(Text('${row['actorName']} · ${row['actorRole']}')),
+        DataCell(Text('${row['actorName']} · ${context.tr('${row['actorRole']}')}')),
         DataCell(_auditTarget(row),
           onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
             title: Text('${row['targetName'] ?? 'Target identifier'}'), content: SelectableText('${row['targetId']}'),
@@ -771,7 +771,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     ]),
     Row(mainAxisAlignment: MainAxisAlignment.end, children: [
       IconButton(tooltip: 'Previous audit page', onPressed: _auditPage > 0 ? () { setState(() => _auditPage--); _reload(); } : null, icon: const Icon(Icons.chevron_left)),
-      Text('Page ${_auditPage + 1}'),
+      Text(context.isArabic ? 'الصفحة ${_auditPage + 1}' : 'Page ${_auditPage + 1}'),
       IconButton(tooltip: 'Next audit page', onPressed: _hasMore ? () { setState(() => _auditPage++); _reload(); } : null, icon: const Icon(Icons.chevron_right)),
     ]),
   ]);
@@ -791,7 +791,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               Icon(_icons[stat.$3], color: EngiColors.accentDark),
               const SizedBox(height: 14),
               Text('${stat.$2}', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-              Text(stat.$1),
+              EngiText(stat.$1),
             ])))),
         ]);
       }),
@@ -799,7 +799,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         EngiText('Quick actions', style: Theme.of(context).textTheme.titleLarge),
         for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), ('Manage users', 1), ('Manage categories', 3)])
-          ListTile(leading: Icon(_icons[action.$2]), title: Text(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
+          ListTile(leading: Icon(_icons[action.$2]), title: EngiText(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
         ListTile(leading: const Icon(Icons.add), title: const EngiText('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
       ])),
       const SizedBox(height: 20),
@@ -989,7 +989,7 @@ class _ComponentEditorState extends State<_ComponentEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.initial == null ? 'Add component' : 'Edit component'),
+    title: EngiText(widget.initial == null ? 'Add component' : 'Edit component'),
     content: SizedBox(
       width: 520,
       child: SingleChildScrollView(
@@ -1042,7 +1042,7 @@ class _ComponentEditorState extends State<_ComponentEditor> {
               items: [
                 const DropdownMenuItem<int>(value: null, child: EngiText('Uncategorized')),
                 ...widget.categories.map((c) => DropdownMenuItem<int>(
-                  value: c['id'] as int, child: Text('${c['name']}'))),
+                  value: c['id'] as int, child: EngiText('${c['name']}'))),
               ],
               onChanged: (v) => setState(() { categoryId = v; subcategoryId = null; }),
             ),
@@ -1053,7 +1053,7 @@ class _ComponentEditorState extends State<_ComponentEditor> {
               items: [
                 const DropdownMenuItem<int>(value: null, child: EngiText('None')),
                 ...widget.subcategories.where((s) => s['categoryId'] == categoryId).map((s) =>
-                  DropdownMenuItem<int>(value: s['id'] as int, child: Text('${s['name']}'))),
+                  DropdownMenuItem<int>(value: s['id'] as int, child: EngiText('${s['name']}'))),
               ],
               onChanged: (v) => setState(() => subcategoryId = v),
             ),
