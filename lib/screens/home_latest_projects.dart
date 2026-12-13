@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
@@ -121,10 +122,10 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
         title: 'Featured project',
         subtitle: 'Explore real engineering work, its team and the components behind it.',
         actions: [
-          IconButton(tooltip: 'Refresh featured project',
+          IconButton(tooltip: context.tr('Refresh featured project'),
             onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh, size: 20)),
           TextButton.icon(onPressed: widget.onBrowse,
-            label: const Text('View all projects'), icon: const Icon(Icons.arrow_forward, size: 18),
+            label: const EngiText('View all projects'), icon: const Icon(Icons.arrow_forward, size: 18),
             iconAlignment: IconAlignment.end),
         ]);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -137,7 +138,7 @@ class _HomeLatestProjectsState extends State<HomeLatestProjects> {
           Padding(padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(children: [
               const Expanded(child: Text('Could not load featured project.')),
-              TextButton(onPressed: _refresh, child: const Text('Retry')),
+              TextButton(onPressed: _refresh, child: const EngiText('Retry')),
             ])),
         if (loading && projects != null)
           const LinearProgressIndicator(minHeight: 2),
@@ -215,7 +216,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
       children: [
         Icon(hardwareFieldIcon(p.category.name), size: 48, color: scheme.primary),
         const SizedBox(height: 10),
-        const Text('No cover image'),
+        const EngiText('No cover image'),
       ]));
     final image = Semantics(
       label: 'Open project: ${p.title}', button: true,
@@ -269,11 +270,11 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
       child: Column(mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(p.category.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+          Text(context.isArabic ? context.tr(p.category.name) : p.category.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
               color: EngiColors.accentDark, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),
-          Text(hardwareProjectTypeLabel(p.type), maxLines: 1,
+          EngiText(hardwareProjectTypeLabel(p.type), maxLines: 1,
             overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium),
           const SizedBox(height: 8),
           Text(p.title, style: titleStyle, maxLines: 3,
@@ -293,7 +294,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
                 style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
                   foregroundColor: Colors.white),
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: const Text('Explore project')),
+                label: const EngiText('Explore project')),
               if (widget.store != null)
                 EngiHover(scale: 1.06, scrollAware: true, child: Container(
                   padding: const EdgeInsets.all(2),
