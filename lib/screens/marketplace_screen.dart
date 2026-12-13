@@ -266,7 +266,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Align(alignment: Alignment.centerRight, child: IconButton(
+          Align(alignment: AlignmentDirectional.centerEnd, child: IconButton(
             tooltip: 'Close', onPressed: () => Navigator.pop(dialogContext),
             icon: const Icon(Icons.close))),
           _listing(listing, beforeAction: () => Navigator.pop(dialogContext)),
@@ -297,11 +297,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
             child: EngiText(label, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
-        Positioned(right: 2, top: 2, child: SizedBox(width: 36, height: 36,
+        PositionedDirectional(end: 2, top: 2, child: SizedBox(width: 36, height: 36,
           child: Material(color: EngiColors.surface, shape: const CircleBorder(),
             child: PopupMenuButton<String>(
               padding: EdgeInsets.zero, iconSize: 18, enabled: !_mutating,
-              tooltip: 'Manage listing', icon: const Icon(Icons.more_horiz),
+              tooltip: context.tr('Manage listing'), icon: const Icon(Icons.more_horiz),
               onSelected: (action) {
                 if (action == 'preview') {
                   _previewListing(listing);
@@ -345,7 +345,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         final action = EngiBrowseCard.details(() => _previewListing(listing), showArrow: false);
         if (area.maxWidth < 165 || MediaQuery.textScalerOf(context).scale(14) > 20) {
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            price, Align(alignment: Alignment.centerRight, child: action),
+            price, Align(alignment: AlignmentDirectional.centerEnd, child: action),
           ]);
         }
         return Row(children: [Expanded(child: price), const SizedBox(width: 6), action]);
@@ -501,9 +501,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           Expanded(child: EngiBackToTop(controller: _workspaceScroll, child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
             child: Scrollbar(controller: _workspaceScroll, thumbVisibility: desktop,
-              scrollbarOrientation: ScrollbarOrientation.right,
+              scrollbarOrientation: context.isArabic ? ScrollbarOrientation.left : ScrollbarOrientation.right,
               child: SingleChildScrollView(controller: _workspaceScroll, primary: false,
-                padding: EdgeInsets.only(right: inset, bottom: 24),
+                padding: EdgeInsetsDirectional.only(end: inset, bottom: 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (!desktop) ...[
                     OutlinedButton.icon(onPressed: () => setState(() => _showWorkspaceFilters = !_showWorkspaceFilters),
