@@ -348,7 +348,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       case GlobalAccountAction.favorites:
         _openFavorites();
       case GlobalAccountAction.settings:
-        _openAccountSection(AccountSection.contact);
+        _openAccountSection(AccountSection.preferences);
       case GlobalAccountAction.security:
         _openAccountSection(AccountSection.security);
       case GlobalAccountAction.administration:
@@ -704,7 +704,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Widget _sidebarToggle() {
     final label = context.tr(_sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
-    final icon = _sidebarCollapsed ? Icons.keyboard_double_arrow_right : Icons.keyboard_double_arrow_left;
+    final icon = _sidebarCollapsed == !context.isArabic ? Icons.keyboard_double_arrow_right : Icons.keyboard_double_arrow_left;
     return Tooltip(message: label, child: TextButton(
       key: const ValueKey('sidebar-toggle'),
       onPressed: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
