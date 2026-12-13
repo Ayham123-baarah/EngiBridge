@@ -24,7 +24,7 @@ class EngiBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onBrown ? EngiColors.canvas : Theme.of(context).colorScheme.primary;
+    final foreground = onBrown ? EngiColors.canvas : Theme.of(context).colorScheme.onSurface;
     final background = onBrown ? (Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary) : Theme.of(context).colorScheme.surface;
     if (vertical) {
       return Semantics(
@@ -96,8 +96,7 @@ class EngiBrand extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: foreground,
-                fontFamily: 'EngiSerif',
-                fontFamilyFallback: const ['Georgia', 'Times New Roman', 'serif'],
+                fontFamilyFallback: const ['Inter', 'Arial'],
                 fontWeight: FontWeight.w700,
                 fontSize: compact ? 20 : 22,
                 letterSpacing: -0.6,
@@ -122,8 +121,8 @@ class EngiBridgeDecoration extends StatelessWidget {
         width: double.infinity,
         child: CustomPaint(
           painter: _BridgePainter(
-            EngiColors.canvas.withValues(alpha: 0.18),
-            accent: EngiColors.canvas.withValues(alpha: 0.10),
+            Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.18),
+            accent: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
             lineWidth: 0.65,
           ),
         ),
