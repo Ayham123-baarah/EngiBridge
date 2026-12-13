@@ -365,7 +365,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _panel(Widget child) => Card(
     margin: EdgeInsets.zero, elevation: 0,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-      side: const BorderSide(color: EngiColors.border)),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
     child: Padding(padding: const EdgeInsets.all(16), child: child),
   );
 
@@ -413,7 +413,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     LayoutBuilder(builder: (context, area) => SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(constraints: BoxConstraints(minWidth: area.maxWidth),
-        child: DataTable(columnSpacing: 20, headingRowColor: WidgetStatePropertyAll(EngiColors.surface.withValues(alpha: .6)),
+        child: DataTable(columnSpacing: 20, headingRowColor: WidgetStatePropertyAll(Theme.of(context).colorScheme.surface.withValues(alpha: .6)),
           columns: headers.map((s) => DataColumn(label: EngiText(s, style: const TextStyle(fontWeight: FontWeight.bold)))).toList(),
           rows: rows)))));
 
@@ -448,8 +448,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               Text('${u['email']}', style: Theme.of(context).textTheme.bodySmall),
             ]),
           ])),
-          DataCell(_statusTag('${u['role']}', u['role'] == 'USER' ? EngiColors.muted : EngiColors.primary)),
-          DataCell(_statusTag('${u['status']}', u['status'] == 'ACTIVE' ? EngiColors.accentDark : Theme.of(context).colorScheme.error)),
+          DataCell(_statusTag('${u['role']}', u['role'] == 'USER' ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.primary)),
+          DataCell(_statusTag('${u['status']}', u['status'] == 'ACTIVE' ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.error)),
           DataCell(Text(_date(u['createdAt']), textDirection: TextDirection.ltr)),
           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
             if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
@@ -556,7 +556,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       Text('${item['description'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
     ]);
     final cover = SizedBox(width: 150, height: 120, child: photos.isEmpty
-      ? const ColoredBox(color: EngiColors.surface, child: Icon(Icons.image_not_supported_outlined))
+      ? ColoredBox(color: Theme.of(context).colorScheme.surface, child: const Icon(Icons.image_not_supported_outlined))
       : InkWell(onTap: () => _reviewDetails(item), child: PrivateListingPhoto(path: photos.first)));
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (_, area) => area.maxWidth < 480
@@ -671,7 +671,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (key == 'listing.rejected' || key.endsWith('.deleted') || key == 'user.self_deleted') {
       return Theme.of(context).colorScheme.error;
     }
-    return key == 'listing.approved' ? EngiColors.accentDark : EngiColors.muted;
+    return key == 'listing.approved' || key == 'project.approved' ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.onSurfaceVariant;
   }
 
   Map<String, String> get _auditActors {
@@ -788,7 +788,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         return Wrap(spacing: 12, runSpacing: 12, children: [
           for (final stat in stats) SizedBox(width: width, child: _panel(InkWell(onTap: () => _navigate(stat.$3),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(_icons[stat.$3], color: EngiColors.accentDark),
+              Icon(_icons[stat.$3], color: Theme.of(context).colorScheme.secondary),
               const SizedBox(height: 14),
               Text('${stat.$2}', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
               EngiText(stat.$1),
@@ -819,7 +819,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     return SizedBox(
       width: EngiSidebar.width,
       child: Material(
-        color: EngiColors.primary,
+        color: Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary,
         child: Padding(
           padding: EngiSidebar.padding,
           child: LayoutBuilder(builder: (context, area) => Column(
@@ -868,7 +868,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             icon: const Icon(Icons.arrow_back),
           ),
           Expanded(child: EngiText(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontFamily: 'EngiSerif', color: EngiColors.primary, fontWeight: FontWeight.bold))),
+            fontFamily: 'EngiSerif', color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold))),
           IconButton(tooltip: 'Refresh administration',
             onPressed: _loading || _busy ? null : _tab == 7
                 ? () => setState(() => _reportRevision++) : _tab == 8
