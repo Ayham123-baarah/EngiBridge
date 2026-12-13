@@ -22,8 +22,9 @@ class EngiSidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = selected && !quietSelection ? scheme.onPrimaryContainer : EngiColors.canvas;
-    final selectedBackground = quietSelection ? EngiColors.accent.withValues(alpha: .16) : scheme.primaryContainer;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = selected ? scheme.primary : scheme.onSurface;
+    final selectedBackground = dark ? EngiColors.darkSelection : EngiColors.lightSelection;
     final pending = count ?? 0;
     final item = Padding(
       padding: EdgeInsets.only(bottom: quietSelection ? 3 : EngiSpace.sm),
@@ -33,8 +34,8 @@ class EngiSidebarItem extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(EngiRadius.sm),
-          hoverColor: EngiColors.canvas.withValues(alpha: .09),
-          focusColor: EngiColors.canvas.withValues(alpha: .13),
+          hoverColor: scheme.onSurface.withValues(alpha: .09),
+          focusColor: scheme.onSurface.withValues(alpha: .13),
           child: AnimatedContainer(
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
@@ -45,10 +46,10 @@ class EngiSidebarItem extends StatelessWidget {
             child: Stack(alignment: AlignmentDirectional.centerStart, children: [
               if (quietSelection && selected)
                 PositionedDirectional(start: 0, top: 3, bottom: 3, child: Container(width: 3,
-                  decoration: BoxDecoration(color: EngiColors.accent, borderRadius: BorderRadius.circular(3)))),
+                  decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(3)))),
               Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
               if (quietSelection && !compact) const SizedBox(width: 6),
-              Icon(icon, size: 21, color: quietSelection && selected ? EngiColors.accent : foreground),
+              Icon(icon, size: 21, color: foreground),
               if (!compact) ...[
                 const SizedBox(width: 12),
                 Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
