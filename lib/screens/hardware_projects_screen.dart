@@ -248,7 +248,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       if (!mounted || _categories.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
+            const SnackBar(content: EngiText('Hardware categories unavailable. Please retry.')));
         }
         return;
       }
@@ -269,7 +269,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     try {
       if (project.status == 'APPROVED' || project.status == 'PENDING') {
         final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-          title: const Text('Edit project?'),
+          title: const EngiText('Edit project?'),
           content: Text(project.status == 'APPROVED'
             ? 'Saving changes will temporarily unpublish this project. Submit it for review again to make it public.'
             : 'Saving changes will return this project to a draft. Submit it again when you are ready.'),
@@ -284,7 +284,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       if (!mounted) return;
       if (_categories.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hardware categories unavailable. Please retry.')));
+          const SnackBar(content: EngiText('Hardware categories unavailable. Please retry.')));
         return;
       }
       await showEngiWorkspaceModal<bool>(context, title: 'Edit project', maxWidth: 1180, maxHeight: 900,
@@ -306,20 +306,20 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     setState(() {});
     try {
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Remove project?'),
+        title: const EngiText('Remove project?'),
         content: Text('Remove "${project.title}" from My projects and public discovery? '
           'It will no longer be accessible to other users. This cannot be undone in the app.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError),
-            onPressed: () => Navigator.pop(context, true), child: const Text('Remove project')),
+            onPressed: () => Navigator.pop(context, true), child: const EngiText('Remove project')),
         ],
       ));
       if (confirmed != true || !mounted) return;
       await widget.repository.mutate(project.id, '/archive', revision);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project removed.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: EngiText('Project removed.')));
       widget.onProjectsChanged?.call();
       _invalidateCache(removedId: project.id);
       await _load();
@@ -327,7 +327,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not remove project. Refresh and try again.')));
+        const SnackBar(content: EngiText('Could not remove project. Refresh and try again.')));
       await _load();
     } finally {
       if (mounted) setState(() => _managing.remove(project.id));
@@ -373,12 +373,12 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           }
         },
         itemBuilder: (_) => [
-          const PopupMenuItem(value: 'preview', child: Text('Preview project')),
+          const PopupMenuItem(value: 'preview', child: EngiText('Preview project')),
           PopupMenuItem(value: 'edit', child: Text(project.status == 'DRAFT'
             ? 'Continue editing' : 'Edit project')),
-          const PopupMenuItem(value: 'team', child: Text('Manage team')),
+          const PopupMenuItem(value: 'team', child: EngiText('Manage team')),
           const PopupMenuDivider(),
-          PopupMenuItem(value: 'archive', child: Text('Remove project',
+          PopupMenuItem(value: 'archive', child: EngiText('Remove project',
             style: TextStyle(color: scheme.error))),
         ],
       ),
@@ -459,7 +459,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       ]);
     }
     return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-      for (final entry in entries) Padding(padding: const EdgeInsets.only(right: 8),
+      for (final entry in entries) Padding(padding: const EdgeInsetsDirectional.only(end: 8),
         child: SizedBox(width: 150, height: 48, child: tile(entry))),
     ]));
   }
@@ -525,7 +525,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             icon: const Icon(Icons.refresh), label: const EngiText('Retry'))]))),
       if (_more && _error == null && !_loading) Padding(padding: const EdgeInsets.only(top: 20), child: Center(
         child: OutlinedButton(onPressed: _loadingMore ? null : () => unawaited(_load(append: true)),
-          child: Text(_loadingMore ? 'Loading…' : 'Load more')))),
+          child: EngiText(_loadingMore ? 'Loading…' : 'Load more')))),
     ]);
   }
 
@@ -560,7 +560,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             ),
           )),
         ]),
-        if (_more) const Padding(padding: EdgeInsets.only(top: 5), child: Text('Counts reflect loaded projects.')),
+        if (_more) const Padding(padding: EdgeInsets.only(top: 5), child: EngiText('Counts reflect loaded projects.')),
       ]);
     });
   }
@@ -570,7 +570,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       OutlinedButton.icon(
         onPressed: () => setState(() => _showMobileSidebar = !_showMobileSidebar),
         icon: const Icon(Icons.tune),
-        label: Text(_showMobileSidebar ? 'Hide categories & filters' : 'Categories & filters')),
+        label: EngiText(_showMobileSidebar ? 'Hide categories & filters' : 'Categories & filters')),
       if (_showMobileSidebar) ...[
         const SizedBox(height: 8), _filters(vertical: true),
       ],
@@ -584,7 +584,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             style: (_compact ? Theme.of(context).textTheme.titleMedium : Theme.of(context).textTheme.titleLarge)?.copyWith(
               fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
           if (_hasResults && _error == null)
-            Text('${_visibleItems.length} ${_visibleItems.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
+            Text(context.isArabic ? 'عدد المشاريع: ${_visibleItems.length}${_more ? ' · المزيد متاح' : ''}' : '${_visibleItems.length} ${_visibleItems.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
               style: Theme.of(context).textTheme.bodySmall),
         ]),
         if (_compact) Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -637,7 +637,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       LayoutBuilder(builder: (context, area) {
         final title = EngiText('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
           fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary));
-        final description = Text('Manage your projects and collaborations.',
+        final description = EngiText('Manage your projects and collaborations.',
           style: Theme.of(context).textTheme.bodyMedium);
         final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           title, const SizedBox(height: 4), description,
@@ -714,9 +714,9 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       final desktop = EngiBrowseMetrics.desktop(contentWidth);
       final emptySaved = _compact && _saved && _hasResults && !_loading && _error == null && _items.isEmpty && !_filtered;
       final showSidebar = desktop && !emptySaved;
-      return Padding(padding: EdgeInsets.fromLTRB(horizontalInset, inset, 0, 0),
+      return Padding(padding: EdgeInsetsDirectional.fromSTEB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: EdgeInsets.only(right: horizontalInset), child: Column(
+          Padding(padding: EdgeInsetsDirectional.only(end: horizontalInset), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               HardwareProjectsHero(onCreate: _create, compact: _compact),
               SizedBox(height: _compact ? 12 : 20),
@@ -736,10 +736,10 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             ],
             Expanded(child: EngiBackToTop(controller: _browseScroll, child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: Scrollbar(controller: _browseScroll, scrollbarOrientation: ScrollbarOrientation.right,
+              child: Scrollbar(controller: _browseScroll, scrollbarOrientation: context.isArabic ? ScrollbarOrientation.left : ScrollbarOrientation.right,
                 thumbVisibility: desktop, child: SingleChildScrollView(
                   controller: _browseScroll, primary: false,
-                  padding: EdgeInsets.only(right: horizontalInset, bottom: 24),
+                  padding: EdgeInsetsDirectional.only(end: horizontalInset, bottom: 24),
                   child: _gallery(wide: desktop || emptySaved),
                 )),
             ))),
@@ -857,13 +857,13 @@ class HardwareProjectCard extends StatelessWidget {
         else
           url == null ? placeholder : Image.network(url, fit: BoxFit.contain,
             errorBuilder: (_, _, _) => placeholder),
-        Positioned(left: 7, top: 8, right: saveControl == null ? 7 : 48, child: Align(alignment: Alignment.centerLeft,
+        PositionedDirectional(start: 7, top: 8, end: saveControl == null ? 7 : 48, child: Align(alignment: AlignmentDirectional.centerStart,
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(6)),
             child: EngiText(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
-        if (saveControl != null) Positioned(top: 2, right: 2, child: saveControl!),
+        if (saveControl != null) PositionedDirectional(top: 2, end: 2, child: saveControl!),
       ]),
       body: Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1086,7 +1086,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
 
   void _openProduct(String id, String name) {
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => Scaffold(
-      appBar: AppBar(title: const Text('Marketplace product')),
+      appBar: AppBar(title: const EngiText('Marketplace product')),
       body: ComponentsScreen(initialComponentId: id, initialSearch: name, favorites: widget.favorites,
          projectFavorites: widget.projectFavorites, onProjectSavedChanged: widget.onSavedChanged),
     )));
@@ -1120,10 +1120,10 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         TextButton.icon(onPressed: widget.onBack ?? () => Navigator.maybePop(context),
           icon: const Icon(Icons.arrow_back), label: Text(widget.backLabel)),
         const Icon(Icons.chevron_right, size: 16),
-        Text(widget.project.category.name),
+        EngiText(widget.project.category.name),
         const SizedBox(width: 8),
         const Icon(Icons.chevron_right, size: 16),
-        Text(hardwareProjectTypeLabel(widget.project.type)),
+        EngiText(hardwareProjectTypeLabel(widget.project.type)),
       ]),
       Expanded(child: EngiPageScroll(
       key: ValueKey('project-details-${widget.project.id}'),
