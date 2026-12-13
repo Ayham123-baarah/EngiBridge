@@ -12,16 +12,18 @@ double contrast(Color a, Color b) {
 void main() {
   test('light theme uses approved warm palette', () {
     final theme = EngiTheme.light;
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFEBDAB5));
-    expect(theme.colorScheme.surface, const Color(0xFFF5E8CF));
-    expect(theme.colorScheme.outlineVariant, const Color(0xFFBDA585));
-    expect(theme.colorScheme.primary, const Color(0xFF5A2414));
-    expect(theme.colorScheme.primaryContainer, const Color(0xFF26A8A1));
-    expect(theme.navigationBarTheme.backgroundColor, EngiColors.primary);
+    expect(theme.scaffoldBackgroundColor, const Color(0xFFF9F6F1));
+    expect(theme.colorScheme.surface, const Color(0xFFFFF9F2));
+    expect(theme.colorScheme.outlineVariant, const Color(0xFFE7DCCD));
+    expect(theme.colorScheme.primary, const Color(0xFF85491F));
+    expect(theme.colorScheme.primaryContainer, const Color(0xFFC2854D));
+    expect(theme.navigationBarTheme.backgroundColor, EngiColors.surface);
   });
   test('dark theme headings and card actions have readable contrast', () {
     final theme = EngiTheme.dark;
     final scheme = theme.colorScheme;
+    expect(theme.scaffoldBackgroundColor, EngiColors.darkCanvas);
+    expect(scheme.surface, EngiColors.darkSurface);
     expect(contrast(scheme.primary, theme.scaffoldBackgroundColor), greaterThanOrEqualTo(4.5));
     expect(contrast(scheme.primary, scheme.surface), greaterThanOrEqualTo(4.5));
     expect(contrast(scheme.secondary, scheme.surface), greaterThanOrEqualTo(4.5));
