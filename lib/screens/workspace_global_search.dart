@@ -201,14 +201,14 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(18, 12, 8, 4), child: Row(children: [
             Expanded(child: Text(widget.lockedScope ? '${context.tr('Search')} ${context.tr(_label(widget.initialScope))}' : context.tr('Search EngiBridge'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
-            IconButton(tooltip: 'Close search', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+            IconButton(tooltip: context.tr('Close search'), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(
             key: const ValueKey('workspace-search-query'), controller: _controller,
             autofocus: true, maxLength: 80, onChanged: _changed, onSubmitted: (_) => _submit(),
             decoration: InputDecoration(counterText: '', prefixIcon: const Icon(Icons.search),
               hintText: widget.lockedScope ? '${context.tr('Search')} ${context.tr(_label(widget.initialScope))}...' : context.tr('Search components, projects or people...'),
-              suffixIcon: IconButton(tooltip: 'Clear search', onPressed: () {
+              suffixIcon: IconButton(tooltip: context.tr('Clear search'), onPressed: () {
                 _controller.clear(); _changed('');
               }, icon: const Icon(Icons.close))))),
           if (!widget.lockedScope) Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
@@ -231,15 +231,15 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
             Padding(padding: const EdgeInsets.all(12), child: TextButton(
               onPressed: _search, child: Text('Unavailable: ${_errors.join(', ')}. Retry'))),
           Expanded(child: _results.isEmpty
-            ? Center(child: Text(_loading ? 'Searching…' :
+            ? Center(child: EngiText(_loading ? 'Searching…' :
                 _controller.text.trim().isEmpty || _controller.text.trim() == '@'
-                  ? (widget.lockedScope ? 'Type to search ${_label(widget.initialScope).toLowerCase()}.' : 'Type a name, component or project to get started.') : _errors.isNotEmpty
+                  ? (widget.lockedScope ? (context.isArabic ? 'ابحث في ${context.tr(_label(widget.initialScope))}.' : 'Type to search ${_label(widget.initialScope).toLowerCase()}.') : 'Type a name, component or project to get started.') : _errors.isNotEmpty
                     ? 'Some searches could not be completed.' : 'No matching results.',
                 textAlign: TextAlign.center))
             : SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 6),
-                child: Text('${_results.length} results shown', style: theme.textTheme.bodySmall)),
+                child: Text(context.isArabic ? 'عدد النتائج: ${_results.length}' : '${_results.length} results shown', style: theme.textTheme.bodySmall)),
               for (final scope in WorkspaceSearchScope.values.skip(1))
                 if (_results.any((r) => r.scope == scope)) ...[
                   Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
@@ -251,13 +251,13 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
                       selectedTileColor: EngiColors.accent.withValues(alpha: .08),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       title: Text(result.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(result.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(result.subtitle.split(' · ').map(context.tr).join(' · '), textDirection: result.subtitle.startsWith('@') ? TextDirection.ltr : null, maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: const Icon(Icons.north_east, size: 18),
                       onTap: () => Navigator.pop(context, result)),
                 ],
             ]))),
           const Divider(height: 1),
-          Padding(padding: const EdgeInsets.all(12), child: Text(_results.isNotEmpty
+          Padding(padding: const EdgeInsets.all(12), child: EngiText(_results.isNotEmpty
             ? '↑ ↓ Navigate · Enter to open · Esc to close'
             : 'Search published projects, marketplace listings and members.',
             textAlign: TextAlign.center, style: theme.textTheme.bodySmall)),
