@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -141,7 +142,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final owner = authSession.user;
     if (owner == null || owner.id != widget.viewerId) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
-      appBar: AppBar(title: const Text('Marketplace')),
+      appBar: AppBar(title: const EngiText('Marketplace')),
       body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
         identical(authSession.user, owner)
           ? ComponentsScreen(initialComponentId: 'listing:$id')
@@ -162,7 +163,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       Padding(padding: EdgeInsets.all(widget.floating ? 12 : 20), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text(widget.floating ? 'Conversations' : 'Messages', style: (widget.floating ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
+            Expanded(child: EngiText(widget.floating ? 'Conversations' : 'Messages', style: (widget.floating ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
             if (widget.floating) IconButton(tooltip: 'New Message', onPressed: _opening ? null : _newMessage,
               icon: const Icon(Icons.edit_square, size: 20), color: theme.colorScheme.secondary,
               visualDensity: VisualDensity.compact),
@@ -176,21 +177,21 @@ class _MessagesScreenState extends State<MessagesScreen> {
           FilledButton.icon(
             onPressed: _opening ? null : _newMessage,
             icon: const Icon(Icons.edit_square, size: 20),
-            label: const Text('New Message'),
+            label: const EngiText('New Message'),
             style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.secondary,
               foregroundColor: theme.colorScheme.onSecondary),
           ),
           ],
           SizedBox(height: widget.floating ? 4 : 12),
           TextField(controller: _search, onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(hintText: widget.floating ? 'Search chats...' : 'Search name or @username...', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
+            decoration: InputDecoration(hintText: context.tr(widget.floating ? 'Search chats...' : 'Search name or @username...'), prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
               suffixIcon: query.isEmpty ? null : IconButton(tooltip: 'Clear chat search', onPressed: () => setState(_search.clear), icon: const Icon(Icons.close, size: 18)),
               fillColor: theme.colorScheme.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)))),
           SizedBox(height: widget.floating ? 10 : 18),
           Row(children: [
-            Expanded(child: Text('CONVERSATIONS', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant))),
+            Expanded(child: EngiText('CONVERSATIONS', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant))),
             Text('${chats.length}', style: theme.textTheme.labelSmall),
           ]),
         ],
@@ -317,9 +318,9 @@ class _ChatEmpty extends StatelessWidget {
             decoration: BoxDecoration(color: theme.colorScheme.secondary.withValues(alpha: .10), borderRadius: BorderRadius.circular(24)),
             child: Icon(icon, size: 34, color: theme.colorScheme.secondary)),
           const SizedBox(height: 20),
-          Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+          EngiText(title, textAlign: TextAlign.center, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          Text(description, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          EngiText(description, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         ]),
       ),
     ));
@@ -510,7 +511,7 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
       title: Text(block ? 'Block member?' : 'Unblock member?'),
       content: Text(block ? 'Neither member can send new messages in this conversation. Previous history remains available.' :
         'Remove your block. Messaging is available only if neither member is blocking the other.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(block ? 'Block' : 'Unblock'))],
     ));
     if (!mounted || confirmed != true || _safetyBusy) return;
