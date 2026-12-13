@@ -939,7 +939,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       color: EngiColors.accent.withValues(alpha: .10),
       borderRadius: BorderRadius.circular(8),
     ),
-    child: Text(label, style: const TextStyle(
+    child: EngiText(label, style: TextStyle(
       color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700, fontSize: 12)),
   );
 
