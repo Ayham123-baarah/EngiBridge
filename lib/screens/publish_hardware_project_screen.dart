@@ -716,7 +716,8 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         appBar: AppBar(automaticallyImplyLeading: false,
           leading: widget.modal ? null : IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
             icon: const Icon(Icons.arrow_back)),
-          title: Text(widget.modal ? (widget.initial == null ? 'Publish a project' : 'Edit project') : 'Project workspace'),
+          title: Text(widget.modal ? (widget.initial == null ? 'Publish a project' : 'Edit project') : 'Project workspace',
+            style: widget.modal ? theme.textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary) : null),
           actions: [if (widget.modal) IconButton(tooltip: 'Close project editor',
             onPressed: _busy || _initializing ? null : _leave, icon: const Icon(Icons.close)), const SizedBox(width: 8)]),
         bottomNavigationBar: _initializing || _loadFailed ? null : SafeArea(top: false,
@@ -761,12 +762,14 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18,
             EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!widget.modal) ...[
             Text('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
               color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
             const SizedBox(height: 8),
             Text(widget.initial == null ? 'Share your hardware project' : 'Edit your hardware project',
               style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
+            ],
             Row(children: [
               Expanded(child: Text('Step ${_step + 1} of 5 · ${steps[_step]}')),
               const SizedBox(width: 8),
@@ -779,26 +782,26 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
               duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
               builder: (_, value, _) => ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
-                value: value, minHeight: 7, color: EngiColors.accentDark,
+                value: value, minHeight: widget.modal ? 4 : 7, color: EngiColors.accentDark,
                 backgroundColor: scheme.outlineVariant.withValues(alpha: .45))),
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: widget.modal ? 12 : 18),
             LayoutBuilder(builder: (context, area) {
-              final form = Card(elevation: 3, shadowColor: scheme.shadow.withValues(alpha: .16),
+              final form = Card(elevation: widget.modal ? 0 : 3, shadowColor: scheme.shadow.withValues(alpha: .16),
                 surfaceTintColor: Colors.transparent, margin: EdgeInsets.zero, color: scheme.surface,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: scheme.outlineVariant)),
-                child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                child: Padding(padding: EdgeInsets.all(widget.modal ? 16 : 20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Container(width: 46, height: 46, decoration: BoxDecoration(
+                    Container(width: widget.modal ? 36 : 46, height: widget.modal ? 36 : 46, decoration: BoxDecoration(
                       color: EngiColors.accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(12)),
                       child: Icon(icons[_step], color: EngiColors.accentDark, size: 25)),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(steps[_step], style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
+                      Text(steps[_step], style: (widget.modal ? theme.textTheme.titleLarge : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6), Text(descriptions[_step]),
                     ])),
                   ]),
-                  const SizedBox(height: 22),
+                  SizedBox(height: widget.modal ? 14 : 22),
                   TweenAnimationBuilder<double>(key: ValueKey(_step), tween: Tween(begin: 0.0, end: 1.0),
                     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 250),
                     curve: Curves.easeOutCubic,
