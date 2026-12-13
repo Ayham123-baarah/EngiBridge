@@ -211,7 +211,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         (!_messagesOpen || _messengerMinimized) && !_notificationsOpen && (ModalRoute.isCurrentOf(context) ?? false) &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('You have a new message'),
+        content: const EngiText('You have a new message'),
         action: SnackBarAction(label: 'View', onPressed: () {
           if (event['conversationId'] is String) {
             unawaited(_openNotificationChat(event['conversationId'] as String));
@@ -237,7 +237,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conversation unavailable.')));
+          const SnackBar(content: EngiText('Conversation unavailable.')));
       }
     }
   }
@@ -264,7 +264,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile is unavailable. Please retry.')),
+        const SnackBar(content: EngiText('Profile is unavailable. Please retry.')),
       );
       return;
     }
@@ -283,7 +283,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     // FutureBuilder remains responsible for the initial network read.
     setState(() { _savedProfile = updated; _catalogRevision++; });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Display name updated.')),
+      const SnackBar(content: EngiText('Display name updated.')),
     );
   }
 
@@ -585,7 +585,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not clear saved session.')),
+        const SnackBar(content: EngiText('Could not clear saved session.')),
       );
     } finally {
       if (mounted) setState(() => _isSigningOut = false);
@@ -700,7 +700,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _brand(BuildContext context) => const SizedBox(height: 64,
-    child: Align(alignment: Alignment.centerLeft, child: EngiBrand(onBrown: true, showMonogram: false)));
+    child: Align(alignment: AlignmentDirectional.centerStart, child: EngiBrand(onBrown: true, showMonogram: false)));
 
   Widget _sidebarToggle() {
     final label = context.tr(_sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
@@ -723,7 +723,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _navItem(BuildContext context, int index) => EngiSidebarItem(
-    key: ValueKey('primary-nav-$index'), label: context.tr(_titles[index]), icon: _icons[index],
+    key: ValueKey('primary-nav-$index'), label: context.isArabic && index == 3 ? 'الأدوات الذكية' : context.tr(_titles[index]), icon: _icons[index],
     selected: currentIndex == index, quietSelection: true, onTap: () => changePage(index),
   );
 
@@ -746,7 +746,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       child: Icon(_icons[index], size: 21,
                         color: currentIndex == index ? scheme.secondary : scheme.onSurfaceVariant)),
                     const SizedBox(height: 4),
-                    Text(context.tr(_titles[index]), maxLines: 1, overflow: TextOverflow.ellipsis,
+                    Text(context.isArabic && index == 3 ? 'الأدوات الذكية' : context.tr(_titles[index]), maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 10, fontWeight: currentIndex == index
                         ? FontWeight.w700 : FontWeight.w500,
                         color: currentIndex == index ? scheme.secondary : scheme.onSurfaceVariant)),
@@ -835,7 +835,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         const SizedBox(height: 16),
         Expanded(child: ListView(children: [
           for (final index in _navigationOrder)
-            EngiSidebarItem(key: ValueKey('compact-nav-$index'), label: context.tr(_titles[index]),
+            EngiSidebarItem(key: ValueKey('compact-nav-$index'), label: context.isArabic && index == 3 ? 'الأدوات الذكية' : context.tr(_titles[index]),
               icon: _icons[index], selected: currentIndex == index, quietSelection: true,
               compact: true, onTap: () => changePage(index)),
         ])),
