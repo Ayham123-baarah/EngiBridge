@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -273,8 +274,8 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             ? 'Saving changes will temporarily unpublish this project. Submit it for review again to make it public.'
             : 'Saving changes will return this project to a draft. Submit it again when you are ready.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Edit project')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Edit project')),
           ],
         ));
         if (confirmed != true || !mounted) return;
@@ -309,7 +310,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         content: Text('Remove "${project.title}" from My projects and public discovery? '
           'It will no longer be accessible to other users. This cannot be undone in the app.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
           FilledButton(style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError),
             onPressed: () => Navigator.pop(context, true), child: const Text('Remove project')),
@@ -483,13 +484,13 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             Container(width: 64, height: 64, decoration: BoxDecoration(color: EngiColors.accent.withValues(alpha: .12), shape: BoxShape.circle),
               child: const Icon(Icons.bookmark_border, size: 32, color: EngiColors.accentDark)),
             const SizedBox(height: 14),
-            Text(filtered ? 'No matching saved projects.' : 'No saved projects yet.', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+            EngiText(filtered ? 'No matching saved projects.' : 'No saved projects yet.', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            Text(filtered ? 'Try another search or clear the filters.' : 'Discover engineering projects and save your inspiration for later.', textAlign: TextAlign.center),
+            EngiText(filtered ? 'Try another search or clear the filters.' : 'Discover engineering projects and save your inspiration for later.', textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk),
               onPressed: filtered ? _resetFilters : () => _changeTab(false),
-              child: Text(filtered ? 'Reset filters' : 'Explore projects')),
+              child: EngiText(filtered ? 'Reset filters' : 'Explore projects')),
           ]))));
       }
       return HardwareProjectsEmpty(
@@ -521,7 +522,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child:
         Column(children: [Text(_error!, textAlign: TextAlign.center),
           TextButton.icon(onPressed: () => unawaited(_load(append: _failedAppend)),
-            icon: const Icon(Icons.refresh), label: const Text('Retry'))]))),
+            icon: const Icon(Icons.refresh), label: const EngiText('Retry'))]))),
       if (_more && _error == null && !_loading) Padding(padding: const EdgeInsets.only(top: 20), child: Center(
         child: OutlinedButton(onPressed: _loadingMore ? null : () => unawaited(_load(append: true)),
           child: Text(_loadingMore ? 'Loading…' : 'Load more')))),
@@ -543,7 +544,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final entry in entries) SizedBox(width: width, child: Semantics(
             selected: _status == entry.$1, button: true, child: Material(
-              color: _status == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+              color: _status == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : Theme.of(context).colorScheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
                 side: BorderSide(color: _status == entry.$1 ? EngiColors.accentDark : Theme.of(context).colorScheme.outlineVariant)),
               child: InkWell(key: ValueKey('project-status-${entry.$1 ?? 'all'}'),
@@ -552,7 +553,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${entry.$1 == null ? _items.length : _items.where((p) => p.status == entry.$1).length}',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(color: entry.$3, fontWeight: FontWeight.w700)),
-                    Text(entry.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    EngiText(entry.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(color: entry.$3)),
                   ])),
               ),
@@ -579,15 +580,15 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
       alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12, runSpacing: 8, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (!widget.embedded) Text(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
+          if (!widget.embedded) EngiText(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
             style: (_compact ? Theme.of(context).textTheme.titleMedium : Theme.of(context).textTheme.titleLarge)?.copyWith(
-              fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+              fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
           if (_hasResults && _error == null)
             Text('${_visibleItems.length} ${_visibleItems.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
               style: Theme.of(context).textTheme.bodySmall),
         ]),
         if (_compact) Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (_mine) TextButton.icon(onPressed: _openInvitations, icon: const Icon(Icons.group_outlined, size: 18), label: const Text('Invitations')),
+          if (_mine) TextButton.icon(onPressed: _openInvitations, icon: const Icon(Icons.group_outlined, size: 18), label: const EngiText('Invitations')),
           PopupMenuButton<String>(tooltip: 'Project type and refresh',
             onSelected: (value) {
               if (value == 'REFRESH') {
@@ -597,11 +598,11 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
             }, itemBuilder: (_) => [
               for (final type in ['ALL', 'GRADUATION', 'COURSE', 'PERSONAL'])
                 CheckedPopupMenuItem(value: type, checked: (_type ?? 'ALL') == type,
-                  child: Text(type == 'ALL' ? 'All project types' : hardwareProjectTypeLabel(type))),
+                  child: EngiText(type == 'ALL' ? 'All project types' : hardwareProjectTypeLabel(type))),
               const PopupMenuDivider(),
-              PopupMenuItem(value: 'REFRESH', enabled: !_loading, child: const Text('Refresh projects')),
+              PopupMenuItem(value: 'REFRESH', enabled: !_loading, child: const EngiText('Refresh projects')),
             ], child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(_type == null ? 'All project types' : hardwareProjectTypeLabel(_type!)), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 18),
+              EngiText(_type == null ? 'All project types' : hardwareProjectTypeLabel(_type!)), const SizedBox(width: 4), const Icon(Icons.expand_more, size: 18),
             ]))),
         ]) else Row(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(width: 176, child: _typeFilter()),
@@ -613,10 +614,10 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         ]),
       ])),
     if (_mine && !_compact) Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-      onPressed: _openInvitations, icon: const Icon(Icons.group_outlined), label: const Text('Project invitations'))),
+      onPressed: _openInvitations, icon: const Icon(Icons.group_outlined), label: const EngiText('Project invitations'))),
     if (_compact && _mine && _hasResults) ...[const SizedBox(height: 10), _statusSummary()],
     if (_filtered) Align(alignment: Alignment.centerLeft,
-      child: TextButton(onPressed: _resetFilters, child: const Text('Reset filters'))),
+      child: TextButton(onPressed: _resetFilters, child: const EngiText('Reset filters'))),
     const SizedBox(height: 12),
     if (_loading && _hasResults)
       const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2)),
@@ -634,7 +635,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     maxWidth: 1180, showBackToTop: true,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
-        final title = Text('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+        final title = EngiText('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
           fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary));
         final description = Text('Manage your projects and collaborations.',
           style: Theme.of(context).textTheme.bodyMedium);
@@ -837,7 +838,7 @@ class HardwareProjectCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final placeholder = ColoredBox(color: scheme.surfaceContainerHighest, child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Icon(hardwareFieldIcon(project.category.name), size: 42, color: scheme.primary),
-      const SizedBox(height: 8), const Text('No cover image'),
+      const SizedBox(height: 8), const EngiText('No cover image'),
     ])));
     final statusColor = switch (project.status) {
       'APPROVED' => EngiColors.accentDark,
@@ -859,14 +860,14 @@ class HardwareProjectCard extends StatelessWidget {
         Positioned(left: 7, top: 8, right: saveControl == null ? 7 : 48, child: Align(alignment: Alignment.centerLeft,
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(6)),
-            child: Text(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
+            child: EngiText(project.status == null ? hardwareProjectTypeLabel(project.type) : hardwareProjectStatusLabel(project.status!),
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
         if (saveControl != null) Positioned(top: 2, right: 2, child: saveControl!),
       ]),
       body: Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(project.category.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+        EngiText(project.category.name, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: EngiBrowseCard.categoryStyle(context)),
         const SizedBox(height: 5),
         Text(project.title, maxLines: 2, overflow: TextOverflow.ellipsis,
@@ -929,7 +930,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       child: Icon(icon, color: EngiColors.accentDark, size: 21)),
     const SizedBox(width: 10),
     Expanded(child: Text(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary))),
+      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
   ]);
 
   Widget _tag(String label) => Container(
@@ -965,7 +966,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(hardwareFieldIcon(p.category.name), size: 64, color: EngiColors.primary),
         const SizedBox(height: 12),
-        const Text('No cover image'),
+        const EngiText('No cover image'),
       ])),
     );
     return ClipRRect(borderRadius: BorderRadius.circular(EngiRadius.md),
@@ -996,7 +997,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       ]),
       const SizedBox(height: 16),
       Text(p.title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
       if (p.shortDescription.trim().isNotEmpty) ...[
         const SizedBox(height: 10),
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
@@ -1004,7 +1005,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       ]),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 18),
-      const Divider(height: 1, color: EngiColors.border),
+      const Divider(height: 1),
       const SizedBox(height: 12),
       if (p.members.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6),
         child: Text('Project team · ${p.members.length + 1} members',
@@ -1137,7 +1138,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
             TextButton(onPressed: () => setState(() {
               _detail = widget.repository.detail(widget.project.id, mine: widget.mine);
             }),
-              child: const Text('Retry')),
+              child: const EngiText('Retry')),
           ]));
         }
         return TweenAnimationBuilder<double>(
@@ -1168,7 +1169,7 @@ class _ProjectAuthor extends StatelessWidget {
   Widget build(BuildContext context) {
       final memberId = userId;
       return Material(
-        color: EngiColors.softSurface.withValues(alpha: .65),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: .65),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
