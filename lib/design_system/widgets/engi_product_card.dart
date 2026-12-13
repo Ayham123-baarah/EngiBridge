@@ -99,7 +99,7 @@ class EngiProductCard extends StatelessWidget {
     final student = isStudentListing == true;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: student ? (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.secondaryContainer : Theme.of(context).colorScheme.secondaryContainer) : Theme.of(context).colorScheme.surfaceContainerHigh,
+        color: student ? Theme.of(context).colorScheme.secondaryContainer : Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Padding(
@@ -276,7 +276,7 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      color: theme.brightness == Brightness.dark ? theme.colorScheme.surface : const Color(0xFFFFFBF3),
+      color: theme.colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: theme.colorScheme.outlineVariant)),
       clipBehavior: Clip.antiAlias,
