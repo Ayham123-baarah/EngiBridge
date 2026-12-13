@@ -146,7 +146,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
         identical(authSession.user, owner)
           ? ComponentsScreen(initialComponentId: 'listing:$id')
-          : const Center(child: Text('Session ended.'))),
+          : const Center(child: EngiText('Session ended.'))),
     )));
   }
 
@@ -230,7 +230,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     ]),
                     const SizedBox(height: 5),
                     Row(children: [
-                      Expanded(child: Text(last?.isMine(widget.viewerId) == true ? 'You: $preview' : preview,
+                      Expanded(child: Text(last?.isMine(widget.viewerId) == true ? '${context.tr('You')}: $preview' : preview,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
                       if (chat.unreadCount > 0) ...[const SizedBox(width: 4), Badge(backgroundColor: accent, label: Text('${chat.unreadCount}'))],
                     ]),
@@ -239,7 +239,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
             ));
           })),
-      if (_more) TextButton(onPressed: _loading ? null : () => _load(older: true), child: const Text('Load more conversations')),
+      if (_more) TextButton(onPressed: _loading ? null : () => _load(older: true), child: const EngiText('Load more conversations')),
     ]));
   }
 
@@ -508,11 +508,11 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
     if (_safetyBusy) return;
     final block = !_blockedByMe;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: Text(block ? 'Block member?' : 'Unblock member?'),
+      title: EngiText(block ? 'Block member?' : 'Unblock member?'),
       content: Text(block ? 'Neither member can send new messages in this conversation. Previous history remains available.' :
         'Remove your block. Messaging is available only if neither member is blocking the other.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(block ? 'Block' : 'Unblock'))],
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: EngiText(block ? 'Block' : 'Unblock'))],
     ));
     if (!mounted || confirmed != true || _safetyBusy) return;
     _safetyVersion++;
@@ -716,7 +716,7 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
           Text(other.name, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           if (_typing && !_blocked) const _TypingDots()
-          else Text(_blocked ? 'Messaging blocked' :
+          else EngiText(_blocked ? 'Messaging blocked' :
             widget.realtime == null ? 'Direct conversation' :
             !widget.realtime!.connected ? 'Connecting…' : _online ? 'Online' : 'Offline',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -730,8 +730,8 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
         PopupMenuButton<String>(tooltip: 'Conversation options', enabled: !_safetyBusy,
           onSelected: (value) { if (value == 'report') { unawaited(_report()); } else { unawaited(_toggleBlock()); } },
           itemBuilder: (_) => [
-            PopupMenuItem(value: 'block', child: Text(_blockedByMe ? 'Unblock member' : 'Block member')),
-            const PopupMenuItem(value: 'report', child: Text('Report member')),
+            PopupMenuItem(value: 'block', child: EngiText(_blockedByMe ? 'Unblock member' : 'Block member')),
+            const PopupMenuItem(value: 'report', child: EngiText('Report member')),
           ]),
       ]))),
       const Divider(height: 1),
@@ -745,7 +745,7 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
             child: ListView.builder(controller: _scroll, reverse: true, primary: false,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18), itemCount: _messages.length + (_more ? 1 : 0),
             itemBuilder: (context, index) => index == _messages.length
-              ? Center(child: TextButton(onPressed: _loading || _sending || _reading ? null : () => _load(older: true), child: const Text('Load older messages')))
+              ? Center(child: TextButton(onPressed: _loading || _sending || _reading ? null : () => _load(older: true), child: const EngiText('Load older messages')))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (index + 1 < _messages.length
                     ? !DateUtils.isSameDay(_messages[index].createdAt.toLocal(), _messages[index + 1].createdAt.toLocal())
@@ -770,19 +770,19 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
       const Divider(height: 1),
       if (_pendingId != null && !_sending)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
-          const Expanded(child: Text('Send not confirmed. Retry with the same message ID.')),
-          TextButton(onPressed: () => setState(() { _pendingId = null; _pendingListing = null; _draft.clear(); }), child: const Text('Discard draft')),
+          const Expanded(child: EngiText('Send not confirmed. Retry with the same message ID.')),
+          TextButton(onPressed: () => setState(() { _pendingId = null; _pendingListing = null; _draft.clear(); }), child: const EngiText('Discard draft')),
         ])),
       if (_blocked) Padding(padding: const EdgeInsets.all(16), child: Column(children: [
         Icon(Icons.block, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(height: 6),
-        Text(_blockedByMe ? 'You blocked this member.' : 'Messaging is unavailable in this conversation.',
+        EngiText(_blockedByMe ? 'You blocked this member.' : 'Messaging is unavailable in this conversation.',
           textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
-        Text('Your existing messages are still available.', textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        EngiText('Your existing messages are still available.', textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
         if (_blockedByMe) ...[
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: _safetyBusy ? null : _toggleBlock, child: const Text('Unblock member')),
+          OutlinedButton(onPressed: _safetyBusy ? null : _toggleBlock, child: const EngiText('Unblock member')),
         ],
       ])),
       if (!_blocked && _pendingListing != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -844,7 +844,7 @@ class _MessageBubble extends StatelessWidget {
             else Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.hide_image_outlined, color: ink),
               const SizedBox(width: 8),
-              Flexible(child: Text('Listing unavailable', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),
+              Flexible(child: EngiText('Listing unavailable', style: TextStyle(color: ink, fontWeight: FontWeight.w700))),
             ]),
             if (message.body.isNotEmpty) const SizedBox(height: 8),
           ],
@@ -887,7 +887,7 @@ class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.secondary;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Text('Typing', style: TextStyle(color: color, fontSize: 12)),
+      EngiText('Typing', style: TextStyle(color: color, fontSize: 12)),
       const SizedBox(width: 4),
       AnimatedBuilder(animation: _animation, builder: (_, _) => Row(mainAxisSize: MainAxisSize.min,
         children: List.generate(3, (index) {
