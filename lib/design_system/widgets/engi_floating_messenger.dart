@@ -52,7 +52,8 @@ class _EngiFloatingMessengerState extends State<EngiFloatingMessenger> with Sing
           position: Tween(begin: const Offset(0, .025), end: Offset.zero).animate(_motion),
           child: Align(alignment: Alignment.bottomRight, child: Column(
           mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            SizedBox(width: widget.minimized ? width.clamp(0.0, 310.0).toDouble() : width, child: Material(
+            SizedBox(key: const ValueKey('messenger-titlebar'),
+              width: widget.minimized ? width.clamp(0.0, 310.0).toDouble() : width, child: Material(
               elevation: 8, color: theme.colorScheme.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.vertical(top: const Radius.circular(16),
