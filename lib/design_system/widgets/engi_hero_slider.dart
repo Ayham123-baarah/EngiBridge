@@ -163,9 +163,9 @@ class _EngiHeroSliderState extends State<EngiHeroSlider>
     final copyWidth = (wide ? width * .55 : width) - inset * 2;
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       letterSpacing: 2, fontWeight: FontWeight.w700,
-      color: theme.colorScheme.secondary);
+      color: theme.colorScheme.primary);
     final titleStyle = theme.textTheme.headlineLarge?.copyWith(
-      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w700,
       color: theme.colorScheme.primary, height: 1.19, letterSpacing: .35);
     final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
       height: 1.5, letterSpacing: .25);
