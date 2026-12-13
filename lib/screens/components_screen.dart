@@ -607,7 +607,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         for (final entry in entries)
           InputChip(
             label: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160),
-              child: Text(entry.$1, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              child: EngiText(entry.$1, maxLines: 1, overflow: TextOverflow.ellipsis)),
             onDeleted: () {
               entry.$2();
               if (_search.isEmpty) _searchController.clear();
@@ -652,23 +652,23 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         Widget priceField(String label, String value, ValueChanged<String> change) => TextFormField(
           key: ValueKey('$label-$resetVersion'), initialValue: value,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: label, prefixText: '₪ ',
+          decoration: InputDecoration(labelText: context.tr(label), prefixText: '₪ ',
             floatingLabelBehavior: FloatingLabelBehavior.always),
           onChanged: (value) => update(() => change(value)),
         );
         return AlertDialog(
           title: Row(children: [
-            const Expanded(child: Text('Filter components')),
+            const Expanded(child: EngiText('Filter components')),
             IconButton(tooltip: 'Close filters', onPressed: () => Navigator.pop(dialogContext, false),
               icon: const Icon(Icons.close)),
           ]),
           content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Product source', style: Theme.of(context).textTheme.titleSmall),
+              EngiText('Product source', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, children: [
                 for (final option in [('all', 'All products'), ('student', 'Student listings'), ('supplier', 'Store products')])
-                  ChoiceChip(label: Text(option.$2), selected: source == option.$1,
+                  ChoiceChip(label: EngiText(option.$2), selected: source == option.$1,
                     onSelected: (_) => update(() {
                       source = option.$1;
                       if (source == 'supplier') condition = MarketplaceCondition.any;
@@ -676,27 +676,27 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               ]),
               const SizedBox(height: 18),
               _filterField<int>(label: 'Category', value: category ?? -1, items: [
-                const DropdownMenuItem(value: -1, child: Text('All categories')),
+                const DropdownMenuItem(value: -1, child: EngiText('All categories')),
                 for (final cat in data.categories) DropdownMenuItem(value: _id(cat['id']),
-                  child: Text(cat['name'].toString(), overflow: TextOverflow.ellipsis)),
+                  child: EngiText(cat['name'].toString(), overflow: TextOverflow.ellipsis)),
               ], onChanged: (value) => update(() { category = value == -1 ? null : value; subcategory = null; })),
               const SizedBox(height: 16),
               _filterField<int>(label: 'Subcategory', value: validSub ?? -1, items: [
-                DropdownMenuItem(value: -1, child: Text(category == null ? 'Select category first'
+                DropdownMenuItem(value: -1, child: EngiText(category == null ? 'Select category first'
                   : subs.isEmpty ? 'No subcategories' : 'All subcategories', overflow: TextOverflow.ellipsis)),
                 for (final sub in subs) DropdownMenuItem(value: _id(sub['id']),
-                  child: Text(sub['name'].toString(), overflow: TextOverflow.ellipsis)),
+                  child: EngiText(sub['name'].toString(), overflow: TextOverflow.ellipsis)),
               ], onChanged: category == null || subs.isEmpty ? null
                 : (value) => update(() => subcategory = value == -1 ? null : value)),
               const SizedBox(height: 16),
               _filterField<MarketplaceCondition>(label: 'Condition', value: condition, items: const [
-                DropdownMenuItem(value: MarketplaceCondition.any, child: Text('Any condition')),
-                DropdownMenuItem(value: MarketplaceCondition.newItem, child: Text('New (student)')),
-                DropdownMenuItem(value: MarketplaceCondition.used, child: Text('Used (student)')),
+                DropdownMenuItem(value: MarketplaceCondition.any, child: EngiText('Any condition')),
+                DropdownMenuItem(value: MarketplaceCondition.newItem, child: EngiText('New (student)')),
+                DropdownMenuItem(value: MarketplaceCondition.used, child: EngiText('Used (student)')),
               ], onChanged: source == 'supplier' ? null
                 : (value) => update(() => condition = value ?? MarketplaceCondition.any)),
               const SizedBox(height: 20),
-              Text('Price range', style: Theme.of(context).textTheme.titleSmall),
+              EngiText('Price range', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 10),
               LayoutBuilder(builder: (context, area) {
                 final low = priceField('Min price', min, (value) => min = value);
@@ -709,7 +709,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
                 child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error))),
               const SizedBox(height: 12),
               Align(alignment: Alignment.centerLeft, child: FilterChip(
-                label: const Text('Featured only'), selected: featured,
+                label: const EngiText('Featured only'), selected: featured,
                 onSelected: (value) => update(() => featured = value))),
             ],
           ))),
@@ -718,10 +718,10 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               source = 'all'; category = null; subcategory = null;
               condition = MarketplaceCondition.any; featured = false;
               min = ''; max = ''; resetVersion++;
-            }), child: const Text('Reset all')),
+            }), child: const EngiText('Reset all')),
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const EngiText('Cancel')),
             FilledButton(onPressed: error == null ? () => Navigator.pop(dialogContext, true) : null,
-              child: const Text('Apply filters')),
+              child: const EngiText('Apply filters')),
           ],
         );
       }));
