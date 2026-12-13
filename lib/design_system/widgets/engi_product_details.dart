@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
@@ -72,7 +73,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
       fontFamily: 'EngiSerif',
       fontWeight: FontWeight.w700,
       fontSize: large ? 32 : null,
-      color: EngiColors.primary,
+      color: Theme.of(context).colorScheme.primary,
     );
   }
 
@@ -91,7 +92,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
         if (!widget.hasImage)
           const Padding(
             padding: EdgeInsets.all(12),
-            child: Text('No product photo available', textAlign: TextAlign.center),
+            child: EngiText('No product photo available', textAlign: TextAlign.center),
           ),
       ],
     ));
@@ -136,26 +137,26 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
         Row(children: [
           Expanded(child: Align(alignment: AlignmentDirectional.centerStart,
             child: DecoratedBox(decoration: BoxDecoration(
-              color: widget.isStudentListing ? EngiColors.accent.withValues(alpha: .12) : EngiColors.softSurface,
+              color: widget.isStudentListing ? EngiColors.accent.withValues(alpha: .12) : Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(6)), child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                child: Text(widget.isStudentListing ? 'Student listing' : 'Store product',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: EngiColors.accentDark)))))),
+                child: EngiText(widget.isStudentListing ? 'Student listing' : 'Store product',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.secondary)))))),
           const SizedBox(width: 8),
           ?widget.favorite,
         ]),
         const SizedBox(height: 12),
         if (widget.showCategory) ...[
           Text(widget.category, style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: EngiColors.muted)),
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 6),
         ],
         Text(widget.name, style: _heading(context, large: true)),
         const SizedBox(height: 10),
         Text(widget.price, style: Theme.of(context).textTheme.headlineMedium
-          ?.copyWith(color: EngiColors.primary, fontWeight: FontWeight.w800, fontSize: 34)),
+          ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800, fontSize: 34)),
         const SizedBox(height: 16),
-        const Divider(height: 1, color: EngiColors.border),
+        const Divider(height: 1),
         const SizedBox(height: 16),
         if (widget.isStudentListing) ...[
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -164,30 +165,30 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
           ]),
           const SizedBox(height: 14),
         ],
-        Material(color: EngiColors.softSurface.withValues(alpha: .65),
+        Material(color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: .65),
           borderRadius: BorderRadius.circular(10),
           child: InkWell(borderRadius: BorderRadius.circular(10), onTap: widget.onSellerProfile,
             child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
               if (widget.isStudentListing)
                 ProfileAvatar(name: widget.supplier, url: widget.sellerAvatarUrl, radius: 21)
-              else const CircleAvatar(backgroundColor: EngiColors.surface,
-                foregroundColor: EngiColors.primary, child: Icon(Icons.storefront_outlined)),
+              else CircleAvatar(backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                foregroundColor: Theme.of(context).colorScheme.primary, child: const Icon(Icons.storefront_outlined)),
               const SizedBox(width: 10),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(widget.isStudentListing ? 'Seller' : 'Supplier', style: Theme.of(context).textTheme.bodySmall),
+                EngiText(widget.isStudentListing ? 'Seller' : 'Supplier', style: Theme.of(context).textTheme.bodySmall),
                 Text(widget.supplier.trim().isEmpty ? 'Not listed' : widget.supplier,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 if (widget.onSellerProfile != null)
-                  Text('View profile', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: EngiColors.accentDark)),
+                  EngiText('View profile', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.secondary)),
               ])),
               if (widget.onSellerProfile != null) const Icon(Icons.chevron_right),
             ])))),
         const SizedBox(height: 14),
         if (widget.isStudentListing) ...[
           if (widget.isOwnListing) ...[
-            Text('Your listing', style: Theme.of(context).textTheme.bodySmall),
+            EngiText('Your listing', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 4),
-            FilledButton(onPressed: widget.onManageListing, style: _primaryAction(), child: const Text('Manage my listings')),
+            FilledButton(onPressed: widget.onManageListing, style: _primaryAction(), child: const EngiText('Manage my listings')),
           ] else ...[
             if (widget.onMessageSeller != null)
               FilledButton.icon(
@@ -195,14 +196,14 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
                 style: _primaryAction(),
                 icon: widget.messageBusy ? const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chat_bubble_outline, size: 19),
-                label: Text(widget.messageBusy ? 'Opening conversation…' : 'Message seller'),
+                label: EngiText(widget.messageBusy ? 'Opening conversation…' : 'Message seller'),
               ),
             if (widget.onContactSeller != null)
               FutureBuilder<bool>(future: widget.contactAvailable, builder: (context, snapshot) {
                 if (widget.contactAvailable != null && snapshot.data != true) return const SizedBox.shrink();
                 return Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(
                   onPressed: widget.onContactSeller, icon: const Icon(Icons.chat_outlined, size: 18),
-                  label: const Text('Contact via WhatsApp')));
+                  label: const EngiText('Contact via WhatsApp')));
               }),
             if (widget.onMessageSeller == null && widget.onContactSeller == null)
               const Text('Contact details unavailable.'),
@@ -217,7 +218,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
                 padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
               ),
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('View supplier product'),
+              label: const EngiText('View supplier product'),
             )
           else
             const Text('Supplier product link unavailable.'),
@@ -228,7 +229,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
         if (widget.onDatasheet != null) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: widget.onDatasheet,
-            icon: const Icon(Icons.description_outlined), label: const Text('Open datasheet')),
+            icon: const Icon(Icons.description_outlined), label: const EngiText('Open datasheet')),
         ],
       ],
     ),
@@ -262,19 +263,19 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
           _panel(Padding(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Product description', style: _heading(context)),
+              EngiText('Product description', style: _heading(context)),
               const SizedBox(height: 10),
               Text(widget.description.trim().isEmpty ? 'Description not available yet.' : widget.description,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
               const SizedBox(height: 18),
               const Divider(height: 1),
               const SizedBox(height: 16),
-              Text('Technical specifications', style: _heading(context)),
+              EngiText('Technical specifications', style: _heading(context)),
               if (widget.isStudentListing && widget.specifications.any((row) => row.trim().isNotEmpty))
-                Text('Specifications provided by the seller.', style: Theme.of(context).textTheme.bodySmall),
+                EngiText('Specifications provided by the seller.', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 10),
               if (widget.specifications.where((row) => row.trim().isNotEmpty).isEmpty)
-                const Text('No verified technical specifications available.'),
+                const EngiText('No verified technical specifications available.'),
               for (final row in widget.specifications.where((row) => row.trim().isNotEmpty))
                 if (row.indexOf(':') > 0)
                   _fact(context, row.substring(0, row.indexOf(':')).trim(), row.substring(row.indexOf(':') + 1).trim())
@@ -283,13 +284,13 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
           )),
           if (widget.relatedCards.isNotEmpty) ...[
             const SizedBox(height: 24),
-            Text('Related components', style: _heading(context)),
+            EngiText('Related components', style: _heading(context)),
             const SizedBox(height: 12),
             _productCards(widget.relatedCards),
           ],
           if (widget.recentCards.isNotEmpty) ...[
             const SizedBox(height: 24),
-            Text('Recently viewed', style: _heading(context)),
+            EngiText('Recently viewed', style: _heading(context)),
             const SizedBox(height: 12),
             _productCards(widget.recentCards),
           ],
