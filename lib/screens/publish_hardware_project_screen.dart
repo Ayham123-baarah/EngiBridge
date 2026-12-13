@@ -394,11 +394,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Widget _basics() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _field(_title, 'Project title *', 160, hint: 'e.g. Dual head CNC machine'),
     _pair(DropdownButtonFormField<String>(key: ValueKey(_type), initialValue: _type, isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Project type *'),
+      decoration: InputDecoration(labelText: context.tr('Project type *')),
       items: ['GRADUATION', 'COURSE', 'PERSONAL'].map((x) => DropdownMenuItem(value: x, child: Text(hardwareProjectTypeLabel(x)))).toList(),
       onChanged: _busy ? null : (value) => setState(() => _type = value!)),
     DropdownButtonFormField<int>(key: ValueKey(_category), initialValue: widget.categories.any((c) => c.id == _category) ? _category : null,
-      isExpanded: true, decoration: const InputDecoration(labelText: 'Hardware category *'),
+      isExpanded: true, decoration: InputDecoration(labelText: context.tr('Hardware category *')),
       items: widget.categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis))).toList(),
       onChanged: _busy ? null : (value) => setState(() => _category = value))),
     const SizedBox(height: 16),
@@ -408,11 +408,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     const Divider(),
     const EngiText('Project ownership', style: TextStyle(fontWeight: FontWeight.w700)),
     const SizedBox(height: 6),
-    const Text('Working alone? No invitations are needed. For a team project, invite your registered teammates.'),
+    const EngiText('Working alone? No invitations are needed. For a team project, invite your registered teammates.'),
     const SizedBox(height: 10),
     Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
       onPressed: _busy ? null : _manageTeam,
-      icon: const Icon(Icons.group_add_outlined), label: Text(_id == null ? 'Save draft & invite teammates' : 'Manage project team'),
+      icon: const Icon(Icons.group_add_outlined), label: EngiText(_id == null ? 'Save draft & invite teammates' : 'Manage project team'),
     )),
   ]);
 
@@ -670,9 +670,9 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     final incomplete = visited && !complete;
     final scheme = Theme.of(context).colorScheme;
     final background = incomplete ? scheme.errorContainer
-      : active || complete ? EngiColors.accentDark : EngiColors.surface;
+      : active || complete ? EngiColors.accentDark : scheme.surface;
     final foreground = incomplete ? scheme.onErrorContainer
-      : active || complete ? Colors.white : EngiColors.primary;
+      : active || complete ? Colors.white : scheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
@@ -703,7 +703,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Widget _navigation() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     for (var i = 0; i < steps.length; i++) _navigationTile(i),
     const Divider(),
-    Text(_id == null ? 'Not saved yet' : '${hardwareProjectStatusLabel(_status ?? 'DRAFT')} · revision $_revision',
+    EngiText(_id == null ? 'Not saved yet' : '${hardwareProjectStatusLabel(_status ?? 'DRAFT')} · revision $_revision',
       style: Theme.of(context).textTheme.bodySmall),
   ]);
 
@@ -876,14 +876,14 @@ class _ResourceDialogState extends State<_ResourceDialog> {
   Widget build(BuildContext context) => AlertDialog(title: Text(widget.youtube ? 'YouTube video' : widget.pdf ? 'PDF resource' : 'External resource'),
     content: SizedBox(width: 450, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       if (!widget.youtube) ...[
-        TextField(controller: _title, maxLength: 160, decoration: const InputDecoration(labelText: 'Resource title')),
-        DropdownButtonFormField<String>(initialValue: _type, isExpanded: true, decoration: const InputDecoration(labelText: 'Resource type'),
+        TextField(controller: _title, maxLength: 160, decoration: InputDecoration(labelText: context.tr('Resource title'))),
+        DropdownButtonFormField<String>(initialValue: _type, isExpanded: true, decoration: InputDecoration(labelText: context.tr('Resource type')),
           items: [for (final type in ['PDF', 'CIRCUIT_DIAGRAM', 'PCB_DESIGN', if (!widget.pdf) ...['SOURCE_CODE', 'LINK']])
             DropdownMenuItem(value: type, child: Text(type.replaceAll('_', ' ')))],
           onChanged: (value) => setState(() => _type = value!)),
         const SizedBox(height: 12),
       ],
-      if (!widget.pdf) TextField(controller: _url, maxLength: 2048, decoration: const InputDecoration(labelText: 'HTTPS URL')),
+      if (!widget.pdf) TextField(controller: _url, maxLength: 2048, decoration: InputDecoration(labelText: context.tr('HTTPS URL'))),
       if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
     ]))),
     actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Cancel')),
