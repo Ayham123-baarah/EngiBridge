@@ -153,9 +153,9 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(user?['name']?.toString() ?? 'Member', style: const TextStyle(fontWeight: FontWeight.w700)),
         if (_handle(user).isNotEmpty) Text(_handle(user), style: Theme.of(context).textTheme.bodySmall),
-        Text(switch (status) { 'ACCEPTED' => 'Accepted · Co-author', 'DECLINED' => 'Declined or left', _ => 'Invitation pending' }),
+        EngiText(switch (status) { 'ACCEPTED' => 'Accepted · Co-author', 'DECLINED' => 'Declined or left', _ => 'Invitation pending' }),
       ])),
-      if (status == 'PENDING') IconButton(tooltip: 'Cancel invitation', onPressed: _busy ? null :
+      if (status == 'PENDING') IconButton(tooltip: context.tr('Cancel invitation'), onPressed: _busy ? null :
         () => _mutate(() => _repo.cancelInvitation(widget.projectId!, id)), icon: const Icon(Icons.close)),
     ])));
   }
@@ -174,7 +174,7 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
             Text('Invited by ${owner['name']}'),
             if (_handle(owner).isNotEmpty) Text(_handle(owner), style: Theme.of(context).textTheme.bodySmall),
           ]))]),
-        Text(pending ? 'Pending invitation' : project['status'] == 'APPROVED' ? 'Accepted · Published' : 'Accepted · Not published yet'),
+        EngiText(pending ? 'Pending invitation' : project['status'] == 'APPROVED' ? 'Accepted · Published' : 'Accepted · Not published yet'),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (pending) ...[
@@ -191,20 +191,20 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
     canPop: !_busy,
     child: AlertDialog(
       title: Row(children: [
-        Expanded(child: Text(_manage ? 'Project team' : 'Project invitations')),
-        IconButton(tooltip: 'Refresh invitations', onPressed: _busy || _loading ? null : () {
+        Expanded(child: EngiText(_manage ? 'Project team' : 'Project invitations')),
+        IconButton(tooltip: context.tr('Refresh invitations'), onPressed: _busy || _loading ? null : () {
           setState(() => _loading = true);
           _load();
         }, icon: const Icon(Icons.refresh)),
       ]),
       content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(_manage
+          EngiText(_manage
             ? 'Individual projects need no teammates. Find teammates by name or username to share authorship. Only accepted members appear publicly.'
             : 'Accept an invitation to share authorship. Published projects will appear in your profile and My projects.'),
           if (_manage) ...[
             const SizedBox(height: 16),
-            Text(_rows.any((row) => row['status'] == 'ACCEPTED' || row['status'] == 'PENDING')
+            EngiText(_rows.any((row) => row['status'] == 'ACCEPTED' || row['status'] == 'PENDING')
               ? 'Team project' : 'Individual project', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final row in _rows.where((row) => row['status'] == 'OWNER'))
@@ -217,9 +217,9 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
             const SizedBox(height: 8),
             TextField(controller: _email, enabled: !_busy,
               onChanged: _searchChanged,
-              maxLength: 254, decoration: const InputDecoration(
-                labelText: 'Search name or @username', counterText: '',
-                prefixIcon: Icon(Icons.search), helperText: 'You can also enter a registered email.')),
+              maxLength: 254, decoration: InputDecoration(
+                labelText: context.tr('Search name or @username'), counterText: '',
+                prefixIcon: const Icon(Icons.search), helperText: context.tr('You can also enter a registered email.'))),
             if (_searching) const LinearProgressIndicator(minHeight: 2),
             if (_searched && !_searching && _results.isEmpty && _error == null)
               const Padding(padding: EdgeInsets.all(8), child: EngiText('No matching members.')),
