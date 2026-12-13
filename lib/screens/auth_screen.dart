@@ -524,9 +524,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           onPressed: switchDisabled ? null : _switchMode,
                           child: Text.rich(
                             TextSpan(
-                              text: _isSignUp
-                                  ? 'Already have an account? '
-                                  : 'New to EngiBridge? ',
+                              text: '${context.tr(_isSignUp ? 'Already have an account?' : 'New to EngiBridge?')} ',
                               style: TextStyle(
                                 color: switchDisabled
                                     ? scheme.onSurface.withValues(alpha: .38)
@@ -534,7 +532,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               ),
                               children: [
                                 TextSpan(
-                                  text: _isSignUp ? 'Sign in' : 'Create an account',
+                                  text: context.tr(_isSignUp ? 'Sign in' : 'Create an account'),
                                   style: TextStyle(
                                     color: switchDisabled
                                         ? scheme.onSurface.withValues(alpha: .38)
