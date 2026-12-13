@@ -772,7 +772,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             const SizedBox(height: 8),
             ],
             Row(children: [
-              Expanded(child: Text('Step ${_step + 1} of 5 · ${steps[_step]}')),
+              Expanded(child: Text('${context.tr('Step')} ${_step + 1} ${context.tr('of')} 5 · ${context.tr(steps[_step])}')),
               const SizedBox(width: 8),
               Text('${_step + 1} / ${steps.length}', style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700, color: EngiColors.accentDark)),
@@ -799,7 +799,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       EngiText(steps[_step], style: (widget.modal ? theme.textTheme.titleLarge : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 6), Text(descriptions[_step]),
+                      const SizedBox(height: 6), EngiText(descriptions[_step]),
                     ])),
                   ]),
                   SizedBox(height: widget.modal ? 14 : 22),
