@@ -23,9 +23,7 @@ class AiProjectAdvisorScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: 15),
-            Text(
-              'Discover engineering project ideas based on '
-              'your interests, skills, and budget.',
+            EngiText("Discover engineering project ideas based on your interests, skills, and budget.",
               textAlign: TextAlign.center,
             ),
           ],
