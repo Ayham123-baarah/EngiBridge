@@ -259,7 +259,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                 Expanded(child: Semantics(
                   liveRegion: true,
                   child: FittedBox(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     fit: BoxFit.scaleDown,
                     child: EngiText(error, style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error, fontSize: 11,
@@ -270,9 +270,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             ],
           ),
         SizedBox(height: _isSignUp ? 3 : 5),
-        Semantics(label: label, child: Directionality(
-          textDirection: TextDirection.ltr, child: field,
-        )),
+        Semantics(label: context.tr(label), child: field),
       ],
     );
   }
@@ -323,7 +321,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         child: password.isEmpty
             ? null
             : Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: EngiText(
@@ -362,8 +360,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         if (_isSignUp) ...[
                           _labeledField('Display name', TextFormField(
                             key: const ValueKey('auth-name'),
-                            textDirection: TextDirection.ltr,
-                            textAlign: TextAlign.left,
+                            textAlign: TextAlign.start,
                             controller: _nameController,
                             onChanged: _fieldChanged,
                             textCapitalization: TextCapitalization.words,
@@ -427,7 +424,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                         )),
                         if (!_isSignUp)
                           Align(
-                            alignment: Alignment.centerRight,
+                            alignment: AlignmentDirectional.centerEnd,
                             child: TextButton(
                               key: const ValueKey('auth-forgot-password'),
                               onPressed: switchDisabled ? null : _forgotPassword,
@@ -620,7 +617,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                                 }
                                               },
                                               itemBuilder: (_) => [
-                                                CheckedPopupMenuItem(value: 'en', checked: appPreferences.locale.languageCode == 'en', child: const Text('English')),
+                                                CheckedPopupMenuItem(value: 'en', checked: appPreferences.locale.languageCode == 'en', child: const EngiText('English')),
                                                 CheckedPopupMenuItem(value: 'ar', checked: appPreferences.locale.languageCode == 'ar', child: const Text('العربية')),
                                                 const PopupMenuDivider(),
                                                 for (final mode in ThemeMode.values)
