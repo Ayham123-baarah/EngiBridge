@@ -41,14 +41,14 @@ class CommunityScreen extends StatelessWidget {
           subtitle: 'Connect with engineers, discover their work, and build together.'),
         const SizedBox(height: 24),
         Container(width: double.infinity, padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(color: theme.brightness == Brightness.dark ? EngiColors.darkRaised : EngiColors.primary,
+          decoration: BoxDecoration(color: EngiColors.primary,
             borderRadius: BorderRadius.circular(EngiRadius.lg)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const EngiText('ENGINEERING NETWORK', style: TextStyle(
               color: EngiColors.darkMuted, fontWeight: FontWeight.w700, letterSpacing: 1.6)),
             const SizedBox(height: 12),
             EngiText('Great ideas grow together.', style: theme.textTheme.headlineSmall?.copyWith(
-              color: EngiColors.canvas, fontWeight: FontWeight.w700)),
+              color: EngiColors.canvas, fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             const EngiText('Find members by name or username, explore their profiles and connect through messages.',
               style: TextStyle(color: EngiColors.canvas)),

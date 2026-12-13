@@ -75,7 +75,7 @@ class EngiGlobalHeader extends StatelessWidget {
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.all(8),
         backgroundColor: selected ? EngiColors.accent.withValues(alpha: .16) : null,
-        foregroundColor: selected ? (Theme.of(context).brightness == Brightness.dark ? EngiColors.darkAction : EngiColors.actionText) : scheme.onSurface,
+        foregroundColor: selected ? scheme.secondary : scheme.onSurface,
       ),
       icon: Badge(
         isLabelVisible: count > 0,
@@ -145,7 +145,7 @@ class EngiGlobalHeader extends StatelessWidget {
       ],
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
-        decoration: BoxDecoration(color: showName ? theme.colorScheme.surface : Colors.transparent,
+        decoration: BoxDecoration(color: showName ? theme.colorScheme.surfaceContainerLow : Colors.transparent,
           borderRadius: BorderRadius.circular(30),
           border: showName ? Border.all(color: Theme.of(context).colorScheme.outlineVariant) : null),
         padding: EdgeInsets.symmetric(horizontal: showName ? 10 : 4, vertical: 5),

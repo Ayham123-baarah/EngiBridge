@@ -99,7 +99,7 @@ class EngiProductCard extends StatelessWidget {
     final student = isStudentListing == true;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: student ? Theme.of(context).colorScheme.secondaryContainer : Theme.of(context).colorScheme.surfaceContainerHigh,
+        color: student ? (Theme.of(context).brightness == Brightness.dark ? EngiColors.accent.withValues(alpha: .18) : const Color(0xFFDDEEE8)) : Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Padding(
@@ -190,7 +190,7 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      color: marketplace && theme.brightness == Brightness.light ? theme.colorScheme.surface : null,
+      color: marketplace && theme.brightness == Brightness.light ? const Color(0xFFFFFBF3) : null,
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(builder: (context, constraints) {
         final imageWidth = constraints.maxWidth < 300 ? 86.0 : 108.0;
@@ -237,8 +237,8 @@ class EngiProductCard extends StatelessWidget {
                           final button = FilledButton(
                             onPressed: onDetails,
                             style: FilledButton.styleFrom(
-                              backgroundColor: theme.colorScheme.primaryContainer,
-                              foregroundColor: theme.colorScheme.onPrimaryContainer,
+                              backgroundColor: EngiColors.accent,
+                              foregroundColor: EngiColors.accentInk,
                               minimumSize: const Size(0, 40),
                               padding: const EdgeInsets.symmetric(horizontal: 12)),
                             child: const EngiText('Details'),
@@ -276,7 +276,7 @@ class EngiProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      color: theme.colorScheme.surface,
+      color: theme.brightness == Brightness.dark ? theme.colorScheme.surface : const Color(0xFFFFFBF3),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: theme.colorScheme.outlineVariant)),
       clipBehavior: Clip.antiAlias,
@@ -294,8 +294,8 @@ class EngiProductCard extends StatelessWidget {
         final button = FilledButton(
           onPressed: onDetails,
           style: FilledButton.styleFrom(
-            backgroundColor: theme.colorScheme.primaryContainer,
-            foregroundColor: theme.colorScheme.onPrimaryContainer,
+            backgroundColor: EngiColors.accent,
+            foregroundColor: EngiColors.accentInk,
             minimumSize: const Size(0, 36),
             padding: const EdgeInsets.symmetric(horizontal: 10)),
           child: const EngiText('Details', maxLines: 1));
@@ -311,8 +311,7 @@ class EngiProductCard extends StatelessWidget {
                   tooltip: context.tr('Quick view'), onPressed: onQuickView,
                   icon: const Icon(Icons.visibility_outlined, size: 18),
                   style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-                    foregroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? EngiColors.darkAction : EngiColors.actionText,
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
               ]))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
@@ -367,8 +366,7 @@ class EngiProductCard extends StatelessWidget {
             tooltip: context.tr('Quick view'), onPressed: onQuickView,
             icon: const Icon(Icons.visibility_outlined, size: 18),
             style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-              foregroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? EngiColors.darkAction : EngiColors.actionText, minimumSize: const Size(36, 36),
+              foregroundColor: Theme.of(context).colorScheme.primary, minimumSize: const Size(36, 36),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
       ])),
       body: Column(mainAxisSize: MainAxisSize.min,
@@ -428,8 +426,7 @@ class EngiProductCard extends StatelessWidget {
                     icon: const Icon(Icons.visibility_outlined, size: 18),
                     style: IconButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.surface,
-                      foregroundColor: Theme.of(context).brightness == Brightness.dark
-                        ? EngiColors.darkAction : EngiColors.actionText,
+                      foregroundColor: Theme.of(context).colorScheme.primary,
                       minimumSize: const Size(36, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   )),
@@ -456,8 +453,8 @@ class EngiProductCard extends StatelessWidget {
                   final button = FilledButton(
                     onPressed: onDetails,
                     style: FilledButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primaryContainer,
-                      foregroundColor: theme.colorScheme.onPrimaryContainer,
+                      backgroundColor: EngiColors.accent,
+                      foregroundColor: EngiColors.accentInk,
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                     ),

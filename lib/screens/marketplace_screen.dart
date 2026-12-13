@@ -21,12 +21,12 @@ import '../services/marketplace_repository.dart';
 
 TextStyle? _heading(BuildContext context) =>
     Theme.of(context).textTheme.headlineSmall?.copyWith(
-      color: Theme.of(context).colorScheme.primary,
+      fontFamily: 'EngiSerif', color: Theme.of(context).colorScheme.primary,
       fontWeight: FontWeight.w700,
     );
 
 Widget _panel(Widget child) => Builder(builder: (context) => Card(
-  color: Theme.of(context).colorScheme.surface,
+  color: Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.surface : const Color(0xFFFFFBF3),
   margin: EdgeInsets.zero,
   child: Padding(padding: const EdgeInsets.all(20), child: child),
 ));
@@ -195,7 +195,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final (label, color, icon) = switch (listing.displayStatus) {
       'sold' => ('Sold', EngiColors.muted, Icons.sell_outlined),
       'pending' => ('Pending review', const Color(0xFF855613), Icons.schedule),
-      'approved' => ('Published', EngiColors.success, Icons.check_circle_outline),
+      'approved' => ('Published', EngiColors.accentDark, Icons.check_circle_outline),
       'rejected' => ('Rejected', const Color(0xFF9B3027), Icons.info_outline),
       _ => (listing.status, EngiColors.muted, Icons.info_outline),
     };
@@ -281,7 +281,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final (label, color) = switch (listing.displayStatus) {
       'sold' => ('Sold', EngiColors.muted),
       'pending' => ('Pending review', const Color(0xFF825510)),
-      'approved' => ('Published', EngiColors.success),
+      'approved' => ('Published', EngiColors.accentDark),
       'rejected' => ('Rejected', scheme.error),
       _ => (listing.status, EngiColors.muted),
     };
@@ -298,7 +298,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             child: EngiText(label, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
         PositionedDirectional(end: 2, top: 2, child: SizedBox(width: 36, height: 36,
-          child: Material(color: scheme.surface, shape: const CircleBorder(),
+          child: Material(color: EngiColors.surface, shape: const CircleBorder(),
             child: PopupMenuButton<String>(
               padding: EdgeInsets.zero, iconSize: 18, enabled: !_mutating,
               tooltip: context.tr('Manage listing'), icon: const Icon(Icons.more_horiz),
@@ -517,7 +517,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     spacing: 12, runSpacing: 8, children: [
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         EngiText('Your listings', style: (widget.compactWorkspace ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
-                          fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                         if (!loading && !snapshot.hasError)
                           Text(context.isArabic ? 'عدد الإعلانات: ${visible.length}' : '${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
                             style: theme.textTheme.bodySmall),
@@ -1449,7 +1449,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           actions: [if (widget.modal) IconButton(tooltip: 'Close listing editor',
             onPressed: _saving || _picking ? null : _cancel, icon: const Icon(Icons.close)), const SizedBox(width: 8)],
           title: EngiText(widget.existing == null ? 'Sell a component' : 'Edit listing',
-            style: widget.modal ? Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary) : null),
+            style: widget.modal ? Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary) : null),
         ),
         body: body,
       ),

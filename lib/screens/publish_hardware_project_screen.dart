@@ -591,7 +591,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Widget _reviewReadiness() {
     final ready = _validation(complete: true) == null;
     final scheme = Theme.of(context).colorScheme;
-    final color = ready ? scheme.secondary : scheme.error;
+    final color = ready ? EngiColors.accentDark : scheme.error;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -616,7 +616,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Widget _review() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _reviewReadiness(),
     const SizedBox(height: 18),
-    Text(_title.text, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+    Text(_title.text, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif')),
     const SizedBox(height: 6),
     Text('${hardwareProjectTypeLabel(_type)} · ${widget.categories.where((c) => c.id == _category).firstOrNull?.name ?? 'No category'}'),
     const SizedBox(height: 16),
@@ -631,7 +631,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       ('Cover image', _images.any((row) => row['isCover'] == true)),
     ]) ListTile(contentPadding: EdgeInsets.zero,
       leading: Icon(valid ? Icons.check_circle_outline : Icons.error_outline,
-        color: valid ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.error), title: Text(label)),
+        color: valid ? EngiColors.accentDark : Theme.of(context).colorScheme.error), title: Text(label)),
     if (_parts.isNotEmpty) ...[
       const SizedBox(height: 12),
       for (final row in _parts) Text('${row['componentName']} × ${row['quantity']}'),
@@ -718,7 +718,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           leading: widget.modal ? null : IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
             icon: const Icon(Icons.arrow_back)),
           title: EngiText(widget.modal ? (widget.initial == null ? 'Publish a project' : 'Edit project') : 'Project workspace',
-            style: widget.modal ? theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary) : null),
+            style: widget.modal ? theme.textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary) : null),
           actions: [if (widget.modal) IconButton(tooltip: 'Close project editor',
             onPressed: _busy || _initializing ? null : _leave, icon: const Icon(Icons.close)), const SizedBox(width: 8)]),
         bottomNavigationBar: _initializing || _loadFailed ? null : SafeArea(top: false,
@@ -768,7 +768,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
               color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
             const SizedBox(height: 8),
             EngiText(widget.initial == null ? 'Share your hardware project' : 'Edit your hardware project',
-              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+              style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             ],
             Row(children: [
@@ -798,7 +798,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                       child: Icon(icons[_step], color: EngiColors.accentDark, size: 25)),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      EngiText(steps[_step], style: (widget.modal ? theme.textTheme.titleLarge : theme.textTheme.headlineSmall)?.copyWith(fontWeight: FontWeight.w700)),
+                      EngiText(steps[_step], style: (widget.modal ? theme.textTheme.titleLarge : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6), EngiText(descriptions[_step]),
                     ])),
                   ]),

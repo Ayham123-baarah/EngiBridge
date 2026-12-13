@@ -566,7 +566,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       Wrap(spacing: 10, runSpacing: 8, children: [
         OutlinedButton.icon(onPressed: () => _reviewDetails(item), icon: const Icon(Icons.visibility_outlined), label: const EngiText('Full details')),
         OutlinedButton.icon(onPressed: () => _reviewListing(item, false), icon: const Icon(Icons.close), label: const EngiText('Reject')),
-        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
+        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark),
           onPressed: () => _reviewListing(item, true), icon: const Icon(Icons.check), label: const EngiText('Approve')),
       ]),
     ]));
@@ -815,17 +815,17 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   }
 
   Widget _navigation() {
-    final rule = Theme.of(context).colorScheme.outlineVariant;
+    final rule = EngiColors.canvas.withValues(alpha: .22);
     return SizedBox(
       width: EngiSidebar.width,
       child: Material(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary,
         child: Padding(
           padding: EngiSidebar.padding,
           child: LayoutBuilder(builder: (context, area) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const EngiBrand(),
+              const EngiBrand(onBrown: true),
               const SizedBox(height: 18),
               Divider(color: rule, height: 1),
               const SizedBox(height: 14),
@@ -868,7 +868,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             icon: const Icon(Icons.arrow_back),
           ),
           Expanded(child: EngiText(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold))),
+            fontFamily: 'EngiSerif', color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold))),
           IconButton(tooltip: 'Refresh administration',
             onPressed: _loading || _busy ? null : _tab == 7
                 ? () => setState(() => _reportRevision++) : _tab == 8

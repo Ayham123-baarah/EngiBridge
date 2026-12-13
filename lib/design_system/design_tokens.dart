@@ -5,34 +5,28 @@ import 'package:flutter/material.dart';
 /// Keep new screens consistent by using these values instead of inventing
 /// different colors, corners, and spacing on each page.
 abstract final class EngiColors {
-  // Warm Premium Engineering: shared brand and semantic colors.
-  static const canvas = Color(0xFFF9F6F2);
-  static const primary = Color(0xFF172A37);
-  static const accent = Color(0xFFB87333);
-  static const caramel = accent;
-  static const actionText = Color(0xFF85491F);
-  static const success = Color(0xFF087F65);
-  static const darkSuccess = Color(0xFF39C6A0);
-  static const surface = Color(0xFFFFFFFF);
+  // Approved brand palette.
+  static const canvas = Color(0xFFEBDAB5);
+  static const primary = Color(0xFF5A2414);
+  static const accent = Color(0xFF26A8A1);
+
+  // Supporting colors for readable text and distinct surfaces.
+  static const surface = Color(0xFFF5E8CF);
+  // Keep the UI 2.0 surface roles while using the original palette.
   static const background = canvas;
-  static const softSurface = Color(0xFFF3EEE8);
-  static const ink = Color(0xFF172A37);
-  static const muted = Color(0xFF625F60);
-  static const border = Color(0xFFE8DCCF);
-  static const strongBorder = Color(0xFF9D8C7C);
-  static const accentInk = Color(0xFF24170F);
-  static const accentDark = Color(0xFF85491F);
+  static const softSurface = surface;
+  static const ink = Color(0xFF332219);
+  static const muted = Color(0xFF6C5141);
+  static const border = Color(0xFFBDA585);
+  static const strongBorder = Color(0xFF8C6E55);
+  static const accentInk = Color(0xFF102D2B);
+  static const accentDark = Color(0xFF146B67);
   static const darkCanvas = Color(0xFF101419);
   static const darkSurface = Color(0xFF1A2029);
-  static const darkRaised = Color(0xFF27313C);
   static const darkBorder = Color(0xFF35424E);
   static const darkMuted = Color(0xFFB8C2CC);
-  static const darkInk = Color(0xFFF4F1EA);
-  static const darkAction = Color(0xFFC98B50);
-  static const darkSelection = Color(0xFF493525);
-  static const lightSelection = Color(0xFFF3E3D3);
 
-  // Compatibility alias for older brand styling.
+  // Compatibility alias until older screen styling is migrated.
   static const navy = primary;
 }
 

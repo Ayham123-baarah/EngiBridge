@@ -22,7 +22,7 @@ class EngiBrowseHeading extends StatelessWidget {
         SizedBox(height: compact ? 3 : 8),
       ],
       EngiText(title, style: theme.textTheme.headlineMedium?.copyWith(
-        fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
+        fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
         letterSpacing: -.7, fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
       SizedBox(height: compact ? 2 : 5),
       EngiText(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
@@ -62,7 +62,7 @@ class EngiBrowseCategoryTile extends StatelessWidget {
             constraints: BoxConstraints(minHeight: compact ? 34 : 36),
             padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 5 : 6),
             decoration: BoxDecoration(
-              color: selected ? scheme.secondaryContainer : Colors.transparent,
+              color: selected ? EngiColors.accent.withValues(alpha: .14) : Colors.transparent,
               borderRadius: BorderRadius.circular(EngiRadius.md),
               border: Border.all(color: selected ? scheme.secondary : Colors.transparent)),
             child: Row(children: [
@@ -139,8 +139,8 @@ class EngiBrowseAction extends StatelessWidget {
       width: 192.0 + (scale > 1 ? (scale - 1) * 140 : 0.0),
       child: FilledButton.icon(
         onPressed: onPressed,
-        style: FilledButton.styleFrom(backgroundColor: useAccent ? Theme.of(context).colorScheme.primaryContainer : EngiColors.accentDark,
-          foregroundColor: useAccent ? Theme.of(context).colorScheme.onPrimaryContainer : Colors.white, minimumSize: const Size(0, 42),
+        style: FilledButton.styleFrom(backgroundColor: useAccent ? EngiColors.accent : EngiColors.accentDark,
+          foregroundColor: useAccent ? EngiColors.accentInk : Colors.white, minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
         icon: const Icon(Icons.add, size: 20), label: EngiText(label, textAlign: TextAlign.center)),
     ));
@@ -240,10 +240,10 @@ class EngiBrowseCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return EngiHover(scale: 1.008, lift: .008, shadow: true, scrollAware: true,
       child: Card(
-        key: cardKey, margin: EdgeInsets.zero, elevation: theme.brightness == Brightness.dark ? 0 : 1,
-        shadowColor: scheme.shadow.withValues(alpha: .10),
+        key: cardKey, margin: EdgeInsets.zero, elevation: 2,
+        shadowColor: scheme.shadow.withValues(alpha: .20),
         surfaceTintColor: Colors.transparent,
-        color: scheme.surface,
+        color: theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiBrowseMetrics.cardRadius),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .75))),
         clipBehavior: Clip.antiAlias,
@@ -254,11 +254,7 @@ class EngiBrowseCard extends StatelessWidget {
             final photo = Padding(
               key: const ValueKey('browse-card-media'),
               padding: const EdgeInsets.fromLTRB(9, 9, 9, 0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65))),
-                position: DecorationPosition.foreground,
-                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media)),
+              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media),
             );
             final content = Padding(
               padding: EdgeInsets.fromLTRB(
@@ -322,7 +318,7 @@ class EngiBrowseSelect<T> extends StatelessWidget {
         floatingLabelBehavior: FloatingLabelBehavior.always,
         constraints: const BoxConstraints(minHeight: 48),
         filled: true,
-        fillColor: scheme.surface,
+        fillColor: onChanged == null || theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
       child: DropdownButtonHideUnderline(child: DropdownButton<T>(
         value: value, isExpanded: true, isDense: true, items: items, onChanged: onChanged,

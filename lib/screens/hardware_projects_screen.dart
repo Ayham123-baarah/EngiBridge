@@ -582,7 +582,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!widget.embedded) EngiText(_saved ? 'Saved projects' : _mine ? 'Your projects' : 'Discover projects',
             style: (_compact ? Theme.of(context).textTheme.titleMedium : Theme.of(context).textTheme.titleLarge)?.copyWith(
-              fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+              fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
           if (_hasResults && _error == null)
             Text(context.isArabic ? 'عدد المشاريع: ${_visibleItems.length}${_more ? ' · المزيد متاح' : ''}' : '${_visibleItems.length} ${_visibleItems.length == 1 ? 'project' : 'projects'} shown${_more ? ' · more available' : ''}',
               style: Theme.of(context).textTheme.bodySmall),
@@ -636,7 +636,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
         final title = EngiText('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary));
+          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary));
         final description = EngiText('Manage your projects and collaborations.',
           style: Theme.of(context).textTheme.bodyMedium);
         final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -841,7 +841,7 @@ class HardwareProjectCard extends StatelessWidget {
       const SizedBox(height: 8), const EngiText('No cover image'),
     ])));
     final statusColor = switch (project.status) {
-      'APPROVED' => EngiColors.success,
+      'APPROVED' => EngiColors.accentDark,
       'PENDING' => const Color(0xFF825510),
       'REJECTED' => const Color(0xFF9B352D),
       'DRAFT' => EngiColors.muted,
@@ -930,7 +930,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       child: Icon(icon, color: Theme.of(context).colorScheme.secondary, size: 21)),
     const SizedBox(width: 10),
     Expanded(child: EngiText(label, style: Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
+      fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
   ]);
 
   Widget _tag(String label) => Container(
@@ -997,7 +997,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       ]),
       const SizedBox(height: 16),
       Text(p.title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+        fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
       if (p.shortDescription.trim().isNotEmpty) ...[
         const SizedBox(height: 10),
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),

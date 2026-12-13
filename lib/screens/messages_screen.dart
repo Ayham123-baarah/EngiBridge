@@ -163,7 +163,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       Padding(padding: EdgeInsets.all(widget.floating ? 12 : 20), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: EngiText(widget.floating ? 'Conversations' : 'Messages', style: (widget.floating ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
+            Expanded(child: EngiText(widget.floating ? 'Conversations' : 'Messages', style: (widget.floating ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
             if (widget.floating) IconButton(tooltip: 'New Message', onPressed: _opening ? null : _newMessage,
               icon: const Icon(Icons.edit_square, size: 20), color: theme.colorScheme.secondary,
               visualDensity: VisualDensity.compact),

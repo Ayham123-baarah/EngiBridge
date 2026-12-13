@@ -208,7 +208,8 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
     final imageUrl = widget.repository.coverUrl(p);
     final padding = wide ? 22.0 : 18.0;
     final titleStyle = (wide ? theme.textTheme.headlineMedium : theme.textTheme.headlineSmall)!
-      .copyWith(color: scheme.primary, fontWeight: FontWeight.w700, height: 1.15,
+      .copyWith(fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
+        color: scheme.primary, fontWeight: FontWeight.w700, height: 1.15,
         fontSize: wide ? 26 : 23);
     final summaryStyle = theme.textTheme.bodyMedium!.copyWith(height: 1.42);
     final placeholder = Center(child: Column(mainAxisSize: MainAxisSize.min,
@@ -271,7 +272,7 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
         crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(context.isArabic ? context.tr(p.category.name) : p.category.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
-              color: scheme.primary, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+              color: EngiColors.accentDark, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),
           EngiText(hardwareProjectTypeLabel(p.type), maxLines: 1,
             overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium),
@@ -290,8 +291,8 @@ class _ProjectShowcaseState extends State<_ProjectShowcase> {
             children: [
               FilledButton.icon(
                 onPressed: () => _open(() => widget.onOpen(p)),
-                style: FilledButton.styleFrom(backgroundColor: scheme.primaryContainer,
-                  foregroundColor: scheme.onPrimaryContainer),
+                style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark,
+                  foregroundColor: Colors.white),
                 icon: const Icon(Icons.arrow_forward, size: 18),
                 label: const EngiText('Explore project')),
               if (widget.store != null)

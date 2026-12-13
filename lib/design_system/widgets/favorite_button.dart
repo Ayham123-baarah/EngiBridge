@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../design_tokens.dart';
 import '../../services/favorites_store.dart';
 import '../../l10n/engi_localization.dart';
 
@@ -32,7 +31,7 @@ class FavoriteButton extends StatelessWidget {
           }
         },
         style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-          foregroundColor: saved ? (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.error : Colors.red.shade700) : (Theme.of(context).brightness == Brightness.dark ? EngiColors.darkAction : EngiColors.actionText),
+          foregroundColor: saved ? (Theme.of(context).brightness == Brightness.dark ? Theme.of(context).colorScheme.error : Colors.red.shade700) : Theme.of(context).colorScheme.primary,
           minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         icon: Icon(saved ? Icons.favorite : Icons.favorite_border, size: 18),
       );
