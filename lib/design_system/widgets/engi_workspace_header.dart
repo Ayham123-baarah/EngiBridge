@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import '../../utils/marketplace_search.dart';
@@ -98,20 +99,20 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
       onSubmitted: (_) => submit(),
       onTapOutside: (_) => _focus.unfocus(),
       decoration: InputDecoration(
-        isDense: true, hintText: widget.hint,
+        isDense: true, hintText: context.tr(widget.hint),
         constraints: widget.shellField ? const BoxConstraints.tightFor(height: 48) : null,
         contentPadding: widget.shellField ? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)
           : widget.inline ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null,
         counterText: widget.maxLength == null ? null : '',
         prefixIcon: widget.inline && !widget.shellField ? null : const Icon(Icons.search, size: 20),
         filled: widget.shellField ? true : null,
-        fillColor: widget.shellField ? EngiColors.softSurface : null,
+        fillColor: widget.shellField ? theme.colorScheme.surfaceContainerLow : null,
         suffixIcon: ListenableBuilder(listenable: widget.controller, builder: (context, _) {
           final canClear = widget.onClear != null && widget.controller.text.isNotEmpty;
           return Row(mainAxisSize: MainAxisSize.min, children: [
             if (widget.recentSearches.isNotEmpty && widget.controller.text.isEmpty)
               PopupMenuButton<String>(
-                tooltip: 'Recent searches',
+                tooltip: context.tr('Recent searches'),
                 icon: const Icon(Icons.history, size: 18),
                 onSelected: (value) {
                   widget.controller.text = value;
@@ -124,12 +125,12 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
               ),
             if (widget.shellField && !canClear && area.maxWidth >= 280)
               Padding(padding: const EdgeInsets.only(right: 10), child: Center(widthFactor: 1,
-                child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: EngiColors.border),
+                child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: theme.colorScheme.outlineVariant),
                   borderRadius: BorderRadius.circular(5)), child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   child: Text(theme.platform == TargetPlatform.macOS ? '⌘ K' : 'Ctrl K', style: theme.textTheme.labelSmall))))),
             if (!widget.shellField || canClear) IconButton(
-              tooltip: canClear ? 'Clear search' : widget.searchTooltip,
+              tooltip: context.tr(canClear ? 'Clear search' : widget.searchTooltip),
               onPressed: canClear ? widget.onClear : () => widget.onSubmitted(widget.controller.text),
               icon: Icon(canClear ? Icons.close : widget.inline ? Icons.search : Icons.arrow_forward, size: 18),
             ),
@@ -159,7 +160,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
             _focus.unfocus();
           }),
         optionsViewBuilder: (context, select, options) => Align(
-          alignment: Alignment.topLeft,
+          alignment: AlignmentDirectional.topStart,
           child: TextFieldTapRegion(child: Material(
             elevation: 4, color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(10), clipBehavior: Clip.antiAlias,
@@ -177,7 +178,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
                       subtitle: option.supplier.isEmpty ? null :
                         Text(option.supplier, maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: Text(option.price, style: theme.textTheme.labelMedium?.copyWith(
-                        color: EngiColors.primary, fontWeight: FontWeight.w700)),
+                        color: theme.colorScheme.primary, fontWeight: FontWeight.w700)),
                       onTap: () => select(option),
                     )),
                 ]))),
@@ -187,7 +188,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
     if (widget.inline) return search;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant))),
       child: Center(heightFactor: 1, child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: EngiContent.maxWidth),
         child: widget.scopeLabel != null
@@ -219,7 +220,7 @@ class _EngiWorkspaceHeaderState extends State<EngiWorkspaceHeader> {
               Text(firstName.isEmpty ? 'Welcome' : 'Welcome, $firstName',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-              Text('Engineering workspace', maxLines: 1, overflow: TextOverflow.ellipsis,
+              EngiText('Engineering workspace', maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall),
             ],
           )),
