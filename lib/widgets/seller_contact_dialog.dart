@@ -100,7 +100,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
       children: [
         Row(children: [
           CircleAvatar(backgroundColor: EngiColors.accent.withValues(alpha: .15),
-            foregroundColor: EngiColors.accentDark, child: const Icon(Icons.chat_outlined)),
+            foregroundColor: theme.colorScheme.secondary, child: const Icon(Icons.chat_outlined)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             EngiText('WhatsApp', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
@@ -152,12 +152,12 @@ class _SellerContactPageState extends State<SellerContactPage> {
   Widget _privacy(BuildContext context) => _panel(Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(_share ? Icons.visibility_outlined : Icons.lock_outline, size: 28, color: EngiColors.accentDark),
+      Icon(_share ? Icons.visibility_outlined : Icons.lock_outline, size: 28, color: Theme.of(context).colorScheme.secondary),
       const SizedBox(height: 12),
       EngiText('Contact visibility', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       EngiText(_share ? (_savedShare ? 'Shared' : 'Shared when saved') : (_savedShare ? 'Private when saved' : 'Private'), style: TextStyle(
-        fontWeight: FontWeight.w700, color: _share ? EngiColors.accentDark : Theme.of(context).colorScheme.onSurface)),
+        fontWeight: FontWeight.w700, color: _share ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.onSurface)),
       const SizedBox(height: 10),
       EngiText(_share
         ? 'Signed-in buyers will be able to open WhatsApp from your published listings after you save.'
