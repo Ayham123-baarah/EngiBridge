@@ -636,7 +636,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, area) {
         final title = EngiText('My projects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary));
+          fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary));
         final description = EngiText('Manage your projects and collaborations.',
           style: Theme.of(context).textTheme.bodyMedium);
         final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -964,7 +964,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     final placeholder = ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(hardwareFieldIcon(p.category.name), size: 64, color: EngiColors.primary),
+        Icon(hardwareFieldIcon(p.category.name), size: 64, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 12),
         const EngiText('No cover image'),
       ])),
