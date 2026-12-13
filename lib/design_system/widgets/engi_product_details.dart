@@ -70,7 +70,6 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
   TextStyle? _heading(BuildContext context, {bool large = false}) {
     final theme = Theme.of(context).textTheme;
     return (large ? theme.headlineMedium : theme.titleLarge)?.copyWith(
-      fontFamily: 'EngiSerif',
       fontWeight: FontWeight.w700,
       fontSize: large ? 32 : null,
       color: Theme.of(context).colorScheme.primary,
