@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 import 'engi_hover.dart';
@@ -16,15 +17,15 @@ class EngiBrowseHeading extends StatelessWidget {
     final theme = Theme.of(context);
     final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (eyebrow.isNotEmpty) ...[
-        Text(eyebrow, style: theme.textTheme.labelSmall?.copyWith(
-          color: EngiColors.accentDark, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
+        EngiText(eyebrow, style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.secondary, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
         SizedBox(height: compact ? 3 : 8),
       ],
-      Text(title, style: theme.textTheme.headlineMedium?.copyWith(
+      EngiText(title, style: theme.textTheme.headlineMedium?.copyWith(
         fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
-        letterSpacing: -.7, fontWeight: FontWeight.w700, color: EngiColors.primary)),
+        letterSpacing: -.7, fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
       SizedBox(height: compact ? 2 : 5),
-      Text(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
+      EngiText(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.onSurfaceVariant)),
     ]);
     return SizedBox(width: double.infinity, child: area.maxWidth >= inlineAt
@@ -51,7 +52,7 @@ class EngiBrowseCategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = selected ? EngiColors.accentDark : scheme.onSurfaceVariant;
+    final color = selected ? scheme.secondary : scheme.onSurfaceVariant;
     return Padding(padding: const EdgeInsets.only(bottom: 2),
       child: Semantics(selected: selected, button: true, child: Material(
         type: MaterialType.transparency,
@@ -63,12 +64,12 @@ class EngiBrowseCategoryTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected ? EngiColors.accent.withValues(alpha: .14) : Colors.transparent,
               borderRadius: BorderRadius.circular(EngiRadius.md),
-              border: Border.all(color: selected ? EngiColors.accentDark : Colors.transparent)),
+              border: Border.all(color: selected ? scheme.secondary : Colors.transparent)),
             child: Row(children: [
               Icon(icon, size: compact ? 18 : 19, color: color),
               const SizedBox(width: 8),
-              Expanded(child: Text(label, style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 13, height: 1.2, color: selected ? EngiColors.accentDark : scheme.onSurface,
+              Expanded(child: EngiText(label, style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13, height: 1.2, color: selected ? scheme.secondary : scheme.onSurface,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
               if (count != null) ...[
                 const SizedBox(width: 5),
@@ -141,7 +142,7 @@ class EngiBrowseAction extends StatelessWidget {
         style: FilledButton.styleFrom(backgroundColor: useAccent ? EngiColors.accent : EngiColors.accentDark,
           foregroundColor: useAccent ? EngiColors.accentInk : Colors.white, minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
-        icon: const Icon(Icons.add, size: 20), label: Text(label, textAlign: TextAlign.center)),
+        icon: const Icon(Icons.add, size: 20), label: EngiText(label, textAlign: TextAlign.center)),
     ));
   }
 }
@@ -164,7 +165,7 @@ class EngiBrowseTabs extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
-      child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(
+      child: Align(alignment: AlignmentDirectional.centerStart, child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: items.length * (tight ? 132.0 : EngiBrowseMetrics.tabWidth)),
         child: Row(children: [
           for (var i = 0; i < items.length; i++) Expanded(child: Semantics(
@@ -178,12 +179,12 @@ class EngiBrowseTabs extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: i == selectedIndex && !compact ? EngiColors.accent.withValues(alpha: .10) : Colors.transparent,
                   border: Border(bottom: BorderSide(width: compact ? 2 : 3,
-                    color: i == selectedIndex ? EngiColors.accentDark : Colors.transparent))),
+                    color: i == selectedIndex ? scheme.secondary : Colors.transparent))),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(items[i].icon, size: 19, color: i == selectedIndex ? EngiColors.accentDark : scheme.primary),
+                  Icon(items[i].icon, size: 19, color: i == selectedIndex ? scheme.secondary : scheme.primary),
                   const SizedBox(width: 6),
-                  Flexible(child: Text(items[i].label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: i == selectedIndex ? EngiColors.accentDark : scheme.onSurface,
+                  Flexible(child: EngiText(items[i].label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: i == selectedIndex ? scheme.secondary : scheme.onSurface,
                       fontWeight: i == selectedIndex ? FontWeight.w800 : FontWeight.w500))),
                 ]),
               )),
@@ -213,7 +214,7 @@ class EngiBrowseSidebar extends StatelessWidget {
       child: Padding(padding: EdgeInsets.all(quiet ? 4 : EngiBrowseMetrics.sidebarPadding),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text(title, style: theme.textTheme.titleSmall?.copyWith(
+            Expanded(child: EngiText(title, style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800, color: scheme.onSurface))),
             if (!quiet) Icon(Icons.grid_view, size: 18, color: scheme.onSurfaceVariant),
           ]),
@@ -284,18 +285,18 @@ class EngiBrowseCard extends StatelessWidget {
   }
 
   static TextStyle? categoryStyle(BuildContext context) => Theme.of(context).textTheme.labelSmall?.copyWith(
-    color: EngiColors.accentDark, fontWeight: FontWeight.w700, letterSpacing: .3);
+    color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700, letterSpacing: .3);
 
   static TextStyle? titleStyle(BuildContext context) => Theme.of(context).textTheme.titleSmall?.copyWith(
     fontWeight: FontWeight.w700);
 
   static Widget details(VoidCallback onTap, {bool showArrow = true}) => TextButton(
     onPressed: onTap,
-    style: TextButton.styleFrom(foregroundColor: EngiColors.accentDark,
+    style: TextButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 44),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
-      const Text('Details'),
+      const EngiText('Details'),
       if (showArrow) ...[const SizedBox(width: 4), const Icon(Icons.arrow_outward, size: 17)],
     ]));
 }
@@ -313,7 +314,7 @@ class EngiBrowseSelect<T> extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return InputDecorator(
-      decoration: InputDecoration(labelText: label, isDense: true, enabled: onChanged != null,
+      decoration: InputDecoration(labelText: context.tr(label), isDense: true, enabled: onChanged != null,
         floatingLabelBehavior: FloatingLabelBehavior.always,
         constraints: const BoxConstraints(minHeight: 48),
         filled: true,
