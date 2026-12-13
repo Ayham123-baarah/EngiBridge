@@ -49,7 +49,7 @@ class EngiBrand extends StatelessWidget {
             ),
             SizedBox(height: compact ? 6 : 10),
             Text('EngiBridge', style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: foreground, fontWeight: FontWeight.w700,
+              color: foreground, fontFamily: 'Manrope', fontWeight: FontWeight.w700,
             )),
           ],
         ),

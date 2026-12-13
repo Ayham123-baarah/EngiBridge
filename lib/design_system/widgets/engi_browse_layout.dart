@@ -254,7 +254,11 @@ class EngiBrowseCard extends StatelessWidget {
             final photo = Padding(
               key: const ValueKey('browse-card-media'),
               padding: const EdgeInsets.fromLTRB(9, 9, 9, 0),
-              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media),
+              child: DecoratedBox(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: .65))),
+                position: DecorationPosition.foreground,
+                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: media)),
             );
             final content = Padding(
               padding: EdgeInsets.fromLTRB(

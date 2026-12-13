@@ -15,16 +15,16 @@ class EngiHomeAiTools extends StatelessWidget {
   static const _tools = [
     (AiToolsView.advisor, Icons.lightbulb_outline, 'AI Project Advisor',
       'Find your next engineering idea.', 'Discover ideas',
-      Color(0xFF125B58), Color(0xFF217A75)),
+      Color(0xFF124C43), Color(0xFF176C5B)),
     (AiToolsView.planner, Icons.assignment_outlined, 'Project Planner',
       'From concept to a structured project roadmap.', 'Plan your project',
-      EngiColors.primary, Color(0xFF81442E)),
+      Color(0xFF70441F), Color(0xFF955B32)),
     (AiToolsView.compatibility, Icons.electrical_services, 'Compatibility Checker',
       'Explore how electronic components work together.', 'Check compatibility',
-      Color(0xFF304B52), Color(0xFF47666B)),
+      Color(0xFF263E52), Color(0xFF36576A)),
     (AiToolsView.identifier, Icons.camera_alt_outlined, 'Component Identifier',
       'Explore image-based component identification.', 'Identify a component',
-      Color(0xFF584632), Color(0xFF796347)),
+      Color(0xFF51463D), Color(0xFF685546)),
   ];
 
   Widget _tool(int index) {

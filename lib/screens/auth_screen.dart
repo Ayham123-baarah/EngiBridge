@@ -505,7 +505,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   height: 22,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: EngiColors.accentInk,
+                                    color: scheme.onPrimaryContainer,
                                   ),
                                 )
                               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -577,8 +577,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
                               boxShadow: [
-                                BoxShadow(color: Colors.black.withValues(alpha: .39), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 22)),
-                                BoxShadow(color: EngiColors.primary.withValues(alpha: .26), blurRadius: 16, offset: const Offset(0, 5)),
+                                BoxShadow(color: Colors.black.withValues(alpha: scheme.brightness == Brightness.dark ? .48 : .22), blurRadius: 48, spreadRadius: 4, offset: const Offset(0, 22)),
+                                BoxShadow(color: scheme.shadow.withValues(alpha: .13), blurRadius: 16, offset: const Offset(0, 5)),
                               ],
                             ),
                             child: Card(
@@ -589,7 +589,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                               clipBehavior: Clip.antiAlias,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(24),
-                                side: BorderSide(color: scheme.surface.withValues(alpha: .95), width: 1.5),
+                                side: BorderSide(color: scheme.outlineVariant, width: 1.5),
                               ),
                               child: ColoredBox(
                                 color: cardColor,
