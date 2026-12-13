@@ -380,6 +380,17 @@ const engiArabic = <String, String>{
   "Open WhatsApp": "فتح واتساب",
   "No saved components yet.": "لا توجد قطع محفوظة بعد.",
   "Account": "الحساب",
+  "Create an account": "أنشئ حساباً",
+  "Welcome back.": "أهلاً بعودتك.",
+  "Sign in to your engineering workspace.": "سجّل الدخول إلى مساحة عملك الهندسية.",
+  "BUILD · CONNECT · INNOVATE": "ابنِ · تواصل · ابتكر",
+  "Search EngiBridge": "ابحث في EngiBridge",
+  "Search components, projects or people...": "ابحث عن قطع أو مشاريع أو أشخاص...",
+  "Components": "القطع",
+  "People": "الأشخاص",
+  "Searching…": "جارٍ البحث…",
+  "Already have an account?": "لديك حساب بالفعل؟",
+  "Don't have an account?": "ليس لديك حساب؟",
 };
 
 extension EngiLocalization on BuildContext {
