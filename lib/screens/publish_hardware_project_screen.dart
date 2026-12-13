@@ -214,11 +214,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     if (_busy || _initializing) return;
     if (_unsaved) {
       final choice = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Leave project editor?'),
-        content: const Text('Saved steps stay in My projects. Unsaved changes on this page will be discarded.'),
+        title: const EngiText('Leave project editor?'),
+        content: const EngiText('Saved steps stay in My projects. Unsaved changes on this page will be discarded.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Keep editing')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Leave')),
         ]));
       if (choice != true || !mounted) return;
     }
@@ -245,14 +245,14 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Future<void> _submit() async {
     if ((_status == 'APPROVED' || _status == 'PENDING') && !_unsaved) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No changes to submit. Your project status is unchanged.')));
+        const SnackBar(content: EngiText('No changes to submit. Your project status is unchanged.')));
       return;
     }
     final validation = _validation(complete: true);
     if (validation != null) { setState(() => _error = validation); return; }
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Submit for review?'),
-      content: const Text('Your project will remain private until a moderator approves it.'),
+      title: const EngiText('Submit for review?'),
+      content: const EngiText('Your project will remain private until a moderator approves it.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Submit')),
@@ -263,7 +263,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       _accept(await repo.mutate(_id!, '/submit', _revision));
     });
     if (!mounted || !ok) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Project submitted for review.')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: EngiText('Project submitted for review.')));
     Navigator.pop(context, true);
   }
 
@@ -395,11 +395,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     _field(_title, 'Project title *', 160, hint: 'e.g. Dual head CNC machine'),
     _pair(DropdownButtonFormField<String>(key: ValueKey(_type), initialValue: _type, isExpanded: true,
       decoration: InputDecoration(labelText: context.tr('Project type *')),
-      items: ['GRADUATION', 'COURSE', 'PERSONAL'].map((x) => DropdownMenuItem(value: x, child: Text(hardwareProjectTypeLabel(x)))).toList(),
+      items: ['GRADUATION', 'COURSE', 'PERSONAL'].map((x) => DropdownMenuItem(value: x, child: EngiText(hardwareProjectTypeLabel(x)))).toList(),
       onChanged: _busy ? null : (value) => setState(() => _type = value!)),
     DropdownButtonFormField<int>(key: ValueKey(_category), initialValue: widget.categories.any((c) => c.id == _category) ? _category : null,
       isExpanded: true, decoration: InputDecoration(labelText: context.tr('Hardware category *')),
-      items: widget.categories.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis))).toList(),
+      items: widget.categories.map((c) => DropdownMenuItem(value: c.id, child: EngiText(c.name, overflow: TextOverflow.ellipsis))).toList(),
       onChanged: _busy ? null : (value) => setState(() => _category = value))),
     const SizedBox(height: 16),
     _field(_university, 'University (optional)', 120),
@@ -436,11 +436,11 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           Text('${_parts.length} component entries · $total units',
             style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('Up to 100 component entries', style: theme.textTheme.bodySmall),
+          EngiText('Up to 100 component entries', style: theme.textTheme.bodySmall),
         ]),
         FilledButton.icon(onPressed: _busy || _parts.length >= 100 ? null : () => _part(),
           style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
-          icon: const Icon(Icons.add), label: const Text('Add hardware component')),
+          icon: const Icon(Icons.add), label: const EngiText('Add hardware component')),
       ]),
       const SizedBox(height: 16),
       if (_parts.isEmpty)
@@ -450,9 +450,9 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           child: Column(children: [
             const Icon(Icons.memory, size: 42, color: EngiColors.accentDark),
             const SizedBox(height: 10),
-            Text('Build your parts list', style: theme.textTheme.titleMedium),
+            EngiText('Build your parts list', style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
-            const Text('Choose multiple parts from the catalog or marketplace, or enter your own.',
+            const EngiText('Choose multiple parts from the catalog or marketplace, or enter your own.',
               textAlign: TextAlign.center),
           ])),
       for (final (index, row) in _parts.indexed)
@@ -465,7 +465,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${row['componentName']}', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                Text(projectPartSource(row), style: theme.textTheme.labelSmall?.copyWith(color: EngiColors.accentDark)),
+                EngiText(projectPartSource(row), style: theme.textTheme.labelSmall?.copyWith(color: EngiColors.accentDark)),
                 if ((row['notes'] ?? '').toString().isNotEmpty)
                   Text(row['notes'].toString(), style: theme.textTheme.bodySmall),
               ])),
@@ -505,7 +505,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           if (cover) Positioned(left: 7, top: 7, child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: EngiColors.accentDark, borderRadius: BorderRadius.circular(6)),
-            child: const Text('Cover', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)))),
+            child: const EngiText('Cover', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)))),
         ])),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           IconButton(tooltip: cover ? 'Cover image' : 'Set as cover',
@@ -536,13 +536,13 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           child: Column(children: [
             const Icon(Icons.add_photo_alternate_outlined, color: EngiColors.accentDark, size: 32),
             const SizedBox(height: 8),
-            Text(_images.length >= 8 ? 'Image limit reached' : 'Show your hardware build',
+            EngiText(_images.length >= 8 ? 'Image limit reached' : 'Show your hardware build',
               textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 5),
-            const Text('JPG, PNG or WebP · Select multiple images at once', textAlign: TextAlign.center),
+            const EngiText('JPG, PNG or WebP · Select multiple images at once', textAlign: TextAlign.center),
             const SizedBox(height: 12),
             OutlinedButton.icon(onPressed: _busy || _images.length >= 8 ? null : () => _upload('image'),
-              icon: const Icon(Icons.upload_outlined), label: const Text('Upload images')),
+              icon: const Icon(Icons.upload_outlined), label: const EngiText('Upload images')),
           ]),
         )),
       const Divider(height: 32),
@@ -550,18 +550,18 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       for (final item in _videos) _resourceTile('videos', item),
       Wrap(spacing: 8, runSpacing: 8, children: [
         OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _upload('video'),
-          icon: const Icon(Icons.video_file_outlined), label: const Text('Upload MP4')),
+          icon: const Icon(Icons.video_file_outlined), label: const EngiText('Upload MP4')),
         OutlinedButton.icon(onPressed: _busy || _videos.length >= 2 ? null : () => _link(youtube: true),
-          icon: const Icon(Icons.link), label: const Text('YouTube link')),
+          icon: const Icon(Icons.link), label: const EngiText('YouTube link')),
       ]),
       const Divider(height: 32),
       _section('Reports & resources', '${_resources.length}/10 · PDF up to 15 MiB or HTTPS links. Optional.'),
       for (final item in _resources) _resourceTile('resources', item),
       Wrap(spacing: 8, runSpacing: 8, children: [
         OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false, pdf: true),
-          icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Upload PDF')),
+          icon: const Icon(Icons.picture_as_pdf_outlined), label: const EngiText('Upload PDF')),
         OutlinedButton.icon(onPressed: _busy || _resources.length >= 10 ? null : () => _link(youtube: false),
-          icon: const Icon(Icons.link), label: const Text('Add resource link')),
+          icon: const Icon(Icons.link), label: const EngiText('Add resource link')),
       ]),
     ]);
   }
@@ -584,8 +584,8 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
 
   Widget _section(String title, String description) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4), Text(description, style: Theme.of(context).textTheme.bodySmall),
+      EngiText(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4), EngiText(description, style: Theme.of(context).textTheme.bodySmall),
     ]));
 
   Widget _reviewReadiness() {
@@ -603,7 +603,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         Icon(ready ? Icons.check_circle_outline : Icons.info_outline, color: color),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(ready ? 'Ready for review' : 'Required information is missing',
+          EngiText(ready ? 'Ready for review' : 'Required information is missing',
             style: TextStyle(color: color, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(ready ? 'All required project information is provided.'
@@ -650,7 +650,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       Text((item['title'] ?? item['externalUrl'] ?? item['type']).toString(),
         maxLines: 2, overflow: TextOverflow.ellipsis),
     const SizedBox(height: 12),
-    const Text('A moderator will verify the hardware nature of your project before publication.'),
+    const EngiText('A moderator will verify the hardware nature of your project before publication.'),
   ]);
 
   bool _stepReady(int step) => switch (step) {
@@ -757,24 +757,24 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           )),
         body: _initializing ? const Center(child: CircularProgressIndicator()) :
           _loadFailed ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const EngiText('Retry')),
+            EngiText(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const EngiText('Retry')),
           ])) : EngiPageScroll(
           key: ValueKey(_step), maxWidth: 1100, padding: EdgeInsets.fromLTRB(
             EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18,
             EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!widget.modal) ...[
-            Text('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
+            EngiText('ENGINEERING COMMUNITY / PUBLISH', style: theme.textTheme.labelSmall?.copyWith(
               color: EngiColors.accentDark, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
             const SizedBox(height: 8),
-            Text(widget.initial == null ? 'Share your hardware project' : 'Edit your hardware project',
+            EngiText(widget.initial == null ? 'Share your hardware project' : 'Edit your hardware project',
               style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             ],
             Row(children: [
               Expanded(child: Text('${context.tr('Step')} ${_step + 1} ${context.tr('of')} 5 · ${context.tr(steps[_step])}')),
               const SizedBox(width: 8),
-              Text('${_step + 1} / ${steps.length}', style: theme.textTheme.labelMedium?.copyWith(
+              Text('${_step + 1} / ${steps.length}', textDirection: TextDirection.ltr, style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700, color: EngiColors.accentDark)),
             ]),
             const SizedBox(height: 10),
