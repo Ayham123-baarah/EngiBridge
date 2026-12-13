@@ -117,11 +117,11 @@ class _AccountScreenState extends State<AccountScreen> {
     actions: [
       OutlinedButton.icon(onPressed: widget.identityLoading ? null : widget.identity != null && widget.onIdentityChanged != null
         ? () => _select(AccountSection.editIdentity) : widget.onEditName,
-        icon: const Icon(Icons.edit_outlined), label: const Text('Edit profile')),
+        icon: const Icon(Icons.edit_outlined), label: const EngiText('Edit profile')),
       if (widget.identity != null) OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => PublicProfileScreen(userId: widget.identity!.id, favorites: widget.favorites,
            projectFavorites: widget.projectFavorites, onSavedChanged: widget.onProjectSavedChanged))), icon: const Icon(Icons.visibility_outlined),
-        label: const Text('View public profile')),
+        label: const EngiText('View public profile')),
       if (widget.identity == null && widget.onRetryIdentity != null && !widget.identityLoading)
         TextButton(onPressed: widget.onRetryIdentity, child: const Text('Retry profile details')),
     ],
@@ -161,14 +161,14 @@ class _AccountScreenState extends State<AccountScreen> {
       const Divider(),
       ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
         leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-        title: Text('Sign out', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        title: EngiText('Sign out', style: TextStyle(color: Theme.of(context).colorScheme.error)),
         onTap: widget.onSignOut),
     ]));
   }
 
   Widget _stat(BuildContext context, String label, int count, IconData icon) => _panel(Column(
     crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: EngiColors.accentDark, size: 24),
+      Icon(icon, color: Theme.of(context).colorScheme.secondary, size: 24),
       const SizedBox(height: 10),
       EngiAnimatedCount(value: count, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
       Text(label, style: Theme.of(context).textTheme.bodySmall),
@@ -190,7 +190,7 @@ class _AccountScreenState extends State<AccountScreen> {
       if (snapshot.hasError) {
         return _panel(Column(children: [
         const Text('Could not load your listings.'),
-        TextButton(onPressed: () => setState(() => _listings = widget.repository.getMyListings()), child: const Text('Retry')),
+        TextButton(onPressed: () => setState(() => _listings = widget.repository.getMyListings()), child: const EngiText('Retry')),
         ]));
       }
       final rows = snapshot.data ?? [];
@@ -225,28 +225,28 @@ class _AccountScreenState extends State<AccountScreen> {
     const SizedBox(height: 10),
     _panel(Column(children: [
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.inventory_2_outlined),
-        title: const Text('My listings'), subtitle: const Text('Manage the components you sell'),
+        title: const EngiText('My listings'), subtitle: const Text('Manage the components you sell'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.listings)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.folder_open_outlined),
-        title: const Text('My projects'), subtitle: const Text('Manage your own projects and shared projects'),
+        title: const EngiText('My projects'), subtitle: const Text('Manage your own projects and shared projects'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.projects)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
-        title: const Text('My posts'), subtitle: const Text('Community — in development'),
+        title: const EngiText('My posts'), subtitle: const Text('Community — in development'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.posts)),
     ])),
   ]);
 
   Widget _futureSection(BuildContext context, IconData icon, String title, String description) => _panel(
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 32, color: EngiColors.accentDark),
+      Icon(icon, size: 32, color: Theme.of(context).colorScheme.secondary),
       const SizedBox(height: 12),
-      Text(title, style: _heading(context)),
+      EngiText(title, style: _heading(context)),
       const SizedBox(height: 8),
       Text(description),
       const SizedBox(height: 12),
-      const Text('In development', style: TextStyle(fontWeight: FontWeight.w600)),
+      const EngiText('In development', style: TextStyle(fontWeight: FontWeight.w600)),
     ]),
   );
 
@@ -267,19 +267,19 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _security(BuildContext context) => _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Text('Security & sign-in', style: _heading(context)),
+    EngiText('Security & sign-in', style: _heading(context)),
     const SizedBox(height: 12),
     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline),
-      title: const Text('Change password'), subtitle: const Text('Update your password and sign in again on all devices.'),
+      title: const EngiText('Change password'), subtitle: const Text('Update your password and sign in again on all devices.'),
       trailing: const Icon(Icons.chevron_right), onTap: widget.onChangePassword),
     const Divider(),
     ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-      title: const Text('Sign out'), subtitle: const Text('Sign out and revoke your active sessions.'),
+      title: const EngiText('Sign out'), subtitle: const Text('Sign out and revoke your active sessions.'),
       onTap: widget.onSignOut),
     if (widget.role != 'OWNER') ...[
       const Divider(),
       const SizedBox(height: 12),
-      Text('Danger Zone', style: _heading(context)?.copyWith(color: Theme.of(context).colorScheme.error)),
+      EngiText('Danger Zone', style: _heading(context)?.copyWith(color: Theme.of(context).colorScheme.error)),
       const SizedBox(height: 6),
       const Text('Permanently delete your account and associated personal data.'),
       const SizedBox(height: 12),
@@ -305,7 +305,7 @@ class _AccountScreenState extends State<AccountScreen> {
         const Row(children: [Icon(Icons.language), SizedBox(width: 10), EngiText('Language')]),
         const SizedBox(height: 12),
         Wrap(spacing: 10, runSpacing: 8, children: [
-          ChoiceChip(key: const ValueKey('language-en'), label: const Text('English'),
+          ChoiceChip(key: const ValueKey('language-en'), label: const EngiText('English'),
             selected: appPreferences.locale.languageCode == 'en',
             onSelected: (_) => appPreferences.setLanguage('en')),
           ChoiceChip(key: const ValueKey('language-ar'), label: const Text('العربية'),
@@ -383,7 +383,7 @@ class _AccountScreenState extends State<AccountScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: EdgeInsets.fromLTRB(wide ? 24 : 16, 20, 16, 8),
-          child: Text('My profile', style: _heading(context))),
+          child: EngiText('My profile', style: _heading(context))),
         if (wide)
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(width: 242, child: ScrollConfiguration(
