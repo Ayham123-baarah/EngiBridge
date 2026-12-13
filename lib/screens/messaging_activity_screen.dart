@@ -13,8 +13,14 @@ import '../models/messaging.dart';
 import '../utils/group_message_notifications.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
-String notificationAge(DateTime date, DateTime now) {
+String notificationAge(DateTime date, DateTime now, {bool arabic = false}) {
   final age = now.difference(date);
+  if (arabic) {
+    if (age.inMinutes < 1) return 'الآن';
+    if (age.inMinutes < 60) return 'قبل ${age.inMinutes} دقيقة';
+    if (age.inHours < 24) return 'قبل ${age.inHours} ساعة';
+    return 'قبل ${age.inDays} يوم';
+  }
   if (age.inMinutes < 1) return 'Just now';
   if (age.inMinutes < 60) return '${age.inMinutes} minute${age.inMinutes == 1 ? '' : 's'} ago';
   if (age.inHours < 24) return '${age.inHours} hour${age.inHours == 1 ? '' : 's'} ago';
@@ -114,10 +120,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   Future<void> _resolve(String id) async {
     if (_resolving) return;
     final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Resolve report?'),
-      content: const Text('Confirm only after reviewing the reported issue. This does not automatically suspend the member.'),
+      title: const EngiText('Resolve report?'),
+      content: const EngiText('Confirm only after reviewing the reported issue. This does not automatically suspend the member.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Resolve'))],
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Resolve'))],
     ));
     if (confirm != true || !mounted || _resolving || !identical(authSession.user, _owner)) return;
     setState(() => _resolving = true);
@@ -126,7 +132,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       if (mounted) await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to resolve report.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: EngiText('Unable to resolve report.')));
       }
     } finally {
       if (mounted) setState(() => _resolving = false);
@@ -146,7 +152,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     if (byChat.isEmpty) return;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const EngiText('Mark recent messages as read?'),
-      content: const Text('This marks the currently loaded message notifications as read, including their read receipts. Project invitations are not changed.'),
+      content: const EngiText('This marks the currently loaded message notifications as read, including their read receipts. Project invitations are not changed.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Mark as read')),
@@ -162,7 +168,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text('Some messages could not be marked as read. Please retry.')));
+          const SnackBar(content: EngiText('Some messages could not be marked as read. Please retry.')));
       }
     } finally {
       if (mounted && identical(authSession.user, _owner)) {
@@ -173,7 +179,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     }
   }
 
-  Widget _countLabel(int count) => Text('$count unread',
+  Widget _countLabel(int count) => Text(context.isArabic ? '$count غير مقروءة' : '$count unread',
     style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700));
 
   @override
@@ -182,7 +188,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     final theme = Theme.of(context);
     final grouped = widget.moderation ? _items : groupMessageNotifications(_items);
     final items = _unreadOnly && !widget.moderation ? grouped.where((row) => row['readAt'] == null).toList() : grouped;
-    if (!active) return const Center(child: Text('Session ended.'));
+    if (!active) return const Center(child: EngiText('Session ended.'));
     return Padding(padding: EdgeInsets.all(widget.moderation || widget.onClose != null ? 0 : 16),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
         child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(widget.onClose == null ? 16 : 0),
@@ -227,7 +233,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   leading: CircleAvatar(backgroundColor: theme.colorScheme.secondary.withValues(alpha: .12),
                     foregroundColor: theme.colorScheme.secondary, child: const Icon(Icons.group_add_outlined)),
                   title: const EngiText('Project invitations'),
-                  subtitle: EngiText((_pendingInvitations ?? 0) > 0 ? '$_pendingInvitations pending' : 'View your invitations'),
+                  subtitle: Text((_pendingInvitations ?? 0) > 0 ? (context.isArabic ? '$_pendingInvitations قيد الانتظار' : '$_pendingInvitations pending') : context.tr('View your invitations')),
                   trailing: const Icon(Icons.chevron_right), onTap: _openProjectInvitations,
                 ))),
             Expanded(child: items.isEmpty
@@ -243,7 +249,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                     return Card(child: ListTile(
                       title: Text('${item['reason']} · ${item['reportedName'] ?? item['reportedId']}'),
                       subtitle: Text('Reporter: ${item['reporterName'] ?? item['reporterId']}\n${item['detail']}\n${item['createdAt']}'),
-                      trailing: TextButton(onPressed: _resolving ? null : () => _resolve(item['id'] as String), child: const Text('Resolve')),
+                      trailing: TextButton(onPressed: _resolving ? null : () => _resolve(item['id'] as String), child: const EngiText('Resolve')),
                     ));
                   }
                   final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(item['sender'] as Map));
@@ -251,15 +257,17 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   final unread = item['readAt'] == null;
                   final count = (item['unreadCount'] as int?) ?? 0;
                   final total = (item['messageCount'] as int?) ?? 1;
-                  final summary = count > 0 ? '$count unread' : '$total recent';
+                  final summary = context.isArabic
+                    ? (count > 0 ? '$count رسالة غير مقروءة' : '$total رسالة حديثة')
+                    : '${count > 0 ? '$count unread' : '$total recent'} message${(count > 0 ? count : total) == 1 ? '' : 's'}';
                   return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha: .09) : theme.colorScheme.surface,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
                       side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .35) : widget.onClose != null ? Colors.transparent : theme.colorScheme.outlineVariant)),
                     child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                       leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
                       title: Text(sender.name, style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
-                      subtitle: Text('$summary message${(count > 0 ? count : total) == 1 ? '' : 's'}'
-                        '${date == null ? '' : ' · ${notificationAge(date, DateTime.now())}'}'),
+                      subtitle: Text('$summary'
+                        '${date == null ? '' : ' · ${notificationAge(date, DateTime.now(), arabic: context.isArabic)}'}'),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (unread) Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
                         const SizedBox(width: 8), const Icon(Icons.chevron_right),
@@ -268,7 +276,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                     ));
                 })),
             if (!widget.moderation && widget.onClose == null)
-              const Padding(padding: EdgeInsets.all(12), child: Text('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
+              const Padding(padding: EdgeInsets.all(12), child: EngiText('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
           ]),
         ),
       )),
