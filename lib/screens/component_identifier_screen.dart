@@ -24,9 +24,7 @@ class ComponentIdentifierScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: 15),
-            Text(
-              'Identify electronic components from images '
-              'and explore their technical specifications.',
+            EngiText("Identify electronic components from images and explore their technical specifications.",
               textAlign: TextAlign.center,
             ),
           ],
