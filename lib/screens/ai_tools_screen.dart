@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
@@ -44,7 +45,8 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
 
   bool _matches(String text) {
     final words = widget.searchQuery.toLowerCase().trim().split(RegExp(r'\s+'));
-    return words.every((word) => text.toLowerCase().contains(word));
+    final translated = engiArabic.entries.where((entry) => text.contains(entry.key) && entry.key.length > 4).map((entry) => entry.value).join(' ');
+    return words.every((word) => '$text $translated'.toLowerCase().contains(word));
   }
 
   static const _toolSearchText = [
@@ -75,7 +77,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
     } else {
       content = EngiPageScroll(padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text(
+          const EngiText(
             'EngiBridge AI Tools',
             style: TextStyle(
               fontSize: 28,
@@ -85,19 +87,18 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
 
           const SizedBox(height: 10),
 
-          const Text(
-            'Explore intelligent tools to support '
-            'your engineering projects.',
+          const EngiText(
+            'Explore intelligent tools to support your engineering projects.',
           ),
 
           const SizedBox(height: 25),
-          if (!_toolSearchText.any(_matches)) const Text('No matching tools.'),
+          if (!_toolSearchText.any(_matches)) const EngiText('No matching tools.'),
 
           if (_matches(_toolSearchText[0])) Card(
             child: ListTile(
               leading: const Icon(Icons.lightbulb_outline),
-              title: const Text('AI Project Advisor'),
-              subtitle: const Text(
+              title: const EngiText('AI Project Advisor'),
+              subtitle: const EngiText(
                 'Find the right engineering project for you',
               ),
               trailing: const Icon(Icons.arrow_forward_ios),
@@ -108,8 +109,8 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
           if (_matches(_toolSearchText[1])) Card(
             child: ListTile(
               leading: const Icon(Icons.assignment_outlined),
-              title: const Text('Project Planner'),
-              subtitle: const Text(
+              title: const EngiText('Project Planner'),
+              subtitle: const EngiText(
                 'Plan projects and generate component lists',
               ),
               trailing: const Icon(Icons.arrow_forward_ios),
@@ -120,8 +121,8 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
           if (_matches(_toolSearchText[2])) Card(
             child: ListTile(
               leading: const Icon(Icons.electrical_services),
-              title: const Text('Compatibility Checker'),
-              subtitle: const Text(
+              title: const EngiText('Compatibility Checker'),
+              subtitle: const EngiText(
                 'Check hardware component compatibility',
               ),
               trailing: const Icon(Icons.arrow_forward_ios),
@@ -132,8 +133,8 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
           if (_matches(_toolSearchText[3])) Card(
             child: ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Component Identifier'),
-              subtitle: const Text(
+              title: const EngiText('Component Identifier'),
+              subtitle: const EngiText(
                 'Identify electronic components using images',
               ),
               trailing: const Icon(Icons.arrow_forward_ios),
@@ -149,11 +150,11 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
         children: [
           if (currentView != AiToolsView.list)
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: () => changeView(AiToolsView.list),
                 icon: const Icon(Icons.arrow_back),
-                label: const Text('Back to AI Tools'),
+                label: const EngiText('Back to AI Tools'),
               ),
             ),
 
