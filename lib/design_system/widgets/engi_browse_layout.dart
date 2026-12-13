@@ -22,7 +22,7 @@ class EngiBrowseHeading extends StatelessWidget {
         SizedBox(height: compact ? 3 : 8),
       ],
       EngiText(title, style: theme.textTheme.headlineMedium?.copyWith(
-        fontFamily: 'EngiSerif', fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
+        fontSize: area.maxWidth >= 680 ? (compact ? 32 : 38) : 28,
         letterSpacing: -.7, fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
       SizedBox(height: compact ? 2 : 5),
       EngiText(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
@@ -243,7 +243,7 @@ class EngiBrowseCard extends StatelessWidget {
         key: cardKey, margin: EdgeInsets.zero, elevation: 2,
         shadowColor: scheme.shadow.withValues(alpha: .20),
         surfaceTintColor: Colors.transparent,
-        color: theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
+        color: scheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiBrowseMetrics.cardRadius),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .75))),
         clipBehavior: Clip.antiAlias,
@@ -318,7 +318,7 @@ class EngiBrowseSelect<T> extends StatelessWidget {
         floatingLabelBehavior: FloatingLabelBehavior.always,
         constraints: const BoxConstraints(minHeight: 48),
         filled: true,
-        fillColor: onChanged == null || theme.brightness == Brightness.dark ? scheme.surface : const Color(0xFFFFFBF3),
+        fillColor: scheme.surface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
       child: DropdownButtonHideUnderline(child: DropdownButton<T>(
         value: value, isExpanded: true, isDense: true, items: items, onChanged: onChanged,
