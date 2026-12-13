@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
@@ -40,14 +41,14 @@ class EngiGlobalHeader extends StatelessWidget {
     onSubmitted: onSearch,
     onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
     decoration: InputDecoration(
-      hintText: searchHint,
+      hintText: context.tr(searchHint),
       isDense: true, filled: true,
-      fillColor: EngiColors.softSurface,
+      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
       prefixIcon: const Icon(Icons.search, size: 20),
       suffixIcon: compact ? IconButton(tooltip: 'Submit global search',
         onPressed: () => onSearch(controller.text), icon: const Icon(Icons.search, size: 18))
         : Padding(padding: const EdgeInsets.only(right: 10), child: Center(widthFactor: 1,
-            child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: EngiColors.border),
+            child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
               borderRadius: BorderRadius.circular(5)), child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Text(Theme.of(context).platform == TargetPlatform.macOS ? '⌘ K' : 'Ctrl K',
@@ -63,14 +64,14 @@ class EngiGlobalHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
       key: actionKey,
-      tooltip: count > 0 ? '$label ($count unread or pending)' : label,
+      tooltip: count > 0 ? '${context.tr(label)} ($count)' : context.tr(label),
       isSelected: selected,
       onPressed: onTap,
       style: IconButton.styleFrom(
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.all(8),
         backgroundColor: selected ? EngiColors.accent.withValues(alpha: .16) : null,
-        foregroundColor: selected ? EngiColors.accentDark : scheme.onSurface,
+        foregroundColor: selected ? scheme.secondary : scheme.onSurface,
       ),
       icon: Badge(
         isLabelVisible: count > 0,
@@ -90,7 +91,7 @@ class EngiGlobalHeader extends StatelessWidget {
       child: Row(children: [
         Icon(icon, size: 20, color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null),
         const SizedBox(width: 12),
-        Expanded(child: Text(label, style: TextStyle(color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null))),
+        Expanded(child: EngiText(label, style: TextStyle(color: action == GlobalAccountAction.signOut ? Colors.red.shade700 : null))),
       ]),
     );
 
@@ -102,7 +103,7 @@ class EngiGlobalHeader extends StatelessWidget {
       elevation: 14,
       shadowColor: theme.colorScheme.shadow.withValues(alpha: .20),
       menuPadding: const EdgeInsets.symmetric(vertical: 8),
-      tooltip: 'Account menu',
+      tooltip: context.tr('Account menu'),
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
       constraints: const BoxConstraints(minWidth: 270, maxWidth: 320),
@@ -140,9 +141,9 @@ class EngiGlobalHeader extends StatelessWidget {
       ],
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
-        decoration: BoxDecoration(color: showName ? EngiColors.softSurface : Colors.transparent,
+        decoration: BoxDecoration(color: showName ? theme.colorScheme.surfaceContainerLow : Colors.transparent,
           borderRadius: BorderRadius.circular(30),
-          border: showName ? Border.all(color: EngiColors.border) : null),
+          border: showName ? Border.all(color: Theme.of(context).colorScheme.outlineVariant) : null),
         padding: EdgeInsets.symmetric(horizontal: showName ? 10 : 4, vertical: 5),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           ProfileAvatar(name: name, url: avatarUrl, radius: 18),
@@ -195,7 +196,7 @@ class EngiGlobalHeader extends StatelessWidget {
       elevation: 2,
       shadowColor: Colors.black.withValues(alpha: .12),
       child: Container(
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: EngiColors.border))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
         padding: EdgeInsets.symmetric(horizontal: inset, vertical: compact ? 8 : 10),
         child: compact
           ? Column(mainAxisSize: MainAxisSize.min, children: [
@@ -207,7 +208,7 @@ class EngiGlobalHeader extends StatelessWidget {
               _search(context),
             ])
           : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Expanded(child: Align(alignment: Alignment.centerLeft,
+              Expanded(child: Align(alignment: AlignmentDirectional.centerStart,
                 child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
                   child: _search(context)))),
               const SizedBox(width: 24),
