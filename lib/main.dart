@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'services/app_preferences.dart';
 
 import 'screens/auth_screen.dart';
 import 'screens/email_verification_screen.dart';
@@ -13,6 +15,7 @@ void main() {
   // Validate a stored NestJS JWT with GET /auth/me before granting access.
   runApp(const MyApp());
   unawaited(authSession.restore());
+  unawaited(appPreferences.restore());
 }
 
 class MyApp extends StatelessWidget {
@@ -20,15 +23,17 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ListenableBuilder(listenable: appPreferences, builder: (context, _) => MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'EngiBridge',
       theme: EngiTheme.light,
       darkTheme: EngiTheme.dark,
-      // Review the approved light palette independently of OS appearance.
-      themeMode: ThemeMode.light,
+      themeMode: appPreferences.themeMode,
+      locale: appPreferences.locale,
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const AuthGate(),
-    );
+    ));
   }
 }
 
