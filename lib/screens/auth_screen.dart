@@ -215,12 +215,12 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       borderRadius: BorderRadius.circular(9), borderSide: BorderSide(color: color, width: width));
     return InputDecoration(
       isDense: true,
-      hintText: switch (label) {
+      hintText: context.tr(switch (label) {
         'Email address' => 'you@example.com',
         'Password' => 'Enter your password',
         'Confirm password' => 'Repeat your password',
         _ => 'Enter your name',
-      },
+      }),
       prefixIcon: Icon(icon, size: _isSignUp ? 18 : 21), suffixIcon: suffix,
       contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 10 : 16),
       prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
@@ -241,7 +241,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   Widget _labeledField(String label, Widget field) {
     final theme = Theme.of(context);
     final error = _submitted ? _validationError(label) : null;
-    final labelWidget = Text(label, textAlign: TextAlign.left,
+    final labelWidget = EngiText(label, textAlign: TextAlign.start,
       style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.primary,
         fontSize: _isSignUp ? 14 : 16,
@@ -260,7 +260,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                   child: FittedBox(
                     alignment: Alignment.centerRight,
                     fit: BoxFit.scaleDown,
-                    child: Text(error, style: theme.textTheme.bodySmall?.copyWith(
+                    child: EngiText(error, style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error, fontSize: 11,
                     )),
                   ),
@@ -325,7 +325,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                 alignment: Alignment.centerLeft,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
+                  child: EngiText(
                     valid ? 'Password meets all requirements' : '8+ characters · One letter · One number',
                     key: const ValueKey('auth-password-hint'),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -379,7 +379,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             textInputAction: TextInputAction.next,
                             autocorrect: false, enableSuggestions: false,
                             decoration: _field('Username', Icons.alternate_email).copyWith(
-                              hintText: 'Optional · generated if empty'),
+                              hintText: context.tr('Optional · generated if empty')),
                           )),
                           const SizedBox(height: 12),
                         ],
