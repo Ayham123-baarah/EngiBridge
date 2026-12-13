@@ -13,33 +13,33 @@ abstract final class EngiTheme {
     final arabic = locale.languageCode == 'ar';
     final font = arabic ? 'IBMPlexSansArabic' : 'Manrope';
     final fallback = arabic ? 'Manrope' : 'IBMPlexSansArabic';
-    final surface = isDark ? EngiColors.darkSurface : EngiColors.surface;
-    final background = isDark ? EngiColors.darkCanvas : EngiColors.background;
-    final border = isDark ? EngiColors.darkBorder : EngiColors.border;
+    final surface = isDark ? EngiColors.darkSurface : const Color(0xFFF5E8CF);
+    final background = isDark ? EngiColors.darkCanvas : const Color(0xFFEBDAB5);
+    final border = isDark ? EngiColors.darkBorder : const Color(0xFFBDA585);
 
     final scheme = ColorScheme.fromSeed(
-      seedColor: EngiColors.caramel,
+      seedColor: isDark ? EngiColors.caramel : const Color(0xFF5A2414),
       brightness: brightness,
     ).copyWith(
-      primary: isDark ? EngiColors.darkInk : EngiColors.primary,
-      onPrimary: isDark ? EngiColors.darkCanvas : Colors.white,
-      primaryContainer: isDark ? EngiColors.darkAction : EngiColors.caramel,
-      onPrimaryContainer: EngiColors.accentInk,
-      secondary: isDark ? EngiColors.darkSuccess : EngiColors.success,
+      primary: isDark ? EngiColors.darkInk : const Color(0xFF5A2414),
+      onPrimary: isDark ? EngiColors.darkCanvas : const Color(0xFFEBDAB5),
+      primaryContainer: isDark ? EngiColors.darkAction : const Color(0xFF26A8A1),
+      onPrimaryContainer: isDark ? EngiColors.accentInk : const Color(0xFF102D2B),
+      secondary: isDark ? EngiColors.darkSuccess : const Color(0xFF146B67),
       onSecondary: isDark ? EngiColors.darkCanvas : Colors.white,
-      secondaryContainer: isDark ? const Color(0xFF17483D) : const Color(0xFFD7EEE5),
-      onSecondaryContainer: isDark ? EngiColors.darkSuccess : EngiColors.success,
-      tertiary: isDark ? const Color(0xFFB3C7D5) : const Color(0xFF455B6B),
+      secondaryContainer: isDark ? const Color(0xFF17483D) : const Color(0xFF26A8A1),
+      onSecondaryContainer: isDark ? EngiColors.darkSuccess : const Color(0xFF102D2B),
+      tertiary: isDark ? const Color(0xFFB3C7D5) : const Color(0xFF5A2414),
       onTertiary: isDark ? EngiColors.darkCanvas : Colors.white,
       surface: surface,
       surfaceContainerLowest: background,
-      surfaceContainerLow: isDark ? EngiColors.darkRaised : EngiColors.softSurface,
+      surfaceContainerLow: isDark ? EngiColors.darkRaised : surface,
       surfaceContainer: surface,
-      surfaceContainerHigh: isDark ? EngiColors.darkRaised : EngiColors.lightSelection,
-      surfaceContainerHighest: isDark ? EngiColors.darkBorder : const Color(0xFFEDE5DC),
-      onSurface: isDark ? EngiColors.darkInk : EngiColors.ink,
-      onSurfaceVariant: isDark ? EngiColors.darkMuted : EngiColors.muted,
-      outline: isDark ? const Color(0xFF758595) : EngiColors.strongBorder,
+      surfaceContainerHigh: isDark ? EngiColors.darkRaised : const Color(0xFFD0E5D7),
+      surfaceContainerHighest: isDark ? EngiColors.darkBorder : const Color(0xFFEBDAB5),
+      onSurface: isDark ? EngiColors.darkInk : const Color(0xFF332219),
+      onSurfaceVariant: isDark ? EngiColors.darkMuted : const Color(0xFF6C5141),
+      outline: isDark ? const Color(0xFF758595) : const Color(0xFF8C6E55),
       outlineVariant: border,
       surfaceTint: Colors.transparent,
       error: isDark ? const Color(0xFFFFA28C) : const Color(0xFFAD392B),
@@ -115,7 +115,7 @@ abstract final class EngiTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: isDark ? EngiColors.darkAction : EngiColors.actionText,
+          foregroundColor: isDark ? EngiColors.darkAction : const Color(0xFF146B67),
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm)),
         ),
@@ -138,7 +138,7 @@ abstract final class EngiTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: isDark ? EngiColors.darkSelection : EngiColors.lightSelection,
+        indicatorColor: isDark ? EngiColors.darkSelection : const Color(0xFFD0E5D7),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
@@ -152,14 +152,14 @@ abstract final class EngiTheme {
       dividerTheme: DividerThemeData(color: border, thickness: 1),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? EngiColors.darkRaised : EngiColors.primary,
-        contentTextStyle: TextStyle(color: isDark ? EngiColors.darkInk : EngiColors.canvas),
+        backgroundColor: isDark ? EngiColors.darkRaised : scheme.primary,
+        contentTextStyle: TextStyle(color: isDark ? EngiColors.darkInk : background),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EngiRadius.md),
         ),
         elevation: 4,
         showCloseIcon: true,
-        closeIconColor: isDark ? EngiColors.darkInk : EngiColors.canvas,
+        closeIconColor: isDark ? EngiColors.darkInk : background,
       ),
     );
   }
