@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/profile_identity.dart';
@@ -33,7 +34,7 @@ Future<void> showProfilePhoto(BuildContext context, String url, String title) as
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 8, 8, 8), child: Row(children: [
             Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 17))),
-            IconButton(tooltip: 'Close photo', color: Colors.white,
+            IconButton(tooltip: context.tr('Close photo'), color: Colors.white,
               onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
           Flexible(child: SizedBox(width: double.infinity,
@@ -42,9 +43,9 @@ Future<void> showProfilePhoto(BuildContext context, String url, String title) as
               child: Image.network(url, fit: BoxFit.contain,
                 loadingBuilder: (context, child, progress) => progress == null ? child :
                   const Center(child: CircularProgressIndicator(color: Colors.white)),
-                errorBuilder: (_, _, _) => const Text('Photo unavailable', style: TextStyle(color: Colors.white))),
+                errorBuilder: (_, _, _) => const EngiText('Photo unavailable', style: TextStyle(color: Colors.white))),
             )))),
-          const Padding(padding: EdgeInsets.all(12), child: Text('Scroll or pinch to zoom · Drag to pan',
+          const Padding(padding: EdgeInsets.all(12), child: EngiText('Scroll or pinch to zoom · Drag to pan',
             style: TextStyle(color: Colors.white70, fontSize: 12))),
         ])),
     ));
@@ -69,14 +70,14 @@ class ProfileIdentityHeader extends StatelessWidget {
         color: stats == null ? null : EngiColors.primary)),
       if (profile != null && profile.username.isNotEmpty)
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: Text('@${profile.username}', overflow: TextOverflow.ellipsis,
+          Flexible(child: Text('@${profile.username}', textDirection: TextDirection.ltr, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(color: EngiColors.accentDark))),
-          IconButton(tooltip: 'Copy username', visualDensity: VisualDensity.compact,
+          IconButton(tooltip: context.tr('Copy username'), visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.copy_outlined, size: 17), onPressed: () async {
               await Clipboard.setData(ClipboardData(text: '@${profile.username}'));
               if (context.mounted) {
                 ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  const SnackBar(content: Text('Username copied')));
+                  const SnackBar(content: EngiText('Username copied')));
               }
             }),
         ]),
@@ -84,7 +85,7 @@ class ProfileIdentityHeader extends StatelessWidget {
       if (profile != null) ...[
         if (profile.major.isNotEmpty || profile.university.isNotEmpty)
           Text([profile.major, profile.university].where((x) => x.isNotEmpty).join(' · ')),
-        if (profile.createdAt != null) Text('Member since ${MaterialLocalizations.of(context).formatMonthYear(profile.createdAt!.toLocal())}',
+        if (profile.createdAt != null) Text('${context.tr('Member since')} ${MaterialLocalizations.of(context).formatMonthYear(profile.createdAt!.toLocal())}',
           style: theme.textTheme.bodySmall),
         if (profile.bio.isNotEmpty) ...[const SizedBox(height: 12), Text(profile.bio)],
         if (profile.skills.isNotEmpty) ...[const SizedBox(height: 12),
