@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_tokens.dart';
 
@@ -13,9 +14,9 @@ class EngiSectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: theme.textTheme.headlineSmall?.copyWith(
+      EngiText(title, style: theme.textTheme.headlineSmall?.copyWith(
         fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
-        fontWeight: FontWeight.w700, color: EngiColors.primary)),
+        fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
       if (subtitle != null) ...[
         const SizedBox(height: 5),
         Text(subtitle!, style: theme.textTheme.bodyMedium?.copyWith(
