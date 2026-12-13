@@ -1118,7 +1118,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
     final page = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       EngiDetailsBreadcrumb(alignToContent: true, children: [
         TextButton.icon(onPressed: widget.onBack ?? () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back), label: Text(widget.backLabel)),
+          icon: const Icon(Icons.arrow_back), label: EngiText(widget.backLabel)),
         const Icon(Icons.chevron_right, size: 16),
         EngiText(widget.project.category.name),
         const SizedBox(width: 8),
@@ -1134,7 +1134,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         }
         if (!snapshot.hasData || snapshot.hasError) {
           return Center(child: Column(children: [
-            const Text('Project unavailable.'),
+            const EngiText('Project unavailable.'),
             TextButton(onPressed: () => setState(() {
               _detail = widget.repository.detail(widget.project.id, mine: widget.mine);
             }),
