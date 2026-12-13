@@ -1,3 +1,4 @@
+import '../../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'engi_brand.dart';
 
@@ -16,14 +17,14 @@ class EngiAuthHeader extends StatelessWidget {
         SizedBox(height: isSignUp ? 5 : 20),
         Divider(height: isSignUp ? 8 : 16, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
         SizedBox(height: isSignUp ? 4 : 18),
-        Text(isSignUp ? 'Create an account' : 'Welcome back.',
+        EngiText(isSignUp ? 'Create an account' : 'Welcome back.',
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w600, fontSize: 28,
             color: theme.colorScheme.primary)),
         if (!isSignUp) ...[
           const SizedBox(height: 6),
-          Text('Sign in to your engineering workspace.',
-            textAlign: TextAlign.left,
+          EngiText('Sign in to your engineering workspace.',
+            textAlign: TextAlign.start,
             style: theme.textTheme.bodyMedium?.copyWith(fontSize: 16,
               color: theme.colorScheme.onSurfaceVariant)),
         ],
@@ -44,7 +45,7 @@ class EngiAuthBrand extends StatelessWidget {
         const Center(child: EngiBrand(vertical: true)),
         const SizedBox(height: 8),
         Center(
-          child: Text(
+          child: EngiText(
             'BUILD · CONNECT · INNOVATE',
             style: theme.textTheme.bodyMedium?.copyWith(
               letterSpacing: 0,
