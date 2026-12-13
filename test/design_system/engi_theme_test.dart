@@ -19,6 +19,15 @@ void main() {
     expect(theme.colorScheme.primaryContainer, const Color(0xFF26A8A1));
     expect(theme.navigationBarTheme.backgroundColor, EngiColors.primary);
   });
+  test('dark theme headings and card actions have readable contrast', () {
+    final theme = EngiTheme.dark;
+    final scheme = theme.colorScheme;
+    expect(contrast(scheme.primary, theme.scaffoldBackgroundColor), greaterThanOrEqualTo(4.5));
+    expect(contrast(scheme.primary, scheme.surface), greaterThanOrEqualTo(4.5));
+    expect(contrast(scheme.secondary, scheme.surface), greaterThanOrEqualTo(4.5));
+    expect(contrast(scheme.secondary, theme.scaffoldBackgroundColor), greaterThanOrEqualTo(4.5));
+  });
+
   for (final theme in [EngiTheme.light, EngiTheme.dark]) {
     test('readable foreground colors in ${theme.brightness.name} mode', () {
       final scheme = theme.colorScheme;
