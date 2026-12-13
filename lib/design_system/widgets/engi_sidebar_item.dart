@@ -51,7 +51,7 @@ class EngiSidebarItem extends StatelessWidget {
               Icon(icon, size: 21, color: quietSelection && selected ? EngiColors.accent : foreground),
               if (!compact) ...[
                 const SizedBox(width: 12),
-                Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
+                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: foreground))),
               ],
@@ -79,6 +79,6 @@ class EngiSidebarItem extends StatelessWidget {
         ),
       )),
     );
-    return compact ? Tooltip(message: label, child: item) : item;
+    return Tooltip(message: label, child: item);
   }
 }
