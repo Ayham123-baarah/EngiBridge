@@ -47,7 +47,7 @@ class EngiGlobalHeader extends StatelessWidget {
       prefixIcon: const Icon(Icons.search, size: 20),
       suffixIcon: compact ? IconButton(tooltip: 'Submit global search',
         onPressed: () => onSearch(controller.text), icon: const Icon(Icons.search, size: 18))
-        : Padding(padding: const EdgeInsets.only(right: 10), child: Center(widthFactor: 1,
+        : Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: Center(widthFactor: 1,
             child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
               borderRadius: BorderRadius.circular(5)), child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -123,7 +123,7 @@ class EngiGlobalHeader extends StatelessWidget {
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               if (username.isNotEmpty)
-                Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis,
+                Text('@$username', textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall),
             ])),
           const SizedBox(width: 6),
@@ -157,7 +157,7 @@ class EngiGlobalHeader extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-                if (username.isNotEmpty) Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis,
+                if (username.isNotEmpty) Text('@$username', textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ])),
             const SizedBox(width: 4),
