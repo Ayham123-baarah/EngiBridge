@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_notice.dart';
@@ -66,9 +67,9 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
 
   Future<void> _remove(String kind) async {
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: Text('Remove $kind photo?'), content: const Text('This photo will no longer appear on your profile.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove'))],
+      title: Text('Remove $kind photo?'), content: const EngiText('This photo will no longer appear on your profile.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Remove'))],
     ));
     if (mounted && confirmed == true) await _run(() => _repository.remove(kind), photo: true);
   }
@@ -82,32 +83,32 @@ class _ProfileIdentityEditorState extends State<ProfileIdentityEditor> {
   Widget build(BuildContext context) => EngiPageScroll(maxWidth: 900, showBackToTop: true, child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _busy ? null : widget.onBack,
-        icon: const Icon(Icons.arrow_back), label: const Text('Back to overview'))),
+        icon: const Icon(Icons.arrow_back), label: const EngiText('Back to overview'))),
       ProfileIdentityHeader(name: _profile.name, identity: _profile),
       const SizedBox(height: 16),
       Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Profile photos', style: Theme.of(context).textTheme.titleLarge),
-        const Text('Photos are visible to others, including anyone with the image link. High-resolution images are resized automatically. Up to 25 MiB and 80 MP. JPG, PNG, WebP, GIF, TIFF and AVIF; HEIC depends on decoder support.'),
+        EngiText('Profile photos', style: Theme.of(context).textTheme.titleLarge),
+        const EngiText('Photos are visible to others, including anyone with the image link. High-resolution images are resized automatically. Up to 25 MiB and 80 MP. JPG, PNG, WebP, GIF, TIFF and AVIF; HEIC depends on decoder support.'),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(onPressed: _busy ? null : () => _pick('avatar'), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Change avatar')),
-          if (_profile.avatarUrl != null) TextButton(onPressed: _busy ? null : () => _remove('avatar'), child: const Text('Remove avatar')),
-          OutlinedButton.icon(onPressed: _busy ? null : () => _pick('cover'), icon: const Icon(Icons.image_outlined), label: const Text('Change cover')),
-          if (_profile.coverUrl != null) TextButton(onPressed: _busy ? null : () => _remove('cover'), child: const Text('Remove cover')),
+          OutlinedButton.icon(onPressed: _busy ? null : () => _pick('avatar'), icon: const Icon(Icons.photo_camera_outlined), label: const EngiText('Change avatar')),
+          if (_profile.avatarUrl != null) TextButton(onPressed: _busy ? null : () => _remove('avatar'), child: const EngiText('Remove avatar')),
+          OutlinedButton.icon(onPressed: _busy ? null : () => _pick('cover'), icon: const Icon(Icons.image_outlined), label: const EngiText('Change cover')),
+          if (_profile.coverUrl != null) TextButton(onPressed: _busy ? null : () => _remove('cover'), child: const EngiText('Remove cover')),
         ]),
-        if (_photoBusy) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const Text('Processing photo...')],
+        if (_photoBusy) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const EngiText('Processing photo...')],
         if (_photoError != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       ]))),
       const SizedBox(height: 12),
       Card(child: Padding(padding: const EdgeInsets.all(20), child: Form(key: _form, child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Engineering identity', style: Theme.of(context).textTheme.titleLarge),
+          EngiText('Engineering identity', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          const Text('These optional details are visible to signed-in EngiBridge members.'),
+          const EngiText('These optional details are visible to signed-in EngiBridge members.'),
           Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _busy ? null : () => _run(() async {
             await widget.onEditName();
             return _repository.mine();
-          }), child: const Text('Edit display name'))),
+          }), child: const EngiText('Edit display name'))),
           _field(_username, 'EngiBridge username (without @)', 40, validator: (v) =>
             RegExp(r'^[A-Za-z0-9][A-Za-z0-9._]{2,39}$').hasMatch(v?.trim() ?? '')
               ? null : '3–40 letters, numbers, dots or underscores'),
