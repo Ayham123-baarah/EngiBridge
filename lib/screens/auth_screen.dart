@@ -1,4 +1,5 @@
 import '../l10n/engi_localization.dart';
+import '../services/app_preferences.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -608,7 +609,28 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.stretch,
                                         children: [
-                                          const EngiAuthBrand(key: ValueKey('auth-stationary-brand')),
+                                          Stack(children: [
+                                            const Center(child: EngiAuthBrand(key: ValueKey('auth-stationary-brand'))),
+                                            PositionedDirectional(top: 0, end: 0, child: PopupMenuButton<String>(
+                                              tooltip: context.tr('Preferences'),
+                                              icon: const Icon(Icons.settings_outlined, size: 20),
+                                              onSelected: (value) {
+                                                if (value == 'en' || value == 'ar') {
+                                                  appPreferences.setLanguage(value);
+                                                } else {
+                                                  appPreferences.setThemeMode(ThemeMode.values.byName(value));
+                                                }
+                                              },
+                                              itemBuilder: (_) => [
+                                                CheckedPopupMenuItem(value: 'en', checked: appPreferences.locale.languageCode == 'en', child: const Text('English')),
+                                                CheckedPopupMenuItem(value: 'ar', checked: appPreferences.locale.languageCode == 'ar', child: const Text('العربية')),
+                                                const PopupMenuDivider(),
+                                                for (final mode in ThemeMode.values)
+                                                  CheckedPopupMenuItem(value: mode.name, checked: appPreferences.themeMode == mode,
+                                                    child: EngiText(switch (mode) { ThemeMode.light => 'Light', ThemeMode.dark => 'Dark', ThemeMode.system => 'System' })),
+                                              ],
+                                            )),
+                                          ]),
                                           Expanded(
                                             child: ClipRect(
                                               child: LayoutBuilder(
