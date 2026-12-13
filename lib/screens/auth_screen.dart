@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -433,7 +434,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                 foregroundColor: scheme.secondary,
                                 textStyle: const TextStyle(fontWeight: FontWeight.w600),
                               ),
-                              child: const Text('Forgot password?'),
+                              child: const EngiText('Forgot password?'),
                             ),
                           ),
                         if (_isSignUp) ...[
@@ -510,7 +511,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   ),
                                 )
                               : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Text(_isSignUp ? 'Create account' : 'Sign in'),
+                                  EngiText(_isSignUp ? 'Create account' : 'Sign in'),
                                   const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         )),
