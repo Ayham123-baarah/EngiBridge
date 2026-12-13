@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../design_system/design_tokens.dart';
@@ -150,7 +151,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       await authSession.authorizedRequest(method, url, body: body);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Changes saved')),
+        const SnackBar(content: EngiText('Changes saved')),
       );
       await _reload();
     } catch (e) {
@@ -191,9 +192,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (!_owner || user['role'] == 'OWNER' || user['id'] == authSession.user?.id) return;
     if (role == user['role']) return;
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Change account role?'), content: Text('${user['name']} → $role'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm'))],
+      title: const EngiText('Change account role?'), content: Text('${user['name']} → $role'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Confirm'))],
     ));
     if (ok == true && mounted) await _act('PATCH', '/users/${user['id']}/role', {'role': role});
   }
@@ -208,8 +209,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         title: Text(next == 'SUSPENDED' ? 'Suspend account?' : 'Activate account?'),
         content: Text('${user['email']} — ${next == 'SUSPENDED' ? 'Existing JWTs will be rejected' : 'The account will be active again'}.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Confirm')),
         ],
       ),
     );
@@ -241,13 +242,13 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Cancel')),
             FilledButton(
               onPressed: () => Navigator.pop(context, {
                 'name': name.text.trim(),
                 if (sub) 'categoryId': categoryId,
               }),
-              child: const Text('Save'),
+              child: const EngiText('Save'),
             ),
           ],
         ),
@@ -272,9 +273,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: const EngiText('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, text.text.trim()),
-            child: const Text('Save')),
+            child: const EngiText('Save')),
         ],
       ),
     );
@@ -292,9 +293,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         content: Text('You cannot delete ${row['name']} while it has linked items.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel')),
+            child: const EngiText('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete')),
+            child: const EngiText('Delete')),
         ],
       ),
     );
@@ -329,11 +330,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Delete component?'),
+        title: const EngiText('Delete component?'),
         content: Text('${item['name']} will be deleted from the new catalog.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Delete')),
         ],
       ),
     );
@@ -403,8 +404,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       onChanged: (s) { if (s != null) setState(() { change(s); _page = 0; }); });
 
   Widget _categoryFilter() => DropdownButton<int>(value: _category,
-    hint: const Text('All categories'), items: [
-      const DropdownMenuItem<int>(value: null, child: Text('All categories')),
+    hint: const EngiText('All categories'), items: [
+      const DropdownMenuItem<int>(value: null, child: EngiText('All categories')),
       for (final c in _categories) DropdownMenuItem<int>(value: c['id'] as int, child: Text('${c['name']}')),
     ], onChanged: (v) => setState(() { _category = v; _page = 0; }));
 
@@ -453,7 +454,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
             if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
               PopupMenuButton<String>(tooltip: 'Change role', onSelected: (v) => _changeRole(u, v),
-                itemBuilder: (_) => const [PopupMenuItem(value: 'USER', child: Text('User')), PopupMenuItem(value: 'ADMIN', child: Text('Admin'))]),
+                itemBuilder: (_) => const [PopupMenuItem(value: 'USER', child: EngiText('User')), PopupMenuItem(value: 'ADMIN', child: EngiText('Admin'))]),
             if (u['role'] != 'OWNER' && u['id'] != authSession.user?.id && (_owner || u['role'] == 'USER'))
               OutlinedButton(onPressed: () => _changeStatus(u), child: Text(u['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'))
             else const Icon(Icons.lock_outline, size: 18),
@@ -468,7 +469,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]),
       ]),
       _pagination(matches.length),
-      if (matches.isEmpty) const Center(child: Text('No matching users.')),
+      if (matches.isEmpty) const Center(child: EngiText('No matching users.')),
     ]);
   }
 
@@ -494,7 +495,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel')),
+            child: const EngiText('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true),
             child: Text(approve ? 'Approve' : 'Reject')),
         ],
@@ -506,7 +507,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (!approve && rejectionReason.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('A rejection reason is required')),
+          const SnackBar(content: EngiText('A rejection reason is required')),
         );
       }
       return;
@@ -525,14 +526,14 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       Wrap(spacing: 12, children: [
         ChoiceChip(label: Text('Pending (${_pendingListings.length})'), selected: !_reviewHistory,
           onSelected: (_) => setState(() { _reviewHistory = false; _resetAudit(); })),
-        ChoiceChip(label: const Text('Decision history'), selected: _reviewHistory,
+        ChoiceChip(label: const EngiText('Decision history'), selected: _reviewHistory,
           onSelected: (_) { setState(() { _reviewHistory = true; _resetAudit(); }); _reload(); }),
       ]),
       const SizedBox(height: 14),
       if (_reviewHistory) _auditView() else ...[
         _searchBox('Search pending listings'),
         const SizedBox(height: 14),
-        if (matches.isEmpty) _panel(const Text('No matching pending listings.')),
+        if (matches.isEmpty) _panel(const EngiText('No matching pending listings.')),
         for (final item in _slice(matches)) Padding(padding: const EdgeInsets.only(bottom: 14), child: _reviewCard(item)),
         _pagination(matches.length),
       ],
@@ -551,7 +552,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       Text('Seller: ${seller?['name'] ?? 'Unknown'} · Submitted ${_dateTime(item['updatedAt'] ?? item['createdAt'])}'),
       if (item['sellerId'] != null) TextButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(userId: '${item['sellerId']}'))),
-        icon: const Icon(Icons.person_outline), label: const Text('View seller profile')),
+        icon: const Icon(Icons.person_outline), label: const EngiText('View seller profile')),
       Text('${item['description'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
     ]);
     final cover = SizedBox(width: 150, height: 120, child: photos.isEmpty
@@ -563,10 +564,10 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [cover, const SizedBox(width: 18), Expanded(child: info)])),
       const Divider(height: 24),
       Wrap(spacing: 10, runSpacing: 8, children: [
-        OutlinedButton.icon(onPressed: () => _reviewDetails(item), icon: const Icon(Icons.visibility_outlined), label: const Text('Full details')),
-        OutlinedButton.icon(onPressed: () => _reviewListing(item, false), icon: const Icon(Icons.close), label: const Text('Reject')),
+        OutlinedButton.icon(onPressed: () => _reviewDetails(item), icon: const Icon(Icons.visibility_outlined), label: const EngiText('Full details')),
+        OutlinedButton.icon(onPressed: () => _reviewListing(item, false), icon: const Icon(Icons.close), label: const EngiText('Reject')),
         FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark),
-          onPressed: () => _reviewListing(item, true), icon: const Icon(Icons.check), label: const Text('Approve')),
+          onPressed: () => _reviewListing(item, true), icon: const Icon(Icons.check), label: const EngiText('Approve')),
       ]),
     ]));
   }
@@ -579,11 +580,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       for (final path in (item['imageUrls'] as List? ?? const []).whereType<String>())
         SizedBox(height: 260, width: double.infinity, child: InteractiveViewer(child: PrivateListingPhoto(path: path))),
       const SizedBox(height: 12),
-      const Text('Technical specifications', style: TextStyle(fontWeight: FontWeight.bold)),
+      const EngiText('Technical specifications', style: TextStyle(fontWeight: FontWeight.bold)),
       for (final spec in (item['specifications'] as List? ?? const []).whereType<String>()) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(spec)),
       Text('Revision: ${item['revision']}'),
     ]))),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Close'))],
   ));
 
   Widget _catalogView() {
@@ -594,7 +595,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height: 12),
       Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
         _categoryFilter(),
-        FilledButton.icon(onPressed: () => _editComponent(), icon: const Icon(Icons.add), label: const Text('Add component')),
+        FilledButton.icon(onPressed: () => _editComponent(), icon: const Icon(Icons.add), label: const EngiText('Add component')),
       ]),
       const SizedBox(height: 12),
       _table(['Component', 'Category', 'Supplier', 'Price', 'Actions'], [
@@ -614,7 +615,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]),
       ]),
       _pagination(matches.length),
-      if (matches.isEmpty) const Center(child: Text('No matching components.')),
+      if (matches.isEmpty) const Center(child: EngiText('No matching components.')),
     ]);
   }
 
@@ -694,12 +695,12 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       await Clipboard.setData(ClipboardData(text: id));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Target ID copied')),
+        const SnackBar(content: EngiText('Target ID copied')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not copy ID. Open the target to select it manually.')),
+        const SnackBar(content: EngiText('Could not copy ID. Open the target to select it manually.')),
       );
     }
   }
@@ -732,13 +733,13 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     const SizedBox(height: 12),
     Wrap(spacing: 16, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
       DropdownButton<String>(value: _auditAction, items: [
-        const DropdownMenuItem(value: '', child: Text('All actions')),
+        const DropdownMenuItem(value: '', child: EngiText('All actions')),
         for (final entry in _actionNames.entries)
           if (!_reviewHistory || entry.key.startsWith('listing.'))
             DropdownMenuItem(value: entry.key, child: Text(entry.value)),
       ], onChanged: (value) { if (value != null) { setState(() => _auditAction = value); _applyAudit(); } }),
       DropdownButton<String>(value: _auditActor, items: [
-        const DropdownMenuItem(value: '', child: Text('All actors')),
+        const DropdownMenuItem(value: '', child: EngiText('All actors')),
         for (final actor in _auditActors.entries)
           DropdownMenuItem(value: actor.key, child: Text(actor.value)),
       ], onChanged: (value) { if (value != null) { setState(() => _auditActor = value); _applyAudit(); } }),
@@ -749,10 +750,10 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             lastDate: DateTime(now.year + 1), initialDateRange: _auditRange);
           if (mounted && range != null) { setState(() => _auditRange = range); _applyAudit(); }
         }),
-      TextButton(onPressed: () { setState(_resetAudit); _reload(); }, child: const Text('Reset filters')),
+      TextButton(onPressed: () { setState(_resetAudit); _reload(); }, child: const EngiText('Reset filters')),
     ]),
     const SizedBox(height: 16),
-    if (_audit.isEmpty) _panel(const Text('No matching audit events.'))
+    if (_audit.isEmpty) _panel(const EngiText('No matching audit events.'))
     else _table(['Date and time', 'Action', 'Actor', 'Target', 'Detail'], [
       for (final row in _audit) DataRow(cells: [
         DataCell(Text(_dateTime(row['createdAt']))),
@@ -761,11 +762,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         DataCell(_auditTarget(row),
           onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
             title: Text('${row['targetName'] ?? 'Target identifier'}'), content: SelectableText('${row['targetId']}'),
-            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]))),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Close'))]))),
         DataCell(SizedBox(width: 180, child: Text('${row['detail']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
           onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
             title: Text(_actionName(row['action'])), content: SelectableText('${row['createdAt']}\n${row['targetId']}\n${row['detail']}'),
-            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]))),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Close'))]))),
       ]),
     ]),
     Row(mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -796,19 +797,19 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       }),
       const SizedBox(height: 20),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Quick actions', style: Theme.of(context).textTheme.titleLarge),
+        EngiText('Quick actions', style: Theme.of(context).textTheme.titleLarge),
         for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), ('Manage users', 1), ('Manage categories', 3)])
           ListTile(leading: Icon(_icons[action.$2]), title: Text(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
-        ListTile(leading: const Icon(Icons.add), title: const Text('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
+        ListTile(leading: const Icon(Icons.add), title: const EngiText('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
       ])),
       const SizedBox(height: 20),
-      Text('Recent audit activity', style: Theme.of(context).textTheme.titleLarge),
+      EngiText('Recent audit activity', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
       _panel(Column(children: [
-        if (_audit.isEmpty) const Text('No recorded actions yet.'),
+        if (_audit.isEmpty) const EngiText('No recorded actions yet.'),
         for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: Text(_actionName(row['action'])),
           subtitle: Text('${row['actorName']} · ${_dateTime(row['createdAt'])}')),
-        TextButton(onPressed: () => _navigate(6), child: const Text('View audit log')),
+        TextButton(onPressed: () => _navigate(6), child: const EngiText('View audit log')),
       ])),
     ]);
   }
@@ -875,12 +876,12 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             icon: const Icon(Icons.refresh)),
         ]),
         const SizedBox(height: 6),
-        const Text('Manage your engineering platform.'),
+        const EngiText('Manage your engineering platform.'),
         const SizedBox(height: 20),
         if (_loading || _busy) const LinearProgressIndicator(),
         if (_error != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          TextButton(onPressed: _reload, child: const Text('Retry')),
+          TextButton(onPressed: _reload, child: const EngiText('Retry')),
         ])) else if (!_loading) AbsorbPointer(absorbing: _busy, child: switch (_tab) {
           0 => _overview(), 1 => _usersView(), 2 => _catalogView(), 3 => _groupsView(false),
           4 => _groupsView(true), 5 => _reviewView(), 7 => SizedBox(height: 560,
@@ -1039,7 +1040,7 @@ class _ComponentEditorState extends State<_ComponentEditor> {
               initialValue: categoryId,
               decoration: const InputDecoration(labelText: 'Category'),
               items: [
-                const DropdownMenuItem<int>(value: null, child: Text('Uncategorized')),
+                const DropdownMenuItem<int>(value: null, child: EngiText('Uncategorized')),
                 ...widget.categories.map((c) => DropdownMenuItem<int>(
                   value: c['id'] as int, child: Text('${c['name']}'))),
               ],
@@ -1050,14 +1051,14 @@ class _ComponentEditorState extends State<_ComponentEditor> {
               initialValue: subcategoryId,
               decoration: const InputDecoration(labelText: 'Subcategory'),
               items: [
-                const DropdownMenuItem<int>(value: null, child: Text('None')),
+                const DropdownMenuItem<int>(value: null, child: EngiText('None')),
                 ...widget.subcategories.where((s) => s['categoryId'] == categoryId).map((s) =>
                   DropdownMenuItem<int>(value: s['id'] as int, child: Text('${s['name']}'))),
               ],
               onChanged: (v) => setState(() => subcategoryId = v),
             ),
             SwitchListTile(
-              title: const Text('Featured'),
+              title: const EngiText('Featured'),
               value: featured,
               onChanged: (v) => setState(() => featured = v),
             ),
@@ -1066,8 +1067,8 @@ class _ComponentEditorState extends State<_ComponentEditor> {
       ),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Cancel')),
+      FilledButton(onPressed: _save, child: const EngiText('Save')),
     ],
   );
 }
