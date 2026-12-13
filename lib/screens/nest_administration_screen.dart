@@ -206,7 +206,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(next == 'SUSPENDED' ? 'Suspend account?' : 'Activate account?'),
+        title: EngiText(next == 'SUSPENDED' ? 'Suspend account?' : 'Activate account?'),
         content: Text('${user['email']} — ${next == 'SUSPENDED' ? 'Existing JWTs will be rejected' : 'The account will be active again'}.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
@@ -226,7 +226,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(sub ? 'New subcategory' : 'New category'),
+          title: EngiText(sub ? 'New subcategory' : 'New category'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -265,7 +265,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final result = await showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text(sub ? 'Rename subcategory' : 'Rename category'),
+        title: EngiText(sub ? 'Rename subcategory' : 'Rename category'),
         content: TextField(
           controller: text,
           autofocus: true,
@@ -370,7 +370,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   );
 
   Widget _searchBox(String hint) => TextField(controller: _searchController,
-    decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint,
+    decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr(hint),
       suffixIcon: IconButton(tooltip: 'Clear search', icon: const Icon(Icons.close),
         onPressed: () { _searchController.clear(); setState(() { _search = ''; _page = 0; }); })),
     onChanged: (s) => setState(() { _search = s; _page = 0; }));
@@ -396,11 +396,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _statusTag(String label, Color color) => DecoratedBox(
     decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(6)),
     child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
+      child: EngiText(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
   );
 
   Widget _filter(String label, String value, List<String> options, ValueChanged<String> change) =>
-    DropdownButton<String>(value: value, items: options.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+    DropdownButton<String>(value: value, items: options.map((s) => DropdownMenuItem(value: s, child: EngiText(s))).toList(),
       onChanged: (s) { if (s != null) setState(() { change(s); _page = 0; }); });
 
   Widget _categoryFilter() => DropdownButton<int>(value: _category,
@@ -414,7 +414,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(constraints: BoxConstraints(minWidth: area.maxWidth),
         child: DataTable(columnSpacing: 20, headingRowColor: WidgetStatePropertyAll(EngiColors.surface.withValues(alpha: .6)),
-          columns: headers.map((s) => DataColumn(label: Text(s, style: const TextStyle(fontWeight: FontWeight.bold)))).toList(),
+          columns: headers.map((s) => DataColumn(label: EngiText(s, style: const TextStyle(fontWeight: FontWeight.bold)))).toList(),
           rows: rows)))));
 
   List<Map<String, dynamic>> _slice(List<Map<String, dynamic>> rows) =>
@@ -456,7 +456,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               PopupMenuButton<String>(tooltip: 'Change role', onSelected: (v) => _changeRole(u, v),
                 itemBuilder: (_) => const [PopupMenuItem(value: 'USER', child: EngiText('User')), PopupMenuItem(value: 'ADMIN', child: EngiText('Admin'))]),
             if (u['role'] != 'OWNER' && u['id'] != authSession.user?.id && (_owner || u['role'] == 'USER'))
-              OutlinedButton(onPressed: () => _changeStatus(u), child: Text(u['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'))
+              OutlinedButton(onPressed: () => _changeStatus(u), child: EngiText(u['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'))
             else const Icon(Icons.lock_outline, size: 18),
             if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
               IconButton(
@@ -478,7 +478,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text(approve ? 'Approve this listing?' : 'Reject this listing?'),
+        title: EngiText(approve ? 'Approve this listing?' : 'Reject this listing?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -497,7 +497,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           TextButton(onPressed: () => Navigator.pop(context, false),
             child: const EngiText('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true),
-            child: Text(approve ? 'Approve' : 'Reject')),
+            child: EngiText(approve ? 'Approve' : 'Reject')),
         ],
       ),
     );
@@ -765,7 +765,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Close'))]))),
         DataCell(SizedBox(width: 180, child: Text('${row['detail']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
           onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(
-            title: Text(_actionName(row['action'])), content: SelectableText('${row['createdAt']}\n${row['targetId']}\n${row['detail']}'),
+            title: EngiText(_actionName(row['action'])), content: SelectableText('${row['createdAt']}\n${row['targetId']}\n${row['detail']}'),
             actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Close'))]))),
       ]),
     ]),
@@ -807,7 +807,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height: 10),
       _panel(Column(children: [
         if (_audit.isEmpty) const EngiText('No recorded actions yet.'),
-        for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: Text(_actionName(row['action'])),
+        for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: EngiText(_actionName(row['action'])),
           subtitle: Text('${row['actorName']} · ${_dateTime(row['createdAt'])}')),
         TextButton(onPressed: () => _navigate(6), child: const EngiText('View audit log')),
       ])),
@@ -834,7 +834,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
                 child: ListView(primary: false, padding: EdgeInsets.zero, children: [
                   for (var i = 0; i < _titles.length; i++)
                     EngiSidebarItem(
-                      label: _titles[i], icon: _icons[i], selected: _tab == i,
+                      label: context.tr(_titles[i]), icon: _icons[i], selected: _tab == i,
                       count: i == 5 ? _pendingListings.length : null,
                       onTap: () => _navigate(i),
                     ),
@@ -844,7 +844,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
                 const Padding(padding: EdgeInsets.symmetric(vertical: 12),
                   child: EngiBridgeDecoration()),
               Divider(color: rule, height: 1),
-              EngiSidebarItem(label: 'Back to EngiBridge', icon: Icons.arrow_back,
+              EngiSidebarItem(label: context.tr('Back to EngiBridge'), icon: Icons.arrow_back,
                 onTap: () => Navigator.maybePop(context)),
             ],
           )),
@@ -859,7 +859,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       final wide = area.maxWidth >= EngiBreakpoints.desktop;
       final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (!wide) DropdownButton<int>(value: _tab, isExpanded: true,
-          items: [for (var i = 0; i < _titles.length; i++) DropdownMenuItem(value: i, child: Text(_titles[i]))],
+          items: [for (var i = 0; i < _titles.length; i++) DropdownMenuItem(value: i, child: EngiText(_titles[i]))],
           onChanged: _loading || _busy ? null : (v) { if (v != null) _navigate(v); }),
         Row(children: [
           if (!wide) IconButton(
@@ -867,7 +867,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             onPressed: () => Navigator.maybePop(context),
             icon: const Icon(Icons.arrow_back),
           ),
-          Expanded(child: Text(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          Expanded(child: EngiText(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             fontFamily: 'EngiSerif', color: EngiColors.primary, fontWeight: FontWeight.bold))),
           IconButton(tooltip: 'Refresh administration',
             onPressed: _loading || _busy ? null : _tab == 7
