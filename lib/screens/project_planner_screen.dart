@@ -23,9 +23,7 @@ class ProjectPlannerScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: 15),
-            Text(
-              'Plan your engineering project, organize tasks, '
-              'and generate a Bill of Materials (BOM).',
+            EngiText("Plan your engineering project, organize tasks, and generate a Bill of Materials (BOM).",
               textAlign: TextAlign.center,
             ),
           ],
