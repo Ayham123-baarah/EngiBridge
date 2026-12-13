@@ -55,12 +55,16 @@ void main() {
           child: const Center(child: SizedBox(width: 240, child: TextField(
             key: ValueKey('chat-draft'), decoration: InputDecoration(hintText: 'Draft'))))),
       ])))));
+    await tester.pumpAndSettle();
+    final titlebar = find.byKey(const ValueKey('messenger-titlebar'));
+    expect(tester.getSize(titlebar).width, 680);
     final field = find.byKey(const ValueKey('chat-draft'));
     await tester.enterText(field, 'Is this available?');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Minimize messenger'));
     await tester.pumpAndSettle();
     expect(field, findsNothing);
+    expect(tester.getSize(titlebar).width, 310);
     await tester.tap(find.text('Page 0'));
     await tester.pumpAndSettle();
     expect(find.text('Page 1'), findsOneWidget);
@@ -69,6 +73,7 @@ void main() {
     expect(find.text('Is this available?'), findsOneWidget);
     await tester.tap(find.byTooltip('Expand messenger'));
     await tester.pumpAndSettle();
+    expect(tester.getSize(titlebar).width, 1240);
     expect(find.text('Is this available?'), findsOneWidget);
     await tester.tap(find.byTooltip('Close messenger'));
     await tester.pumpAndSettle();
