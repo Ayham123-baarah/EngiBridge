@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
@@ -216,7 +217,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         title: const Text('Leave project editor?'),
         content: const Text('Saved steps stay in My projects. Unsaved changes on this page will be discarded.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep editing')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Keep editing')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave')),
         ]));
       if (choice != true || !mounted) return;
@@ -253,8 +254,8 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
       title: const Text('Submit for review?'),
       content: const Text('Your project will remain private until a moderator approves it.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Submit')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Submit')),
       ]));
     if (confirmed != true || !mounted) return;
     final ok = await _run(() async {
@@ -368,7 +369,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
   Widget _field(TextEditingController controller, String label, int length, {int lines = 1, String? hint}) =>
     Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(controller: controller,
       enabled: !_busy, maxLength: length, maxLines: lines,
-      decoration: InputDecoration(labelText: label, hintText: hint, alignLabelWithHint: lines > 1)));
+      decoration: InputDecoration(labelText: context.tr(label), hintText: hint == null ? null : context.tr(hint), alignLabelWithHint: lines > 1)));
 
   Widget _pair(Widget left, Widget right) => LayoutBuilder(builder: (context, area) {
     if (area.maxWidth < 540) {
@@ -405,7 +406,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
     _field(_summary, 'Short description *', 300, lines: 3, hint: 'A brief introduction for the project card.'),
     const SizedBox(height: 16),
     const Divider(),
-    const Text('Project ownership', style: TextStyle(fontWeight: FontWeight.w700)),
+    const EngiText('Project ownership', style: TextStyle(fontWeight: FontWeight.w700)),
     const SizedBox(height: 6),
     const Text('Working alone? No invitations are needed. For a team project, invite your registered teammates.'),
     const SizedBox(height: 10),
@@ -691,7 +692,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
             foregroundColor: foreground,
             child: Icon(complete ? Icons.check : incomplete ? Icons.priority_high : icons[index], size: 17)),
         ),
-        title: Text(steps[index], style: TextStyle(
+        title: EngiText(steps[index], style: TextStyle(
           fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
         onTap: !_busy && visited ? () => _goToStep(index) : null,
         ),
@@ -716,8 +717,8 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
         appBar: AppBar(automaticallyImplyLeading: false,
           leading: widget.modal ? null : IconButton(tooltip: 'Back to projects', onPressed: _busy || _initializing ? null : _leave,
             icon: const Icon(Icons.arrow_back)),
-          title: Text(widget.modal ? (widget.initial == null ? 'Publish a project' : 'Edit project') : 'Project workspace',
-            style: widget.modal ? theme.textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary) : null),
+          title: EngiText(widget.modal ? (widget.initial == null ? 'Publish a project' : 'Edit project') : 'Project workspace',
+            style: widget.modal ? theme.textTheme.titleLarge?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary) : null),
           actions: [if (widget.modal) IconButton(tooltip: 'Close project editor',
             onPressed: _busy || _initializing ? null : _leave, icon: const Icon(Icons.close)), const SizedBox(width: 8)]),
         bottomNavigationBar: _initializing || _loadFailed ? null : SafeArea(top: false,
@@ -740,14 +741,14 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                   Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 10, runSpacing: 8, children: [
                     OutlinedButton.icon(onPressed: _busy ? null : () => _next(exit: true),
-                      icon: const Icon(Icons.save_outlined, size: 18), label: Text(widget.modal ? 'Save as draft' : 'Save & exit')),
+                      icon: const Icon(Icons.save_outlined, size: 18), label: EngiText(widget.modal ? 'Save as draft' : 'Save & exit')),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       if (_step > 0) TextButton.icon(onPressed: _busy ? null : () => _goToStep(_step - 1),
-                        icon: const Icon(Icons.arrow_back, size: 18), label: const Text('Back')),
+                        icon: const Icon(Icons.arrow_back, size: 18), label: const EngiText('Back')),
                       FilledButton.icon(onPressed: _busy ? null : _step == 4 ? _submit : () => _next(),
                         style: FilledButton.styleFrom(backgroundColor: EngiColors.accentDark, foregroundColor: Colors.white),
                         icon: Icon(_step == 4 ? Icons.send_outlined : Icons.arrow_forward),
-                        label: Text(_step == 4 ? 'Submit for review' : 'Save & continue')),
+                        label: EngiText(_step == 4 ? 'Submit for review' : 'Save & continue')),
                     ]),
                   ]),
                 ]),
@@ -756,7 +757,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
           )),
         body: _initializing ? const Center(child: CircularProgressIndicator()) :
           _loadFailed ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const Text('Retry')),
+            Text(_error ?? 'Could not load draft'), TextButton(onPressed: _initialize, child: const EngiText('Retry')),
           ])) : EngiPageScroll(
           key: ValueKey(_step), maxWidth: 1100, padding: EdgeInsets.fromLTRB(
             EngiContent.insetFor(MediaQuery.sizeOf(context).width), 18,
@@ -797,7 +798,7 @@ class _PublishHardwareProjectScreenState extends State<PublishHardwareProjectScr
                       child: Icon(icons[_step], color: EngiColors.accentDark, size: 25)),
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(steps[_step], style: (widget.modal ? theme.textTheme.titleLarge : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
+                      EngiText(steps[_step], style: (widget.modal ? theme.textTheme.titleLarge : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6), Text(descriptions[_step]),
                     ])),
                   ]),
@@ -885,6 +886,6 @@ class _ResourceDialogState extends State<_ResourceDialog> {
       if (!widget.pdf) TextField(controller: _url, maxLength: 2048, decoration: const InputDecoration(labelText: 'HTTPS URL')),
       if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
     ]))),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const EngiText('Cancel')),
       FilledButton(onPressed: _save, child: Text(widget.pdf ? 'Choose file' : 'Add link'))]);
 }
