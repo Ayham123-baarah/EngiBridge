@@ -1,9 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:engibridge/design_system/widgets/engi_home_ai_tools.dart';
 import 'package:engibridge/screens/ai_tools_screen.dart';
 
 void main() {
+  testWidgets('home AI cards switch between Arabic and English', (tester) async {
+    tester.view.physicalSize = const Size(1100, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    AiToolsView? selected;
+    Widget app(String language) => MaterialApp(
+      locale: Locale(language),
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(body: SingleChildScrollView(
+        child: EngiHomeAiTools(onOpen: (view) => selected = view),
+      )),
+    );
+    await tester.pumpWidget(app('ar'));
+    await tester.pumpAndSettle();
+    expect(find.text('الأدوات الهندسية الذكية'), findsOneWidget);
+    expect(find.text('مستشار المشاريع الذكي'), findsOneWidget);
+    expect(find.text('AI Project Advisor'), findsNothing);
+    expect(Directionality.of(tester.element(find.text('مستشار المشاريع الذكي'))), TextDirection.rtl);
+    await tester.tap(find.text('اكتشف الأفكار'));
+    await tester.pumpAndSettle();
+    expect(selected, AiToolsView.advisor);
+    await tester.pumpWidget(app('en'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI Project Advisor'), findsOneWidget);
+    expect(find.text('مستشار المشاريع الذكي'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+
   for (final width in [320.0, 1100.0]) {
     testWidgets('AI preview links at width $width', (tester) async {
       tester.view.physicalSize = Size(width, 1200);
