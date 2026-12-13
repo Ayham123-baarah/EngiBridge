@@ -14,7 +14,6 @@ class EngiSectionHeading extends StatelessWidget {
     final theme = Theme.of(context);
     final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       EngiText(title, style: theme.textTheme.headlineSmall?.copyWith(
-        fontFamily: 'EngiSerif', fontFamilyFallback: const ['Georgia', 'serif'],
         fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
       if (subtitle != null) ...[
         const SizedBox(height: 5),
