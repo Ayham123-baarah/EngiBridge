@@ -163,11 +163,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(widget.floating ? 'Conversations' : 'Messages', style: (widget.floating ? theme.textTheme.titleMedium : theme.textTheme.headlineSmall)?.copyWith(fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary))),
+            if (widget.floating) IconButton(tooltip: 'New Message', onPressed: _opening ? null : _newMessage,
+              icon: const Icon(Icons.edit_square, size: 20), color: theme.colorScheme.secondary,
+              visualDensity: VisualDensity.compact),
             IconButton(tooltip: 'Refresh conversations', onPressed: _loading ? null : () => _load(),
               icon: const Icon(Icons.refresh)),
           ]),
+          if (!widget.floating) ...[
           const SizedBox(height: 4),
-          if (!widget.floating) Text('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Text('Your engineering conversations', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _opening ? null : _newMessage,
@@ -176,14 +180,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
             style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.secondary,
               foregroundColor: theme.colorScheme.onSecondary),
           ),
-          const SizedBox(height: 12),
+          ],
+          SizedBox(height: widget.floating ? 4 : 12),
           TextField(controller: _search, onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(hintText: 'Search name or @username...', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
+            decoration: InputDecoration(hintText: widget.floating ? 'Search chats...' : 'Search name or @username...', prefixIcon: const Icon(Icons.search, size: 20), isDense: true,
               suffixIcon: query.isEmpty ? null : IconButton(tooltip: 'Clear chat search', onPressed: () => setState(_search.clear), icon: const Icon(Icons.close, size: 18)),
               fillColor: theme.colorScheme.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(EngiRadius.lg), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)))),
-          const SizedBox(height: 18),
+          SizedBox(height: widget.floating ? 10 : 18),
           Row(children: [
             Expanded(child: Text('CONVERSATIONS', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.2, fontWeight: FontWeight.w700, color: theme.colorScheme.onSurfaceVariant))),
             Text('${chats.length}', style: theme.textTheme.labelSmall),
@@ -212,8 +217,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 side: BorderSide(color: selected ? accent.withValues(alpha: .4) : Colors.transparent)),
               child: InkWell(borderRadius: BorderRadius.circular(EngiRadius.md),
                 onTap: () => setState(() => _selected = chat),
-                child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-                  ProfileAvatar(name: other.name, url: other.avatarUrl, radius: 20),
+                child: Padding(padding: EdgeInsets.all(widget.floating ? 8 : 12), child: Row(children: [
+                  ProfileAvatar(name: other.name, url: other.avatarUrl, radius: widget.floating ? 18 : 20),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -246,7 +251,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(widget.floating ? 0 : EngiRadius.lg),
         side: BorderSide(color: widget.floating ? Colors.transparent : theme.colorScheme.outlineVariant)),
       child: LayoutBuilder(builder: (context, area) {
-        final wide = area.maxWidth >= 690;
+        final wide = area.maxWidth >= (widget.floating ? 600 : 690);
         final selected = _selected;
         final chat = selected == null
           ? ColoredBox(color: _chatSurface(theme), child: const _ChatEmpty(
@@ -264,7 +269,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           // Keep the conversation element in the same slot when resizing the window.
           final showInbox = wide || selected == null;
           final showChat = wide || selected != null;
-          final inboxWidth = wide ? (area.maxWidth >= 1000 ? 340.0 : 270.0) : area.maxWidth;
+          final inboxWidth = wide ? (area.maxWidth >= 1000 ? 300.0 : 235.0) : area.maxWidth;
           return Row(children: [
             Offstage(offstage: !showInbox, child: SizedBox(width: showInbox ? inboxWidth : 0, child: showInbox ? _inbox() : const SizedBox.shrink())),
             if (wide) VerticalDivider(width: 1, color: theme.colorScheme.outlineVariant) else const SizedBox.shrink(),
