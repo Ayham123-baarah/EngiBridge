@@ -123,7 +123,7 @@ class _AccountScreenState extends State<AccountScreen> {
            projectFavorites: widget.projectFavorites, onSavedChanged: widget.onProjectSavedChanged))), icon: const Icon(Icons.visibility_outlined),
         label: const EngiText('View public profile')),
       if (widget.identity == null && widget.onRetryIdentity != null && !widget.identityLoading)
-        TextButton(onPressed: widget.onRetryIdentity, child: const Text('Retry profile details')),
+        TextButton(onPressed: widget.onRetryIdentity, child: const EngiText('Retry profile details')),
     ],
   );
 
@@ -142,7 +142,7 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Padding(padding: EdgeInsets.only(bottom: 12),
-        child: Text('MY WORKSPACE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .7))),
+        child: EngiText('MY WORKSPACE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .7))),
       for (final item in _sections)
         Padding(padding: const EdgeInsets.only(bottom: 4), child: Material(
           color: _section == item.$1 ? EngiColors.accent.withValues(alpha: .15) : Colors.transparent,
@@ -179,8 +179,8 @@ class _AccountScreenState extends State<AccountScreen> {
     _identity(context),
     const SizedBox(height: 24),
     Row(children: [
-      Expanded(child: Text('Marketplace activity', style: _heading(context))),
-      TextButton(onPressed: () => _select(AccountSection.listings), child: const Text('Manage listings')),
+      Expanded(child: EngiText('Marketplace activity', style: _heading(context))),
+      TextButton(onPressed: () => _select(AccountSection.listings), child: const EngiText('Manage listings')),
     ]),
     const SizedBox(height: 10),
     FutureBuilder<List<MarketplaceListing>>(future: _listings, builder: (context, snapshot) {
@@ -189,7 +189,7 @@ class _AccountScreenState extends State<AccountScreen> {
       }
       if (snapshot.hasError) {
         return _panel(Column(children: [
-        const Text('Could not load your listings.'),
+        const EngiText('Could not load your listings.'),
         TextButton(onPressed: () => setState(() => _listings = widget.repository.getMyListings()), child: const EngiText('Retry')),
         ]));
       }
@@ -209,31 +209,31 @@ class _AccountScreenState extends State<AccountScreen> {
       });
     }),
     const SizedBox(height: 24),
-    Text('Personal information', style: _heading(context)),
+    EngiText('Personal information', style: _heading(context)),
     const SizedBox(height: 10),
     _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Display name', style: TextStyle(fontWeight: FontWeight.w600)),
+      const EngiText('Display name', style: TextStyle(fontWeight: FontWeight.w600)),
       Text(widget.displayName),
       const Divider(height: 24),
-      const Text('Sign-in email', style: TextStyle(fontWeight: FontWeight.w600)),
+      const EngiText('Sign-in email', style: TextStyle(fontWeight: FontWeight.w600)),
       SelectableText(widget.email.isEmpty ? 'Unavailable' : widget.email),
       const SizedBox(height: 6),
-      const Text('Only visible in your private account.'),
+      const EngiText('Only visible in your private account.'),
     ])),
     const SizedBox(height: 24),
-    Text('Your workspace', style: _heading(context)),
+    EngiText('Your workspace', style: _heading(context)),
     const SizedBox(height: 10),
     _panel(Column(children: [
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.inventory_2_outlined),
-        title: const EngiText('My listings'), subtitle: const Text('Manage the components you sell'),
+        title: const EngiText('My listings'), subtitle: const EngiText('Manage the components you sell'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.listings)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.folder_open_outlined),
-        title: const EngiText('My projects'), subtitle: const Text('Manage your own projects and shared projects'),
+        title: const EngiText('My projects'), subtitle: const EngiText('Manage your own projects and shared projects'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.projects)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
-        title: const EngiText('My posts'), subtitle: const Text('Community — in development'),
+        title: const EngiText('My posts'), subtitle: const EngiText('Community — in development'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.posts)),
     ])),
   ]);
@@ -242,7 +242,7 @@ class _AccountScreenState extends State<AccountScreen> {
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(icon, size: 32, color: Theme.of(context).colorScheme.secondary),
       const SizedBox(height: 12),
-      EngiText(title, style: _heading(context)),
+      EngiEngiText(title, style: _heading(context)),
       const SizedBox(height: 8),
       Text(description),
       const SizedBox(height: 12),
@@ -270,18 +270,18 @@ class _AccountScreenState extends State<AccountScreen> {
     EngiText('Security & sign-in', style: _heading(context)),
     const SizedBox(height: 12),
     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline),
-      title: const EngiText('Change password'), subtitle: const Text('Update your password and sign in again on all devices.'),
+      title: const EngiText('Change password'), subtitle: const EngiText('Update your password and sign in again on all devices.'),
       trailing: const Icon(Icons.chevron_right), onTap: widget.onChangePassword),
     const Divider(),
     ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-      title: const EngiText('Sign out'), subtitle: const Text('Sign out and revoke your active sessions.'),
+      title: const EngiText('Sign out'), subtitle: const EngiText('Sign out and revoke your active sessions.'),
       onTap: widget.onSignOut),
     if (widget.role != 'OWNER') ...[
       const Divider(),
       const SizedBox(height: 12),
       EngiText('Danger Zone', style: _heading(context)?.copyWith(color: Theme.of(context).colorScheme.error)),
       const SizedBox(height: 6),
-      const Text('Permanently delete your account and associated personal data.'),
+      const EngiText('Permanently delete your account and associated personal data.'),
       const SizedBox(height: 12),
       Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
         key: const ValueKey('delete-own-account'),
