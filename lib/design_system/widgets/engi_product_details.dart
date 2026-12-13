@@ -120,7 +120,7 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         EngiText(label, style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 3),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        EngiText(value, style: const TextStyle(fontWeight: FontWeight.w600)),
       ])),
   );
 
