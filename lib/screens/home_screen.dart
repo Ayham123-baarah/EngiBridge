@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
@@ -142,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: const Icon(Icons.refresh, size: 20),
                     ),
                     TextButton(onPressed: () => widget.onNavigate(2),
-                      child: const Text('View marketplace')),
+                      child: const EngiText('View marketplace')),
                   ]);
                 return Column(crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -160,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (loading && cached == null)
                       const EngiLoadingCards()
                     else if (preview.isEmpty && !snapshot.hasError)
-                      const Text('No marketplace products yet.')
+                      const EngiText('No marketplace products yet.')
                     else if (preview.isNotEmpty)
                       RepaintBoundary(child: EngiRecentProductsSlider(header: header, showControls: false, showNavigationArrows: false, autoplayInitially: true, clock: _carouselClock,
                         heightForWidth: (context, width) => EngiProductCard.previewHeight(context, width) + 14,
