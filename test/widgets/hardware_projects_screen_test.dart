@@ -240,11 +240,18 @@ void main() {
     final pairs = tester.widgetList<EngiDetailsPair>(find.byType(EngiDetailsPair)).toList();
     expect(pairs.map((pair) => pair.leftFlex), [5, 6, 6]);
     expect(pairs.map((pair) => pair.rightFlex), [6, 4, 4]);
-    expect(pairs.first.equalHeight, isTrue);
+    // The gallery and introduction use natural heights to avoid intrinsic
+    // layout work and unnecessary empty space in the shorter panel.
+    expect(pairs.first.equalHeight, isFalse);
+    expect(pairs.first.wide, isTrue);
     final topPair = find.byType(EngiDetailsPair).first;
     final panels = find.descendant(of: topPair, matching: find.byType(EngiDetailsPanel));
     expect(panels, findsNWidgets(2));
-    expect(tester.getSize(panels.first).height, closeTo(tester.getSize(panels.last).height, .01));
+    final left = tester.getRect(panels.first);
+    final right = tester.getRect(panels.last);
+    expect(left.top, closeTo(right.top, .01));
+    expect(right.left - left.right, closeTo(20, .01));
+    expect(left.width / right.width, closeTo(5 / 6, .01));
     expect(find.byType(AppBar), findsNothing);
     expect(find.text('Arduino robot'), findsOneWidget);
     await tester.tap(find.text('Back to projects'));
