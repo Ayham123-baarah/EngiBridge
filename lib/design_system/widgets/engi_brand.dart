@@ -24,8 +24,8 @@ class EngiBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = onBrown ? EngiColors.canvas : EngiColors.primary;
-    final background = onBrown ? EngiColors.primary : EngiColors.surface;
+    final foreground = onBrown ? EngiColors.canvas : Theme.of(context).colorScheme.primary;
+    final background = onBrown ? (Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary) : Theme.of(context).colorScheme.surface;
     if (vertical) {
       return Semantics(
         label: 'EngiBridge',
