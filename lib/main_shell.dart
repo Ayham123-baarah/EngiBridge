@@ -510,18 +510,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (owner == null) return;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     _panelOpen = true;
-    setState(() => _notificationsOpen = true);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _notificationsOpen = true;
+      if (_messagesOpen) _messengerMinimized = true;
+    });
     String? result;
     try {
       result = await showGeneralDialog<String>(context: context,
         barrierDismissible: true,
         barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-        barrierColor: Colors.black.withValues(alpha: .18),
+        barrierColor: Colors.black.withValues(alpha: .10),
         transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 240),
         pageBuilder: (routeContext, _, _) => Align(alignment: Alignment.centerRight,
           child: Material(
             color: Theme.of(routeContext).colorScheme.surface, elevation: 16,
-            child: SizedBox(width: MediaQuery.sizeOf(routeContext).width.clamp(0.0, 460.0).toDouble(),
+            child: SizedBox(width: MediaQuery.sizeOf(routeContext).width.clamp(0.0, 400.0).toDouble(),
               height: double.infinity,
               child: SafeArea(child: MessagingActivityScreen(
                 repository: MessagingRepository(), realtime: messagingRealtime, unreadCount: _unread,
