@@ -700,7 +700,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _brand(BuildContext context) => const SizedBox(height: 64,
-    child: Align(alignment: AlignmentDirectional.centerStart, child: EngiBrand(onBrown: true, showMonogram: false)));
+    child: Align(alignment: AlignmentDirectional.centerStart, child: EngiBrand(onBrown: false, showMonogram: false)));
 
   Widget _sidebarToggle() {
     final label = context.tr(_sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
@@ -708,7 +708,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return Tooltip(message: label, child: TextButton(
       key: const ValueKey('sidebar-toggle'),
       onPressed: () => setState(() => _sidebarCollapsed = !_sidebarCollapsed),
-      style: TextButton.styleFrom(foregroundColor: EngiColors.canvas,
+      style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.sm))),
@@ -758,36 +758,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Widget _desktopNavigation(BuildContext context) {
-    final base = Theme.of(context);
-    final scheme = base.colorScheme.copyWith(
-      surface: base.brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary,
-      onSurface: EngiColors.canvas,
-      onSurfaceVariant: EngiColors.canvas,
-      primary: EngiColors.canvas,
-      onPrimary: EngiColors.primary,
-      outlineVariant: EngiColors.primary,
-    );
-    return Theme(
-      data: base.copyWith(
-        colorScheme: scheme,
-        textTheme: base.textTheme.apply(
-          bodyColor: EngiColors.canvas,
-          displayColor: EngiColors.canvas,
-        ),
-        iconTheme: const IconThemeData(color: EngiColors.canvas),
-        listTileTheme: const ListTileThemeData(
-          textColor: EngiColors.canvas,
-          iconColor: EngiColors.canvas,
-        ),
-      ),
-      child: EngiAnimatedSidebar(collapsed: _sidebarCollapsed,
-        child: Builder(builder: _sidebar)),
-    );
+    return EngiAnimatedSidebar(collapsed: _sidebarCollapsed,
+      child: Builder(builder: _sidebar));
   }
 
   Widget _sidebar(BuildContext context) {
     if (_sidebarCollapsed) return _compactSidebar(context);
-    final rule = EngiColors.canvas.withValues(alpha: 0.22);
+    final rule = Theme.of(context).colorScheme.outlineVariant;
     return SizedBox(
       width: EngiSidebar.width,
       child: Material(
@@ -828,10 +805,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     child: Material(color: Theme.of(context).colorScheme.surface, child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 22, 10, 8),
       child: Column(children: [
-        const SizedBox(height: 64, child: Center(child: EngiBrand(onBrown: true,
+        const SizedBox(height: 64, child: Center(child: EngiBrand(onBrown: false,
           compact: true, markOnly: true, showMonogram: false, markSize: 40))),
         const SizedBox(height: 12),
-        Divider(color: EngiColors.canvas.withValues(alpha: .22), height: 1),
+        Divider(color: Theme.of(context).colorScheme.outlineVariant, height: 1),
         const SizedBox(height: 16),
         Expanded(child: ListView(children: [
           for (final index in _navigationOrder)
@@ -839,7 +816,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               icon: _icons[index], selected: currentIndex == index, quietSelection: true,
               compact: true, onTap: () => changePage(index)),
         ])),
-        Divider(color: EngiColors.canvas.withValues(alpha: .22), height: 1),
+        Divider(color: Theme.of(context).colorScheme.outlineVariant, height: 1),
         const SizedBox(height: 6),
         _sidebarToggle(),
         const SizedBox(height: 4),
