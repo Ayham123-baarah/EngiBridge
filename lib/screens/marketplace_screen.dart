@@ -421,11 +421,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Widget _statusSummary(List<MarketplaceListing> listings) {
     final scheme = Theme.of(context).colorScheme;
     final entries = [
-      ('all', 'All listings', EngiColors.primary),
-      ('approved', 'Published', EngiColors.accentDark),
+      ('all', 'All listings', scheme.primary),
+      ('approved', 'Published', scheme.secondary),
       ('pending', 'Pending', const Color(0xFF825510)),
       ('rejected', 'Rejected', scheme.error),
-      ('sold', 'Sold', EngiColors.muted),
+      ('sold', 'Sold', scheme.onSurfaceVariant),
     ];
     return LayoutBuilder(builder: (context, area) {
       final cols = area.maxWidth >= 680 ? 5 : area.maxWidth >= 360 ? 3 : 2;
@@ -437,7 +437,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             child: Material(
               color: _filter == entry.$1 ? EngiColors.accent.withValues(alpha: .12) : Theme.of(context).colorScheme.surfaceContainerLow,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
-                side: BorderSide(color: _filter == entry.$1 ? EngiColors.accentDark : scheme.outlineVariant)),
+                side: BorderSide(color: _filter == entry.$1 ? scheme.secondary : scheme.outlineVariant)),
               child: InkWell(key: ValueKey('listing-status-${entry.$1}'),
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => setState(() => _filter = entry.$1),
@@ -1379,7 +1379,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         Text(amount == null || !amount.isFinite || amount <= 0
           ? 'Price per item' : EngiProductCard.formatPrice(amount),
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: EngiColors.primary, fontWeight: FontWeight.w700)),
+            color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         Text('${_condition == 'new' ? 'New' : 'Used'} · Qty ${qty.isEmpty ? '—' : qty}',
           maxLines: 2, overflow: TextOverflow.ellipsis),
