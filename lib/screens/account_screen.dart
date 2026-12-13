@@ -113,7 +113,7 @@ class _AccountScreenState extends State<AccountScreen> {
     fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary);
 
   Widget _identity(BuildContext context) => ProfileIdentityHeader(
-    name: widget.displayName, identity: widget.identity, subtitle: '$_role · Your private account',
+    name: widget.displayName, identity: widget.identity, subtitle: '${context.tr(_role)} · ${context.tr('Your private account')}',
     actions: [
       OutlinedButton.icon(onPressed: widget.identityLoading ? null : widget.identity != null && widget.onIdentityChanged != null
         ? () => _select(AccountSection.editIdentity) : widget.onEditName,
@@ -171,7 +171,7 @@ class _AccountScreenState extends State<AccountScreen> {
       Icon(icon, color: Theme.of(context).colorScheme.secondary, size: 24),
       const SizedBox(height: 10),
       EngiAnimatedCount(value: count, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
+      EngiText(label, style: Theme.of(context).textTheme.bodySmall),
     ],
   ));
 
@@ -242,9 +242,9 @@ class _AccountScreenState extends State<AccountScreen> {
     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(icon, size: 32, color: Theme.of(context).colorScheme.secondary),
       const SizedBox(height: 12),
-      EngiEngiText(title, style: _heading(context)),
+      EngiText(title, style: _heading(context)),
       const SizedBox(height: 8),
-      Text(description),
+      EngiText(description),
       const SizedBox(height: 12),
       const EngiText('In development', style: TextStyle(fontWeight: FontWeight.w600)),
     ]),
@@ -288,7 +288,7 @@ class _AccountScreenState extends State<AccountScreen> {
         onPressed: _deleting ? null : _deleteSelf,
         style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
         icon: const Icon(Icons.delete_outline),
-        label: Text(_deleting ? 'Deleting account…' : 'Delete Account'),
+        label: EngiText(_deleting ? 'Deleting account…' : 'Delete Account'),
       )),
     ],
   ]));
