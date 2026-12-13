@@ -64,7 +64,11 @@ class EngiGlobalHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return IconButton(
       key: actionKey,
-      tooltip: count > 0 ? '${context.tr(label)} ($count)' : context.tr(label),
+      tooltip: count > 0
+          ? context.isArabic
+            ? '${context.tr(label)} ($count غير مقروءة أو قيد الانتظار)'
+            : '$label ($count unread or pending)'
+          : context.tr(label),
       isSelected: selected,
       onPressed: onTap,
       style: IconButton.styleFrom(
