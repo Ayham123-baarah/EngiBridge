@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/profile_identity.dart';
@@ -132,11 +133,11 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
 
   Future<void> _leave(String id) async {
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Leave project team?'),
-      content: const Text('Your name will no longer appear on this project or in your public portfolio.'),
+      title: const EngiText('Leave project team?'),
+      content: const EngiText('Your name will no longer appear on this project or in your public portfolio.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Leave team')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Leave team')),
       ],
     ));
     if (confirmed == true && mounted) await _mutate(() => _repo.leaveTeam(id));
@@ -177,9 +178,9 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (pending) ...[
-            FilledButton(onPressed: _busy ? null : () => _mutate(() => _repo.respondInvitation(id, true)), child: const Text('Accept')),
-            OutlinedButton(onPressed: _busy ? null : () => _mutate(() => _repo.respondInvitation(id, false)), child: const Text('Decline')),
-          ] else OutlinedButton(onPressed: _busy ? null : () => _leave(id), child: const Text('Leave team')),
+            FilledButton(onPressed: _busy ? null : () => _mutate(() => _repo.respondInvitation(id, true)), child: const EngiText('Accept')),
+            OutlinedButton(onPressed: _busy ? null : () => _mutate(() => _repo.respondInvitation(id, false)), child: const EngiText('Decline')),
+          ] else OutlinedButton(onPressed: _busy ? null : () => _leave(id), child: const EngiText('Leave team')),
         ]),
       ],
     )));
@@ -212,7 +213,7 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
                 subtitle: Text(['Project owner', _handle(row['user'] as Map?)].where((s) => s.isNotEmpty).join(' · '))),
             if (!_rows.any((row) => row['status'] == 'OWNER'))
               const ListTile(leading: ProfileAvatar(name: 'You', radius: 20),
-                title: Text('You'), subtitle: Text('Project owner')),
+                title: EngiText('You'), subtitle: EngiText('Project owner')),
             const SizedBox(height: 8),
             TextField(controller: _email, enabled: !_busy,
               onChanged: _searchChanged,
@@ -221,7 +222,7 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
                 prefixIcon: Icon(Icons.search), helperText: 'You can also enter a registered email.')),
             if (_searching) const LinearProgressIndicator(minHeight: 2),
             if (_searched && !_searching && _results.isEmpty && _error == null)
-              const Padding(padding: EdgeInsets.all(8), child: Text('No matching members.')),
+              const Padding(padding: EdgeInsets.all(8), child: EngiText('No matching members.')),
             if (_selected != null)
               ListTile(leading: _avatar(_selected), title: Text(_selected!['name'].toString()),
                 subtitle: Text(_handle(_selected)),
@@ -235,7 +236,7 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
             const SizedBox(height: 8),
             Align(alignment: Alignment.centerRight, child: FilledButton.icon(
               onPressed: _busy || _loading ? null : _invite, icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Send invitation'))),
+              label: const EngiText('Send invitation'))),
           ],
           const SizedBox(height: 12),
           if (_loading || _busy) const LinearProgressIndicator(minHeight: 2),
@@ -248,7 +249,7 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
             if (_manage) _member(row) else _invitation(row),
         ],
       ))),
-      actions: [TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _changed), child: const Text('Done'))],
+      actions: [TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _changed), child: const EngiText('Done'))],
     ),
   );
 }
