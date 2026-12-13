@@ -308,9 +308,10 @@ class EngiProductCard extends StatelessWidget {
                 Padding(padding: const EdgeInsets.all(5), child: _photo()),
                 if (_hasFavorite) Positioned(top: 2, right: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
                 if (onQuickView != null) Positioned(top: 2, left: 2, child: IconButton(
-                  tooltip: 'Quick view', onPressed: onQuickView,
+                  tooltip: context.tr('Quick view'), onPressed: onQuickView,
                   icon: const Icon(Icons.visibility_outlined, size: 18),
-                  style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
+                  style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
               ]))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
@@ -362,10 +363,10 @@ class EngiProductCard extends StatelessWidget {
           PositionedDirectional(end: 2, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
         if (onQuickView != null)
           PositionedDirectional(end: _hasFavorite ? 44 : 2, top: 2, child: IconButton(
-            tooltip: 'Quick view', onPressed: onQuickView,
+            tooltip: context.tr('Quick view'), onPressed: onQuickView,
             icon: const Icon(Icons.visibility_outlined, size: 18),
-            style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
-              foregroundColor: EngiColors.primary, minimumSize: const Size(36, 36),
+            style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
+              foregroundColor: Theme.of(context).colorScheme.primary, minimumSize: const Size(36, 36),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
       ])),
       body: Column(mainAxisSize: MainAxisSize.min,
@@ -421,11 +422,11 @@ class EngiProductCard extends StatelessWidget {
                   PositionedDirectional(end: 3, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
                 if (onQuickView != null)
                   PositionedDirectional(end: _hasFavorite ? 47 : 3, top: 2, child: IconButton(
-                    tooltip: 'Quick view', onPressed: onQuickView,
+                    tooltip: context.tr('Quick view'), onPressed: onQuickView,
                     icon: const Icon(Icons.visibility_outlined, size: 18),
                     style: IconButton.styleFrom(
-                      backgroundColor: EngiColors.surface,
-                      foregroundColor: EngiColors.primary,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                      foregroundColor: Theme.of(context).colorScheme.primary,
                       minimumSize: const Size(36, 36),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   )),
