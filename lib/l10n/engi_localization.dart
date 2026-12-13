@@ -852,6 +852,15 @@ const engiArabic = <String, String>{
   "Team project": "مشروع جماعي",
   "Individual project": "مشروع فردي",
   "You can also enter a registered email.": "يمكنك أيضاً إدخال بريد إلكتروني مسجل.",
+  "My account": "حسابي",
+  "Arduino Boards": "لوحات أردوينو",
+  "Ball Screws": "لوالب كروية",
+  "Batteries": "البطاريات",
+  "Battery Charging & Protection": "شحن البطاريات وحمايتها",
+  "Bluetooth Modules": "وحدات بلوتوث",
+  "Capacitors": "المكثفات",
+  "DC-DC Converters": "محولات التيار المستمر",
+  "DC Gear Motors": "محركات تيار مستمر مع تروس",
 };
 
 extension EngiLocalization on BuildContext {
