@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
+import '../l10n/engi_localization.dart';
+import '../services/app_preferences.dart';
 import '../models/marketplace_listing.dart';
 import '../services/marketplace_repository.dart';
 import '../widgets/seller_contact_dialog.dart';
@@ -133,7 +135,7 @@ class _AccountScreenState extends State<AccountScreen> {
           for (final item in _sections)
             Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(
               avatar: Icon(item.$2, size: 18),
-              label: Text(item.$3), selected: _section == item.$1,
+              label: EngiText(item.$3), selected: _section == item.$1,
               onSelected: (_) => _select(item.$1))),
         ]),
       );
@@ -151,7 +153,7 @@ class _AccountScreenState extends State<AccountScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(EngiRadius.md)),
             dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
             leading: Icon(item.$2, size: 20),
-            title: Text(item.$3, style: TextStyle(fontWeight: _section == item.$1 ? FontWeight.w700 : FontWeight.w500)),
+            title: EngiText(item.$3, style: TextStyle(fontWeight: _section == item.$1 ? FontWeight.w700 : FontWeight.w500)),
             trailing: _section == item.$1 ? const Icon(Icons.chevron_right, size: 18) : null,
             onTap: () => _select(item.$1),
           ),
@@ -291,6 +293,44 @@ class _AccountScreenState extends State<AccountScreen> {
     ],
   ]));
 
+  Widget _preferences(BuildContext context) => ListenableBuilder(
+    listenable: appPreferences,
+    builder: (context, _) => _panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EngiText('Preferences', style: _heading(context)),
+        const SizedBox(height: 8),
+        const EngiText('Choose your display language and appearance.'),
+        const SizedBox(height: 24),
+        const Row(children: [Icon(Icons.language), SizedBox(width: 10), EngiText('Language')]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          ChoiceChip(key: const ValueKey('language-en'), label: const Text('English'),
+            selected: appPreferences.locale.languageCode == 'en',
+            onSelected: (_) => appPreferences.setLanguage('en')),
+          ChoiceChip(key: const ValueKey('language-ar'), label: const Text('العربية'),
+            selected: appPreferences.locale.languageCode == 'ar',
+            onSelected: (_) => appPreferences.setLanguage('ar')),
+        ]),
+        const Divider(height: 36),
+        const Row(children: [Icon(Icons.palette_outlined), SizedBox(width: 10), EngiText('Appearance')]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          for (final option in const [
+            (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
+            (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+            (ThemeMode.system, Icons.settings_brightness, 'System'),
+          ]) ChoiceChip(key: ValueKey('theme-${option.$1.name}'),
+            avatar: Icon(option.$2, size: 18), label: EngiText(option.$3),
+            selected: appPreferences.themeMode == option.$1,
+            onSelected: (_) => appPreferences.setThemeMode(option.$1)),
+        ]),
+        const SizedBox(height: 20),
+        EngiText('Saved on this device.', style: Theme.of(context).textTheme.bodySmall),
+      ],
+    )),
+  );
+
   Widget _content(BuildContext context) {
     if (_section == AccountSection.editIdentity && widget.identity != null && widget.onIdentityChanged != null) {
       return ProfileIdentityEditor(profile: widget.identity!, onChanged: widget.onIdentityChanged!,
@@ -310,8 +350,7 @@ class _AccountScreenState extends State<AccountScreen> {
       AccountSection.posts => _futureSection(context, Icons.forum_outlined, 'My posts',
         'Your community questions and contributions will appear here once the community is available.'),
       AccountSection.security => _security(context),
-      AccountSection.preferences => _futureSection(context, Icons.settings_outlined, 'Preferences',
-        'Language, appearance and notification preferences will be added when those features are implemented.'),
+      AccountSection.preferences => _preferences(context),
       _ => const SizedBox.shrink(),
     };
     return EngiPageScroll(maxWidth: 1180, showBackToTop: true, child: body);
