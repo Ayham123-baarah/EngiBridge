@@ -157,14 +157,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Future<void> _changeAvailability(MarketplaceListing listing, {required bool sold}) async {
     if (_mutating) return;
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: Text(sold ? 'Mark as sold?' : 'Remove listing?'),
+      title: EngiText(sold ? 'Mark as sold?' : 'Remove listing?'),
       content: Text(sold
         ? 'This marks all remaining units as sold and removes the listing from the marketplace.'
         : 'This removes the listing from the marketplace and your listings.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true),
-          child: Text(sold ? 'Mark as sold' : 'Remove listing')),
+          child: EngiText(sold ? 'Mark as sold' : 'Remove listing')),
       ],
     ));
     if (!mounted || confirmed != true || _mutating) return;
@@ -208,7 +208,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, color: color, size: 16),
               const SizedBox(width: 6),
-              Flexible(child: Text(label,
+              Flexible(child: EngiText(label,
                 style: TextStyle(color: color, fontWeight: FontWeight.w600))),
             ])),
         ),
@@ -229,7 +229,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           Wrap(spacing: 12, runSpacing: 4, children: [
             Text('${EngiProductCard.formatPrice(listing.priceIls)} per item',
               style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-            Text('Quantity: ${listing.quantityAvailable}'),
+            Text('${context.tr('Quantity')}: ${listing.quantityAvailable}'),
             EngiText(listing.itemCondition == 'new' ? 'New' : 'Used'),
           ]),
           if (listing.createdAt != null)
@@ -242,7 +242,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         const SizedBox(height: 12),
         const Divider(),
         const SizedBox(height: 6),
-        Text('Review feedback', style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+        EngiText('Review feedback', style: TextStyle(color: color, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         Text(listing.rejectionReason!),
       ],
@@ -253,7 +253,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             icon: const Icon(Icons.edit_outlined), label: const EngiText('Edit')),
         if (listing.displayStatus == 'approved')
           OutlinedButton(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: true); },
-            child: const Text('Mark as sold')),
+            child: const EngiText('Mark as sold')),
         TextButton.icon(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: false); },
           icon: const Icon(Icons.delete_outline), label: const EngiText('Remove'),
           style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error)),
@@ -292,10 +292,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           child: listing.imageUrls.isEmpty
             ? const Center(child: Icon(Icons.memory_outlined, size: 40, color: EngiColors.muted))
             : PrivateListingPhoto(path: listing.imageUrls.first)),
-        Positioned(left: 7, top: 8, right: 48, child: Align(alignment: Alignment.centerLeft,
+        PositionedDirectional(start: 7, top: 8, end: 48, child: Align(alignment: AlignmentDirectional.centerStart,
           child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            child: EngiText(label, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600))))),
         Positioned(right: 2, top: 2, child: SizedBox(width: 36, height: 36,
           child: Material(color: EngiColors.surface, shape: const CircleBorder(),
@@ -314,11 +314,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'preview', child: Text('Preview listing')),
+                const PopupMenuItem(value: 'preview', child: EngiText('Preview listing')),
                 if (listing.availability == 'available')
                   const PopupMenuItem(value: 'edit', child: EngiText('Edit')),
                 if (listing.displayStatus == 'approved')
-                  const PopupMenuItem(value: 'sold', child: Text('Mark as sold')),
+                  const PopupMenuItem(value: 'sold', child: EngiText('Mark as sold')),
                 const PopupMenuDivider(),
                 PopupMenuItem(value: 'remove', child: EngiText('Remove', style: TextStyle(color: scheme.error))),
               ],
@@ -327,15 +327,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         )),
       ])),
       body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.workspaceCategories[listing.categoryId]?.$1 ?? (listing.itemCondition == 'new' ? 'New component' : 'Used component'),
+        EngiText(widget.workspaceCategories[listing.categoryId]?.$1 ?? (listing.itemCondition == 'new' ? 'New component' : 'Used component'),
           style: EngiBrowseCard.categoryStyle(context), maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 5),
         Text(listing.title, maxLines: 2, overflow: TextOverflow.ellipsis,
           style: EngiBrowseCard.titleStyle(context)),
         const SizedBox(height: 4),
-        Text('Quantity: ${listing.quantityAvailable}', style: theme.textTheme.bodySmall),
+        Text('${context.tr('Quantity')}: ${listing.quantityAvailable}', style: theme.textTheme.bodySmall),
         if (listing.displayStatus == 'rejected' && listing.rejectionReason != null)
-          Text('Review feedback available', maxLines: 1, overflow: TextOverflow.ellipsis,
+          EngiText('Review feedback available', maxLines: 1, overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.error)),
       ]),
       footer: LayoutBuilder(builder: (context, area) {
@@ -363,7 +363,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       }
       if (snapshot.hasError && cached == null) {
         return _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Could not load your listings.'),
+          const EngiText('Could not load your listings.'),
           TextButton.icon(onPressed: () => setState(_reload),
             icon: const Icon(Icons.refresh), label: const EngiText('Try again')),
         ]));
@@ -373,7 +373,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (refreshing) const LinearProgressIndicator(minHeight: 2),
         if (snapshot.hasError) TextButton(onPressed: () => setState(_reload),
-          child: const Text('Could not refresh listings. Try again')),
+          child: const EngiText('Could not refresh listings. Try again')),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final entry in [('all', 'All'), ('pending', 'Pending'),
             ('approved', 'Published'), ('rejected', 'Rejected'), ('sold', 'Sold')])
@@ -392,12 +392,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           _panel(Column(children: [
             const Icon(Icons.inventory_2_outlined, color: EngiColors.primary, size: 36),
             const SizedBox(height: 12),
-            Text(listings.isEmpty ? 'No listings yet' : 'No listings in this status',
+            EngiText(listings.isEmpty ? 'No listings yet' : 'No listings in this status',
               style: Theme.of(context).textTheme.titleMedium),
             if (listings.isEmpty) ...[
               const SizedBox(height: 12),
               OutlinedButton(onPressed: () { if (widget.embedded) { _openWorkspaceForm(); } else { setState(() => _creating = true); } },
-                child: const Text('Create your first listing')),
+                child: const EngiText('Create your first listing')),
             ],
           ]))
         else
@@ -508,7 +508,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   if (!desktop) ...[
                     OutlinedButton.icon(onPressed: () => setState(() => _showWorkspaceFilters = !_showWorkspaceFilters),
                       icon: const Icon(Icons.tune),
-                      label: Text(_showWorkspaceFilters ? 'Hide categories & filters' : 'Categories & filters')),
+                      label: EngiText(_showWorkspaceFilters ? 'Hide categories & filters' : 'Categories & filters')),
                     if (_showWorkspaceFilters) ...[const SizedBox(height: 8), sidebar],
                     const SizedBox(height: 12),
                   ],
@@ -519,14 +519,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                         EngiText('Your listings', style: (widget.compactWorkspace ? theme.textTheme.titleMedium : theme.textTheme.titleLarge)?.copyWith(
                           fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                         if (!loading && !snapshot.hasError)
-                          Text('${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
+                          Text(context.isArabic ? 'عدد الإعلانات: ${visible.length}' : '${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
                             style: theme.textTheme.bodySmall),
                       ]),
                       if (widget.compactWorkspace) PopupMenuButton<String>(
                         tooltip: 'Listing actions',
                         onSelected: (_) => setState(_reload),
                         itemBuilder: (_) => [PopupMenuItem(value: 'refresh', enabled: !refreshing,
-                          child: const Text('Refresh listings'))],
+                          child: const EngiText('Refresh listings'))],
                         icon: const Icon(Icons.more_horiz),
                       ) else Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(width: 176, child: EngiBrowseSelect<String>(
@@ -553,7 +553,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     _statusSummary(listings),
                   ],
                   if (category != null || _filter != 'all' || query.isNotEmpty)
-                    Align(alignment: Alignment.centerLeft, child: TextButton(
+                    Align(alignment: AlignmentDirectional.centerStart, child: TextButton(
                       onPressed: () {
                         setState(() { _filter = 'all'; _workspaceCategory = null; });
                         widget.onClearWorkspaceSearch?.call();
@@ -563,16 +563,16 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   if (refreshing && !loading)
                     const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator(minHeight: 2)),
                   if (snapshot.hasError) _panel(Column(children: [
-                    const Text('Could not load your listings.'),
+                    const EngiText('Could not load your listings.'),
                     TextButton(onPressed: () => setState(_reload), child: const EngiText('Try again')),
                   ])),
                   if (loading) const EngiSkeletonRows()
                   else if (visible.isEmpty && !snapshot.hasError) _panel(Column(children: [
                     const Icon(Icons.inventory_2_outlined, size: 36),
                     const SizedBox(height: 12),
-                    Text(listings.isEmpty ? 'No listings yet' : 'No matching listings.'),
+                    EngiText(listings.isEmpty ? 'No listings yet' : 'No matching listings.'),
                     if (listings.isEmpty) TextButton(onPressed: () => _openWorkspaceForm(),
-                      child: const Text('Create your first listing')),
+                      child: const EngiText('Create your first listing')),
                   ]))
                   else if (visible.isNotEmpty) LayoutBuilder(builder: (context, grid) => GridView.builder(
                     shrinkWrap: true, primary: false, physics: const NeverScrollableScrollPhysics(),
@@ -632,7 +632,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             final copy = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               EngiText('Your listings', style: _heading(context)),
               const SizedBox(height: 6),
-              const Text('Track your submissions and their review status.'),
+              const EngiText('Track your submissions and their review status.'),
             ]);
             final action = EngiBrowseAction(label: 'Create listing',
               onPressed: () { if (widget.embedded) { _openWorkspaceForm(); } else { setState(() => _creating = true); } });
@@ -799,7 +799,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_categoryError!),
-          TextButton(onPressed: _loadCategories, child: const Text('Retry categories')),
+          TextButton(onPressed: _loadCategories, child: const EngiText('Retry categories')),
         ],
       );
     }
@@ -811,7 +811,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         hint: const EngiText('Select category'),
         items: [
           for (final c in _categories ?? <ListingCategory>[])
-            DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: c.id, child: EngiText(c.name, overflow: TextOverflow.ellipsis)),
         ],
         onChanged: _saving ? null : (id) => setState(() {
           _categoryId = id;
@@ -826,7 +826,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
           hint: const EngiText('Select subcategory'),
           items: [
             for (final sub in subs)
-              DropdownMenuItem(value: sub.id, child: Text(sub.name, overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: sub.id, child: EngiText(sub.name, overflow: TextOverflow.ellipsis)),
           ],
           onChanged: _saving ? null : (id) => setState(() => _subcategoryId = id),
           validator: (value) => value == null ? 'Select a subcategory' : null,
@@ -841,7 +841,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
         category,
         if (subcategory != null) ...[const SizedBox(height: 12), subcategory],
         if (_selectedCategory != null && subs.isEmpty && !widget.modal)
-          const Padding(padding: EdgeInsets.only(top: 8), child: Text('No subcategories for this category.')),
+          const Padding(padding: EdgeInsets.only(top: 8), child: EngiText('No subcategories for this category.')),
       ]);
     });
   }
@@ -981,12 +981,12 @@ class _CreateListingPageState extends State<CreateListingPage> {
   }
 
   Widget _photoPicker() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Text('Component photos', style: _heading(context)),
+    EngiText('Component photos', style: _heading(context)),
     const SizedBox(height: 8),
     Text('$_photoCount/5 · Photos up to 25 MiB each'),
-    const Text('Photos are resized automatically.'),
+    const EngiText('Photos are resized automatically.'),
     const SizedBox(height: 6),
-    const Text('Add at least one clear photo. The first photo is your cover.'),
+    const EngiText('Add at least one clear photo. The first photo is your cover.'),
     const SizedBox(height: 12),
     Container(decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(12), border: Border.all(color: EngiColors.border)),
@@ -1003,8 +1003,8 @@ class _CreateListingPageState extends State<CreateListingPage> {
           SizedBox(height: 90, width: 118, child: InkWell(onTap: () => showDialog<void>(
             context: context, builder: (context) => Dialog(child: SizedBox(width: 600, height: 440,
               child: InteractiveViewer(child: _photo(_ordered[i]))))), child: _photo(_ordered[i]))),
-          if (i == 0) const Text('Cover photo')
-          else TextButton(onPressed: _saving || _picking ? null : () => _movePhoto(i, 0), child: const Text('Set as cover')),
+          if (i == 0) const EngiText('Cover photo')
+          else TextButton(onPressed: _saving || _picking ? null : () => _movePhoto(i, 0), child: const EngiText('Set as cover')),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconButton(tooltip: 'Move photo left', visualDensity: VisualDensity.compact,
               onPressed: i == 0 || _saving || _picking ? null : () => _movePhoto(i, i - 1), icon: const Icon(Icons.chevron_left)),
@@ -1131,19 +1131,19 @@ class _CreateListingPageState extends State<CreateListingPage> {
     children: [
       EngiText('Technical specifications', style: _heading(context)),
       const SizedBox(height: 8),
-      const Text('Optional — add specifications you know about your component.'),
+      const EngiText('Optional — add specifications you know about your component.'),
       const SizedBox(height: 14),
       for (final (index, entry) in _specRows.indexed)
         _specificationRow(entry, index),
-      Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+      Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton.icon(
         onPressed: _saving || _specRows.length >= 30 ? null : () => setState(() {
           _specRows.add(_SpecificationEntry());
           _dirty = true;
         }),
         icon: const Icon(Icons.add, size: 18),
-        label: const Text('Add specification'),
+        label: const EngiText('Add specification'),
       )),
-      if (_specRows.length >= 30) const Text('Maximum 30 specifications.'),
+      if (_specRows.length >= 30) const EngiText('Maximum 30 specifications.'),
     ],
   );
 
@@ -1335,7 +1335,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
       const SizedBox(height: 16),
       ..._informationFields(context),
       _specificationEditor(),
-      if (_saving) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const Text('Submitting listing and photos…')],
+      if (_saving) ...[const SizedBox(height: 12), const LinearProgressIndicator(), const EngiText('Submitting listing and photos…')],
       if (_error != null) ...[
         const SizedBox(height: 16),
         Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -1362,7 +1362,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final amount = num.tryParse(price);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Listing preview', style: _heading(context)),
+        EngiText('Listing preview', style: _heading(context)),
         const SizedBox(height: 16),
         Container(height: 168, decoration: BoxDecoration(
           color: EngiColors.surface, borderRadius: BorderRadius.circular(8)),
@@ -1409,7 +1409,7 @@ class _CreateListingPageState extends State<CreateListingPage> {
     final body = widget.modal ? _wizard(context) : EngiPageScroll(maxWidth: 1080, showBackToTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.embedded) ...[
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
               onPressed: _saving ? null : _cancel,
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 8)),
               icon: const Icon(Icons.arrow_back, size: 18),
