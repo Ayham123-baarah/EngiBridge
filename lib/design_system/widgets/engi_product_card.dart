@@ -114,10 +114,10 @@ class EngiProductCard extends StatelessWidget {
   }
 
   Widget _seller(BuildContext context, TextStyle? style) {
-    final name = supplier.isEmpty ? 'Supplier not listed' : supplier;
+    final name = supplier.isEmpty ? context.tr('Supplier not listed') : supplier;
     final label = condition?.trim();
     final text = Text(
-      label == null || label.isEmpty ? name : '$name · $label',
+      label == null || label.isEmpty ? name : '$name · ${context.tr(label)}',
       maxLines: 1, overflow: TextOverflow.ellipsis,
       style: onSeller == null ? style : style?.copyWith(
         color: Theme.of(context).colorScheme.secondary, decoration: TextDecoration.underline),
@@ -356,12 +356,12 @@ class EngiProductCard extends StatelessWidget {
           alignSeller ? 1 : 3, alignSeller ? 1 : 3),
           child: _photo()),
         if (isStudentListing != null)
-          Positioned(left: 7, top: 8, right: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
-            child: Align(alignment: Alignment.centerLeft, child: _sourceLabel(context))),
+          PositionedDirectional(start: 7, top: 8, end: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
+            child: Align(alignment: AlignmentDirectional.centerStart, child: _sourceLabel(context))),
         if (_hasFavorite)
-          Positioned(right: 2, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
+          PositionedDirectional(end: 2, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
         if (onQuickView != null)
-          Positioned(right: _hasFavorite ? 44 : 2, top: 2, child: IconButton(
+          PositionedDirectional(end: _hasFavorite ? 44 : 2, top: 2, child: IconButton(
             tooltip: 'Quick view', onPressed: onQuickView,
             icon: const Icon(Icons.visibility_outlined, size: 18),
             style: IconButton.styleFrom(backgroundColor: EngiColors.surface,
@@ -414,13 +414,13 @@ class EngiProductCard extends StatelessWidget {
                   child: _photo(),
                 ),
                 if (isStudentListing != null)
-                  Positioned(left: 8, top: 7, right: (onQuickView == null ? 8 : 46) + (_hasFavorite ? 44 : 0),
-                    child: Align(alignment: Alignment.centerLeft,
+                  PositionedDirectional(start: 8, top: 7, end: (onQuickView == null ? 8 : 46) + (_hasFavorite ? 44 : 0),
+                    child: Align(alignment: AlignmentDirectional.centerStart,
                       child: _sourceLabel(context))),
                 if (_hasFavorite)
-                  Positioned(right: 3, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
+                  PositionedDirectional(end: 3, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
                 if (onQuickView != null)
-                  Positioned(right: _hasFavorite ? 47 : 3, top: 2, child: IconButton(
+                  PositionedDirectional(end: _hasFavorite ? 47 : 3, top: 2, child: IconButton(
                     tooltip: 'Quick view', onPressed: onQuickView,
                     icon: const Icon(Icons.visibility_outlined, size: 18),
                     style: IconButton.styleFrom(
