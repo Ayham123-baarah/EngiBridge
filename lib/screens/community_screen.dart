@@ -23,7 +23,7 @@ class CommunityScreen extends StatelessWidget {
             Container(width: 48, height: 48,
               decoration: BoxDecoration(color: EngiColors.accent.withValues(alpha: .14),
                 borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: EngiColors.accentDark, size: 26)),
+              child: Icon(icon, color: theme.colorScheme.secondary, size: 26)),
             const SizedBox(height: 16),
             EngiText(title, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
