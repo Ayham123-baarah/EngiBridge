@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import '../models/profile_identity.dart';
 import 'package:flutter/material.dart';
 import 'public_profile_screen.dart';
@@ -539,7 +540,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   Widget _filterButton(_Catalog data) => OutlinedButton.icon(
     onPressed: () => _openFilters(_browseCatalog(data)),
     icon: const Icon(Icons.tune, size: 18),
-    label: const Text('Filters'),
+    label: const EngiText('Filters'),
     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40),
       backgroundColor: _hasAdvancedFilters ? EngiColors.accent.withValues(alpha: .10) : null,
       padding: const EdgeInsets.symmetric(horizontal: 10)),
@@ -718,7 +719,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
               condition = MarketplaceCondition.any; featured = false;
               min = ''; max = ''; resetVersion++;
             }), child: const Text('Reset all')),
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const EngiText('Cancel')),
             FilledButton(onPressed: error == null ? () => Navigator.pop(dialogContext, true) : null,
               child: const Text('Apply filters')),
           ],
@@ -806,8 +807,8 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
             children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleMedium?.copyWith(
-                  fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: EngiColors.primary)),
+                EngiText(_saved ? 'Favorite components' : _heading(data), style: textTheme.titleMedium?.copyWith(
+                  fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   if (!initialLoading) EngiAnimatedCount(value: items.length, style: textTheme.bodySmall),
                   Text(initialLoading ? 'Loading components…' : _saved ? (items.length == 1 ? ' favorite shown' : ' favorites shown') : ' items', style: textTheme.bodySmall),
@@ -854,7 +855,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         SliverToBoxAdapter(child: error != null
           ? Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(children: [
               const Expanded(child: Text('Could not refresh components.')),
-              TextButton(onPressed: _refresh, child: const Text('Try again')),
+              TextButton(onPressed: _refresh, child: const EngiText('Try again')),
             ])) : const SizedBox.shrink()),
         if (initialLoading)
           const SliverToBoxAdapter(child: EngiLoadingCards())
@@ -865,7 +866,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             padding: const EdgeInsets.all(32), child: Column(children: [
               const Icon(Icons.error_outline, size: 40), const SizedBox(height: 12),
               Text(favoritesError, textAlign: TextAlign.center),
-              TextButton(onPressed: _refresh, child: const Text('Try again')),
+              TextButton(onPressed: _refresh, child: const EngiText('Try again')),
             ]))))
         else if (_saved && items.isEmpty)
           SliverToBoxAdapter(child: Card(child: Padding(
@@ -874,7 +875,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
                 const Icon(Icons.favorite_border, size: 40), const SizedBox(height: 12),
                 Text(browse.products.isEmpty ? 'No favorite components yet.' : 'No matching favorites.'),
                 TextButton(onPressed: browse.products.isEmpty ? _showExplore : _clearFilters,
-                  child: Text(browse.products.isEmpty ? 'Explore components' : 'Reset filters')),
+                  child: EngiText(browse.products.isEmpty ? 'Explore components' : 'Reset filters')),
               ],
             )))))
         else if (items.isEmpty && error == null)
@@ -970,7 +971,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       } else {
         await showEngiWorkspaceModal<void>(context, title: 'Messenger', maxWidth: 840, maxHeight: 660,
           builder: (routeContext) => Scaffold(
-            appBar: AppBar(automaticallyImplyLeading: false, title: const Text('Messenger'),
+            appBar: AppBar(automaticallyImplyLeading: false, title: const EngiText('Messenger'),
               actions: [IconButton(tooltip: 'Close messenger', onPressed: () => Navigator.pop(routeContext), icon: const Icon(Icons.close))]),
             body: ListenableBuilder(listenable: authSession, builder: (_, _) =>
               identical(authSession.user, owner)
@@ -1004,10 +1005,10 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         return;
       }
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Contact via WhatsApp'),
+        title: const EngiText('Contact via WhatsApp'),
         content: Text('Open WhatsApp to contact ${contact['sellerName']}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Open WhatsApp')),
         ],
       ));
@@ -1136,7 +1137,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
           if (_details != null) Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           EngiDetailsBreadcrumb(alignToContent: true, children: [
               TextButton.icon(onPressed: () => setState(() { _details = null; _contactKey = null; _contactAvailability = null; }),
-                icon: const Icon(Icons.arrow_back), label: const Text('Back to marketplace')),
+                icon: const Icon(Icons.arrow_back), label: const EngiText('Back to marketplace')),
               if (_details!['category_id'] != null) ...[
                 const Icon(Icons.chevron_right, size: 16),
                 TextButton(onPressed: () {
