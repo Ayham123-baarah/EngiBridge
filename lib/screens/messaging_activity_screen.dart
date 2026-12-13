@@ -196,7 +196,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
             Padding(padding: EdgeInsets.all(widget.onClose != null ? 14 : 20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(child: EngiText(widget.moderation ? 'Open reports' : 'Notifications',
-                  style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
+                  style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
                 IconButton(tooltip: 'Refresh', onPressed: _loading ? null : () {
                   unawaited(_load());
                   if (!widget.moderation) unawaited(_loadInvitations());
