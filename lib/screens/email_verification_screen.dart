@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -239,7 +240,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         children: [
           Center(child: EngiBrand(onBrown: scheme.brightness == Brightness.dark)),
           const SizedBox(height: 5),
-          Text('BUILD · CONNECT · INNOVATE',
+          EngiText('BUILD · CONNECT · INNOVATE',
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall?.copyWith(
               letterSpacing: 1.1, color: scheme.onSurfaceVariant)),
@@ -279,7 +280,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                     ),
                   )),
                   const SizedBox(height: 10),
-                  Text(_verified ? 'Email verified!' : 'Verify your email',
+                  EngiText(_verified ? 'Email verified!' : 'Verify your email',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(fontSize: 25,
                       fontWeight: FontWeight.w700, color: scheme.primary)),
@@ -301,14 +302,14 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Icon(Icons.verified_user_outlined, color: scheme.secondary, size: 18),
                         const SizedBox(width: 8),
-                        Flexible(child: Text('Email address confirmed',
+                        Flexible(child: EngiText('Email address confirmed',
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.secondary))),
                       ]),
                     )),
                     const SizedBox(height: 16),
                     const Center(child: SizedBox(width: 100, child: LinearProgressIndicator())),
                     const SizedBox(height: 8),
-                    Text('Returning to sign in…', textAlign: TextAlign.center,
+                    EngiText('Returning to sign in…', textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall),
                   ],
                   if (!_verified) ...[
@@ -379,18 +380,18 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             child: _busy
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
                 : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Flexible(child: Text(_challenge == null ? 'Send verification code' : 'Verify email')),
+                    Flexible(child: EngiText(_challenge == null ? 'Send verification code' : 'Verify email')),
                     const SizedBox(width: 9), const Icon(Icons.arrow_forward, size: 18),
                   ]),
           )),
 
           if (!_verified && (_challenge != null || _wait > 0))
             TextButton(onPressed: _busy || _wait > 0 ? null : _send,
-              child: Text(_wait > 0 ? 'Resend code in ${_clock(_wait)}' : 'Resend code')),
+              child: Text(_wait > 0 ? (context.isArabic ? 'إعادة الإرسال خلال ${_clock(_wait)}' : 'Resend code in ${_clock(_wait)}') : context.tr('Resend code'))),
           if (!_verified && widget.session.user?.role == 'USER')
             TextButton(
               onPressed: _busy ? null : _changeEmail,
-              child: const Text('Wrong email? Change it'),
+              child: const EngiText('Wrong email? Change it'),
             ),
           if (!_verified) ...[
             const SizedBox(height: 6),
@@ -402,7 +403,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               child: const Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.arrow_back, size: 16),
                 SizedBox(width: 7),
-                Text('Back to sign in'),
+                EngiText('Back to sign in'),
               ]),
             ),
           ],
@@ -452,14 +453,14 @@ class _CorrectEmailDialogState extends State<_CorrectEmailDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Correct your email'),
+    title: const EngiText('Correct your email'),
     content: SizedBox(width: 340, child: Form(
       key: _form,
       child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Enter the correct email and your current EngiBridge password. You will sign in again and request a new code.'),
+          const EngiText('Enter the correct email and your current EngiBridge password. You will sign in again and request a new code.'),
           const SizedBox(height: 16),
           TextFormField(
             controller: _email,
@@ -483,8 +484,8 @@ class _CorrectEmailDialogState extends State<_CorrectEmailDialog> {
       )),
     )),
     actions: [
-      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-      FilledButton(onPressed: _submit, child: const Text('Change email')),
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: const EngiText('Cancel')),
+      FilledButton(onPressed: _submit, child: const EngiText('Change email')),
     ],
   );
 }
