@@ -1,3 +1,4 @@
+import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../services/auth_session.dart';
@@ -73,7 +74,7 @@ class _SellerContactPageState extends State<SellerContactPage> {
       if (!mounted) return;
       if (widget.embedded) {
         setState(() { _saving = false; _savedShare = _share; _savedNumber = number; });
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact settings saved.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: EngiText('Contact settings saved.')));
       } else {
         Navigator.pop(context, true);
       }
@@ -102,30 +103,30 @@ class _SellerContactPageState extends State<SellerContactPage> {
             foregroundColor: EngiColors.accentDark, child: const Icon(Icons.chat_outlined)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('WhatsApp', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-            Text('Optional contact method', style: theme.textTheme.bodySmall),
+            EngiText('WhatsApp', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+            EngiText('Optional contact method', style: theme.textTheme.bodySmall),
           ])),
         ]),
         const SizedBox(height: 24),
-        const Text('Phone number', style: TextStyle(fontWeight: FontWeight.w600)),
+        const EngiText('Phone number', style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         TextField(controller: _number, enabled: !_saving, keyboardType: TextInputType.phone,
           textDirection: TextDirection.ltr,
-          decoration: const InputDecoration(hintText: '+970599000000',
-            prefixIcon: Icon(Icons.phone_outlined), helperText: 'Use + and country code, without spaces.',
-            helperMaxLines: 2, border: OutlineInputBorder())),
+          decoration: InputDecoration(hintText: '+970599000000',
+            prefixIcon: const Icon(Icons.phone_outlined), helperText: context.tr('Use + and country code, without spaces.'),
+            helperMaxLines: 2, border: const OutlineInputBorder())),
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 12),
         SwitchListTile(
           contentPadding: EdgeInsets.zero, value: _share,
           onChanged: _saving ? null : (value) => setState(() => _share = value),
-          title: const Text('Allow buyers to contact me', style: TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: const Text('Share your number with signed-in buyers on your published listings.'),
+          title: const EngiText('Allow buyers to contact me', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const EngiText('Share your number with signed-in buyers on your published listings.'),
         ),
         const SizedBox(height: 12),
         if (_error != null) ...[
-          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+          EngiText(_error!, style: TextStyle(color: theme.colorScheme.error)),
           const SizedBox(height: 12),
         ],
         Wrap(alignment: WrapAlignment.end, spacing: 12, runSpacing: 8, children: [
@@ -135,14 +136,14 @@ class _SellerContactPageState extends State<SellerContactPage> {
             } else {
               Navigator.pop(context);
             }
-          }, child: Text(widget.embedded ? 'Discard changes' : 'Cancel')),
+          }, child: EngiText(widget.embedded ? 'Discard changes' : 'Cancel')),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: EngiColors.accent, foregroundColor: EngiColors.accentInk,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
             onPressed: _saving ? null : _save,
             icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.check, size: 20),
-            label: Text(_saving ? 'Saving...' : 'Save changes')),
+            label: EngiText(_saving ? 'Saving...' : 'Save changes')),
         ]),
       ],
     ));
@@ -153,18 +154,18 @@ class _SellerContactPageState extends State<SellerContactPage> {
     children: [
       Icon(_share ? Icons.visibility_outlined : Icons.lock_outline, size: 28, color: EngiColors.accentDark),
       const SizedBox(height: 12),
-      Text('Contact visibility', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      EngiText('Contact visibility', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      Text(_share ? (_savedShare ? 'Shared' : 'Shared when saved') : (_savedShare ? 'Private when saved' : 'Private'), style: TextStyle(
+      EngiText(_share ? (_savedShare ? 'Shared' : 'Shared when saved') : (_savedShare ? 'Private when saved' : 'Private'), style: TextStyle(
         fontWeight: FontWeight.w700, color: _share ? EngiColors.accentDark : Theme.of(context).colorScheme.onSurface)),
       const SizedBox(height: 10),
-      Text(_share
+      EngiText(_share
         ? 'Signed-in buyers will be able to open WhatsApp from your published listings after you save.'
         : 'Buyers cannot retrieve your WhatsApp number while sharing is off.'),
       const SizedBox(height: 16),
       const Divider(),
       const SizedBox(height: 8),
-      const Text('Your email is never shown in seller contact details. Buyers may save a shared phone number outside EngiBridge.'),
+      const EngiText('Your email is never shown in seller contact details. Buyers may save a shared phone number outside EngiBridge.'),
     ],
   ));
 
@@ -176,26 +177,26 @@ class _SellerContactPageState extends State<SellerContactPage> {
         return EngiPageScroll(maxWidth: 1000,
           padding: EdgeInsets.all(wide ? 32 : 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Seller contact', style: theme.textTheme.headlineMedium?.copyWith(
+              EngiText('Seller contact', style: theme.textTheme.headlineMedium?.copyWith(
                 fontFamily: 'EngiSerif', fontWeight: FontWeight.w700, color: theme.colorScheme.primary)),
               const SizedBox(height: 8),
-              const Text('Choose how buyers can reach you on EngiBridge.'),
+              const EngiText('Choose how buyers can reach you on EngiBridge.'),
               const SizedBox(height: 24),
               if (!widget.embedded) _panel(Row(children: [
                 const CircleAvatar(radius: 23, backgroundColor: EngiColors.accent,
                   foregroundColor: EngiColors.accentInk, child: Icon(Icons.person_outline)),
                 const SizedBox(width: 14),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.displayName.isEmpty ? 'My account' : widget.displayName,
+                  Text(widget.displayName.isEmpty ? context.tr('My account') : widget.displayName,
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  const Text('Seller account'),
+                  const EngiText('Seller account'),
                 ])),
               ])),
               if (!widget.embedded) const SizedBox(height: 20),
               if (_loading) const Center(child: CircularProgressIndicator())
               else if (_loadFailed) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_error ?? 'Could not load contact settings.'),
-                TextButton(onPressed: _load, child: const Text('Retry')),
+                EngiText(_error ?? 'Could not load contact settings.'),
+                TextButton(onPressed: _load, child: const EngiText('Retry')),
               ]))
               else if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 2, child: _settings(context)),
@@ -210,6 +211,6 @@ class _SellerContactPageState extends State<SellerContactPage> {
             ]),
         );
       }));
-    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Account settings')), body: body);
+    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const EngiText('Account settings')), body: body);
   }
 }
