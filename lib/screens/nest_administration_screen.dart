@@ -815,17 +815,17 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   }
 
   Widget _navigation() {
-    final rule = EngiColors.canvas.withValues(alpha: .22);
+    final rule = Theme.of(context).colorScheme.outlineVariant;
     return SizedBox(
       width: EngiSidebar.width,
       child: Material(
-        color: Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary,
+        color: Theme.of(context).colorScheme.surface,
         child: Padding(
           padding: EngiSidebar.padding,
           child: LayoutBuilder(builder: (context, area) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const EngiBrand(onBrown: true),
+              const EngiBrand(),
               const SizedBox(height: 18),
               Divider(color: rule, height: 1),
               const SizedBox(height: 14),
@@ -868,7 +868,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             icon: const Icon(Icons.arrow_back),
           ),
           Expanded(child: EngiText(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontFamily: 'EngiSerif', color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold))),
+            color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold))),
           IconButton(tooltip: 'Refresh administration',
             onPressed: _loading || _busy ? null : _tab == 7
                 ? () => setState(() => _reportRevision++) : _tab == 8
