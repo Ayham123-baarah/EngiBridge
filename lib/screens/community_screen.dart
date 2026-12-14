@@ -698,175 +698,7 @@ class _ComposerState extends State<_Composer> {
     _mentionTimer?.cancel();
     final version = ++_mentionVersion;
     final cursor = _body.selection.baseOffset;
-    final match = cursor < 0 || cursor > value.length ? null : RegExp(r'(?:^|\\s)@([a-zA-Z0-9._]{1,40}) async {
-    if (_busy || _picking || _files.length >= 4) return;
-    setState(() { _picking = true; _failed = false; });
-    try {
-      final files = await openFiles(acceptedTypeGroups: [const XTypeGroup(label: 'Engineering files', extensions: _extensions)]);
-      for (final file in files.take(4 - _files.length)) {
-        if (await file.length() > 5 * 1024 * 1024) throw const FormatException('File too large');
-        final bytes = await file.readAsBytes();
-        if (!mounted) return;
-        setState(() => _files.add((name: file.name, bytes: bytes)));
-      }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _picking = false); }
-  }
-  Future<void> _choose() async {
-    final item = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _ReferencePicker(repository: widget.repository));
-    if (mounted && item != null) setState(() { _reference = item; _referenceChanged = true; });
-  }
-  Future<void> _submit() async {
-    if (!_canSubmit) return;
-    setState(() { _busy = true; _failed = false; });
-    try {
-      await widget.repository.publish(_type, _body.text.trim(), id: widget.post?['id'] as String?,
-        referenceKind: _referenceChanged ? (_reference?['kind'] as String? ?? 'NONE') : null,
-        referenceId: _referenceChanged ? (_reference?['id'] as String?) : null, files: _files);
-      if (mounted) Navigator.pop(context, true);
-    } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
-  }
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(_tr(context, widget.post == null ? 'Create post' : 'Edit post')),
-    content: SizedBox(width: 540, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      DropdownButtonFormField<String>(initialValue: _type, isExpanded: true,
-        items: _types.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(_tr(context, e.value)))).toList(),
-        onChanged: _busy ? null : (value) => setState(() => _type = value ?? 'GENERAL')),
-      const SizedBox(height: 14),
-      TextField(controller: _body, enabled: !_busy, maxLength: 4000, minLines: 5, maxLines: 10,
-        onChanged: _bodyChanged, decoration: InputDecoration(hintText: _tr(context, 'Share a question, idea or update…'))),
-      for (final person in _mentions) ListTile(dense: true, leading: ProfileAvatar(name: person.name, url: person.avatarUrl, radius: 16), title: Text(person.name), subtitle: Text('@${person.username}'), onTap: _busy ? null : () => _insertMention(person)),
-      if (_reference != null) ListTile(
-        title: Text(_reference!['title'] as String), subtitle: Text(_tr(context, _referenceKinds[_reference!['kind']] ?? 'Project')),
-        trailing: IconButton(tooltip: _tr(context, 'Remove shared item'), onPressed: _busy ? null : () =>
-          setState(() { _reference = null; _referenceChanged = true; }), icon: const Icon(Icons.close))),
-      for (var i = 0; i < _files.length; i++) ListTile(dense: true,
-        leading: _imageExtensions.contains(_files[i].name.split('.').last.toLowerCase())
-          ? SizedBox.square(dimension: 48, child: Image.memory(_files[i].bytes, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)))
-          : const Icon(Icons.insert_drive_file_outlined),
-        title: Text(_files[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: IconButton(onPressed: _busy || _picking ? null : () => setState(() => _files.removeAt(i)), icon: const Icon(Icons.close))),
-      Wrap(spacing: 8, children: [
-        if (widget.post == null) TextButton.icon(onPressed: _busy || _picking || _files.length >= 4 ? null : _pick,
-          icon: const Icon(Icons.attach_file), label: Text(_tr(context, 'Add files'))),
-        TextButton.icon(onPressed: _busy ? null : _choose, icon: const Icon(Icons.link), label: Text(_tr(context, 'Share an engineering item'))),
-      ]),
-      if (widget.post == null) Text(_tr(context, 'Up to 4 files, 5 MiB each'), style: Theme.of(context).textTheme.bodySmall),
-      if (_failed) Text(_tr(context, 'Unable to complete this action. Please retry.')),
-    ]))),
-    actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(_tr(context, 'Cancel'))),
-      FilledButton(onPressed: _canSubmit ? _submit : null,
-        child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) :
-          Text(_tr(context, widget.post == null ? 'Post' : 'Save'))),
-    ]);
-}
-
-class _Comments extends StatefulWidget {
-  const _Comments({required this.repository, required this.postId, required this.viewer, required this.canAccept});
-  final CommunityRepository repository;
-  final String postId;
-  final String? viewer;
-  final bool canAccept;
-  @override
-  State<_Comments> createState() => _CommentsState();
-}
-class _CommentsState extends State<_Comments> {
-  final _body = TextEditingController();
-  final _rows = <Map<String, dynamic>>[];
-  bool _loading = false, _busy = false, _changed = false, _failed = false, _more = false;
-  int _page = 1;
-  String? _replyId, _replyUsername;
-  @override
-  void initState() { super.initState(); _load(); }
-  @override
-  void dispose() { _body.dispose(); super.dispose(); }
-  Future<void> _load({bool more = false}) async {
-    if (_loading) return;
-    setState(() { _loading = true; _failed = false; });
-    try {
-      final page = more ? _page + 1 : 1;
-      final result = await widget.repository.comments(widget.postId, page: page);
-      if (mounted) {
-        setState(() {
-          if (!more) _rows.clear();
-          _rows.addAll(communityItems(result)); _more = result['hasMore'] == true; _page = page;
-        });
-      }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _loading = false); }
-  }
-  Future<void> _mutate({String? id}) async {
-    if (_busy || _loading || (id == null && _body.text.trim().isEmpty)) return;
-    setState(() { _busy = true; _failed = false; });
-    try {
-      if (id == null) {
-        await widget.repository.comment(widget.postId, _body.text.trim(), parentId: _replyId);
-        if (mounted) { _body.clear(); setState(() { _replyId = null; _replyUsername = null; }); }
-      }
-      else { await widget.repository.deleteComment(id); }
-      if (mounted) { _changed = true; await _load(); }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _busy = false); }
-  }
-  Future<void> _accept(Map<String, dynamic> row) async {
-    if (_busy || _loading) return;
-    setState(() { _busy = true; _failed = false; });
-    try {
-      await widget.repository.answer(widget.postId, row['id'] as String, row['accepted'] != true);
-      if (mounted) { _changed = true; await _load(); }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _busy = false); }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(_tr(context, 'Comments')),
-    content: SizedBox(width: 540, height: MediaQuery.sizeOf(context).height * .55,
-      child: Column(children: [
-        if (_loading) const LinearProgressIndicator(),
-        if (_failed) TextButton(onPressed: () => _load(), child: Text(_tr(context, 'Unable to load. Retry'))),
-        Expanded(child: ListView(children: [
-          if (!_loading && _rows.isEmpty) Text(_tr(context, 'No comments yet')),
-          for (final row in _rows) Builder(builder: (context) {
-            final author = ChatParticipant.fromJson(Map<String, dynamic>.from(row['author'] as Map));
-            return Padding(padding: EdgeInsetsDirectional.only(start: row['parentId'] == null ? 0 : 20, bottom: 8),
-              child: ListTile(leading: ProfileAvatar(name: author.name, url: author.avatarUrl, radius: 18),
-                title: Text(author.name),
-                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (row['parentUsername'] != null) Text('@${row['parentUsername']}',
-                    style: Theme.of(context).textTheme.labelSmall),
-                  if (row['accepted'] == true) Text(_tr(context, 'Best answer'),
-                    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.bold)),
-                  SelectableText(row['body'] as String),
-                  Wrap(children: [
-                    TextButton(onPressed: _busy ? null : () => setState(() { _replyId = row['id'] as String; _replyUsername = author.username; }),
-                      child: Text(_tr(context, 'Reply'))),
-                    if (widget.canAccept && row['parentId'] == null)
-                      TextButton(onPressed: _busy || _loading ? null : () => _accept(row),
-                        child: Text(_tr(context, row['accepted'] == true ? 'Remove best answer' : 'Mark best answer'))),
-                  ]),
-                ]),
-                trailing: author.id == widget.viewer ? IconButton(tooltip: _tr(context, 'Delete'),
-                  onPressed: _busy ? null : () => _mutate(id: row['id'] as String), icon: const Icon(Icons.delete_outline)) : null));
-          }),
-          if (_more) TextButton(onPressed: _loading ? null : () => _load(more: true), child: Text(_tr(context, 'Load more'))),
-        ])),
-        if (_replyId != null) Row(children: [
-          Expanded(child: Text('${_tr(context, 'Replying to')} @$_replyUsername')),
-          IconButton(onPressed: _busy ? null : () => setState(() { _replyId = null; _replyUsername = null; }), icon: const Icon(Icons.close)),
-        ]),
-        TextField(controller: _body, enabled: !_busy, maxLength: 2000, maxLines: 3, minLines: 1,
-          onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: _tr(context, 'Write a comment…'))),
-      ])),
-    actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _changed), child: Text(_tr(context, 'Close'))),
-      FilledButton(onPressed: _busy || _loading || _body.text.trim().isEmpty ? null : () => _mutate(), child: Text(_tr(context, 'Send'))),
-    ]);
-}
-).firstMatch(value.substring(0, cursor));
+    final match = cursor < 0 || cursor > value.length ? null : RegExp(r'(?:^|\s)@([a-zA-Z0-9._]{1,40})$').firstMatch(value.substring(0, cursor));
     setState(() { _mentions = []; _mentionPrefix = match?.group(1); });
     final prefix = _mentionPrefix;
     if (prefix == null) return;
@@ -924,7 +756,13 @@ class _CommentsState extends State<_Comments> {
         onChanged: _busy ? null : (value) => setState(() => _type = value ?? 'GENERAL')),
       const SizedBox(height: 14),
       TextField(controller: _body, enabled: !_busy, maxLength: 4000, minLines: 5, maxLines: 10,
-        onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: _tr(context, 'Share a question, idea or update…'))),
+        onChanged: _bodyChanged, decoration: InputDecoration(hintText: _tr(context, 'Share a question, idea or update…'))),
+      for (final person in _mentions) ListTile(
+        dense: true,
+        leading: ProfileAvatar(name: person.name, url: person.avatarUrl, radius: 16),
+        title: Text(person.name), subtitle: Text('@${person.username}'),
+        onTap: _busy ? null : () => _insertMention(person),
+      ),
       if (_reference != null) ListTile(
         title: Text(_reference!['title'] as String), subtitle: Text(_tr(context, _referenceKinds[_reference!['kind']] ?? 'Project')),
         trailing: IconButton(tooltip: _tr(context, 'Remove shared item'), onPressed: _busy ? null : () =>
