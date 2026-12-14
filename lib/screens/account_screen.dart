@@ -239,6 +239,22 @@ class _AccountScreenState extends State<AccountScreen> {
     ])),
   ]);
 
+  bool _deleting = false;
+
+  Future<void> _deleteSelf() async {
+    if (_deleting || widget.role == 'OWNER') return;
+    final password = await confirmAccountDeletion(context, email: widget.email, administrative: false);
+    if (!mounted || password == null || _deleting) return;
+    setState(() => _deleting = true);
+    try {
+      await authSession.deleteAccount(password);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   Widget _security(BuildContext context) => _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     EngiText('Security & sign-in', style: _heading(context)),
     const SizedBox(height: 12),
