@@ -220,7 +220,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _showActivityToast(String en,String ar) {
     if (!mounted || _notificationsOpen || _isSigningOut ||
         !(ModalRoute.isCurrentOf(context) ?? false) ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       content:Text(context.isArabic ? ar : en),
       action:SnackBarAction(label:context.isArabic ? 'عرض' : 'View',onPressed:()=>unawaited(_quickNotifications())),
