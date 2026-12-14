@@ -52,6 +52,9 @@ model User {
   projectMemberships ProjectMember[]
   projectReactions ProjectReaction[]
   projectComments ProjectComment[]
+  communityPosts CommunityPost[]
+  communityComments CommunityComment[]
+  communityReactions CommunityReaction[]
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 }
@@ -449,4 +452,61 @@ model ProjectComment {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([projectId, hiddenAt, createdAt, id])
   @@index([userId])
+}
+
+enum CommunityPostType {
+  GENERAL
+  QUESTION
+  DISCUSSION
+  PROJECT_UPDATE
+  EDUCATIONAL
+  OPPORTUNITY
+  TEAMMATES
+}
+
+enum CommunityReactionType {
+  LIKE
+  HELPFUL
+  INSPIRING
+  SAVE
+}
+
+model CommunityPost {
+  id String @id @default(uuid()) @db.Uuid
+  authorId String @db.Uuid
+  type CommunityPostType @default(GENERAL)
+  body String @db.VarChar(4000)
+  tags String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments CommunityComment[]
+  reactions CommunityReaction[]
+  @@index([createdAt, id])
+  @@index([authorId, createdAt])
+  @@index([type, createdAt])
+}
+
+model CommunityComment {
+  id String @id @default(uuid()) @db.Uuid
+  postId String @db.Uuid
+  authorId String @db.Uuid
+  body String @db.VarChar(2000)
+  createdAt DateTime @default(now())
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  @@index([postId, createdAt, id])
+  @@index([authorId])
+}
+
+model CommunityReaction {
+  postId String @db.Uuid
+  userId String @db.Uuid
+  type CommunityReactionType
+  createdAt DateTime @default(now())
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([postId, userId, type])
+  @@index([userId, type, createdAt])
+  @@index([postId, type])
 }

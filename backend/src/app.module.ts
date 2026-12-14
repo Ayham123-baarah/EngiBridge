@@ -11,8 +11,10 @@ import { MarketplaceModule } from './marketplace/marketplace.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 
+import { CommunityModule } from './community/community.module.js';
+
 @Module({
-  imports: [UsersModule, PrismaModule, AuthModule, CatalogModule, MarketplaceModule, AdminModule, MessagingModule, ProjectsModule],
+  imports: [UsersModule, PrismaModule, AuthModule, CatalogModule, MarketplaceModule, AdminModule, MessagingModule, ProjectsModule, CommunityModule],
   controllers: [AppController],
   providers: [AppService],
 })
