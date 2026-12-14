@@ -208,7 +208,9 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
         ],
       )));
     if (!mounted || result == null || _busy ||
-        widget.session.user?.id != viewerId || widget.session.user?.role != 'OWNER') return;
+        widget.session.user?.id != viewerId || widget.session.user?.role != 'OWNER') {
+      return;
+    }
     setState(() => _busy = true);
     try {
       await widget.session.authorizedRequest('PATCH',

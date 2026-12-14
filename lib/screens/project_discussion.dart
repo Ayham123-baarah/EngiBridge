@@ -194,10 +194,12 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
     setState(() => _busy = true);
     try {
       final result = await widget.repository.setCommentLiked(widget.projectId,row['id'] as String,row['liked'] != true);
-      if (_current) setState(() {
-        row['liked'] = result['liked'];
-        row['likeCount'] = result['count'];
-      });
+      if (_current) {
+        setState(() {
+          row['liked'] = result['liked'];
+          row['likeCount'] = result['count'];
+        });
+      }
     } catch (_) { _error(); }
     finally { if (_current) setState(() => _busy = false); }
   }
