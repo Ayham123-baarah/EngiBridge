@@ -31,7 +31,10 @@ const _arabic = <String, String>{
   'Photo': 'صورة', 'Ask a question': 'اطرح سؤالاً', 'File': 'ملف', 'Share project': 'شارك مشروعاً',
   'Start a conversation': 'ابدأ نقاشاً', 'No matching posts yet': 'لا توجد منشورات مطابقة بعد',
   'Share what you are building, learning or exploring.': 'شارك ما تبنيه أو تتعلمه أو تستكشفه.',
-  'Refresh feed': 'تحديث المنشورات', 'Community navigation': 'تنقل المجتمع',
+  'No posts from people you follow yet': 'لا توجد منشورات ممن تتابعهم بعد',
+  'Find engineers to follow, or explore the latest posts.': 'ابحث عن مهندسين لمتابعتهم أو استكشف أحدث المنشورات.',
+  'Explore latest posts': 'استكشف أحدث المنشورات', 'No saved posts yet': 'لا توجد منشورات محفوظة بعد',
+  'Post type': 'نوع المنشور', 'Refresh feed': 'تحديث المنشورات', 'Community navigation': 'تنقل المجتمع',
   'People reacted': 'أشخاص تفاعلوا', 'Recent comments': 'أحدث التعليقات', 'View all comments': 'عرض كل التعليقات',
   'Reactions': 'تفاعلات', 'Shared project': 'مشروع مشارك', 'Shared component': 'قطعة مشاركة',
   'Shared listing': 'إعلان مشارك', 'View details': 'عرض التفاصيل', 'Photos': 'صور',
@@ -107,6 +110,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   bool get _focused => widget.authorId != null || widget.postId != null || widget.savedOnly;
   String? _type;
   int _page = 1, _generation = 0;
+  final _commentRefreshVersions = <String,int>{};
   bool _loading = false, _hasMore = false, _failed = false, _mutating = false;
   bool get _current => mounted && identical(authSession.user, _owner);
 
@@ -149,6 +153,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   void _openTag(String tag) {
+    if (_mutating) { return; }
     if (_focused) {
       openCommunityView(context, query: '#$tag');
       return;
@@ -225,7 +230,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _compose([Map<String, dynamic>? post, String? shortcut]) async {
     if (_mutating || !_current) return;
-    final changed = await showDialog<bool>(context: context, builder: (_) =>
+    final changed = await showDialog<bool>(context: context, barrierDismissible:false, builder: (_) =>
       _Composer(repository: _repo, post: post, shortcut: shortcut, avatarUrl: widget.avatarUrl, authorName: _owner?.name ?? 'EngiBridge'));
     if (changed == true && _current) {
       soundService.play(EngiSound.success);
@@ -249,7 +254,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   Future<void> _react(Map<String, dynamic> post, String type) async {
-    if (_mutating || !_current) return;
+    if (_mutating || _loading || !_current) return;
     final before = List<String>.from(post['myReactions'] as List? ?? []);
     final active = !before.contains(type);
     final after = [...before];
@@ -287,14 +292,23 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _refreshPost(String id) async {
     if (!_current) { return; }
+    final generation = _generation;
+    final version = (_commentRefreshVersions[id] ?? 0) + 1;
+    _commentRefreshVersions[id] = version;
     try {
       final response = await _repo.feed(postId: id);
-      if (!_current) return;
+      if (!_current || generation != _generation || _commentRefreshVersions[id] != version) return;
       final rows = communityItems(response);
       final index = _posts.indexWhere((p) => p['id'] == id);
       if (index < 0) return;
       setState(() {
-        if (rows.isEmpty) { _posts.removeAt(index); } else { _posts[index] = rows.first; }
+        if (rows.isEmpty) { _posts.removeAt(index); } else {
+          // A discussion refresh must never overwrite a newer optimistic like/save.
+          final target = _posts[index];
+          for (final field in ['commentCount','recentComments','acceptedCommentId']) {
+            target[field] = rows.first[field];
+          }
+        }
       });
     } catch (_) { _error(); }
   }
@@ -317,7 +331,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final expanded = _expandedComments.contains(post['id']);
     Widget action(String label, IconData icon, String type) => _CommunityAction(
       label: _tr(context, label), icon: icon, selected: reactions.contains(type),
-      onTap: _mutating ? null : () => _react(post, type));
+      onTap: _mutating || _loading ? null : () => _react(post, type));
     return _CommunitySurface(child: Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -416,10 +430,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
       Row(children:[
         ProfileAvatar(name:_owner?.name ?? 'EngiBridge',url:widget.avatarUrl,radius:20),
         const SizedBox(width:10),
-        Expanded(child: Material(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.36),
-          borderRadius:BorderRadius.circular(24),child:InkWell(borderRadius:BorderRadius.circular(24),
-            onTap:() => _compose(),child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:12),
-              child:Text(_tr(context,'Share a question, idea or update…'),style:Theme.of(context).textTheme.bodyMedium))))),
+        Expanded(child: Material(color:Color.alphaBlend(Theme.of(context).colorScheme.onSurface.withValues(alpha:.045),Theme.of(context).colorScheme.surface),
+          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(24),side:BorderSide(color:Theme.of(context).colorScheme.outline.withValues(alpha:.32))),
+          clipBehavior:Clip.antiAlias,child:InkWell(onTap:_mutating?null:() => _compose(),
+            child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:12),
+              child:Row(children:[
+                Expanded(child:Text(_tr(context,'Share a question, idea or update…'),style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant))),
+                const SizedBox(width:8),Icon(Icons.edit_outlined,size:18,color:Theme.of(context).colorScheme.secondary),
+              ]))))),
       ]),
       const SizedBox(height:4),
       Wrap(spacing:6,runSpacing:2,alignment:WrapAlignment.spaceAround,children:[
@@ -434,7 +452,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final theme = Theme.of(context);
     final tabs = [
       for (final pair in const {'all':'Latest','forYou':'For you','following':'Following'}.entries)
-        Semantics(selected:_scope == pair.key,child:TextButton(onPressed:() {
+        Semantics(selected:_scope == pair.key,child:TextButton(onPressed:_mutating ? null : () {
           if (_scope == pair.key) { return; }
           setState(() => _scope = pair.key); _load();
         },style:TextButton.styleFrom(
@@ -449,7 +467,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     ];
     return Row(children:[
       Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:tabs))),
-      PopupMenuButton<String>(tooltip:_tr(context,'All types'),onSelected:(value) {
+      PopupMenuButton<String>(enabled:!_mutating,tooltip:_tr(context,'All types'),onSelected:(value) {
         setState(() => _type = value == 'ALL' ? null : value); _load();
       },itemBuilder:(ctx)=>[
         CheckedPopupMenuItem(value:'ALL',checked:_type == null,child:Text(_tr(ctx,'All types'))),
@@ -473,18 +491,26 @@ class _CommunityScreenState extends State<CommunityScreen> {
       _composerCard(),
       const SizedBox(height: 6),
       _filters(),
-      if (_query.text.isNotEmpty) Align(alignment:AlignmentDirectional.centerStart,child:InputChip(label:Text(_query.text),onDeleted:() { _query.clear(); _load(); })),
+      if (_query.text.isNotEmpty) Align(alignment:AlignmentDirectional.centerStart,child:InputChip(label:Text(_query.text),onDeleted:_mutating ? null : () { _query.clear(); _load(); })),
       const SizedBox(height: 8),
     ],
     if (_loading) const LinearProgressIndicator(minHeight: 2),
-    if (_failed) TextButton(onPressed: () => _load(preserve: _posts.isNotEmpty), child: Text(_tr(context, 'Unable to load. Retry'))),
+    if (_failed) TextButton(onPressed: _mutating ? null : () => _load(preserve: _posts.isNotEmpty), child: Text(_tr(context, 'Unable to load. Retry'))),
     if (!_loading && !_failed && _posts.isEmpty) _CommunitySurface(child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(children: [
-        Icon(Icons.forum_outlined, size: 44, color: Theme.of(context).colorScheme.secondary),
+        Icon(_scope == 'following' ? Icons.group_outlined : widget.savedOnly ? Icons.bookmark_outline : Icons.forum_outlined, size: 38, color: Theme.of(context).colorScheme.secondary),
         const SizedBox(height: 10),
-        Text(_tr(context, 'No matching posts yet'), style: Theme.of(context).textTheme.titleMedium),
-        if (!_focused) ...[
+        Text(_tr(context, _scope == 'following' ? 'No posts from people you follow yet' : widget.savedOnly ? 'No saved posts yet' : 'No matching posts yet'), textAlign:TextAlign.center,style: Theme.of(context).textTheme.titleMedium),
+        if (!_focused && _scope == 'following') ...[
+          const SizedBox(height:6),
+          Text(_tr(context,'Find engineers to follow, or explore the latest posts.'),textAlign:TextAlign.center),
+          const SizedBox(height:14),
+          Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:8,children:[
+            if(widget.onFindPeople != null) FilledButton.icon(onPressed:widget.onFindPeople,icon:const Icon(Icons.person_search_outlined),label:Text(_tr(context,'Find members'))),
+            TextButton(onPressed:() {setState(() {_scope='all';_type=null;_query.clear();}); _load();},child:Text(_tr(context,'Explore latest posts'))),
+          ]),
+        ] else if (!_focused) ...[
           const SizedBox(height: 6),
           Text(_tr(context, 'Share what you are building, learning or exploring.'), textAlign: TextAlign.center),
           const SizedBox(height: 16),
@@ -503,7 +529,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     itemBuilder: (context, index) {
       if (index == 0) return _feedHeader();
       if (index == _posts.length + 1) {
-        return _hasMore ? OutlinedButton(onPressed: _loading ? null : () => _load(more: true),
+        return _hasMore ? OutlinedButton(onPressed: _loading || _mutating ? null : () => _load(more: true),
           child: Text(_tr(context, 'Load more'))) : const SizedBox.shrink();
       }
       final post = _posts[index - 1];
@@ -825,17 +851,40 @@ class _ComposerState extends State<_Composer> {
     } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
   }
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(_tr(context, widget.post == null ? 'Create post' : 'Edit post')),
+  Widget build(BuildContext context) => PopScope(canPop:!_busy,child:AlertDialog(
+    title: Row(children:[
+      Expanded(child:Text(_tr(context, widget.post == null ? 'Create post' : 'Edit post'))),
+      IconButton(tooltip:_tr(context,'Close'),onPressed:_busy?null:()=>Navigator.pop(context),icon:const Icon(Icons.close)),
+    ]),
     content: SizedBox(width: 600, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [ProfileAvatar(name: widget.authorName, url: widget.avatarUrl, radius: 22), const SizedBox(width: 12), Expanded(child: Text(widget.authorName, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)))]),
-      const SizedBox(height: 14),
-      DropdownButtonFormField<String>(initialValue: _type, isExpanded: true,
-        items: _types.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(_tr(context, e.value)))).toList(),
-        onChanged: _busy ? null : (value) => setState(() => _type = value ?? 'GENERAL')),
-      const SizedBox(height: 14),
-      TextField(controller: _body, enabled: !_busy, maxLength: 4000, minLines: 5, maxLines: 10,
-        onChanged: _bodyChanged, decoration: InputDecoration(hintText: _tr(context, 'Write your thoughts'), filled: true)),
+      Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+        ProfileAvatar(name:widget.authorName,url:widget.avatarUrl,radius:23),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(widget.authorName,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.bold)),
+          PopupMenuButton<String>(enabled:!_busy,tooltip:_tr(context,'Post type'),
+            onSelected:(value)=>setState(()=>_type=value),
+            itemBuilder:(ctx)=>[for(final item in _types.entries) CheckedPopupMenuItem(value:item.key,checked:item.key==_type,
+              child:Text(_tr(ctx,item.value)))],
+            child:Container(margin:const EdgeInsets.only(top:4),padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
+              decoration:BoxDecoration(color:Theme.of(context).colorScheme.secondary.withValues(alpha:.09),borderRadius:BorderRadius.circular(8)),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                Icon(_typeIcon(_type),size:14,color:Theme.of(context).colorScheme.secondary),
+                const SizedBox(width:5),
+                Flexible(child:Text(_tr(context,_types[_type] ?? 'General post'),style:Theme.of(context).textTheme.labelMedium)),
+                const Icon(Icons.expand_more,size:17),
+              ])),
+          ),
+        ])),
+      ]),
+      const SizedBox(height:14),
+      TextField(controller:_body,enabled:!_busy,autofocus:widget.shortcut==null||widget.shortcut=='question',
+        maxLength:4000,minLines:4,maxLines:10,style:Theme.of(context).textTheme.bodyLarge,
+        onChanged:_bodyChanged,decoration:InputDecoration(hintText:_tr(context,'Write your thoughts'),
+          hintStyle:Theme.of(context).textTheme.bodyLarge?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant),
+          filled:false,contentPadding:const EdgeInsets.symmetric(vertical:12,horizontal:2),
+          border:InputBorder.none,enabledBorder:InputBorder.none,focusedBorder:InputBorder.none,
+          disabledBorder:InputBorder.none,counterText:_body.text.isEmpty?'':null)),
       for (final person in _mentions) ListTile(
         dense: true,
         leading: ProfileAvatar(name: person.name, url: person.avatarUrl, radius: 16),
@@ -853,22 +902,24 @@ class _ComposerState extends State<_Composer> {
           : const Icon(Icons.insert_drive_file_outlined),
         title: Text(_files[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: IconButton(onPressed: _busy || _picking ? null : () => setState(() => _files.removeAt(i)), icon: const Icon(Icons.close))),
-      Wrap(spacing: 8, children: [
+      const Divider(height:20),
+      Wrap(spacing: 6, runSpacing:4, children: [
         if (widget.post == null) TextButton.icon(onPressed: _busy || _picking || _files.length >= 4 ? null : () => _pick(imagesOnly: true),
           icon: const Icon(Icons.photo_library_outlined), label: Text(_tr(context, 'Photo'))),
         if (widget.post == null) TextButton.icon(onPressed: _busy || _picking || _files.length >= 4 ? null : () => _pick(),
           icon: const Icon(Icons.attach_file), label: Text(_tr(context, 'Add files'))),
         TextButton.icon(onPressed: _busy ? null : _choose, icon: const Icon(Icons.link), label: Text(_tr(context, 'Share an engineering item'))),
       ]),
-      if (widget.post == null) Text(_tr(context, 'Up to 4 files, 5 MiB each'), style: Theme.of(context).textTheme.bodySmall),
+      if (widget.post == null) Padding(padding:const EdgeInsets.only(top:4),child:Text(_tr(context,'Up to 4 files, 5 MiB each'),
+        style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant))),
       if (_failed) Text(_tr(context, 'Unable to complete this action. Please retry.')),
     ]))),
     actions: [
       TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(_tr(context, 'Cancel'))),
-      FilledButton(onPressed: _canSubmit ? _submit : null,
-        child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) :
-          Text(_tr(context, widget.post == null ? 'Post' : 'Save'))),
-    ]);
+      FilledButton.icon(onPressed: _canSubmit ? _submit : null,
+        icon:_busy?const SizedBox.square(dimension:16,child:CircularProgressIndicator(strokeWidth:2)):Icon(widget.post==null?Icons.send_outlined:Icons.check),
+        label:Text(_tr(context, widget.post == null ? 'Post' : 'Save'))),
+    ]));
 }
 
 class _Comments extends StatefulWidget {
@@ -972,16 +1023,16 @@ class _CommentsState extends State<_Comments> {
       decoration: BoxDecoration(border: isReply ? BorderDirectional(start: BorderSide(color:theme.colorScheme.outlineVariant,width:2)) : null),
       child: Padding(padding: EdgeInsetsDirectional.only(start:isReply?10:0), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,children: [
-        ProfileAvatar(name:author.name,url:author.avatarUrl,radius:18),
+        ProfileAvatar(name:author.name,url:author.avatarUrl,radius:isReply?15:18),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
-          Container(width: double.infinity,padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .38),
+          Container(width: double.infinity,padding: const EdgeInsets.symmetric(horizontal:12,vertical:9),
+            decoration: BoxDecoration(color: Color.alphaBlend(theme.colorScheme.onSurface.withValues(alpha:.045),theme.colorScheme.surface),
               borderRadius: BorderRadius.circular(14),border: accepted ? Border.all(color:theme.colorScheme.secondary) : null),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
-              Row(children: [
-                Expanded(child: Text(author.name,style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold))),
-                if (created != null) Text(notificationAge(created,DateTime.now(),arabic:context.isArabic),style: theme.textTheme.labelSmall),
+              Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children: [
+                Text(author.name,style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                if (created != null) Text('· ${notificationAge(created,DateTime.now(),arabic:context.isArabic)}',style: theme.textTheme.labelSmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
               ]),
               if (isReply) Text('${_tr(context,'Replying to')} ${row['parentUsername'] == null ? _tr(context,'Original comment unavailable') : '@${row['parentUsername']}'}',style: theme.textTheme.labelSmall?.copyWith(color:theme.colorScheme.secondary)),
               if (accepted) Padding(padding: const EdgeInsets.symmetric(vertical: 5),child: _CommunityTag(icon: Icons.check_circle_outline,label: _tr(context,'Best answer'))),
@@ -989,7 +1040,7 @@ class _CommentsState extends State<_Comments> {
               SelectableText(row['body'] as String),
             ])),
           Wrap(spacing: 4,children: [
-            _CommunityAction(icon: row['liked']==true?Icons.favorite:Icons.favorite_border,label: '${_tr(context,'Like')} ${row['likeCount'] ?? 0}',
+            _CommunityAction(icon: row['liked']==true?Icons.favorite:Icons.favorite_border,label: (row['likeCount'] as int? ?? 0)>0 ? '${_tr(context,'Like')} ${row['likeCount']}' : _tr(context,'Like'),
               selected:row['liked']==true,onTap:_busy?null:() => _like(row)),
             _CommunityAction(icon: Icons.reply,label: _tr(context,'Reply'),onTap: _busy ? null : () {
               setState(() { _replyId = row['id'] as String; _replyUsername = author.username; });
@@ -1154,7 +1205,8 @@ class _CommunitySurface extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   @override
   Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero, elevation: 1,
+    margin: EdgeInsets.zero, elevation: 2,
+    shadowColor: Theme.of(context).colorScheme.shadow.withValues(alpha:.24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     child: Padding(padding: padding, child: child));
 }
@@ -1249,8 +1301,8 @@ class _SharedReferenceCard extends StatelessWidget {
     final detail = reference['detail'] as String? ?? '';
     final price = reference['price'];
     final category = kind == 'PROJECT' ? 'Shared project' : kind == 'COMPONENT' ? 'Shared component' : 'Shared listing';
-    return Material(color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .30),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return Material(color: Color.alphaBlend(theme.colorScheme.onSurface.withValues(alpha:.055),theme.colorScheme.surface),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),side:BorderSide(color:theme.colorScheme.outline.withValues(alpha:.20))),
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 104, height: 104, child: ClipRRect(borderRadius: BorderRadius.circular(10),
@@ -1319,7 +1371,7 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
   Widget build(BuildContext context) {
     final count = widget.files.length;
     if (count == 0) return const SizedBox.shrink();
-    if (count == 1) return ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520),child: _tile(0,true));
+    if (count == 1) return ConstrainedBox(constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height*.65).clamp(160.0,520.0).toDouble()),child: _tile(0,true));
     return Column(children: [
       for (var row = 0; row < (count + 1) ~/ 2; row++) Padding(padding: EdgeInsets.only(top: row == 0 ? 0 : 6),
         child: SizedBox(height: 185,child: Row(children: [
