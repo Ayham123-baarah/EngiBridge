@@ -120,7 +120,7 @@ describe('ProjectsService', () => {
     await service.removeMember(id,'member',ownerId);
     expect(projectMember.updateMany).toHaveBeenCalledWith({
       where:{id:'member',projectId:id,status:'ACCEPTED',userId:{not:ownerId},project:{ownerId,archivedAt:null}},
-      data:{status:'DECLINED',respondedAt:expect.any(Date)},
+      data:{status:'DECLINED',respondedAt:expect.any(Date),endedByOwner:true},
     });
     project.findFirst.mockResolvedValueOnce(null);
     await expect(service.removeMember(id,'member','stranger')).rejects.toThrow('Project not found');

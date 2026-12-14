@@ -424,7 +424,7 @@ export class ProjectsService {
   async leave(memberId: string, userId: string) {
     const changed = await this.prisma.projectMember.updateMany({
       where: { id: memberId, userId, status: 'ACCEPTED', project: { archivedAt: null } },
-      data: { status: 'DECLINED', respondedAt: new Date() },
+      data: { status: 'DECLINED', respondedAt: new Date(), endedByOwner: false },
     });
     if (changed.count !== 1) throw new NotFoundException('Membership is no longer available');
     return { left: true };
@@ -444,7 +444,7 @@ export class ProjectsService {
     const changed = await this.prisma.projectMember.updateMany({
       where: { id: memberId, projectId: id, status: 'ACCEPTED', userId: { not: ownerId },
         project: { ownerId, archivedAt: null } },
-      data: { status: 'DECLINED', respondedAt: new Date() },
+      data: { status: 'DECLINED', respondedAt: new Date(), endedByOwner: true },
     });
     if (changed.count !== 1) throw new NotFoundException('Membership is no longer available');
     return { removed: true };

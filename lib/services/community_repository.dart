@@ -46,10 +46,13 @@ class CommunityRepository {
   Future<void> removeAttachment(String postId, String id) async {
     await _session.authorizedRequest('DELETE', '$_root/$postId/attachments/$id');
   }
-  Future<Map<String,dynamic>> activity() => _session.authorizedRequest('GET', '/community/activity');
+  Future<Map<String,dynamic>> activity() => _session.authorizedRequest('GET', '/notifications/activity');
+  Future<void> markActivityItemRead(String eventKey, String createdAt) async {
+    await _session.authorizedRequest('PUT', '/notifications/activity/read', body:{'eventKey':eventKey,'createdAt':createdAt});
+  }
   Future<int> unreadActivityCount() async => (await activity())['unread'] as int;
   Future<void> markActivityRead(String through) async {
-    await _session.authorizedRequest('PUT', '/community/activity/read', body: {'through': through});
+    await _session.authorizedRequest('PUT', '/notifications/activity/read-all', body: {'through': through});
   }
   Future<void> repost(String id) async {
     await _session.authorizedRequest('POST', '$_root/$id/repost');

@@ -171,7 +171,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       },
     )..start();
     _invitations = UnreadMessagesCounter(
-      interval: const Duration(seconds: 20), onLoaded: _onInvitationSound,
+      interval: const Duration(seconds: 8), onLoaded: _onInvitationSound,
       load: () async {
         final rows = await const HardwareProjectsRepository().invitations();
         return rows.where((row) => row['status'] == 'PENDING').length;
@@ -180,7 +180,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         identical(authSession.user, sessionUser) &&
         messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
     )..start();
-    _communityUnread = UnreadMessagesCounter(interval: const Duration(seconds: 30), onLoaded: _onCommunitySound,
+    _communityUnread = UnreadMessagesCounter(interval: const Duration(seconds: 8), onLoaded: _onCommunitySound,
       load: CommunityRepository().unreadActivityCount,
       canRefresh: () => mounted && !_isSigningOut && sessionUser != null &&
         identical(authSession.user,sessionUser) && messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
@@ -217,18 +217,37 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   int? _lastCommunityCount, _lastInvitationCount;
+  void _showActivityToast(String en,String ar) {
+    if (!mounted || _notificationsOpen || _isSigningOut ||
+        !(ModalRoute.isCurrentOf(context) ?? false) ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content:Text(context.isArabic ? ar : en),
+      action:SnackBarAction(label:context.isArabic ? 'عرض' : 'View',onPressed:()=>unawaited(_quickNotifications())),
+      duration:const Duration(seconds:3)));
+  }
   void _onCommunitySound(int count) {
-    if (_lastCommunityCount != null && count>_lastCommunityCount!) { soundService.play(EngiSound.notification); }
+    if (_lastCommunityCount != null && count>_lastCommunityCount!) {
+      soundService.play(EngiSound.notification);
+      _showActivityToast('You have new activity','لديك إشعار جديد');
+    }
     _lastCommunityCount=count;
   }
   void _onInvitationSound(int count) {
-    if (_lastInvitationCount != null && count>_lastInvitationCount!) { soundService.play(EngiSound.notification); }
+    if (_lastInvitationCount != null && count>_lastInvitationCount!) {
+      soundService.play(EngiSound.notification);
+      _showActivityToast('You have a new project invitation','لديك دعوة مشروع جديدة');
+    }
     _lastInvitationCount=count;
   }
   void _onMessageEvent(Map<String, dynamic> event) {
     if (!mounted || !identical(authSession.user, _realtimeOwner)) return;
     if (event['type'] == 'ready' || event['type'] == 'changed') {
       unawaited(_unread.refresh());
+      unawaited(_invitations.refresh());
+    }
+    if (event['type'] == 'activity_changed' || event['type'] == 'ready') {
+      unawaited(_communityUnread.refresh());
       unawaited(_invitations.refresh());
     }
     if (event['type'] == 'changed' && event['incoming'] == true && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -534,6 +553,45 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openActivity(Map<String,dynamic> item) async {
+    final owner = authSession.user;
+    if (owner == null || !mounted) return;
+    final kind = item['kind'];
+    final projectId = item['projectId'];
+    final listingId = item['listingId'];
+    final postId = item['postId'];
+    try {
+      if (projectId is String) {
+        if (kind == 'TEAM_REMOVED') {
+          _openAccountSection(AccountSection.projects);
+          return;
+        }
+        const repo = HardwareProjectsRepository();
+        final mine = kind == 'PROJECT_REJECTED' || kind == 'PROJECT_HIDDEN' ||
+          kind == 'TEAM_ACCEPTED' || kind == 'TEAM_DECLINED' || kind == 'TEAM_LEFT';
+        final project = await repo.detail(projectId,mine:mine);
+        if (!mounted || !identical(owner,authSession.user)) return;
+        _openProjectDetail(project,mine);
+      } else if (listingId is String) {
+        if (kind == 'LISTING_REJECTED') {
+          _openAccountSection(AccountSection.listings);
+        } else {
+          _openCatalogComponent('listing:$listingId');
+        }
+      } else if (postId is String) {
+        await openCommunityView(context,postId:postId);
+      } else if (kind == 'FOLLOW' && item['author'] is Map) {
+        final id = (item['author'] as Map)['id'];
+        if (id is String) { await _openMemberProfile(id); }
+      }
+    } catch (_) {
+      if (mounted && identical(owner,authSession.user)) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:Text(
+          context.isArabic ? 'المحتوى غير متاح حالياً.' : 'This content is no longer available.')));
+      }
+    }
+  }
+
   Future<void> _quickNotifications() async {
     if (_panelOpen) return;
     final owner = authSession.user;
@@ -545,9 +603,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _notificationsOpen = true;
       if (_messagesOpen) _messengerMinimized = true;
     });
-    String? result;
+    Object? result;
     try {
-      result = await showGeneralDialog<String>(context: context,
+      result = await showGeneralDialog<Object>(context: context,
         barrierDismissible: true,
         barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
         barrierColor: Colors.black.withValues(alpha: .10),
@@ -564,6 +622,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 onReadChanged: () => unawaited(_unread.refresh()),
                 onClose: () => Navigator.pop(routeContext),
                 onOpenConversation: (id) => Navigator.pop(routeContext, id),
+                onOpenActivity: (item) async {
+                  if (routeContext.mounted) { Navigator.pop(routeContext,item); }
+                },
               ))),
           )),
         transitionBuilder: (_, animation, _, child) => SlideTransition(
@@ -576,7 +637,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (mounted) setState(() => _notificationsOpen = false);
     }
     if (!mounted || !identical(authSession.user, owner)) return;
-    if (result != null) await _openNotificationChat(result);
+    if (result is String) { await _openNotificationChat(result); }
+    if (result is Map<String,dynamic>) { await _openActivity(result); }
   }
 
   Widget _globalHeader(bool compact) => FutureBuilder<UserProfile>(
@@ -694,7 +756,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       6 => MessagingActivityScreen(repository: MessagingRepository(), realtime: messagingRealtime,
         onOpenConversation: _openNotificationChat, unreadCount: _unread, communityUnread: _communityUnread,
         onCommunityReadChanged: () => unawaited(_communityUnread.refresh()),
-        onProjectInvitationsChanged: _projectsChanged),
+        onProjectInvitationsChanged: _projectsChanged,onOpenActivity:_openActivity),
       7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects,
         onOpenProfile: (id) => unawaited(_openMemberProfile(id)), avatarUrl: _identity?.avatarUrl,
         onOpenReference: (kind, id) async {

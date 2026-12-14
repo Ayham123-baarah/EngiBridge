@@ -2,6 +2,7 @@ import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Server } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
+import { ActivityListener } from './activity-listener.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 type Client = { socket: WebSocket; token?: string; userId?: string; watch?: string;
@@ -13,6 +14,7 @@ export class MessagingRealtimeService implements OnModuleDestroy {
   private readonly clients = new Set<Client>();
   private wss?: WebSocketServer;
   private sweep?: ReturnType<typeof setInterval>;
+  private readonly activityListener = new ActivityListener(id=>this.activityChanged(id));
   constructor(private readonly jwt: JwtService, private readonly prisma: PrismaService) {}
 
   attach(server: Server, allowOrigin: (origin: string | undefined) => boolean) {
@@ -52,6 +54,7 @@ export class MessagingRealtimeService implements OnModuleDestroy {
       }
     }, 5000);
     this.sweep.unref();
+    this.activityListener.start();
   }
 
   private send(client: Client, value: object) {
@@ -168,7 +171,16 @@ export class MessagingRealtimeService implements OnModuleDestroy {
     }
   }
 
+  private activityChanged(id:string) {
+    for (const client of this.clients) {
+      if (client.userId!==id) continue;
+      void this.authorized(client).then(()=>this.send(client,{type:'activity_changed'}))
+        .catch(()=>client.socket.close(1008));
+    }
+  }
+
   onModuleDestroy() {
+    this.activityListener.stop();
     if (this.sweep) clearInterval(this.sweep);
     for (const client of this.clients) client.socket.terminate();
     this.wss?.close();

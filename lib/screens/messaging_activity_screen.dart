@@ -42,13 +42,14 @@ String notificationDay(DateTime? date,DateTime now,{bool arabic=false}) {
 /// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
   const MessagingActivityScreen({super.key, required this.repository, this.realtime,
-    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose, this.onReadChanged, this.communityUnread, this.onCommunityReadChanged});
+    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose, this.onReadChanged, this.communityUnread, this.onCommunityReadChanged, this.onOpenActivity});
   final MessagingRepository repository;
   final MessagingRealtime? realtime;
   final bool moderation;
   final ValueChanged<String>? onOpenConversation;
   final ValueListenable<int>? unreadCount, communityUnread;
   final VoidCallback? onCommunityReadChanged;
+  final Future<void> Function(Map<String,dynamic>)? onOpenActivity;
   final VoidCallback? onProjectInvitationsChanged, onClose, onReadChanged;
   @override
   State<MessagingActivityScreen> createState() => _MessagingActivityScreenState();
@@ -77,7 +78,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     if (!widget.moderation) {
       unawaited(_loadInvitations());
       unawaited(_loadCommunity());
-      _communityTimer = Timer.periodic(const Duration(seconds:30), (_) {
+      _communityTimer = Timer.periodic(const Duration(seconds:8), (_) {
         if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
             (ModalRoute.isCurrentOf(context) ?? false)) {
           unawaited(_loadCommunity());
@@ -87,6 +88,11 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
         if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
             (event['type'] == 'changed' || event['type'] == 'ready')) {
           unawaited(_load(silent: true));
+        }
+        if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
+            (event['type'] == 'activity_changed' || event['type'] == 'ready')) {
+          unawaited(_loadCommunity());
+          unawaited(_loadInvitations());
         }
       });
       _timer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -141,6 +147,27 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     }
   }
 
+  Future<void> _openActivity(Map<String,dynamic> item) async {
+    if (!mounted || !identical(authSession.user,_owner)) return;
+    if (item['unread']==true) {
+      try {
+        await _communityRepo.markActivityItemRead(item['id'] as String,item['createdAt'] as String);
+        if (!mounted || !identical(authSession.user,_owner)) return;
+        setState(() {
+          _communityItems = _communityItems.map((row)=>row['id']==item['id'] &&
+            row['createdAt']==item['createdAt'] ? {...row,'unread':false} : row).toList();
+        });
+        widget.onCommunityReadChanged?.call();
+      } catch (_) { /* A temporary read failure must not block navigation. */ }
+    }
+    if (!mounted || !identical(authSession.user,_owner)) return;
+    final open = widget.onOpenActivity;
+    final hasTarget = item['projectId'] is String || item['listingId'] is String ||
+      item['postId'] is String || item['kind'] == 'FOLLOW';
+    if (open != null && hasTarget) { await open(item); }
+    if (mounted) { unawaited(_loadCommunity()); }
+  }
+
   Future<void> _markCommunityRead() async {
     final snapshot = _communitySnapshot;
     if (snapshot == null || _communityMarking || _communityLoading || !identical(authSession.user,_owner)) return;
@@ -153,7 +180,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_text('Unable to mark community activity as read.','تعذر تحديد نشاط المجتمع كمقروء.'))));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_text('Unable to mark activity as read.','تعذر تحديد النشاط كمقروء.'))));
       }
     } finally {
       if (mounted) {
@@ -262,8 +289,9 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     final items = widget.moderation ? grouped : <Map<String,dynamic>>[
       if (_category == 'all' || _category == 'messages')
         for (final row in messages) {...row,'activitySource':'messages'},
-      if (_category == 'all' || _category == 'community')
-        for (final row in community) {...row,'activitySource':'community'},
+      for (final row in community)
+        if (_category == 'all' || _category == (row['category'] ?? 'community'))
+          {...row,'activitySource':'community'},
     ];
     if (!widget.moderation) {
       items.sort((a,b) => ('${b['createdAt']}').compareTo('${a['createdAt']}'));
@@ -313,9 +341,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                     icon:Icon(Icons.tune,color:_category=='all'?theme.colorScheme.onSurfaceVariant:theme.colorScheme.secondary),
                     onSelected:(value)=>setState(()=>_category=value),
                     itemBuilder:(ctx)=>[for(final entry in {'all':_text('All activity','كل النشاط'),'community':_text('Community','المجتمع'),
-                      'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}.entries)
+                      'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع'),
+                      'marketplace':_text('Marketplace','السوق'),'system':_text('System & reports','النظام والبلاغات')}.entries)
                       CheckedPopupMenuItem(value:entry.key,checked:_category==entry.key,child:Text(entry.value))]),
-                  if (_category != 'projects') PopupMenuButton<String>(tooltip:_text('Mark as read','تحديد كمقروء'),
+                  PopupMenuButton<String>(tooltip:_text('Mark as read','تحديد كمقروء'),
                     icon:const Icon(Icons.done_all),onSelected:(value) {
                       if(value=='messages') { unawaited(_markRecentRead()); }
                       if(value=='community') { unawaited(_markCommunityRead()); }
@@ -323,16 +352,18 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                       if(_category=='all'||_category=='messages') PopupMenuItem(value:'messages',
                         enabled:!_marking&&!_loading&&_items.any((r)=>r['readAt']==null),
                         child:Text(_text('Mark messages read','تحديد الرسائل كمقروءة'))),
-                      if(_category=='all'||_category=='community') PopupMenuItem(value:'community',
+                      if(_category!='messages') PopupMenuItem(value:'community',
                         enabled:!_communityMarking&&!_communityLoading&&_communityItems.any((r)=>r['unread']==true),
-                        child:Text(_text('Mark community read','تحديد نشاط المجتمع كمقروء'))),
+                        child:Text(_text('Mark all activity read','تحديد كل النشاط كمقروء'))),
                     ]),
                 ]),
                 if (_category != 'all') Padding(padding:const EdgeInsets.only(top:4),child:Text(_text('Filter: ','التصفية: ')+
-                  ({'community':_text('Community','المجتمع'),'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}[_category] ?? ''),style:theme.textTheme.labelSmall)),
+                  ({'community':_text('Community','المجتمع'),'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع'),
+                    'marketplace':_text('Marketplace','السوق'),'system':_text('System & reports','النظام والبلاغات')}[_category] ?? ''),style:theme.textTheme.labelSmall)),
                 Padding(padding:const EdgeInsets.only(top:4),child:_countLabel(
                     (_category=='all'||_category=='messages'?_items.where((r)=>r['readAt']==null).length:0)+
-                    (_category=='all'||_category=='community'?_communityItems.where((r)=>r['unread']==true).length:0)+
+                    _communityItems.where((r)=>r['unread']==true &&
+                      (_category=='all'||_category==(r['category']??'community'))).length+
                     (_category=='all'||_category=='projects'?(_pendingInvitations??0):0))),
 
               ],
@@ -340,10 +371,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
             const Divider(height: 1),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
             if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
-            if (!widget.moderation && _communityLoading && (_category == 'all' || _category == 'community'))
+            if (!widget.moderation && _communityLoading && _category != 'messages')
               const LinearProgressIndicator(minHeight:2),
-            if (!widget.moderation && _communityFailed && (_category == 'all' || _category == 'community'))
-              TextButton(onPressed:_loadCommunity,child:Text(_text('Community activity unavailable. Retry','تعذر تحميل نشاط المجتمع. حاول مجدداً'))),
+            if (!widget.moderation && _communityFailed && _category != 'messages')
+              TextButton(onPressed:_loadCommunity,child:Text(_text('Activity unavailable. Retry','تعذر تحميل النشاط. حاول مجدداً'))),
             Expanded(child: items.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(widget.moderation ? Icons.flag_outlined : Icons.notifications_none, size: 46, color: theme.colorScheme.secondary),
@@ -362,7 +393,8 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                     ));
                   }
                   if (item['activitySource'] == 'community') {
-                    return CommunityActivityTile(item:item,onReturned: () => unawaited(_loadCommunity()));
+                    return CommunityActivityTile(item:item,onOpen:widget.onOpenActivity == null ? null : _openActivity,
+                      onReturned: () => unawaited(_loadCommunity()));
                   }
                   if (item['activitySource'] == 'projects') {
                     final pending = _pendingInvitations ?? 0;
