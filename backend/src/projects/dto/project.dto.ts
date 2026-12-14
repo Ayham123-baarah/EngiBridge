@@ -96,3 +96,14 @@ export class RespondProjectInvitationDto {
   @IsBoolean()
   accept!: boolean;
 }
+
+export class LikeProjectDto {
+  @IsBoolean()
+  liked!: boolean;
+}
+
+export class ProjectLikesQuery {
+  @ValidateIf((_object, value) => value !== undefined)
+  @Type(() => Number) @IsInt() @Min(1) @Max(500)
+  page?: number;
+}

@@ -24,6 +24,7 @@ function fixture() {
   const projectReaction = {
     findMany: vi.fn().mockResolvedValue([{ projectId: id }]),
     upsert: vi.fn().mockResolvedValue({}), deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    count: vi.fn().mockResolvedValue(0),
   };
   const projectMember = { create: vi.fn().mockResolvedValue({}), findMany: vi.fn().mockResolvedValue([]),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }), deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
@@ -33,6 +34,56 @@ function fixture() {
 }
 
 describe('ProjectsService', () => {
+  it('sets an authenticated project like idempotently without modifying saves', async () => {
+    const { service, project, projectReaction } = fixture();
+    projectReaction.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+    await expect(service.setLiked(id, ownerId, true)).resolves.toEqual({count: 3, liked: true});
+    expect(project.findFirst).toHaveBeenCalledWith({
+      where: { id, status: 'APPROVED', archivedAt: null, publishedAt: { not: null },
+        owner: { status: 'ACTIVE', emailVerifiedAt: { not: null },
+          communityBlocks: { none: { blockedId: ownerId } }, communityBlockedBy: { none: { blockerId: ownerId } } } },
+      select: { id: true },
+    });
+    const key = { projectId: id, userId: ownerId, type: 'LIKE' };
+    expect(projectReaction.upsert).toHaveBeenCalledWith({
+      where: { projectId_userId_type: key }, create: key, update: {},
+    });
+    projectReaction.count.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+    await expect(service.setLiked(id, ownerId, false)).resolves.toEqual({count: 2, liked: false});
+    expect(projectReaction.deleteMany).toHaveBeenCalledWith({where: key});
+  });
+
+  it('rejects likes and liker reads on unavailable or blocked projects', async () => {
+    const { service, project, projectReaction } = fixture();
+    project.findFirst.mockResolvedValue(null);
+    await expect(service.setLiked(id, ownerId, true)).rejects.toThrow('Project not found');
+    await expect(service.setLiked(id, ownerId, false)).rejects.toThrow('Project not found');
+    await expect(service.likeState(id, ownerId)).rejects.toThrow('Project not found');
+    await expect(service.likes(id, ownerId)).rejects.toThrow('Project not found');
+    expect(projectReaction.upsert).not.toHaveBeenCalled();
+    expect(projectReaction.deleteMany).not.toHaveBeenCalled();
+    expect(projectReaction.count).not.toHaveBeenCalled();
+    expect(projectReaction.findMany).not.toHaveBeenCalled();
+  });
+
+  it('counts and lists only visible verified likers, not saved reactions', async () => {
+    const { service, projectReaction } = fixture();
+    const user = {id: 'liker', name: 'Liker', username: 'liker', status: 'ACTIVE', photos: []};
+    const visible = {status: 'ACTIVE', emailVerifiedAt: {not: null},
+      communityBlocks: {none: {blockedId: ownerId}}, communityBlockedBy: {none: {blockerId: ownerId}}};
+    const where = {projectId: id, type: 'LIKE', user: visible};
+    projectReaction.count.mockResolvedValueOnce(21).mockResolvedValueOnce(0);
+    await expect(service.likeState(id, ownerId)).resolves.toEqual({count: 21, liked: false});
+    expect(projectReaction.count).toHaveBeenNthCalledWith(1, {where});
+    expect(projectReaction.count).toHaveBeenNthCalledWith(2, {where: {...where, userId: ownerId}});
+    projectReaction.findMany.mockResolvedValue(Array.from({length: 21}, () => ({user})));
+    const result = await service.likes(id, ownerId, 2);
+    expect(projectReaction.findMany).toHaveBeenCalledWith(expect.objectContaining({where, skip: 20, take: 21}));
+    expect(result.hasMore).toBe(true);
+    expect(result.items).toHaveLength(20);
+    expect(result.items[0]).toEqual({id: 'liker', name: 'Liker', username: 'liker', avatarUrl: null});
+  });
+
   it('invites a verified member only as the owner and never auto-accepts', async () => {
     const { service, project, projectMember, user } = fixture();
     await service.invite(id, ownerId, 'student@example.com');

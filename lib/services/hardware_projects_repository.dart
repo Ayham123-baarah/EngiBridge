@@ -94,6 +94,16 @@ class HardwareProjectsRepository {
       body: {'saved': saved});
   }
 
+  Future<Map<String, dynamic>> likeState(String id) =>
+    authSession.authorizedRequest('GET', '/projects/${Uri.encodeComponent(id)}/like');
+
+  Future<Map<String, dynamic>> setLiked(String id, bool liked) =>
+    soundService.feedback(() => authSession.authorizedRequest('PUT',
+      '/projects/${Uri.encodeComponent(id)}/like', body: {'liked': liked}), EngiSound.interaction);
+
+  Future<Map<String, dynamic>> likes(String id, {int page = 1}) =>
+    authSession.authorizedRequest('GET', '/projects/${Uri.encodeComponent(id)}/likes?page=$page');
+
   Future<HardwareProject> detail(String id, {bool mine = false}) async {
     final route = '/projects/${mine ? 'mine/' : ''}${Uri.encodeComponent(id)}';
     final data = mine ? await authSession.authorizedRequest('GET', route) : await publicRequest(route);

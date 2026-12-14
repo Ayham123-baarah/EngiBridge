@@ -20,6 +20,8 @@ import 'components_screen.dart';
 import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
 import '../design_system/widgets/project_save_button.dart';
+import '../design_system/widgets/project_like_control.dart';
+import '../services/auth_session.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -989,6 +991,14 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
           if (p.status == null) _tag('Engineering project'),
           if (p.status != null) _tag(hardwareProjectStatusLabel(p.status!)),
         ])),
+        if (authSession.isAuthenticated && (p.status == null || p.status == 'APPROVED')) ...[
+          const SizedBox(width: 8),
+          ProjectLikeControl(key: ValueKey('like-${p.id}'), repository: widget.repository,
+            projectId: p.id, onOpenProfile: (id) => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: id,
+                favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+                onSavedChanged: widget.onSavedChanged)))),
+        ],
         if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
           const SizedBox(width: 8),
           ProjectSaveButton(store: widget.projectFavorites!, projectId: p.id,

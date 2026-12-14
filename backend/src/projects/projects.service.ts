@@ -39,6 +39,13 @@ const publicWhere: Prisma.ProjectWhereInput = {
   owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
 };
 
+// Keep social interactions consistent with the community's mutual block policy.
+const visibleLiker = (actor: string): Prisma.UserWhereInput => ({
+  ...activeMemberUser,
+  communityBlocks: { none: { blockedId: actor } },
+  communityBlockedBy: { none: { blockerId: actor } },
+});
+
 @Injectable()
 export class ProjectsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -119,6 +126,56 @@ export class ProjectsService {
       });
     }
     return { saved };
+  }
+
+  private async requireLikeableProject(id: string, actor: string) {
+    const project = await this.prisma.project.findFirst({
+      where: { id, ...publicWhere, owner: visibleLiker(actor) }, select: { id: true },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+  }
+
+  private async readLikeState(id: string, actor: string) {
+    const where: Prisma.ProjectReactionWhereInput = {
+      projectId: id, type: 'LIKE', user: visibleLiker(actor),
+    };
+    const [count, mine] = await Promise.all([
+      this.prisma.projectReaction.count({ where }),
+      this.prisma.projectReaction.count({ where: { ...where, userId: actor } }),
+    ]);
+    return { count, liked: mine > 0 };
+  }
+
+  async likeState(id: string, actor: string) {
+    await this.requireLikeableProject(id, actor);
+    return this.readLikeState(id, actor);
+  }
+
+  async setLiked(id: string, actor: string, liked: boolean) {
+    await this.requireLikeableProject(id, actor);
+    if (liked) {
+      await this.prisma.projectReaction.upsert({
+        where: { projectId_userId_type: { projectId: id, userId: actor, type: 'LIKE' } },
+        create: { projectId: id, userId: actor, type: 'LIKE' }, update: {},
+      });
+    } else {
+      await this.prisma.projectReaction.deleteMany({
+        where: { projectId: id, userId: actor, type: 'LIKE' },
+      });
+    }
+    return this.readLikeState(id, actor);
+  }
+
+  async likes(id: string, actor: string, page = 1) {
+    await this.requireLikeableProject(id, actor);
+    const limit = 20;
+    const rows = await this.prisma.projectReaction.findMany({
+      where: { projectId: id, type: 'LIKE', user: visibleLiker(actor) },
+      orderBy: [{ createdAt: 'desc' }, { userId: 'asc' }],
+      skip: (page - 1) * limit, take: limit + 1,
+      select: { user: { select: memberPhotoSelect } },
+    });
+    return { items: rows.slice(0, limit).map(row => presentMember(row.user)), hasMore: rows.length > limit };
   }
 
   async detail(id: string) {

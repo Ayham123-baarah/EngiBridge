@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto, InviteProjectMemberDto, RespondProjectInvitationDto } from './dto/project.dto.js';
+import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto, LikeProjectDto, ProjectLikesQuery, InviteProjectMemberDto, RespondProjectInvitationDto } from './dto/project.dto.js';
 import { ProjectsService } from './projects.service.js';
 
 type AuthRequest = Request & { user: { sub: string; role: string } };
@@ -57,6 +57,27 @@ export class ProjectsController {
   @UseGuards(JwtAuthGuard)
   save(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: SaveProjectDto) {
     return this.projects.setSaved(id, req.user.sub, body.saved);
+  }
+
+  @Get(':id/like')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  likeState(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.projects.likeState(id, req.user.sub);
+  }
+
+  @Put(':id/like')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  like(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: LikeProjectDto) {
+    return this.projects.setLiked(id, req.user.sub, body.liked);
+  }
+
+  @Get(':id/likes')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  likes(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Query() query: ProjectLikesQuery) {
+    return this.projects.likes(id, req.user.sub, query.page);
   }
 
   @Get('invitations')
