@@ -212,7 +212,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
             final other = chat.otherParticipant(widget.viewerId);
             final last = chat.lastMessage;
             final preview = last?.type == ChatMessageType.listing
-                ? last?.listing?.title ?? 'Listing unavailable' : last?.body ?? '';
+                ? last?.listing?.title ?? 'Listing unavailable'
+                : sharedProjectMessageId(last?.body ?? '') != null
+                  ? (context.isArabic ? 'مشروع هندسي مشارك' : 'Shared a project') : last?.body ?? '';
             final selected = _selected?.id == chat.id;
             final accent = theme.colorScheme.secondary;
             final stamp = _chatDate(context, chat.updatedAt);
@@ -832,7 +834,7 @@ class _MessageBubble extends StatelessWidget {
     final time = TimeOfDay.fromDateTime(message.createdAt.toLocal()).format(context);
     final postId = message.type == ChatMessageType.text ? communityPostMessageId(message.body) : null;
     final projectId = message.type == ChatMessageType.text
-      ? RegExp(r'^engibridge:project:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$').firstMatch(message.body)?.group(1) : null;
+      ? sharedProjectMessageId(message.body) : null;
     return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),

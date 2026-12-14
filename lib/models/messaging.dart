@@ -135,3 +135,7 @@ class ChatPage<T> {
     );
   }
 }
+
+String? sharedProjectMessageId(String body) => RegExp(
+  r'^engibridge:project:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$'
+).firstMatch(body)?.group(1);

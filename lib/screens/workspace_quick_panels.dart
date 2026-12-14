@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/engi_localization.dart';
 
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
@@ -108,7 +109,8 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
             final other = chat.otherParticipant(widget.viewerId);
             final last = chat.lastMessage;
             final preview = last == null ? 'Start a conversation' :
-              last.type == ChatMessageType.listing ? 'Shared a listing' : last.body;
+              last.type == ChatMessageType.listing ? 'Shared a listing' :
+              sharedProjectMessageId(last.body) != null ? (context.isArabic ? 'مشروع هندسي مشارك' : 'Shared a project') : last.body;
             return ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
