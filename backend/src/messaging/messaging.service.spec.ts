@@ -98,3 +98,21 @@ describe('MessagingService — direct conversations', () => {
     await expect(service.getConversation(a, conversationId)).rejects.toThrow('Conversation not found');
   });
 });
+
+describe('MessagingService — moderator report history', () => {
+  it('paginates resolved metadata without fetching conversation content', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValue(4);
+    const service = new MessagingService({
+      chatReport:{findMany,count},user:{findMany:vi.fn().mockResolvedValue([])},
+    } as unknown as PrismaService);
+    const result = await service.reports('ADMIN',{status:'resolved',page:2});
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where:{resolvedAt:{not:null}},skip:20,take:21,
+      select:{id:true,reporterId:true,reportedId:true,reason:true,detail:true,createdAt:true,resolvedAt:true},
+    }));
+    expect(result).toEqual({items:[],pendingCount:4,hasMore:false});
+    await expect(service.reports('USER',{status:'resolved'})).rejects.toThrow();
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+});

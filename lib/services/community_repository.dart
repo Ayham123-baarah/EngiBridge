@@ -67,6 +67,10 @@ class CommunityRepository {
     await _session.authorizedRequest('POST', '/community/$kind/$id/report',
       body: {'reason': reason, 'detail': detail});
   }
+  Future<Map<String, dynamic>> reportPage({required String scope, bool resolved = false, int page = 1}) =>
+    _session.authorizedRequest('GET', Uri(path: '/community/reports', queryParameters: {
+      'scope': scope, 'status': resolved ? 'resolved' : 'pending', 'page': '$page',
+    }).toString());
   Future<Map<String, dynamic>> reports() => _session.authorizedRequest('GET', '/community/reports');
   Future<void> resolveReport(String id, String action) async {
     await _session.authorizedRequest('PATCH', '/community/reports/$id', body: {'action': action});

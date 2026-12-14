@@ -8,6 +8,7 @@ import { ShareListingDto } from './dto/share-listing.dto.js';
 import { MarkReadDto } from './dto/mark-read.dto.js';
 import { RecipientSearchDto } from './dto/recipient-search.dto.js';
 import { SetBlockDto, ChatReportDto } from './dto/chat-safety.dto.js';
+import { ChatReportsQuery } from './dto/chat-reports-query.dto.js';
 import { MessagingService } from './messaging.service.js';
 
 type AuthenticatedRequest = Request & { user: { sub: string; role: string } };
@@ -57,7 +58,7 @@ export class MessagingController {
 
   @Get('reports')
   @Header('Cache-Control', 'private, no-store')
-  reports(@Req() req: AuthenticatedRequest) { return this.messaging.reports(req.user.role); }
+  reports(@Req() req: AuthenticatedRequest, @Query() query: ChatReportsQuery) { return this.messaging.reports(req.user.role, query); }
 
   @Patch('reports/:id/resolve')
   @Header('Cache-Control', 'private, no-store')

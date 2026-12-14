@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { searchMembers } from '../auth/member-identity.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { ChatReportsQuery } from './dto/chat-reports-query.dto.js';
 import { MessagingRealtimeService } from './messaging-realtime.service.js';
 
 const publicParticipant = {
@@ -358,16 +359,23 @@ export class MessagingService {
     if (role !== 'ADMIN' && role !== 'OWNER') throw new ForbiddenException('Moderator required');
   }
 
-  async reports(role: string) {
+  async reports(role: string, query: ChatReportsQuery = {}) {
     this.requireModerator(role);
-    const rows = await this.prisma.chatReport.findMany({
-      where: { resolvedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 50,
-      select: { id: true, reporterId: true, reportedId: true, reason: true, detail: true, createdAt: true },
-    });
+    const resolved = query.status === 'resolved';
+    const size = 20;
+    const [rows, pendingCount] = await Promise.all([
+      this.prisma.chatReport.findMany({
+        where: { resolvedAt: resolved ? {not:null} : null },
+        orderBy: resolved ? [{resolvedAt:'desc'},{id:'desc'}] : [{createdAt:'asc'},{id:'asc'}],
+        skip: ((query.page ?? 1)-1)*size, take: size+1,
+        select: { id:true, reporterId:true, reportedId:true, reason:true, detail:true, createdAt:true, resolvedAt:true },
+      }),
+      this.prisma.chatReport.count({where:{resolvedAt:null}}),
+    ]);
     const ids = [...new Set(rows.flatMap(row => [row.reporterId, row.reportedId]))];
     const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
     const names = new Map(users.map(user => [user.id, user.name]));
-    return { items: rows.map(row => ({ ...row, reporterName: names.get(row.reporterId), reportedName: names.get(row.reportedId) })) };
+    return { pendingCount, hasMore: rows.length>size, items: rows.slice(0,size).map(row => ({ ...row, reporterName: names.get(row.reporterId), reportedName: names.get(row.reportedId) })) };
   }
 
   async resolveReport(actorId: string, role: string, id: string) {

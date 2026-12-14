@@ -786,6 +786,8 @@ const engiArabic = <String, String>{
   "Loading featured project": "جارٍ تحميل المشروع المميز",
   "Explore project": "استكشف المشروع",
   "Chat reports": "بلاغات المحادثات",
+  "Reports Center": "مركز البلاغات",
+  "Review content reports": "مراجعة بلاغات المحتوى",
   "Total users": "إجمالي المستخدمين",
   "Pending listing reviews": "الإعلانات قيد المراجعة",
   "Active accounts": "الحسابات النشطة",

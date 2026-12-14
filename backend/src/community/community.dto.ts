@@ -42,7 +42,7 @@ export class CommunityReferenceQuery {
 }
 
 export class CommunityReportDto {
-  @IsIn(['SPAM','HARASSMENT','FRAUD','OTHER']) reason!: string;
+  @IsIn(['SPAM','HARASSMENT','FRAUD','INTELLECTUAL_PROPERTY','OTHER']) reason!: string;
   @IsOptional() @IsString() @MaxLength(500) detail?: string;
 }
 export class CommunityResolveDto {
@@ -51,4 +51,9 @@ export class CommunityResolveDto {
 
 export class CommunityActivityReadDto {
   @IsISO8601() through!: string;
+}
+
+export class ContentReportsQuery extends CommunityPageQuery {
+  @IsOptional() @IsIn(['community','projects']) scope?: 'community'|'projects';
+  @IsOptional() @IsIn(['pending','resolved']) status?: 'pending'|'resolved';
 }

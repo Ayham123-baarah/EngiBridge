@@ -3,7 +3,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { COMMUNITY_FILE_LIMIT, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CommunityActivityReadDto, CommunityReportDto, CommunityResolveDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
+import { ContentReportsQuery, CommunityActivityReadDto, CommunityReportDto, CommunityResolveDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
 import { CommunityService } from './community.service.js';
 
 type Actor = Request & { user: { sub: string; role: string } };
@@ -69,7 +69,7 @@ export class CommunityController {
   @Post('comments/:id/report')
   reportComment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) { return this.service.report(req.user.sub,'COMMENT',id,body); }
   @Get('reports') @Header('Cache-Control','private, no-store')
-  reports(@Req() req: Actor) { return this.service.reports(req.user.role); }
+  reports(@Req() req: Actor, @Query() query: ContentReportsQuery) { return this.service.reports(req.user.role,query); }
   @Patch('reports/:id')
   resolve(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityResolveDto) { return this.service.resolve(req.user.sub,req.user.role,id,body); }
 

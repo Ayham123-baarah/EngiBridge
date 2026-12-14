@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, HttpException, Injectable, Not
 import { prepareCommunityFile, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto, CommunityReportDto, CommunityResolveDto } from './community.dto.js';
+import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto, CommunityReportDto, CommunityResolveDto, ContentReportsQuery } from './community.dto.js';
 
 const active = { status: 'ACTIVE', emailVerifiedAt: { not: null } } as const;
 const authorSelect = { id: true, name: true, username: true, major: true,
@@ -348,10 +348,24 @@ export class CommunityService {
     if (role !== 'ADMIN' && role !== 'OWNER') throw new ForbiddenException('Moderator required');
   }
 
-  async reports(role: string) {
+  async reports(role: string, query: ContentReportsQuery = {}) {
     this.moderator(role);
-    const rows = await this.prisma.communityReport.findMany({where:{resolvedAt:null},orderBy:[{createdAt:'asc'},{id:'asc'}],take:50,
-      include:{reporter:{select:{name:true}}}});
+    const communityKinds = ['POST','COMMENT'];
+    const projectKinds = ['PROJECT','PROJ_COMMENT'];
+    const page = query.page ?? 1;
+    const size = 20;
+    const resolved = query.status === 'resolved';
+    const where: Prisma.CommunityReportWhereInput = {
+      resolvedAt: resolved ? {not:null} : null,
+      targetKind: {in: query.scope === 'community' ? communityKinds : query.scope === 'projects' ? projectKinds : [...communityKinds,...projectKinds]},
+    };
+    const [rows, communityPending, projectPending] = await Promise.all([
+      this.prisma.communityReport.findMany({where,
+        orderBy: resolved ? [{resolvedAt:'desc'},{id:'desc'}] : [{createdAt:'asc'},{id:'asc'}],
+        skip:(page-1)*size,take:size+1,include:{reporter:{select:{name:true}}}}),
+      this.prisma.communityReport.count({where:{resolvedAt:null,targetKind:{in:communityKinds}}}),
+      this.prisma.communityReport.count({where:{resolvedAt:null,targetKind:{in:projectKinds}}}),
+    ]);
     const posts = await this.prisma.communityPost.findMany({where:{id:{in:rows.filter(r=>r.targetKind==='POST').map(r=>r.targetId)}},
       select:{id:true,body:true,hiddenAt:true,author:{select:{name:true}},_count:{select:{attachments:true}}}});
     const comments = await this.prisma.communityComment.findMany({where:{id:{in:rows.filter(r=>r.targetKind==='COMMENT').map(r=>r.targetId)}},
@@ -364,7 +378,7 @@ export class CommunityService {
       where: {id:{in:rows.filter(r=>r.targetKind==='PROJ_COMMENT').map(r=>r.targetId)}},
       select: {id:true,body:true,hiddenAt:true,user:{select:{name:true}},project:{select:{title:true}}},
     });
-    return {items:rows.map(({reporter,...r})=>{
+    return {hasMore:rows.length>size, pendingCounts:{community:communityPending,projects:projectPending}, items:rows.slice(0,size).map(({reporter,...r})=>{
       const target = r.targetKind==='POST' ? posts.find(x=>x.id===r.targetId)
         : r.targetKind==='COMMENT' ? comments.find(x=>x.id===r.targetId)
         : r.targetKind==='PROJECT' ? projects.filter(x=>x.id===r.targetId).map(x=>({

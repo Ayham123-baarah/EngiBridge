@@ -8,9 +8,7 @@ import '../design_system/widgets/engi_brand.dart';
 import '../design_system/widgets/engi_sidebar_item.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import 'public_profile_screen.dart';
-import 'messaging_activity_screen.dart';
 import 'admin_project_reviews.dart';
-import '../services/messaging_repository.dart';
 import '../models/profile_identity.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -29,7 +27,7 @@ class NestAdministrationScreen extends StatefulWidget {
 class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _loading = false;
   String? _error;
-  int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0, _communityReportRevision = 0;
+  int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0;
   String _search = '';
   String _role = 'All roles', _status = 'All statuses';
   int? _category;
@@ -352,9 +350,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
-  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Chat reports', 'Project reviews', 'Community reports'];
+  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Reports Center', 'Project reviews'];
   static const _icons = [Icons.dashboard_outlined, Icons.people_outline, Icons.memory,
-    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined, Icons.forum_outlined];
+    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined];
 
   void _navigate(int index) {
     if (_busy || _loading) return;
@@ -801,7 +799,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height: 20),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         EngiText('Quick actions', style: Theme.of(context).textTheme.titleLarge),
-        for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), (context.isArabic ? 'مراجعة بلاغات المحتوى' : 'Review content reports', 9), ('Manage users', 1), ('Manage categories', 3)])
+        for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), ('Review content reports', 7), ('Manage users', 1), ('Manage categories', 3)])
           ListTile(leading: Icon(_icons[action.$2]), title: EngiText(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
         ListTile(leading: const Icon(Icons.add), title: const EngiText('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
       ])),
@@ -881,8 +879,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           IconButton(tooltip: 'Refresh administration',
             onPressed: _loading || _busy ? null : _tab == 7
                 ? () => setState(() => _reportRevision++) : _tab == 8
-                ? () => setState(() => _projectReviewRevision++) : _tab == 9
-                ? () => setState(() => _communityReportRevision++) : _reload,
+                ? () => setState(() => _projectReviewRevision++) : _reload,
             icon: const Icon(Icons.refresh)),
         ]),
         const SizedBox(height: 6),
@@ -894,11 +891,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           TextButton(onPressed: _reload, child: const EngiText('Retry')),
         ])) else if (!_loading) AbsorbPointer(absorbing: _busy, child: switch (_tab) {
           0 => _overview(), 1 => _usersView(), 2 => _catalogView(), 3 => _groupsView(false),
-          4 => _groupsView(true), 5 => _reviewView(), 7 => SizedBox(height: 560,
-            child: MessagingActivityScreen(repository: MessagingRepository(), moderation: true,
-              key: ValueKey(_reportRevision))),
-          8 => AdminProjectReviews(refreshVersion: _projectReviewRevision),
-          9 => AdminCommunityReports(key: ValueKey(_communityReportRevision)), _ => _auditView(),
+          4 => _groupsView(true), 5 => _reviewView(),
+          7 => AdminReportsCenter(key: ValueKey(_reportRevision)),
+          8 => AdminProjectReviews(refreshVersion: _projectReviewRevision), _ => _auditView(),
         }),
       ]);
       return Row(children: [

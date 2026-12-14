@@ -91,6 +91,10 @@ class MessagingRepository {
   Future<List<Map<String, dynamic>>> notifications() async =>
       _items(await _session.authorizedRequest('GET', '$_root/notifications'));
 
+  Future<Map<String, dynamic>> reportPage({bool resolved = false, int page = 1}) =>
+    _session.authorizedRequest('GET', Uri(path: '$_root/reports', queryParameters: {
+      'status': resolved ? 'resolved' : 'pending', 'page': '$page',
+    }).toString());
   Future<List<Map<String, dynamic>>> reports() async =>
       _items(await _session.authorizedRequest('GET', '$_root/reports'));
 

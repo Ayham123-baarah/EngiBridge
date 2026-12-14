@@ -3,6 +3,29 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { CommunityService, communityBody, communityTags, visiblePost, visibleMember } from './community.service.js';
 
 describe('CommunityService', () => {
+  it('separates project and community reports on the server, including resolved history', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const count = vi.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(7)
+      .mockResolvedValueOnce(3).mockResolvedValueOnce(7);
+    const empty = {findMany:vi.fn().mockResolvedValue([])};
+    const service = new CommunityService({
+      communityReport:{findMany,count},communityPost:empty,communityComment:empty,
+      project:empty,projectComment:empty,
+    } as unknown as PrismaService);
+    const result = await service.reports('ADMIN',{scope:'projects',status:'pending',page:2});
+    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where:{resolvedAt:null,targetKind:{in:['PROJECT','PROJ_COMMENT']}},skip:20,take:21,
+    }));
+    expect(result.pendingCounts).toEqual({community:3,projects:7});
+    expect(result.hasMore).toBe(false);
+    await service.reports('OWNER',{scope:'community',status:'resolved'});
+    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where:{resolvedAt:{not:null},targetKind:{in:['POST','COMMENT']}},skip:0,take:21,
+    }));
+    await expect(service.reports('USER',{scope:'projects',status:'resolved'})).rejects.toThrow('Moderator required');
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
+
   it('normalizes hashtags and validates content', () => {
     expect(communityTags('#FPGA #fpga #Arduino #هندسة')).toEqual(['fpga','arduino','هندسة']);
     expect(communityBody('  hello  ', 20)).toBe('hello');

@@ -46,7 +46,9 @@ class _ProjectReportDialogState extends State<_ProjectReportDialog> {
           items: [
             for (final (value, en, ar) in [
               ('SPAM', 'Spam', 'محتوى مزعج'), ('HARASSMENT', 'Harassment', 'مضايقة'),
-              ('FRAUD', 'Fraud', 'احتيال'), ('OTHER', 'Other', 'سبب آخر'),
+              ('FRAUD', 'Fraud', 'احتيال'),
+              ('INTELLECTUAL_PROPERTY', 'Stolen project / intellectual property', 'سرقة مشروع / ملكية فكرية'),
+              ('OTHER', 'Other', 'سبب آخر'),
             ]) DropdownMenuItem(value: value, child: Text(_tr(context, en, ar))),
           ],
           onChanged: (value) => setState(() => _reason = value ?? 'SPAM')),
