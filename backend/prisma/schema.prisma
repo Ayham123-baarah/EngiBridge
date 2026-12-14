@@ -60,6 +60,7 @@ model User {
   communityBlocks CommunityBlock[] @relation("CommunityBlocker")
   communityBlockedBy CommunityBlock[] @relation("CommunityBlocked")
   communityReports CommunityReport[]
+  communityActivitySeenAt DateTime?
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 }

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { CommunityPostType, CommunityReactionType } from '../generated/prisma/client.js';
 
 export class CommunityPostDto {
@@ -47,4 +47,8 @@ export class CommunityReportDto {
 }
 export class CommunityResolveDto {
   @IsIn(['DISMISS','HIDE']) action!: 'DISMISS' | 'HIDE';
+}
+
+export class CommunityActivityReadDto {
+  @IsISO8601() through!: string;
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
 import 'project_team_dialog.dart';
+import 'community_activity_panel.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import '../services/messaging_visibility.dart';
@@ -30,12 +31,13 @@ String notificationAge(DateTime date, DateTime now, {bool arabic = false}) {
 /// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
   const MessagingActivityScreen({super.key, required this.repository, this.realtime,
-    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose, this.onReadChanged});
+    this.moderation = false, this.onOpenConversation, this.unreadCount, this.onProjectInvitationsChanged, this.onClose, this.onReadChanged, this.communityUnread, this.onCommunityReadChanged});
   final MessagingRepository repository;
   final MessagingRealtime? realtime;
   final bool moderation;
   final ValueChanged<String>? onOpenConversation;
-  final ValueListenable<int>? unreadCount;
+  final ValueListenable<int>? unreadCount, communityUnread;
+  final VoidCallback? onCommunityReadChanged;
   final VoidCallback? onProjectInvitationsChanged, onClose, onReadChanged;
   @override
   State<MessagingActivityScreen> createState() => _MessagingActivityScreenState();
@@ -45,6 +47,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true, _requesting = false, _unreadOnly = false, _resolving = false;
   String? _error;
+  bool _communityTab = false;
   int? _pendingInvitations;
   bool _checkingInvitations = false, _marking = false;
   StreamSubscription<Map<String, dynamic>>? _events;
@@ -189,6 +192,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     final grouped = widget.moderation ? _items : groupMessageNotifications(_items);
     final items = _unreadOnly && !widget.moderation ? grouped.where((row) => row['readAt'] == null).toList() : grouped;
     if (!active) return const Center(child: EngiText('Session ended.'));
+    if (_communityTab && !widget.moderation) {
+      return CommunityActivityPanel(onBack: () => setState(() => _communityTab = false),
+        onClose: widget.onClose, onReadChanged: widget.onCommunityReadChanged);
+    }
     return Padding(padding: EdgeInsets.all(widget.moderation || widget.onClose != null ? 0 : 16),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
         child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(widget.onClose == null ? 16 : 0),
@@ -205,6 +212,12 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
               ]),
               if (widget.onClose == null) EngiText(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(onPressed: () => setState(() => _communityTab = true),
+                  icon: const Icon(Icons.forum_outlined), label: widget.communityUnread == null
+                    ? Text(context.isArabic ? 'نشاط المجتمع' : 'Community activity')
+                    : ValueListenableBuilder<int>(valueListenable: widget.communityUnread!,builder: (context,count,_) =>
+                      Text(context.isArabic ? 'نشاط المجتمع${count > 0 ? ' ($count)' : ''}' : 'Community activity${count > 0 ? ' ($count)' : ''}'))),
                 if (widget.onClose == null) ...[
                 const SizedBox(height: 12),
                 OutlinedButton.icon(onPressed: _openProjectInvitations,

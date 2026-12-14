@@ -56,7 +56,10 @@ export class CommunityService {
     const personalized = query.scope === 'forYou';
     const rows = await this.prisma.communityPost.findMany({
       where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: personalized ? 0 : (page - 1) * limit, take: personalized ? 200 : limit + 1,
-      include: { repostOf: { select: { id:true, body:true, author: { select:authorSelect }, _count:{select:{attachments:true}} } }, attachments: { select: attachmentSelect, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, author: { select: { ...authorSelect, communityFollowers: { where: { followerId: actor }, select: { followerId: true } } } }, reactions: { where: { userId: actor }, select: { type: true } },
+      include: { comments: { where:{hiddenAt:null,author:visibleMember(actor)},
+        orderBy:[{createdAt:'desc'},{id:'desc'}], take:2,
+        select:{id:true,body:true,createdAt:true,author:{select:authorSelect}} },
+        repostOf: { select: { id:true, body:true, author: { select:authorSelect }, _count:{select:{attachments:true}} } }, attachments: { select: attachmentSelect, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, author: { select: { ...authorSelect, communityFollowers: { where: { followerId: actor }, select: { followerId: true } } } }, reactions: { where: { userId: actor }, select: { type: true } },
         _count: { select: { comments: { where: { hiddenAt: null, author: visibleMember(actor) } },
           reactions: { where: { type: { not: 'SAVE' }, user: visibleMember(actor) } } } } },
     });
@@ -70,8 +73,16 @@ export class CommunityService {
     }
     const offset = personalized ? (page-1)*limit : 0;
     const selected = rows.slice(offset, offset+limit);
-    const refs = await this.resolveReferences(selected);
-    return { items: selected.map(({ author, reactions, _count, repostOf, ...post }) => ({
+    const [refs, reactors] = await Promise.all([
+      this.resolveReferences(selected),
+      selected.length ? this.prisma.communityReaction.groupBy({by:['postId','userId'],
+        where:{postId:{in:selected.map(p=>p.id)},type:{not:'SAVE'},user:visibleMember(actor)}}) : [],
+    ]);
+    const people = new Map<string,number>();
+    for (const row of reactors) people.set(row.postId,(people.get(row.postId) ?? 0)+1);
+    return { items: selected.map(({ author, reactions, _count, repostOf, comments, ...post }) => ({
+      recentComments: comments.map(({author,...comment})=>({...comment,author:presentAuthor(author)})),
+      reactingPeopleCount: people.get(post.id) ?? 0,
       original: repostOf ? { id:repostOf.id, body:repostOf.body, author:presentAuthor(repostOf.author), attachmentCount:repostOf._count.attachments } : null,
       ...post, reference: refs.get(post.referenceKind + ':' + post.referenceId) ?? null, author: presentAuthor({ id: author.id, name: author.name, username: author.username, major: author.major, photos: author.photos }),
       followingAuthor: author.communityFollowers.length > 0, myReactions: reactions.map(r => r.type),
@@ -350,5 +361,47 @@ export class CommunityService {
       }
       return {resolved:true};
     });
+  }
+
+  async activity(actor: string) {
+    const snapshot = new Date();
+    const since = new Date(snapshot.getTime()-14*86400000);
+    const viewer = await this.prisma.user.findUnique({where:{id:actor},select:{username:true,communityActivitySeenAt:true}});
+    if (!viewer) throw new NotFoundException('Member not found');
+    const dates = {gte:since,lte:snapshot};
+    const member = visibleMember(actor);
+    const post = visiblePost(actor);
+    const mention = {contains:'@'+viewer.username.replace(/[\\%_]/g,'\\$&'),mode:'insensitive' as const};
+    const mentioned = (body:string) => (body.match(/@[a-zA-Z0-9][a-zA-Z0-9._]{2,39}/g) ?? [])
+      .some(token=>token.slice(1).toLowerCase()===viewer.username.toLowerCase());
+    const [reactions,comments,follows,mentions] = await Promise.all([
+      this.prisma.communityReaction.findMany({where:{createdAt:dates,userId:{not:actor},user:member,type:{not:'SAVE'},post:{...post,authorId:actor}},
+        orderBy:{createdAt:'desc'},take:50,select:{postId:true,userId:true,type:true,createdAt:true,user:{select:authorSelect}}}),
+      this.prisma.communityComment.findMany({where:{createdAt:dates,hiddenAt:null,authorId:{not:actor},author:member,post,
+        OR:[{post:{authorId:actor}},{parent:{authorId:actor,hiddenAt:null}},{body:mention}]},
+        orderBy:{createdAt:'desc'},take:100,select:{id:true,postId:true,body:true,createdAt:true,author:{select:authorSelect},
+          post:{select:{authorId:true}},parent:{select:{authorId:true,hiddenAt:true}}}}),
+      this.prisma.communityFollow.findMany({where:{createdAt:dates,followedId:actor,follower:member},
+        orderBy:{createdAt:'desc'},take:50,select:{followerId:true,createdAt:true,follower:{select:authorSelect}}}),
+      this.prisma.communityPost.findMany({where:{...post,createdAt:dates,authorId:{not:actor},body:mention},
+        orderBy:{createdAt:'desc'},take:100,select:{id:true,body:true,createdAt:true,author:{select:authorSelect}}}),
+    ]);
+    const rows = [
+      ...reactions.map(r=>({id:'reaction:'+r.postId+':'+r.userId+':'+r.type,kind:'REACTION',postId:r.postId,createdAt:r.createdAt,author:presentAuthor(r.user)})),
+      ...comments.filter(c=>c.post.authorId===actor || (c.parent?.authorId===actor && c.parent.hiddenAt===null) || mentioned(c.body))
+        .map(c=>({id:'comment:'+c.id,kind:mentioned(c.body)?'MENTION':'COMMENT',postId:c.postId,createdAt:c.createdAt,author:presentAuthor(c.author)})),
+      ...follows.map(f=>({id:'follow:'+f.followerId,kind:'FOLLOW',postId:null,createdAt:f.createdAt,author:presentAuthor(f.follower)})),
+      ...mentions.filter(p=>mentioned(p.body)).map(p=>({id:'mention:'+p.id,kind:'MENTION',postId:p.id,createdAt:p.createdAt,author:presentAuthor(p.author)})),
+    ].sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime() || a.id.localeCompare(b.id)).slice(0,50)
+      .map(row=>({...row,unread:!viewer.communityActivitySeenAt || row.createdAt>viewer.communityActivitySeenAt}));
+    return {items:rows,unread:rows.filter(row=>row.unread).length,snapshot:snapshot.toISOString()};
+  }
+
+  async markActivityRead(actor:string, through:string) {
+    const date = new Date(through);
+    if (!Number.isFinite(date.getTime()) || date > new Date()) throw new BadRequestException('Invalid activity timestamp');
+    await this.prisma.user.updateMany({where:{id:actor,OR:[{communityActivitySeenAt:null},{communityActivitySeenAt:{lt:date}}]},
+      data:{communityActivitySeenAt:date}});
+    return {updated:true};
   }
 }

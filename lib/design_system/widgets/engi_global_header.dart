@@ -12,7 +12,7 @@ class EngiGlobalHeader extends StatelessWidget {
   const EngiGlobalHeader({super.key, required this.controller,
     required this.onSearch, required this.onMessages,
     required this.onNotifications, required this.onAccount, required this.name,
-    required this.unread, required this.invitations, this.username = '',
+    required this.unread, required this.invitations, this.communityUnread, this.username = '',
     this.avatarUrl, this.admin = false, this.compact = false, this.activePage = 0,
     this.messagesKey, this.notificationsKey, this.messagesOpen = false, this.notificationsOpen = false,
     this.searchOverride, this.searchHint = 'Search EngiBridge...'});
@@ -26,6 +26,7 @@ class EngiGlobalHeader extends StatelessWidget {
   final String name, username;
   final String? avatarUrl;
   final ValueNotifier<int> unread, invitations;
+  final ValueNotifier<int>? communityUnread;
   final bool admin, compact;
   final int activePage;
   final Key? messagesKey, notificationsKey;
@@ -178,9 +179,11 @@ class EngiGlobalHeader extends StatelessWidget {
       ValueListenableBuilder<int>(valueListenable: invitations,
         builder: (context, pending, _) => ValueListenableBuilder<int>(
           valueListenable: unread,
-          builder: (context, count, _) => _action(context, label: 'Notifications',
-            icon: Icons.notifications_outlined, onTap: onNotifications,
-            selected: activePage == 6 || notificationsOpen, count: count + pending, actionKey: notificationsKey))),
+          builder: (context, count, _) => ValueListenableBuilder<int>(
+            valueListenable: communityUnread ?? invitations,
+            builder: (context, community, _) => _action(context, label: 'Notifications',
+              icon: Icons.notifications_outlined, onTap: onNotifications,
+              selected: activePage == 6 || notificationsOpen, count: count + pending + (communityUnread == null ? 0 : community), actionKey: notificationsKey)))),
       const SizedBox(width: 4),
       if (showName) ...[
         const SizedBox(height: 30, child: VerticalDivider(width: 16)),

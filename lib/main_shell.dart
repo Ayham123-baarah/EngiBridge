@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'design_system/widgets/engi_animated_sidebar.dart';
 import 'design_system/widgets/engi_sidebar_item.dart';
 import 'services/auth_session.dart';
+import 'services/community_repository.dart';
 import 'services/favorites_store.dart';
 import 'services/hardware_projects_repository.dart';
 import 'models/hardware_project.dart';
@@ -131,6 +132,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _isSigningOut = false;
   late final UnreadMessagesCounter _unread;
   late final UnreadMessagesCounter _invitations;
+  late final UnreadMessagesCounter _communityUnread;
   StreamSubscription<Map<String, dynamic>>? _messageEvents;
   ChatConversation? _initialChat;
   late final int _realtimeLease;
@@ -172,6 +174,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         identical(authSession.user, sessionUser) &&
         messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
     )..start();
+    _communityUnread = UnreadMessagesCounter(interval: const Duration(seconds: 30),
+      load: CommunityRepository().unreadActivityCount,
+      canRefresh: () => mounted && !_isSigningOut && sessionUser != null &&
+        identical(authSession.user,sessionUser) && messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
+    )..start();
     _messageEvents = messagingRealtime.events.listen(_onMessageEvent);
     _realtimeLease = messagingRealtime.start();
   }
@@ -183,6 +190,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     messagingRealtime.stop(lease: _realtimeLease);
     _unread.dispose();
     _invitations.dispose();
+    _communityUnread.dispose();
     _favorites.dispose();
     _projectFavorites.dispose();
     _headerSearch.dispose();
@@ -198,6 +206,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && mounted) {
       unawaited(_unread.refresh());
       unawaited(_invitations.refresh());
+      unawaited(_communityUnread.refresh());
     }
   }
 
@@ -386,9 +395,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return;
     }
     unawaited(_showGlobalSearch(value,
-      scope: currentIndex == 7 ? WorkspaceSearchScope.people
-        : currentIndex == 1 ? WorkspaceSearchScope.projects : WorkspaceSearchScope.all,
-      lockedScope: currentIndex == 7 || currentIndex == 1));
+      scope: currentIndex == 1 ? WorkspaceSearchScope.projects : WorkspaceSearchScope.all,
+      lockedScope: currentIndex == 1));
   }
 
   Widget? _contextSearchField() {
@@ -446,6 +454,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         if (project != null) _openProjectDetail(project, false);
       case WorkspaceSearchScope.people:
         await _openMemberProfile(result.id);
+      case WorkspaceSearchScope.posts:
+        await openCommunityView(context,postId: result.id);
       case WorkspaceSearchScope.all:
         break;
     }
@@ -529,7 +539,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             child: SizedBox(width: MediaQuery.sizeOf(routeContext).width.clamp(0.0, 400.0).toDouble(),
               height: double.infinity,
               child: SafeArea(child: MessagingActivityScreen(
-                repository: MessagingRepository(), realtime: messagingRealtime, unreadCount: _unread,
+                repository: MessagingRepository(), realtime: messagingRealtime, unreadCount: _unread, communityUnread: _communityUnread,
+                onCommunityReadChanged: () => unawaited(_communityUnread.refresh()),
                 onProjectInvitationsChanged: _projectsChanged,
                 onReadChanged: () => unawaited(_unread.refresh()),
                 onClose: () => Navigator.pop(routeContext),
@@ -554,10 +565,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     builder: (context, snapshot) => EngiGlobalHeader(
       controller: _headerSearch, compact: compact, activePage: currentIndex,
       searchOverride: _contextSearchField(),
-      searchHint: currentIndex == 7 ? 'Search members...' : currentIndex == 1 ? 'Search projects...' : 'Search EngiBridge...',
+      searchHint: currentIndex == 1 ? 'Search projects...' : 'Search EngiBridge...',
       name: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'Account',
       username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
-      unread: _unread, invitations: _invitations,
+      unread: _unread, invitations: _invitations, communityUnread: _communityUnread,
       messagesKey: _messagesKey, notificationsKey: _notificationsKey,
       messagesOpen: _messagesOpen, notificationsOpen: _notificationsOpen,
       admin: const ['ADMIN', 'OWNER'].contains(authSession.user?.role),
@@ -662,7 +673,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh()),
         onOpenListing: (id) => _openCatalogComponent('listing:$id')),
       6 => MessagingActivityScreen(repository: MessagingRepository(), realtime: messagingRealtime,
-        onOpenConversation: _openNotificationChat, unreadCount: _unread,
+        onOpenConversation: _openNotificationChat, unreadCount: _unread, communityUnread: _communityUnread,
+        onCommunityReadChanged: () => unawaited(_communityUnread.refresh()),
         onProjectInvitationsChanged: _projectsChanged),
       7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects,
         onOpenProfile: (id) => unawaited(_openMemberProfile(id)), avatarUrl: _identity?.avatarUrl,

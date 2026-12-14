@@ -94,4 +94,21 @@ describe('CommunityService', () => {
     await expect(s.report('u','POST','p',{reason:'SPAM'})).rejects.toThrow('Content not found');
     expect(upsert).not.toHaveBeenCalled();
   });
+
+  it('scopes community activity to visible content, excludes saves and marks only the viewer as read', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const updateMany = vi.fn().mockResolvedValue({count:1});
+    const s = new CommunityService({
+      user:{findUnique:vi.fn().mockResolvedValue({username:'viewer',communityActivitySeenAt:null}),updateMany},
+      communityReaction:{findMany},communityComment:{findMany},communityFollow:{findMany},communityPost:{findMany},
+    } as unknown as PrismaService);
+    const result = await s.activity('viewer-id');
+    expect(result.items).toEqual([]);
+    expect(result.unread).toBe(0);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({
+      type:{not:'SAVE'},user:visibleMember('viewer-id'),post:{...visiblePost('viewer-id'),authorId:'viewer-id'},
+    })}));
+    await s.markActivityRead('viewer-id',result.snapshot);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({id:'viewer-id'})}));
+  });
 });

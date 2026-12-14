@@ -3,7 +3,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { COMMUNITY_FILE_LIMIT, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CommunityReportDto, CommunityResolveDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
+import { CommunityActivityReadDto, CommunityReportDto, CommunityResolveDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
 import { CommunityService } from './community.service.js';
 
 type Actor = Request & { user: { sub: string; role: string } };
@@ -68,4 +68,9 @@ export class CommunityController {
   reports(@Req() req: Actor) { return this.service.reports(req.user.role); }
   @Patch('reports/:id')
   resolve(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityResolveDto) { return this.service.resolve(req.user.sub,req.user.role,id,body); }
+
+  @Get('activity') @Header('Cache-Control','private, no-store')
+  activity(@Req() req: Actor) { return this.service.activity(req.user.sub); }
+  @Put('activity/read')
+  markActivityRead(@Req() req: Actor, @Body() body: CommunityActivityReadDto) { return this.service.markActivityRead(req.user.sub,body.through); }
 }

@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:file_selector/file_selector.dart';
 import '../services/profile_identity_repository.dart';
 import '../utils/community_download.dart';
+import '../utils/community_attachment_name.dart';
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_section_heading.dart';
@@ -29,6 +30,7 @@ const _arabic = <String, String>{
   'Start a conversation': 'ابدأ نقاشاً', 'No matching posts yet': 'لا توجد منشورات مطابقة بعد',
   'Share what you are building, learning or exploring.': 'شارك ما تبنيه أو تتعلمه أو تستكشفه.',
   'Refresh feed': 'تحديث المنشورات', 'Community navigation': 'تنقل المجتمع',
+  'People reacted': 'أشخاص تفاعلوا', 'Recent comments': 'أحدث التعليقات', 'View all comments': 'عرض كل التعليقات',
   'Reactions': 'تفاعلات', 'Shared project': 'مشروع مشارك', 'Shared component': 'قطعة مشاركة',
   'Shared listing': 'إعلان مشارك', 'View details': 'عرض التفاصيل', 'Photos': 'صور',
   'Previous image': 'الصورة السابقة', 'Next image': 'الصورة التالية',
@@ -277,27 +279,58 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _react(Map<String, dynamic> post, String type) async {
     if (_mutating || !_current) return;
-    final current = List<String>.from(post['myReactions'] as List? ?? []);
-    final active = !current.contains(type);
-    setState(() => _mutating = true);
+    final before = List<String>.from(post['myReactions'] as List? ?? []);
+    final active = !before.contains(type);
+    final after = [...before];
+    if (active) { after.add(type); } else { after.remove(type); }
+    final count = post['reactionCount'] as int? ?? 0;
+    final people = post['reactingPeopleCount'] as int?;
+    final change = (after.any((r) => r != 'SAVE') ? 1 : 0) - (before.any((r) => r != 'SAVE') ? 1 : 0);
+    setState(() {
+      _mutating = true;
+      post['myReactions'] = after;
+      if (type != 'SAVE') {
+        post['reactionCount'] = (count + (active ? 1 : -1)).clamp(0, 2147483647);
+        if (people != null) {
+          post['reactingPeopleCount'] = (people + change).clamp(0, 2147483647);
+        }
+      }
+    });
     try {
       await _repo.react(post['id'] as String, type, active);
+      if (_current && type == 'SAVE' && !active && _scope == 'saved') {
+        setState(() => _posts.remove(post));
+      }
+    } catch (_) {
+      if (_current) {
+        setState(() {
+          post['myReactions'] = before;
+          post['reactionCount'] = count;
+          post['reactingPeopleCount'] = people;
+        });
+        _error();
+      }
+    } finally { if (_current) setState(() => _mutating = false); }
+  }
+
+  Future<void> _refreshPost(String id) async {
+    try {
+      final response = await _repo.feed(postId: id);
       if (!_current) return;
+      final rows = communityItems(response);
+      final index = _posts.indexWhere((p) => p['id'] == id);
+      if (index < 0) return;
       setState(() {
-        if (active) { current.add(type); } else { current.remove(type); }
-        post['myReactions'] = current;
-        if (type != 'SAVE') post['reactionCount'] = (post['reactionCount'] as int) + (active ? 1 : -1);
-        if (type == 'SAVE' && !active && _scope == 'saved') _posts.remove(post);
+        if (rows.isEmpty) { _posts.removeAt(index); } else { _posts[index] = rows.first; }
       });
     } catch (_) { _error(); }
-    finally { if (_current) setState(() => _mutating = false); }
   }
 
   Future<void> _comments(Map<String, dynamic> post) async {
     final countChanged = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) =>
       _Comments(repository: _repo, postId: post['id'] as String, viewer: _owner?.id,
         canAccept: post['type'] == 'QUESTION' && post['authorId'] == _owner?.id));
-    if (_current && countChanged != false) await _load(preserve: true);
+    if (_current && countChanged != false) await _refreshPost(post['id'] as String);
   }
 
   Widget _post(Map<String, dynamic> post) {
@@ -311,6 +344,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final attachments = (post['attachments'] as List? ?? []).map((x) => Map<String, dynamic>.from(x as Map)).toList();
     final reference = post['reference'] as Map<String, dynamic>?;
     final original = post['original'] as Map<String, dynamic>?;
+    final recent = (post['recentComments'] as List? ?? []).map((r) => Map<String,dynamic>.from(r as Map)).toList();
     Widget action(String label, IconData icon, String type) => _CommunityAction(
       label: _tr(context, label), icon: icon, selected: reactions.contains(type),
       onTap: _mutating ? null : () => _react(post, type));
@@ -385,13 +419,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
         Row(children: [
           Icon(Icons.favorite, size: 15, color: theme.colorScheme.secondary),
           const SizedBox(width: 5),
-          Text('${post['reactionCount'] ?? 0} ${_tr(context, 'Reactions')}', style: theme.textTheme.bodySmall),
-          const Spacer(),
+          Expanded(child: Text(post['reactingPeopleCount'] == null
+            ? '${post['reactionCount'] ?? 0} ${_tr(context, 'Reactions')}'
+            : '${post['reactingPeopleCount']} ${_tr(context, 'People reacted')} · ${post['reactionCount'] ?? 0} ${_tr(context, 'Reactions')}',
+            style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 8),
           TextButton(onPressed: () => _comments(post), child: Text('${post['commentCount'] ?? 0} ${_tr(context, 'Comments')}')),
         ]),
         const Divider(height: 1),
         const SizedBox(height: 6),
-        Wrap(spacing: 4, runSpacing: 4, children: [
+        Wrap(spacing: 4, runSpacing: 4, alignment: WrapAlignment.spaceBetween, children: [
           action('Like', reactions.contains('LIKE') ? Icons.favorite : Icons.favorite_border, 'LIKE'),
           action('Helpful', Icons.thumb_up_outlined, 'HELPFUL'),
           action('Inspiring', Icons.lightbulb_outline, 'INSPIRING'),
@@ -401,11 +438,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
             _CommunityAction(onTap: _mutating ? null : () => _repost(post['id'] as String), icon: Icons.repeat, label: _tr(context, 'Repost')),
           _CommunityAction(onTap: () => _sendPost(post['id'] as String), icon: Icons.send_outlined, label: _tr(context, 'Send post')),
         ]),
+        if (recent.isNotEmpty) ...[
+          const Divider(),
+          Text(_tr(context,'Recent comments'),style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+          for (final comment in recent) _commentPreview(comment, () => _comments(post)),
+          TextButton(onPressed: () => _comments(post),child: Text(_tr(context,'View all comments'))),
+        ],
       ]));
   }
 
-  Widget _side({bool showExploreHeading = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _side({bool showExploreHeading = true, bool exploreOnly = false, bool discoveryOnly = false}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (!discoveryOnly) _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (showExploreHeading) ...[
         _sideHeading(Icons.explore_outlined, 'Explore the network'),
         const SizedBox(height: 8),
@@ -414,8 +458,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (widget.onProjects != null) _sideLink(Icons.account_tree_outlined, 'Explore projects', widget.onProjects!),
       _sideLink(Icons.block, 'Blocked members', _blocked),
     ])),
-    const SizedBox(height: 14),
-    _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    if (!exploreOnly && !discoveryOnly) const SizedBox(height: 14),
+    if (!exploreOnly) _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sideHeading(Icons.trending_up, 'Trending topics'),
       const SizedBox(height: 8),
       if (_topics.isEmpty) Text(_tr(context, 'No trending topics yet'), style: Theme.of(context).textTheme.bodySmall),
@@ -426,8 +470,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
           Text('${topic['count']}', style: Theme.of(context).textTheme.bodySmall),
         ]))),
     ])),
-    const SizedBox(height: 14),
-    _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    if (!exploreOnly) const SizedBox(height: 14),
+    if (!exploreOnly) _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _sideHeading(Icons.group_add_outlined, 'Suggested people'),
       const SizedBox(height: 12),
       if (_discoverFailed) TextButton(onPressed: _discover, child: Text(_tr(context, 'Unable to load. Retry'))),
@@ -450,6 +494,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
       }),
     ])),
   ]);
+
+  Widget _commentPreview(Map<String,dynamic> comment, VoidCallback onTap) {
+    final author = ChatParticipant.fromJson(Map<String,dynamic>.from(comment['author'] as Map));
+    return Padding(padding: const EdgeInsets.only(bottom: 8),child: InkWell(onTap: onTap,borderRadius: BorderRadius.circular(12),child: Row(crossAxisAlignment: CrossAxisAlignment.start,children: [
+      ProfileAvatar(name:author.name,url:author.avatarUrl,radius:16), const SizedBox(width: 9),
+      Expanded(child: Container(padding: const EdgeInsets.all(10),decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.35),borderRadius: BorderRadius.circular(12)),child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+        Text(author.name,style: Theme.of(context).textTheme.labelLarge),
+        Text(comment['body'] as String,maxLines:2,overflow:TextOverflow.ellipsis),
+      ]))),
+    ])));
+  }
 
   Widget _sideHeading(IconData icon, String label) => Row(children: [
     Icon(icon, size: 21, color: Theme.of(context).colorScheme.secondary),
@@ -515,7 +570,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (!_focused) ...[
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: EngiSectionHeading(title: 'Community', subtitle: 'Connect with engineers, discover their work, and build together.')),
-        IconButton(tooltip: _tr(context, 'Refresh feed'), onPressed: _loading ? null : () {
+        IconButton(tooltip: _tr(context, 'Refresh feed'), onPressed: _loading || _mutating ? null : () {
           _load(preserve: true); _discover();
         }, icon: const Icon(Icons.refresh)),
       ]),
@@ -568,14 +623,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, viewport) {
     final inset = EngiContent.insetFor(viewport.maxWidth);
-    final wide = !_focused && viewport.maxWidth >= 980;
+    final wide = !_focused && viewport.maxWidth >= 980 && viewport.maxHeight >= 480;
     return Padding(padding: EdgeInsets.fromLTRB(inset, inset, inset, 0), child: Center(
       child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 1120 : 760),
         child: wide ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _feedList(false)),
           const SizedBox(width: 22),
-          SizedBox(width: 290, child: SingleChildScrollView(primary: false,
-            padding: const EdgeInsets.only(bottom: 24), child: _side())),
+          SizedBox(width: 290, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+            _side(exploreOnly: true), const SizedBox(height:14),
+            Expanded(child: SingleChildScrollView(primary:false,padding: const EdgeInsets.only(bottom:24),child:_side(discoveryOnly:true))),
+          ])),
         ]) : _feedList(!_focused))));
   });
 
@@ -1306,10 +1363,9 @@ class _SharedReferenceCard extends StatelessWidget {
 }
 
 String _attachmentName(Map<String,dynamic> file) {
-  final name = file['filename'] as String? ?? '';
-  if (file['mime'] == 'application/pdf' && !name.toLowerCase().endsWith('.pdf')) return 'document.pdf';
-  if (file['mime'] == 'image/webp' && !name.toLowerCase().endsWith('.webp')) return 'image.webp';
-  return name.trim().isEmpty ? 'attachment.txt' : name;
+  final raw = file['filename'] as String? ?? '';
+  final name = communityAttachmentName(raw, file['mime'] as String? ?? '');
+  return name;
 }
 
 class _CommunityGallery extends StatefulWidget {
@@ -1341,18 +1397,18 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
           },child: Text(_tr(ctx,'Unable to load. Retry'))));
         }
         final data = snapshot.data;
-        if (data == null) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        if (data == null) return const SizedBox(height: 150,child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
         return InkWell(onTap: () => showDialog<void>(context: context, builder: (_) =>
           _GalleryViewer(files: widget.files, initial: index, load: _bytes)),
           child: Image.memory(data, fit: single ? BoxFit.contain : BoxFit.cover,
-            width: double.infinity, height: double.infinity, errorBuilder: (_,_,_) => const Icon(Icons.broken_image_outlined)));
+            width: double.infinity, height: single ? null : double.infinity, errorBuilder: (_,_,_) => const Icon(Icons.broken_image_outlined)));
       })));
   }
   @override
   Widget build(BuildContext context) {
     final count = widget.files.length;
     if (count == 0) return const SizedBox.shrink();
-    if (count == 1) return SizedBox(height: 370, child: _tile(0,true));
+    if (count == 1) return ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520),child: _tile(0,true));
     return Column(children: [
       for (var row = 0; row < (count + 1) ~/ 2; row++) Padding(padding: EdgeInsets.only(top: row == 0 ? 0 : 6),
         child: SizedBox(height: 185,child: Row(children: [

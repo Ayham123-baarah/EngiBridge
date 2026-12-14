@@ -22,6 +22,8 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
   AuthSession get _session => widget.session ?? authSession;
   late final _repo = CommunityRepository(session: _session);
   Map<String, dynamic>? _stats;
+  List<Map<String,dynamic>> _preview = [];
+  bool _previewFailed = false;
   bool _loading = true, _failed = false, _busy = false;
   int _version = 0;
   @override
@@ -29,17 +31,29 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
   @override
   void didUpdateWidget(covariant CommunityProfilePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) { _stats = null; _load(); }
+    if (oldWidget.userId != widget.userId) { _stats = null; _preview = []; _load(); }
   }
   Future<void> _load() async {
     final version = ++_version;
     final user = _session.user;
-    setState(() { _loading = true; _failed = false; });
+    setState(() { _loading = true; _failed = false; _previewFailed = false; });
+    final previewRequest = _loadPreview(version,user);
     try {
       final stats = await _repo.social(widget.userId);
       if (mounted && version == _version && identical(user, _session.user)) setState(() => _stats = stats);
     } catch (_) { if (mounted && version == _version) setState(() => _failed = true); }
     finally { if (mounted && version == _version) setState(() => _loading = false); }
+    await previewRequest;
+  }
+  Future<void> _loadPreview(int version, Object? user) async {
+    try {
+      final result = await _repo.feed(authorId:widget.userId);
+      if (mounted && version == _version && identical(user,_session.user)) {
+        setState(() { _preview = communityItems(result).take(3).toList(); _previewFailed = false; });
+      }
+    } catch (_) {
+      if (mounted && version == _version) { setState(() => _previewFailed = true); }
+    }
   }
   Future<void> _follow() async {
     if (_busy || _stats == null) return;
@@ -83,6 +97,20 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
             icon: Icon(stats['isFollowing'] == true ? Icons.person_remove_outlined : Icons.person_add_outlined),
             label: Text(stats['isFollowing'] == true ? _label(context,'Unfollow','إلغاء المتابعة') : _label(context,'Follow','متابعة'))),
         ]),
+        const SizedBox(height: 12),
+        Text(_label(context,'Recent posts','أحدث المنشورات'),style: Theme.of(context).textTheme.titleMedium),
+        if (_previewFailed) TextButton(onPressed: _load,child: Text(_label(context,'Retry posts','إعادة تحميل المنشورات'))),
+        if (!_loading && !_previewFailed && _preview.isEmpty) Text(_label(context,'No posts yet','لا توجد منشورات بعد')),
+        for (final post in _preview) Padding(padding: const EdgeInsets.only(top:8),child: ListTile(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+          leading: const Icon(Icons.forum_outlined),
+          title: Text((post['body'] as String? ?? '').trim().isNotEmpty ? post['body'] as String :
+            (post['reference'] as Map?)?['title'] as String? ?? _label(context,'Shared post or attachment','منشور مشارك أو مرفق'),maxLines:3,overflow:TextOverflow.ellipsis),
+          subtitle: Text('${post['reactionCount'] ?? 0} ${_label(context,'reactions','تفاعلات')} · ${post['commentCount'] ?? 0} ${_label(context,'comments','تعليقات')}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async { await openCommunityView(context,postId:post['id'] as String); if (mounted) await _load(); },
+        )),
+        if (_preview.isNotEmpty) TextButton(onPressed:_posts,child:Text(_label(context,'View all posts','عرض جميع المنشورات'))),
       ])));
   }
 }
