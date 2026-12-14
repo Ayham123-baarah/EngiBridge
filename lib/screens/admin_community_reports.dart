@@ -27,7 +27,7 @@ class _AdminCommunityReportsState extends State<AdminCommunityReports> {
     if (_busy) return;
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(hide ? _text('Hide reported content?','إخفاء المحتوى؟') : _text('Dismiss report?','رفض البلاغ؟')),
-      content: Text(hide ? _text('The content will no longer appear in the community.','لن يظهر المحتوى في المجتمع.') :
+      content: Text(hide ? _text('The content will no longer be public. A project will be unpublished and require review before publication.','لن يظهر المحتوى للعموم. سيحتاج المشروع إلى مراجعة قبل إعادة نشره.') :
         _text('The content will remain visible.','سيبقى المحتوى ظاهراً.')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx,false),child: Text(_text('Cancel','إلغاء'))),
@@ -43,7 +43,7 @@ class _AdminCommunityReportsState extends State<AdminCommunityReports> {
   }
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
-    Text(_text('Pending community reports','بلاغات المجتمع المعلقة'),style: Theme.of(context).textTheme.titleLarge),
+    Text(_text('Pending content reports','بلاغات المحتوى المعلقة'),style: Theme.of(context).textTheme.titleLarge),
     const SizedBox(height: 12),
     if (_loading) const LinearProgressIndicator(),
     if (_failed) TextButton(onPressed: _load,child: Text(_text('Unable to load or update. Retry','تعذر التحميل أو التحديث. حاول مجدداً'))),
@@ -53,7 +53,7 @@ class _AdminCommunityReportsState extends State<AdminCommunityReports> {
       final author = target?['author'] as Map?;
       return Card(child: Padding(padding: const EdgeInsets.all(16),child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,children: [
-          Text('${row['targetKind']} · ${row['reason']}',style: Theme.of(context).textTheme.titleMedium),
+          Text('${row['targetKind'] == 'PROJ_COMMENT' ? 'PROJECT COMMENT' : row['targetKind']} · ${row['reason']}',style: Theme.of(context).textTheme.titleMedium),
           Text('${_text('Reported by','المبلّغ')}: ${row['reporterName']}'),
           Text('${_text('Author','الكاتب')}: ${author?['name'] ?? '—'}'),
           if ((row['detail'] as String? ?? '').isNotEmpty) SelectableText(row['detail'] as String),

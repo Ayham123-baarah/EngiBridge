@@ -1,4 +1,6 @@
 import 'community_screen.dart';
+import 'hardware_projects_screen.dart';
+import '../services/hardware_projects_repository.dart';
 import '../services/community_repository.dart';
 import '../l10n/engi_localization.dart';
 import 'dart:async';
@@ -829,6 +831,8 @@ class _MessageBubble extends StatelessWidget {
     final ink = mine ? theme.colorScheme.onSecondary : theme.colorScheme.onSurface;
     final time = TimeOfDay.fromDateTime(message.createdAt.toLocal()).format(context);
     final postId = message.type == ChatMessageType.text ? communityPostMessageId(message.body) : null;
+    final projectId = message.type == ChatMessageType.text
+      ? RegExp(r'^engibridge:project:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$').firstMatch(message.body)?.group(1) : null;
     return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -853,6 +857,20 @@ class _MessageBubble extends StatelessWidget {
           ],
           if (postId != null) TextButton.icon(onPressed: () => openCommunityView(context, postId: postId),
             icon: Icon(Icons.forum_outlined, color: ink), label: Text(context.tr('Community post'), style: TextStyle(color: ink)))
+          else if (projectId != null) TextButton.icon(onPressed: () async {
+            try {
+              const repo = HardwareProjectsRepository();
+              final viewer = authSession.user;
+              final project = await repo.detail(projectId);
+              if (!context.mounted || !identical(viewer, authSession.user)) return;
+              await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
+                HardwareProjectOverview(repository: repo, project: project, mine: false)));
+            } catch (_) {
+              if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                const SnackBar(content: EngiText('Project unavailable.')));
+            }
+          }, icon: Icon(Icons.account_tree_outlined, color: ink),
+            label: Text(context.isArabic ? 'مشروع هندسي' : 'Engineering project', style: TextStyle(color: ink)))
           else if (message.body.isNotEmpty) Text(message.body, style: TextStyle(color: ink)),
           const SizedBox(height: 5),
           Row(mainAxisSize: MainAxisSize.min, children: [

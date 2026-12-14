@@ -29,11 +29,87 @@ function fixture() {
   const projectMember = { create: vi.fn().mockResolvedValue({}), findMany: vi.fn().mockResolvedValue([]),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }), deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
   const user = { findFirst: vi.fn().mockResolvedValue({ id: 'other-user' }) };
-  const service = new ProjectsService({ project, projectCategory: category, projectReaction, projectMember, user } as unknown as PrismaService);
-  return { service, project, category, projectReaction, projectMember, user };
+  const projectComment = {findFirst:vi.fn().mockResolvedValue({id:'parent'}),
+    findMany:vi.fn().mockResolvedValue([]),count:vi.fn().mockResolvedValue(0),
+    create:vi.fn().mockResolvedValue({id:'comment'}),updateMany:vi.fn().mockResolvedValue({count:1})};
+  const communityReport = {upsert:vi.fn().mockResolvedValue({id:'report',resolvedAt:null})};
+  const service = new ProjectsService({ project, projectCategory: category, projectReaction, projectMember, user,
+    projectComment, communityReport } as unknown as PrismaService);
+  return { service, project, category, projectReaction, projectMember, user, projectComment, communityReport };
 }
 
 describe('ProjectsService', () => {
+  it('creates a trimmed comment and verifies that replies belong to a visible root in the same project', async () => {
+    const {service,projectComment} = fixture();
+    await service.comment(id,ownerId,{body:'  Useful design  ',parentId:'parent'});
+    expect(projectComment.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where:expect.objectContaining({id:'parent',projectId:id,parentId:null,hiddenAt:null}),
+    }));
+    expect(projectComment.create).toHaveBeenCalledWith({
+      data:{projectId:id,userId:ownerId,body:'Useful design',parentId:'parent'},select:{id:true},
+    });
+    projectComment.findFirst.mockResolvedValueOnce(null);
+    await expect(service.comment(id,ownerId,{body:'reply',parentId:'foreign'})).rejects.toThrow('Comment not found');
+    expect(projectComment.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects blank comments, non-public projects and excessive posting', async () => {
+    const {service,project,projectComment} = fixture();
+    await expect(service.comment(id,ownerId,{body:'   '})).rejects.toThrow('Invalid comment');
+    projectComment.count.mockResolvedValueOnce(10);
+    await expect(service.comment(id,ownerId,{body:'comment'})).rejects.toThrow('Too many comments');
+    project.findFirst.mockResolvedValueOnce(null);
+    await expect(service.comment(id,ownerId,{body:'comment'})).rejects.toThrow('Project not found');
+    expect(projectComment.create).not.toHaveBeenCalled();
+  });
+
+  it('lists only visible threads and their reply counts with bounded pagination', async () => {
+    const {service,projectComment} = fixture();
+    projectComment.findMany.mockResolvedValueOnce([{id:'c',parentId:null,body:'hello',createdAt:new Date(),
+      user:owner,_count:{replies:2}}]);
+    const result = await service.comments(id,ownerId,{page:2});
+    expect(projectComment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where:expect.objectContaining({projectId:id,parentId:null,hiddenAt:null}),skip:20,take:21,
+    }));
+    expect(result.items[0]).toMatchObject({id:'c',replyCount:2,author:{id:ownerId,name:'Owner'}});
+  });
+
+  it('allows only the comment author to soft-delete their own comment', async () => {
+    const {service,projectComment} = fixture();
+    await service.deleteComment(id,'comment',ownerId);
+    expect(projectComment.updateMany).toHaveBeenCalledWith({
+      where:{id:'comment',projectId:id,userId:ownerId,hiddenAt:null},data:{hiddenAt:expect.any(Date)},
+    });
+    projectComment.updateMany.mockResolvedValueOnce({count:0});
+    await expect(service.deleteComment(id,'foreign',ownerId)).rejects.toThrow('Comment not found');
+  });
+
+  it('reports other members once per target and does not hide the project automatically', async () => {
+    const {service,project,communityReport} = fixture();
+    project.findFirst.mockResolvedValue({id,ownerId:'other'} as never);
+    await service.report(id,ownerId,{reason:'SPAM',detail:'  misleading  '});
+    const key={reporterId:ownerId,targetKind:'PROJECT',targetId:id};
+    expect(communityReport.upsert).toHaveBeenCalledWith({
+      where:{reporterId_targetKind_targetId:key},create:{...key,reason:'SPAM',detail:'misleading'},
+      update:{},select:{id:true,resolvedAt:true},
+    });
+    expect(project.updateMany).not.toHaveBeenCalled();
+    project.findFirst.mockResolvedValue({id,ownerId} as never);
+    await expect(service.report(id,ownerId,{reason:'SPAM'})).rejects.toThrow('Cannot report your own content');
+  });
+
+  it('removes only accepted members of a project managed by its owner', async () => {
+    const {service,project,projectMember} = fixture();
+    await service.removeMember(id,'member',ownerId);
+    expect(projectMember.updateMany).toHaveBeenCalledWith({
+      where:{id:'member',projectId:id,status:'ACCEPTED',userId:{not:ownerId},project:{ownerId,archivedAt:null}},
+      data:{status:'DECLINED',respondedAt:expect.any(Date)},
+    });
+    project.findFirst.mockResolvedValueOnce(null);
+    await expect(service.removeMember(id,'member','stranger')).rejects.toThrow('Project not found');
+    expect(projectMember.updateMany).toHaveBeenCalledTimes(1);
+  });
+
   it('sets an authenticated project like idempotently without modifying saves', async () => {
     const { service, project, projectReaction } = fixture();
     projectReaction.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1);

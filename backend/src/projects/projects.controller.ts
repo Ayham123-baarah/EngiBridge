@@ -1,9 +1,10 @@
 import {
-  Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards,
+  Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto, LikeProjectDto, ProjectLikesQuery, InviteProjectMemberDto, RespondProjectInvitationDto } from './dto/project.dto.js';
+import { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectRevisionDto, SaveProjectDto, LikeProjectDto, ProjectLikesQuery, ProjectCommentDto, ProjectCommentQuery, InviteProjectMemberDto, RespondProjectInvitationDto } from './dto/project.dto.js';
+import { CommunityReportDto } from '../community/community.dto.js';
 import { ProjectsService } from './projects.service.js';
 
 type AuthRequest = Request & { user: { sub: string; role: string } };
@@ -80,6 +81,39 @@ export class ProjectsController {
     return this.projects.likes(id, req.user.sub, query.page);
   }
 
+  @Get(':id/comments')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  comments(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Query() query: ProjectCommentQuery) {
+    return this.projects.comments(id, req.user.sub, query);
+  }
+
+  @Post(':id/comments')
+  @UseGuards(JwtAuthGuard)
+  comment(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ProjectCommentDto) {
+    return this.projects.comment(id, req.user.sub, body);
+  }
+
+  @Delete(':id/comments/:commentId')
+  @UseGuards(JwtAuthGuard)
+  deleteComment(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string) {
+    return this.projects.deleteComment(id, commentId, req.user.sub);
+  }
+
+  @Post(':id/report')
+  @UseGuards(JwtAuthGuard)
+  report(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) {
+    return this.projects.report(id, req.user.sub, body);
+  }
+
+  @Post(':id/comments/:commentId/report')
+  @UseGuards(JwtAuthGuard)
+  reportComment(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string, @Body() body: CommunityReportDto) {
+    return this.projects.report(id, req.user.sub, body, commentId);
+  }
+
   @Get('invitations')
   @UseGuards(JwtAuthGuard)
   @Header('Cache-Control', 'private, no-store')
@@ -123,6 +157,13 @@ export class ProjectsController {
   cancel(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
     @Param('memberId', ParseUUIDPipe) memberId: string) {
     return this.projects.cancelInvite(id, memberId, req.user.sub);
+  }
+
+  @Patch(':id/team/:memberId/remove')
+  @UseGuards(JwtAuthGuard)
+  removeMember(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string) {
+    return this.projects.removeMember(id, memberId, req.user.sub);
   }
 
   @Get(':id')

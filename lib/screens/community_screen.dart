@@ -657,9 +657,15 @@ class _CommunityLikesDialogState extends State<CommunityLikesDialog> {
   );
 }
 
+Future<bool?> shareProjectToCommunity(BuildContext context, String projectId, String title) =>
+  showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _Composer(
+    repository: CommunityRepository(), authorName: authSession.user?.name ?? 'EngiBridge',
+    initialReference: {'kind': 'PROJECT', 'id': projectId, 'title': title}));
+
 class CommunitySendPostDialog extends StatefulWidget {
-  const CommunitySendPostDialog({super.key,required this.postId,this.repository});
+  const CommunitySendPostDialog({super.key,required this.postId,this.repository,this.project = false});
   final String postId;
+  final bool project;
   final MessagingRepository? repository;
   @override
   State<CommunitySendPostDialog> createState() => _SendPostState();
@@ -721,7 +727,7 @@ class _SendPostState extends State<CommunitySendPostDialog> {
         final key=_keys.putIfAbsent(person.id,newClientMessageId);
         final chat=await _repo.open(person.id);
         if(!_current)return;
-        await _repo.sendText(chat.id,clientMessageId:key,body:communityPostMessage(widget.postId));
+        await _repo.sendText(chat.id,clientMessageId:key,body:widget.project ? 'engibridge:project:${widget.postId}' : communityPostMessage(widget.postId));
         if(!_current)return;
         setState((){_sent.add(person.id);_selected.remove(person.id);});
       }catch(_){if(_current)setState(()=>_sendFailed=true);}
@@ -733,7 +739,7 @@ class _SendPostState extends State<CommunitySendPostDialog> {
   void _close(){if(!_busy)Navigator.pop(context,false);}
   @override
   Widget build(BuildContext context)=>PopScope(canPop:!_busy,child:AlertDialog(
-    title:Row(children:[Expanded(child:Text(_tr(context,'Send post'))),
+    title:Row(children:[Expanded(child:Text(widget.project ? (context.isArabic ? 'إرسال المشروع' : 'Send project') : _tr(context,'Send post'))),
       IconButton(tooltip:_tr(context,'Close'),onPressed:_busy?null:_close,icon:const Icon(Icons.close))]),
     content:SizedBox(width:440,height:(MediaQuery.sizeOf(context).height*.48).clamp(180.0,360.0).toDouble(),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -899,21 +905,21 @@ class _ReferencePickerState extends State<_ReferencePicker> {
 }
 
 class _Composer extends StatefulWidget {
-  const _Composer({required this.repository, this.post, this.shortcut, this.avatarUrl, required this.authorName});
+  const _Composer({required this.repository, this.post, this.shortcut, this.avatarUrl, this.initialReference, required this.authorName});
   final CommunityRepository repository;
-  final Map<String, dynamic>? post;
+  final Map<String, dynamic>? post, initialReference;
   final String? shortcut, avatarUrl;
   final String authorName;
   @override
   State<_Composer> createState() => _ComposerState();
 }
 class _ComposerState extends State<_Composer> {
-  late final _body = TextEditingController(text: widget.post?['body'] as String? ?? '');
+  late final _body = TextEditingController(text: widget.post?['body'] as String? ?? widget.initialReference?['title'] as String? ?? '');
   late String _type = widget.post?['type'] as String? ?? (widget.shortcut == 'question' ? 'QUESTION' : 'GENERAL');
   bool _busy = false, _failed = false, _picking = false;
   final _files = <({String name, Uint8List bytes})>[];
-  late Map<String, dynamic>? _reference = widget.post?['reference'] as Map<String, dynamic>?;
-  bool _referenceChanged = false;
+  late Map<String, dynamic>? _reference = widget.initialReference ?? widget.post?['reference'] as Map<String, dynamic>?;
+  late bool _referenceChanged = widget.initialReference != null;
   Timer? _mentionTimer;
   int _mentionVersion = 0;
   List<ChatParticipant> _mentions = [];

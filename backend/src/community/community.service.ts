@@ -356,8 +356,26 @@ export class CommunityService {
       select:{id:true,body:true,hiddenAt:true,author:{select:{name:true}},_count:{select:{attachments:true}}}});
     const comments = await this.prisma.communityComment.findMany({where:{id:{in:rows.filter(r=>r.targetKind==='COMMENT').map(r=>r.targetId)}},
       select:{id:true,body:true,hiddenAt:true,author:{select:{name:true}}}});
-    const byId = new Map([...posts,...comments].map(r=>[r.id,r] as const));
-    return {items:rows.map(({reporter,...r})=>({...r,reporterName:reporter.name,target:byId.get(r.targetId) ?? null}))};
+    const projects = await this.prisma.project.findMany({
+      where: {id:{in:rows.filter(r=>r.targetKind==='PROJECT').map(r=>r.targetId)}},
+      select: {id:true,title:true,shortDescription:true,status:true,archivedAt:true,owner:{select:{name:true}}},
+    });
+    const projectComments = await this.prisma.projectComment.findMany({
+      where: {id:{in:rows.filter(r=>r.targetKind==='PROJ_COMMENT').map(r=>r.targetId)}},
+      select: {id:true,body:true,hiddenAt:true,user:{select:{name:true}},project:{select:{title:true}}},
+    });
+    return {items:rows.map(({reporter,...r})=>{
+      const target = r.targetKind==='POST' ? posts.find(x=>x.id===r.targetId)
+        : r.targetKind==='COMMENT' ? comments.find(x=>x.id===r.targetId)
+        : r.targetKind==='PROJECT' ? projects.filter(x=>x.id===r.targetId).map(x=>({
+          id:x.id, body:x.title+'\n'+x.shortDescription, author:x.owner,
+          hiddenAt:x.archivedAt ?? (x.status==='APPROVED'?null:new Date(0)),
+        }))[0]
+        : r.targetKind==='PROJ_COMMENT' ? projectComments.filter(x=>x.id===r.targetId).map(x=>({
+          id:x.id, body:x.project.title+'\n'+x.body, author:x.user, hiddenAt:x.hiddenAt,
+        }))[0] : null;
+      return {...r,reporterName:reporter.name,target:target ?? null};
+    })};
   }
 
   async resolve(actor: string, role: string, id: string, dto: CommunityResolveDto) {
@@ -370,10 +388,21 @@ export class CommunityService {
       if (!claimed.count) throw new NotFoundException('Report not found');
       if (dto.action === 'HIDE') {
         if (report.targetKind === 'POST') await tx.communityPost.updateMany({where:{id:report.targetId},data:{hiddenAt:now}});
-        else {
+        else if (report.targetKind === 'COMMENT') {
           await tx.communityComment.updateMany({where:{id:report.targetId},data:{hiddenAt:now}});
           await tx.communityPost.updateMany({where:{acceptedCommentId:report.targetId},data:{acceptedCommentId:null}});
-        }
+        } else if (report.targetKind === 'PROJECT') {
+          await tx.project.updateMany({
+            where:{id:report.targetId,status:'APPROVED',archivedAt:null},
+            data:{status:'REJECTED',publishedAt:null,rejectionReason:'Unpublished after a content report review.',revision:{increment:1}},
+          });
+          await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',
+            action:'project.report.hidden',targetId:report.targetId,detail:'Report '+report.id}});
+        } else if (report.targetKind === 'PROJ_COMMENT') {
+          await tx.projectComment.updateMany({where:{id:report.targetId,hiddenAt:null},data:{hiddenAt:now}});
+          await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',
+            action:'project.comment.hidden',targetId:report.targetId,detail:'Report '+report.id}});
+        } else throw new BadRequestException('Unknown report target');
         await tx.communityReport.updateMany({where:{targetKind:report.targetKind,targetId:report.targetId,resolvedAt:null},data:{resolvedAt:now,resolvedBy:actor,resolution:'HIDE'}});
       }
       return {resolved:true};

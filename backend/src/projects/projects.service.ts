@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
 import { Prisma, ProjectStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateProjectDto, EditProjectDto, ProjectListQuery } from './dto/project.dto.js';
+import type { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectCommentDto, ProjectCommentQuery } from './dto/project.dto.js';
+
+import type { CommunityReportDto } from '../community/community.dto.js';
 
 const activeMemberUser = { status: 'ACTIVE' as const, emailVerifiedAt: { not: null } };
 const memberIdentity = memberPhotoSelect;
@@ -178,6 +180,80 @@ export class ProjectsService {
     return { items: rows.slice(0, limit).map(row => presentMember(row.user)), hasMore: rows.length > limit };
   }
 
+  private visibleComment(actor: string): Prisma.ProjectCommentWhereInput {
+    return { hiddenAt: null, user: visibleLiker(actor), OR: [
+      { parentId: null }, { parent: { hiddenAt: null, user: visibleLiker(actor) } },
+    ] };
+  }
+
+  async comments(id: string, actor: string, query: ProjectCommentQuery) {
+    await this.requireLikeableProject(id, actor);
+    const parentId = query.parentId ?? null;
+    if (parentId && !await this.prisma.projectComment.findFirst({
+      where: { id: parentId, projectId: id, parentId: null, ...this.visibleComment(actor) },
+      select: { id: true },
+    })) throw new NotFoundException('Comment not found');
+    const limit = 20;
+    const rows = await this.prisma.projectComment.findMany({
+      where: { projectId: id, parentId, ...this.visibleComment(actor) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: ((query.page ?? 1) - 1) * limit, take: limit + 1,
+      select: { id: true, parentId: true, body: true, createdAt: true,
+        user: { select: memberPhotoSelect },
+        _count: { select: { replies: { where: this.visibleComment(actor) } } } },
+    });
+    return { items: rows.slice(0, limit).map(({user, _count, ...row}) => ({
+      ...row, author: presentMember(user), replyCount: _count.replies,
+    })), hasMore: rows.length > limit };
+  }
+
+  async comment(id: string, actor: string, dto: ProjectCommentDto) {
+    await this.requireLikeableProject(id, actor);
+    const body = dto.body.trim();
+    if (!body || body.length > 2000) throw new BadRequestException('Invalid comment');
+    if (dto.parentId && !await this.prisma.projectComment.findFirst({
+      where: { id: dto.parentId, projectId: id, parentId: null, ...this.visibleComment(actor) },
+      select: { id: true },
+    })) throw new NotFoundException('Comment not found');
+    const recent = await this.prisma.projectComment.count({
+      where: { userId: actor, createdAt: { gte: new Date(Date.now() - 60000) } },
+    });
+    if (recent >= 10) throw new BadRequestException('Too many comments; please retry later');
+    return this.prisma.projectComment.create({
+      data: { projectId: id, userId: actor, body, parentId: dto.parentId ?? null },
+      select: { id: true },
+    });
+  }
+
+  async deleteComment(id: string, commentId: string, actor: string) {
+    await this.requireLikeableProject(id, actor);
+    // Soft deletion hides the thread through the parent visibility predicate.
+    const result = await this.prisma.projectComment.updateMany({
+      where: { id: commentId, projectId: id, userId: actor, hiddenAt: null },
+      data: { hiddenAt: new Date() },
+    });
+    if (!result.count) throw new NotFoundException('Comment not found');
+    return { deleted: true };
+  }
+
+  async report(id: string, actor: string, dto: CommunityReportDto, commentId?: string) {
+    await this.requireLikeableProject(id, actor);
+    const target = commentId ? await this.prisma.projectComment.findFirst({
+      where: { id: commentId, projectId: id, ...this.visibleComment(actor) },
+      select: { userId: true },
+    }) : await this.prisma.project.findFirst({
+      where: { id, ...publicWhere, owner: visibleLiker(actor) }, select: { ownerId: true },
+    });
+    if (!target) throw new NotFoundException('Content not found');
+    if (('userId' in target ? target.userId : target.ownerId) === actor)
+      throw new BadRequestException('Cannot report your own content');
+    const key = { reporterId: actor, targetKind: commentId ? 'PROJ_COMMENT' : 'PROJECT', targetId: commentId ?? id };
+    return this.prisma.communityReport.upsert({
+      where: { reporterId_targetKind_targetId: key }, create: { ...key, reason: dto.reason, detail: dto.detail?.trim() ?? '' },
+      update: {}, select: { id: true, resolvedAt: true },
+    });
+  }
+
   async detail(id: string) {
     const project = await this.prisma.project.findFirst({
       where: { id, ...publicWhere }, select: publicSelect,
@@ -331,6 +407,17 @@ export class ProjectsService {
     });
     if (removed.count !== 1) throw new NotFoundException('Pending invitation is no longer available');
     return { cancelled: true };
+  }
+
+  async removeMember(id: string, memberId: string, ownerId: string) {
+    await this.teamOwner(id, ownerId);
+    const changed = await this.prisma.projectMember.updateMany({
+      where: { id: memberId, projectId: id, status: 'ACCEPTED', userId: { not: ownerId },
+        project: { ownerId, archivedAt: null } },
+      data: { status: 'DECLINED', respondedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new NotFoundException('Membership is no longer available');
+    return { removed: true };
   }
 
   private async details(body: CreateProjectDto) {

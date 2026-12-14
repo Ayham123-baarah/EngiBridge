@@ -22,6 +22,9 @@ import '../services/project_favorites_store.dart';
 import '../design_system/widgets/project_save_button.dart';
 import '../design_system/widgets/project_like_control.dart';
 import '../services/auth_session.dart';
+import 'community_screen.dart';
+import 'project_discussion.dart';
+import '../services/sound_service.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 
@@ -917,11 +920,23 @@ class HardwareProjectOverview extends StatefulWidget {
 }
 class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
   late Future<HardwareProject> _detail;
+  ProjectFavoritesStore? _localFavorites;
+  ProjectFavoritesStore? get _detailFavorites => widget.projectFavorites ?? _localFavorites;
 
   @override
   void initState() {
     super.initState();
     _detail = widget.repository.detail(widget.project.id, mine: widget.mine);
+    if (widget.projectFavorites == null && authSession.isAuthenticated) {
+      _localFavorites = ProjectFavoritesStore(widget.repository);
+      unawaited(_localFavorites!.load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _localFavorites?.dispose();
+    super.dispose();
   }
 
   Widget _panel({required Widget child}) => EngiDetailsPanel(padding: const EdgeInsets.all(24), child: child);
@@ -999,9 +1014,9 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
                 favorites: widget.favorites, projectFavorites: widget.projectFavorites,
                 onSavedChanged: widget.onSavedChanged)))),
         ],
-        if (widget.projectFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
+        if (_detailFavorites != null && (p.status == null || p.status == 'APPROVED')) ...[
           const SizedBox(width: 8),
-          ProjectSaveButton(store: widget.projectFavorites!, projectId: p.id,
+          ProjectSaveButton(store: _detailFavorites!, projectId: p.id,
             onChanged: widget.onSavedChanged),
         ],
       ]),
@@ -1013,6 +1028,33 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
         Text(p.shortDescription, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
       ],
       ]),
+      if (authSession.isAuthenticated && (p.status == null || p.status == 'APPROVED')) ...[
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          TextButton.icon(icon: const Icon(Icons.share_outlined), label: Text(context.isArabic ? 'مشاركة' : 'Share'),
+            onPressed: () async {
+              final destination = await showModalBottomSheet<String>(context: context, builder: (ctx) =>
+                SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ListTile(leading: const Icon(Icons.forum_outlined), title: Text(context.isArabic ? 'مشاركة في المجتمع' : 'Share to community'),
+                    onTap: () => Navigator.pop(ctx, 'community')),
+                  ListTile(leading: const Icon(Icons.send_outlined), title: Text(context.isArabic ? 'إرسال برسالة' : 'Send in message'),
+                    onTap: () => Navigator.pop(ctx, 'message')),
+                ])));
+              if (!mounted || destination == null) return;
+              final bool? shared = destination == 'community'
+                ? await shareProjectToCommunity(context, p.id, p.title)
+                : await showDialog<bool>(context: context, barrierDismissible: false,
+                  builder: (_) => CommunitySendPostDialog(postId: p.id, project: true));
+              if (!mounted || shared != true) return;
+              soundService.play(EngiSound.success);
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:
+                Text(context.isArabic ? 'تمت المشاركة' : 'Project shared')));
+            }),
+          if (p.ownerId != null && p.ownerId != authSession.user?.id)
+            TextButton.icon(icon: const Icon(Icons.flag_outlined), label: Text(context.isArabic ? 'إبلاغ' : 'Report'),
+              onPressed: () => showProjectReport(context, widget.repository, p.id)),
+        ]),
+      ],
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 18),
       const Divider(height: 1),
@@ -1120,6 +1162,13 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       const SizedBox(height: 20),
       EngiDetailsPair(left: parts, right: resources, wide: wide,
         leftFlex: 6, rightFlex: 4),
+      if (authSession.isAuthenticated && (p.status == null || p.status == 'APPROVED')) ...[
+        const SizedBox(height: 20),
+        ProjectDiscussion(key: ValueKey('discussion-${p.id}'), repository: widget.repository, projectId: p.id,
+          onOpenProfile: (id) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
+            PublicProfileScreen(userId: id, favorites: widget.favorites, projectFavorites: widget.projectFavorites,
+              onSavedChanged: widget.onSavedChanged)))),
+      ],
     ]);
   });
 

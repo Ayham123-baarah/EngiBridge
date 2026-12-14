@@ -143,6 +143,18 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
     if (confirmed == true && mounted) await _mutate(() => _repo.leaveTeam(id));
   }
 
+  Future<void> _removeMember(String id) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(context.isArabic ? 'إزالة عضو الفريق؟' : 'Remove team member?'),
+      content: Text(context.isArabic ? 'لن يظهر العضو ضمن مؤلفي المشروع.' : 'This member will no longer be listed as a co-author.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const EngiText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(context.isArabic ? 'إزالة' : 'Remove')),
+      ],
+    ));
+    if (confirmed == true && mounted) await _mutate(() => _repo.removeMember(widget.projectId!, id));
+  }
+
   Widget _member(Map<String, dynamic> row) {
     final user = row['user'] as Map?;
     final status = row['status'] as String;
@@ -157,6 +169,8 @@ class _ProjectTeamDialogState extends State<_ProjectTeamDialog> {
       ])),
       if (status == 'PENDING') IconButton(tooltip: context.tr('Cancel invitation'), onPressed: _busy ? null :
         () => _mutate(() => _repo.cancelInvitation(widget.projectId!, id)), icon: const Icon(Icons.close)),
+      if (status == 'ACCEPTED') IconButton(tooltip: context.isArabic ? 'إزالة عضو الفريق' : 'Remove team member',
+        onPressed: _busy ? null : () => _removeMember(id), icon: const Icon(Icons.person_remove_outlined)),
     ])));
   }
 

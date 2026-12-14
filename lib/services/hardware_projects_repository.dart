@@ -104,6 +104,28 @@ class HardwareProjectsRepository {
   Future<Map<String, dynamic>> likes(String id, {int page = 1}) =>
     authSession.authorizedRequest('GET', '/projects/${Uri.encodeComponent(id)}/likes?page=$page');
 
+  Future<Map<String, dynamic>> comments(String id, {int page = 1, String? parentId}) =>
+    authSession.authorizedRequest('GET', Uri(path: '/projects/$id/comments',
+      queryParameters: {'page': '$page', 'parentId': ?parentId}).toString());
+
+  Future<void> comment(String id, String body, {String? parentId}) async {
+    await soundService.feedback(() => authSession.authorizedRequest('POST', '/projects/$id/comments',
+      body: {'body': body, 'parentId': ?parentId}), EngiSound.send);
+  }
+
+  Future<void> deleteComment(String id, String commentId) async {
+    await authSession.authorizedRequest('DELETE', '/projects/$id/comments/$commentId');
+  }
+
+  Future<void> report(String id, String reason, String detail, {String? commentId}) async {
+    final suffix = commentId == null ? '' : '/comments/$commentId';
+    await authSession.authorizedRequest('POST', '/projects/$id$suffix/report', body: {'reason': reason, 'detail': detail});
+  }
+
+  Future<void> removeMember(String id, String memberId) async {
+    await authSession.authorizedRequest('PATCH', '/projects/$id/team/$memberId/remove', body: {});
+  }
+
   Future<HardwareProject> detail(String id, {bool mine = false}) async {
     final route = '/projects/${mine ? 'mine/' : ''}${Uri.encodeComponent(id)}';
     final data = mine ? await authSession.authorizedRequest('GET', route) : await publicRequest(route);

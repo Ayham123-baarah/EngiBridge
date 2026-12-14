@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsEmail, IsEnum, IsInt, IsNumber, IsString,
-  Matches, Max, MaxLength, Min, ValidateIf,
+  Matches, Max, MaxLength, Min, ValidateIf, IsUUID, IsOptional,
 } from 'class-validator';
 import { ProjectType } from '../../generated/prisma/client.js';
 
@@ -106,4 +106,17 @@ export class ProjectLikesQuery {
   @ValidateIf((_object, value) => value !== undefined)
   @Type(() => Number) @IsInt() @Min(1) @Max(500)
   page?: number;
+}
+
+export class ProjectCommentDto {
+  @IsString() @MaxLength(2000) @Matches(/\S/)
+  body!: string;
+
+  @IsOptional() @IsUUID()
+  parentId?: string;
+}
+
+export class ProjectCommentQuery extends ProjectLikesQuery {
+  @IsOptional() @IsUUID()
+  parentId?: string;
 }
