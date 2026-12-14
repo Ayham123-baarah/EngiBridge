@@ -1,3 +1,4 @@
+import 'sound_service.dart';
 import 'dart:math';
 
 import '../models/messaging.dart';
@@ -57,12 +58,12 @@ class MessagingRepository {
         'messages', ChatMessage.fromJson);
 
   Future<ChatMessage> sendText(String id, {required String clientMessageId, required String body}) async =>
-      ChatMessage.fromJson(await _session.authorizedRequest('POST', '${_chat(id)}/messages',
-        body: {'clientMessageId': clientMessageId, 'body': body}));
+      soundService.feedback(() async => ChatMessage.fromJson(await _session.authorizedRequest('POST', '${_chat(id)}/messages',
+        body: {'clientMessageId': clientMessageId, 'body': body})),EngiSound.send);
 
   Future<ChatMessage> shareListing(String id, {required String clientMessageId, required String listingId, String body = ''}) async =>
-      ChatMessage.fromJson(await _session.authorizedRequest('POST', '${_chat(id)}/share-listing',
-        body: {'clientMessageId': clientMessageId, 'listingId': listingId, 'body': body}));
+      soundService.feedback(() async => ChatMessage.fromJson(await _session.authorizedRequest('POST', '${_chat(id)}/share-listing',
+        body: {'clientMessageId': clientMessageId, 'listingId': listingId, 'body': body})),EngiSound.send);
 
   Future<({bool blocked, bool blockedByMe})> safety(String id) async {
     final result = await _session.authorizedRequest('GET', '${_chat(id)}/safety');

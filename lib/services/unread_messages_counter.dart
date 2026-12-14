@@ -7,12 +7,13 @@ class UnreadMessagesCounter extends ValueNotifier<int> {
   UnreadMessagesCounter({
     required this.load,
     required this.canRefresh,
-    this.interval = const Duration(seconds: 4),
+    this.interval = const Duration(seconds: 4), this.onLoaded,
   }) : super(0);
 
   final Future<int> Function() load;
   final bool Function() canRefresh;
   final Duration interval;
+  final ValueChanged<int>? onLoaded;
   Timer? _timer;
   bool _disposed = false;
   bool _loading = false;
@@ -38,6 +39,7 @@ class UnreadMessagesCounter extends ValueNotifier<int> {
       final count = await load();
       if (!_disposed && canRefresh() && !_queued && count >= 0) {
         value = count;
+        onLoaded?.call(count);
       }
     } catch (_) {
       // The next refresh retries; do not erase a known count on network errors.

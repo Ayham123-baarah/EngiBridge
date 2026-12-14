@@ -1,3 +1,4 @@
+import '../utils/community_counts.dart';
 import 'package:flutter/material.dart';
 import '../l10n/engi_localization.dart';
 import '../models/messaging.dart';
@@ -106,7 +107,7 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
           leading: const Icon(Icons.forum_outlined),
           title: Text((post['body'] as String? ?? '').trim().isNotEmpty ? post['body'] as String :
             (post['reference'] as Map?)?['title'] as String? ?? _label(context,'Shared post or attachment','منشور مشارك أو مرفق'),maxLines:3,overflow:TextOverflow.ellipsis),
-          subtitle: Text('${post['reactionCount'] ?? 0} ${_label(context,'reactions','تفاعلات')} · ${post['commentCount'] ?? 0} ${_label(context,'comments','تعليقات')}'),
+          subtitle: Text('${communityLikeCount(post['reactionCount'] as int? ?? 0,arabic:context.isArabic)} · ${communityCommentCount(post['commentCount'] as int? ?? 0,arabic:context.isArabic)}'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async { await openCommunityView(context,postId:post['id'] as String); if (mounted) await _load(); },
         )),

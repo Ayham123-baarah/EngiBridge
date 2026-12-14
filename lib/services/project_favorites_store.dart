@@ -1,3 +1,4 @@
+import 'sound_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -64,6 +65,7 @@ class ProjectFavoritesStore extends ChangeNotifier {
       if (_disposed) return false;
       if (saved) {
         _ids.add(id);
+        soundService.play(EngiSound.interaction);
       } else {
         _ids.remove(id);
       }

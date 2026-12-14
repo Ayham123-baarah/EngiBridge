@@ -1,3 +1,4 @@
+import 'sound_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'auth_session.dart';
@@ -70,7 +71,7 @@ class FavoritesStore extends ChangeNotifier {
         'saved': saved,
       });
       if (_disposed) return;
-      if (saved) { _keys.add(key); } else { _keys.remove(key); }
+      if (saved) { _keys.add(key); soundService.play(EngiSound.interaction); } else { _keys.remove(key); }
     } finally {
       _busy.remove(key);
       _emit();

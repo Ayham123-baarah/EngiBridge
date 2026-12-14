@@ -5,7 +5,8 @@ import '../services/auth_session.dart';
 import '../design_system/design_tokens.dart';
 
 class SellerContactPage extends StatefulWidget {
-  const SellerContactPage({super.key, required this.displayName, this.loadContact, this.saveContact, this.embedded = false});
+  const SellerContactPage({super.key, required this.displayName, this.loadContact, this.saveContact, this.embedded = false, this.onManageCommunityBlocks});
+  final VoidCallback? onManageCommunityBlocks;
   final String displayName;
   final bool embedded;
   final Future<Map<String, dynamic>> Function()? loadContact;
@@ -207,6 +208,12 @@ class _SellerContactPageState extends State<SellerContactPage> {
                 _settings(context),
                 const SizedBox(height: 16),
                 _privacy(context),
+              ],
+              if (widget.onManageCommunityBlocks != null) ...[
+                const SizedBox(height:20),
+                _panel(ListTile(leading:const Icon(Icons.block),title:Text(context.isArabic?'الأعضاء المحظورون':'Blocked community members'),
+                  subtitle:Text(context.isArabic?'إدارة الحظر داخل المجتمع':'Manage your community blocks'),
+                  trailing:const Icon(Icons.chevron_right),onTap:widget.onManageCommunityBlocks)),
               ],
             ]),
         );

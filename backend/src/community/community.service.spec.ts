@@ -56,13 +56,18 @@ describe('CommunityService', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('does not duplicate reposts and points to the original', async () => {
-    const findFirst = vi.fn().mockResolvedValueOnce({id:'r',authorId:'b',repostOfId:'p'}).mockResolvedValueOnce(null);
-    const upsert = vi.fn().mockResolvedValue({id:'new'});
-    const tx = { communityPost: { upsert, count: vi.fn().mockResolvedValue(0) }, $queryRaw: vi.fn() };
-    const s = new CommunityService({communityPost:{findFirst}, $transaction: (fn: (value: typeof tx) => unknown) => fn(tx)} as unknown as PrismaService);
-    await s.repost('a','r');
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({where:{authorId_repostOfId:{authorId:'a',repostOfId:'p'}}}));
+  it('disables reposts and legacy reaction writes', async () => {
+    const s = new CommunityService({communityPost:{findFirst:vi.fn().mockResolvedValue({id:'p'})}} as unknown as PrismaService);
+    await expect(s.repost('a','p')).rejects.toThrow('Reposting is disabled');
+    await expect(s.react('a','p',{type:'HELPFUL',active:true})).rejects.toThrow('Reaction no longer supported');
+  });
+  it('scopes comment likes to visible comments and the authenticated actor', async () => {
+    const findFirst = vi.fn().mockResolvedValueOnce({id:'c'}).mockResolvedValueOnce(null);
+    const upsert = vi.fn();
+    const s = new CommunityService({communityComment:{findFirst},communityCommentLike:{upsert}} as unknown as PrismaService);
+    await s.likeComment('u','c',true);
+    expect(upsert).toHaveBeenCalledWith({where:{commentId_userId:{commentId:'c',userId:'u'}},create:{commentId:'c',userId:'u'},update:{}});
+    await expect(s.likeComment('u','c',true)).rejects.toThrow('Comment not found');
   });
 
   it('denies report administration to ordinary users', async () => {
@@ -84,7 +89,7 @@ describe('CommunityService', () => {
       communityBlockedBy: { none: { blockerId: 'u' } },
     });
     expect(visiblePost('u')).toMatchObject({ hiddenAt: null, author: visibleMember('u'),
-      OR: [{repostOfId:null},{repostOf:{hiddenAt:null,author:visibleMember('u')}}] });
+      repostOfId:null });
   });
   it('rejects self-report and does not create a report for invisible content', async () => {
     const findFirst = vi.fn().mockResolvedValueOnce({authorId:'u'}).mockResolvedValueOnce(null);
@@ -106,28 +111,30 @@ describe('CommunityService', () => {
     expect(result.items).toEqual([]);
     expect(result.unread).toBe(0);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({
-      type:{not:'SAVE'},user:visibleMember('viewer-id'),post:{...visiblePost('viewer-id'),authorId:'viewer-id'},
+      type:'LIKE',user:visibleMember('viewer-id'),post:{...visiblePost('viewer-id'),authorId:'viewer-id'},
     })}));
     await s.markActivityRead('viewer-id',result.snapshot);
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({id:'viewer-id'})}));
   });
 
-  it('groups reactions by actor and post and distinguishes replies', async () => {
+  it('returns only like activity and distinguishes replies', async () => {
     const now = new Date(Date.now()-1000);
     const author = {id:'other',name:'Other',username:'other',major:'Engineering',photos:[]};
-    const react = (postId:string,type:string) => ({postId,userId:author.id,type,createdAt:now,user:author});
+    const react = (postId:string) => ({postId,userId:author.id,type:'LIKE',createdAt:now,user:author});
+    const findMany = vi.fn().mockResolvedValue([react('p'),react('q')]);
     const s = new CommunityService({
       user:{findUnique:vi.fn().mockResolvedValue({username:'viewer',communityActivitySeenAt:null})},
-      communityReaction:{findMany:vi.fn().mockResolvedValue([react('p','LIKE'),react('p','HELPFUL'),react('q','INSPIRING')])},
+      communityReaction:{findMany},
       communityComment:{findMany:vi.fn().mockResolvedValue([{id:'c',postId:'p',body:'thanks',createdAt:now,author,
         post:{authorId:'viewer'},parent:{authorId:'viewer',hiddenAt:null}}])},
       communityFollow:{findMany:vi.fn().mockResolvedValue([])},communityPost:{findMany:vi.fn().mockResolvedValue([])},
     } as unknown as PrismaService);
     const result = await s.activity('viewer');
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({type:'LIKE'})}));
     expect(result.unread).toBe(3);
     expect(result.items).toEqual(expect.arrayContaining([
-      expect.objectContaining({id:'reaction:p:other',reactionTypes:['LIKE','HELPFUL']}),
-      expect.objectContaining({id:'reaction:q:other',reactionTypes:['INSPIRING']}),
+      expect.objectContaining({id:'reaction:p:other',reactionTypes:['LIKE']}),
+      expect.objectContaining({id:'reaction:q:other',reactionTypes:['LIKE']}),
       expect.objectContaining({id:'comment:c',kind:'REPLY'}),
     ]));
   });

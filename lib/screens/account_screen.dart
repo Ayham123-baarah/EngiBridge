@@ -1,3 +1,5 @@
+import 'community_screen.dart';
+import '../services/sound_service.dart';
 import 'community_profile_panel.dart';
 import 'package:flutter/material.dart';
 
@@ -314,6 +316,21 @@ class _AccountScreenState extends State<AccountScreen> {
             selected: appPreferences.themeMode == option.$1,
             onSelected: (_) => appPreferences.setThemeMode(option.$1)),
         ]),
+        const Divider(height:36),
+        Text(context.isArabic?'الأصوات':'Sounds',style:Theme.of(context).textTheme.titleMedium),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(context.isArabic?'مؤثرات صوتية':'Sound effects'),value:appPreferences.soundsEnabled,onChanged:appPreferences.setSoundsEnabled),
+        Text('${context.isArabic?'مستوى الصوت':'Volume'} · ${(appPreferences.soundVolume*100).round()}%'),
+        Slider(value:appPreferences.soundVolume,onChanged:appPreferences.soundsEnabled?appPreferences.setSoundVolume:null,
+          onChangeEnd:appPreferences.soundsEnabled?(_) => soundService.play(EngiSound.interaction):null),
+        for(final entry in {'interaction':context.isArabic?'التفاعلات والحفظ':'Interactions & saves',
+          'send':context.isArabic?'الإرسال':'Outgoing messages & comments',
+          'incoming':context.isArabic?'الرسائل الواردة':'Incoming messages',
+          'notification':context.isArabic?'الإشعارات':'Notifications',
+          'feedback':context.isArabic?'النجاح والأخطاء':'Success & errors'}.entries)
+          SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(entry.value),value:appPreferences.soundCategories[entry.key] ?? false,
+            onChanged:appPreferences.soundsEnabled?(value) => appPreferences.setSoundCategory(entry.key,value):null),
+        OutlinedButton.icon(onPressed:appPreferences.soundsEnabled?() => soundService.play(EngiSound.interaction):null,
+          icon:const Icon(Icons.volume_up_outlined),label:Text(context.isArabic?'تجربة الصوت':'Preview sound')),
         const SizedBox(height: 20),
         EngiText('Saved on this device.', style: Theme.of(context).textTheme.bodySmall),
       ],
@@ -332,7 +349,8 @@ class _AccountScreenState extends State<AccountScreen> {
       return FavoritesScreen(store: widget.favorites!, onDetails: widget.onProductDetails);
     }
     if (_section == AccountSection.contact) {
-      return SellerContactPage(displayName: widget.displayName, embedded: true);
+      return SellerContactPage(displayName: widget.displayName, embedded: true,
+        onManageCommunityBlocks: () => openCommunityBlockedMembers(context));
     }
     final body = switch (_section) {
       AccountSection.overview => _overview(context),

@@ -55,6 +55,7 @@ model User {
   communityPosts CommunityPost[]
   communityComments CommunityComment[]
   communityReactions CommunityReaction[]
+  communityCommentLikes CommunityCommentLike[]
   communityFollowing CommunityFollow[] @relation("CommunityFollower")
   communityFollowers CommunityFollow[] @relation("CommunityFollowed")
   communityBlocks CommunityBlock[] @relation("CommunityBlocker")
@@ -514,6 +515,7 @@ model CommunityComment {
   parentId String? @db.Uuid
   parent CommunityComment? @relation("CommunityReplies", fields: [parentId], references: [id], onDelete: SetNull)
   replies CommunityComment[] @relation("CommunityReplies")
+  likes CommunityCommentLike[]
   acceptedBy CommunityPost? @relation("CommunityAcceptedAnswer")
   post CommunityPost @relation("CommunityPostComments", fields: [postId], references: [id], onDelete: Cascade)
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
@@ -581,4 +583,14 @@ model CommunityReport {
   @@unique([reporterId, targetKind, targetId])
   @@index([resolvedAt, createdAt])
   @@index([targetKind, targetId])
+}
+
+model CommunityCommentLike {
+  commentId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  comment CommunityComment @relation(fields:[commentId],references:[id],onDelete:Cascade)
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@id([commentId,userId])
+  @@index([userId])
 }

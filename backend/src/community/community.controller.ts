@@ -25,6 +25,8 @@ export class CommunityController {
   comments(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.comments(req.user.sub,id, query.page); }
   @Post('posts/:id/comments')
   comment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityCommentDto) { return this.service.comment(req.user.sub, id, body); }
+  @Put('comments/:id/like')
+  likeComment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityFollowDto) { return this.service.likeComment(req.user.sub,id,body.active); }
   @Delete('comments/:id')
   deleteComment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string) { return this.service.deleteComment(req.user.sub, id); }
 

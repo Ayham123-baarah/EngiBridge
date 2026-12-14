@@ -18,40 +18,29 @@ void main() {
     await tester.pumpWidget(_app(screen, 'ar'));
     await tester.pumpAndSettle();
     expect(find.text('المجتمع'), findsOneWidget);
-    expect(find.text('استكشف المجتمع'), findsOneWidget);
+    expect(find.text('استكشف المجتمع'), findsNothing);
     expect(find.text('Explore the network'), findsNothing);
     expect(Directionality.of(tester.element(find.text('المجتمع'))), TextDirection.rtl);
     await tester.pumpWidget(_app(screen, 'en'));
     await tester.pumpAndSettle();
-    expect(find.text('Explore the network'), findsOneWidget);
+    expect(find.text('Explore the network'), findsNothing);
     expect(Directionality.of(tester.element(find.text('Community'))), TextDirection.ltr);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('community discovery expands on compact Arabic layouts', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(800, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {}, onProjects: () {}), 'ar'));
-    await tester.pumpAndSettle();
-    final discovery = find.text('استكشف المجتمع');
-    expect(discovery, findsOneWidget);
-    await tester.ensureVisible(discovery);
-    await tester.tap(discovery);
-    await tester.pumpAndSettle();
-    expect(find.text('البحث عن الأعضاء'), findsOneWidget);
-    expect(find.text('استكشف المجتمع'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('community discovery is visible on wide layouts', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1280, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {}, onProjects: () {}), 'en'));
-    await tester.pumpAndSettle();
-    expect(find.text('Explore the network'), findsOneWidget);
-    expect(find.text('Find members'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  for (final width in [800.0,1280.0]) {
+    testWidgets('community uses one feed and no duplicate search at $width', (tester) async {
+      await tester.binding.setSurfaceSize(Size(width,900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {},onProjects: () {}),'en'));
+      await tester.pumpAndSettle();
+      expect(find.text('Community'),findsOneWidget);
+      expect(find.text('Explore the network'),findsNothing);
+      expect(find.text('Search posts'),findsNothing);
+      expect(find.byType(TextField),findsNothing);
+      expect(tester.takeException(),isNull);
+    });
+  }
 
   testWidgets('AI tools support Arabic and English search terms', (tester) async {
     await tester.pumpWidget(_app(const AiToolsScreen(searchQuery: 'مخطط'), 'ar'));

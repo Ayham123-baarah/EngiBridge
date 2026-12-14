@@ -19,3 +19,5 @@ String communityReactionSummary(int reactions, int? people, {bool arabic = false
       : '$people ${people == 1 ? 'person' : 'people'} reacted';
   return '$peopleText · $reactionText';
 }
+
+String communityLikeCount(int count,{bool arabic=false}) => count==0 ? (arabic?'لا توجد إعجابات بعد':'No likes yet') : arabic ? _arabicCount(count,'إعجاب واحد','إعجابان','إعجابات','إعجاب') : '$count ${count==1?'like':'likes'}';

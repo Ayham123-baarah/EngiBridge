@@ -1,3 +1,4 @@
+import 'sound_service.dart';
 import '../models/marketplace_listing.dart';
 import '../models/listing_photo.dart';
 import '../models/listing_category.dart';
@@ -125,7 +126,7 @@ class MarketplaceRepository {
         p.bytes.isEmpty || p.bytes.length > ListingPhoto.maxBytes)) {
       throw const FormatException('Choose 1 to 5 photos, at most 25 MiB each.');
     }
-    final data = await authSession.uploadListing(details, photos);
+    final data = await soundService.feedback(() => authSession.uploadListing(details, photos),EngiSound.success);
     return MarketplaceListing.fromJson({
       'id': data['id'], 'title': data['title'],
       'price_ils': data['priceIls'],

@@ -1,3 +1,4 @@
+import 'services/sound_service.dart';
 import 'l10n/engi_localization.dart';
 import 'dart:async';
 
@@ -165,7 +166,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       },
     )..start();
     _invitations = UnreadMessagesCounter(
-      interval: const Duration(seconds: 20),
+      interval: const Duration(seconds: 20), onLoaded: _onInvitationSound,
       load: () async {
         final rows = await const HardwareProjectsRepository().invitations();
         return rows.where((row) => row['status'] == 'PENDING').length;
@@ -174,7 +175,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         identical(authSession.user, sessionUser) &&
         messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
     )..start();
-    _communityUnread = UnreadMessagesCounter(interval: const Duration(seconds: 30),
+    _communityUnread = UnreadMessagesCounter(interval: const Duration(seconds: 30), onLoaded: _onCommunitySound,
       load: CommunityRepository().unreadActivityCount,
       canRefresh: () => mounted && !_isSigningOut && sessionUser != null &&
         identical(authSession.user,sessionUser) && messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
@@ -210,11 +211,23 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  int? _lastCommunityCount, _lastInvitationCount;
+  void _onCommunitySound(int count) {
+    if (_lastCommunityCount != null && count>_lastCommunityCount!) { soundService.play(EngiSound.notification); }
+    _lastCommunityCount=count;
+  }
+  void _onInvitationSound(int count) {
+    if (_lastInvitationCount != null && count>_lastInvitationCount!) { soundService.play(EngiSound.notification); }
+    _lastInvitationCount=count;
+  }
   void _onMessageEvent(Map<String, dynamic> event) {
     if (!mounted || !identical(authSession.user, _realtimeOwner)) return;
     if (event['type'] == 'ready' || event['type'] == 'changed') {
       unawaited(_unread.refresh());
       unawaited(_invitations.refresh());
+    }
+    if (event['type'] == 'changed' && event['incoming'] == true && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      soundService.play(EngiSound.incoming);
     }
     if (event['type'] == 'changed' && event['incoming'] == true &&
         (!_messagesOpen || _messengerMinimized) && !_notificationsOpen && (ModalRoute.isCurrentOf(context) ?? false) &&
@@ -395,8 +408,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return;
     }
     unawaited(_showGlobalSearch(value,
-      scope: currentIndex == 1 ? WorkspaceSearchScope.projects : WorkspaceSearchScope.all,
-      lockedScope: currentIndex == 1));
+      scope: currentIndex == 1 ? WorkspaceSearchScope.projects : currentIndex == 2 ? WorkspaceSearchScope.components : WorkspaceSearchScope.all,
+      lockedScope: currentIndex == 1 || currentIndex == 2, communityOnly: currentIndex == 7));
   }
 
   Widget? _contextSearchField() {
@@ -431,7 +444,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ));
   }
 
-  Future<void> _showGlobalSearch(String value, {WorkspaceSearchScope scope = WorkspaceSearchScope.all, bool lockedScope = false}) async {
+  Future<void> _showGlobalSearch(String value, {WorkspaceSearchScope scope = WorkspaceSearchScope.all, bool lockedScope = false, bool communityOnly = false}) async {
     if (_panelOpen) return;
     final owner = authSession.user;
     if (owner == null) return;
@@ -442,7 +455,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       result = await showDialog<WorkspaceSearchResult>(context: context,
         builder: (_) => WorkspaceGlobalSearch(initialQuery: query.length <= 80 ? query : query.substring(0, 80),
-          initialScope: scope, lockedScope: lockedScope));
+          initialScope: scope, lockedScope: lockedScope, communityOnly: communityOnly));
     } finally { _panelOpen = false; }
     if (!mounted || !identical(authSession.user, owner) || result == null) return;
     _headerSearch.clear();
@@ -565,7 +578,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     builder: (context, snapshot) => EngiGlobalHeader(
       controller: _headerSearch, compact: compact, activePage: currentIndex,
       searchOverride: _contextSearchField(),
-      searchHint: currentIndex == 1 ? 'Search projects...' : 'Search EngiBridge...',
+      searchHint: currentIndex == 7 ? (context.isArabic?'البحث في المجتمع...':'Search community...') : currentIndex == 1 ? 'Search projects...' : currentIndex == 2 ? 'Search components...' : 'Search EngiBridge...',
       name: (_savedProfile ?? snapshot.data)?.displayName ?? authSession.user?.name ?? 'Account',
       username: _identity?.username ?? '', avatarUrl: _identity?.avatarUrl,
       unread: _unread, invitations: _invitations, communityUnread: _communityUnread,

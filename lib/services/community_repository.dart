@@ -1,3 +1,4 @@
+import 'sound_service.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -84,9 +85,13 @@ class CommunityRepository {
   Future<Map<String, dynamic>> discover() => _session.authorizedRequest('GET', '/community/discover');
   Future<void> follow(String id, bool active) async {
     await _session.authorizedRequest('PUT', '/community/members/$id/follow', body: {'active': active});
+    if (active) { soundService.play(EngiSound.interaction); }
   }
   Future<void> answer(String postId, String commentId, bool active) async {
     await _session.authorizedRequest('PUT', '$_root/$postId/answer', body: {'commentId': commentId, 'active': active});
+  }
+  Future<void> likeComment(String id, bool active) async {
+    await _session.authorizedRequest('PUT', '/community/comments/$id/like', body: {'active':active});
   }
   Future<void> deleteComment(String id) async {
     await _session.authorizedRequest('DELETE', '/community/comments/$id');

@@ -1,3 +1,4 @@
+import 'sound_service.dart';
 import 'dart:typed_data';
 import '../models/hardware_project.dart';
 import 'auth_session.dart';
@@ -102,13 +103,13 @@ class HardwareProjectsRepository {
   Future<HardwareProject> createDraft({
     required String title, required String type, required int categoryId,
     required String shortDescription,
-  }) async => HardwareProject.fromJson(await authSession.authorizedRequest('POST', '/projects', body: {
+  }) async => soundService.feedback(() async => HardwareProject.fromJson(await authSession.authorizedRequest('POST', '/projects', body: {
     'title': title.trim(), 'type': type, 'categoryId': categoryId,
     'shortDescription': shortDescription.trim(),
-  }));
+  })),EngiSound.success);
 
   Future<HardwareProject> createFullDraft(Map<String, dynamic> body) async =>
-      HardwareProject.fromJson(await authSession.authorizedRequest('POST', '/projects', body: body));
+      soundService.feedback(() async => HardwareProject.fromJson(await authSession.authorizedRequest('POST', '/projects', body: body)),EngiSound.success);
 
   Future<Map<String, dynamic>> mutate(String id, String suffix, int revision,
       {String method = 'PATCH', Map<String, dynamic> data = const {}}) =>

@@ -28,10 +28,10 @@ class WorkspaceSearchResult {
 
 class WorkspaceGlobalSearch extends StatefulWidget {
   const WorkspaceGlobalSearch({super.key, this.initialQuery = '',
-    this.initialScope = WorkspaceSearchScope.all, this.lockedScope = false});
+    this.initialScope = WorkspaceSearchScope.all, this.lockedScope = false, this.communityOnly = false});
   final String initialQuery;
   final WorkspaceSearchScope initialScope;
-  final bool lockedScope;
+  final bool lockedScope, communityOnly;
   @override
   State<WorkspaceGlobalSearch> createState() => _WorkspaceGlobalSearchState();
 }
@@ -99,7 +99,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
       catch (_) { errors.add(label); return []; }
     }
     final groups = await Future.wait([
-      if (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.components)
+      if (!widget.communityOnly && (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.components))
         safe('Components', () async {
           final products = await _products();
           final ranked = marketplaceProductSuggestions([
@@ -112,7 +112,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
               imageUrl: p['resolvedImageUrl'] as String?),
           ];
         }),
-      if (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.projects)
+      if (!widget.communityOnly && (scope == WorkspaceSearchScope.all || scope == WorkspaceSearchScope.projects))
         safe('Projects', () async {
           final page = await const HardwareProjectsRepository().page(query: query);
           return [
@@ -212,19 +212,20 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
         height: (MediaQuery.sizeOf(context).height * .75).clamp(240.0, 640.0).toDouble(),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(18, 12, 8, 4), child: Row(children: [
-            Expanded(child: Text(widget.lockedScope ? '${context.tr('Search')} ${context.tr(_label(widget.initialScope))}' : context.tr('Search EngiBridge'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+            Expanded(child: Text(widget.communityOnly ? (context.isArabic?'البحث في المجتمع':'Search community') : widget.lockedScope ? '${context.tr('Search')} ${context.tr(_label(widget.initialScope))}' : context.tr('Search EngiBridge'), style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
             IconButton(tooltip: context.tr('Close search'), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
           ])),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(
             key: const ValueKey('workspace-search-query'), controller: _controller,
             autofocus: true, maxLength: 80, onChanged: _changed, onSubmitted: (_) => _submit(),
             decoration: InputDecoration(counterText: '', prefixIcon: const Icon(Icons.search),
-              hintText: widget.lockedScope ? '${context.tr('Search')} ${context.tr(_label(widget.initialScope))}...' : context.tr('Search components, projects, people or posts...'),
+              hintText: widget.communityOnly ? (context.isArabic?'ابحث عن منشور أو عضو...':'Search posts or members...') : widget.lockedScope ? '${context.tr('Search')} ${context.tr(_label(widget.initialScope))}...' : context.tr('Search components, projects, people or posts...'),
               suffixIcon: IconButton(tooltip: context.tr('Clear search'), onPressed: () {
                 _controller.clear(); _changed('');
               }, icon: const Icon(Icons.close))))),
           if (!widget.lockedScope) Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
             for (final scope in WorkspaceSearchScope.values)
+              if (!widget.communityOnly || const [WorkspaceSearchScope.all,WorkspaceSearchScope.posts,WorkspaceSearchScope.people].contains(scope))
               ChoiceChip(label: EngiText(_label(scope)),
                 selected: (_controller.text.trim().startsWith('@') ? WorkspaceSearchScope.people : _scope) == scope,
                 onSelected: (_) {
@@ -245,7 +246,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
           Expanded(child: _results.isEmpty
             ? Center(child: EngiText(_loading ? 'Searching…' :
                 _controller.text.trim().isEmpty || _controller.text.trim() == '@'
-                  ? (widget.lockedScope ? (context.isArabic ? 'ابحث في ${context.tr(_label(widget.initialScope))}.' : 'Type to search ${_label(widget.initialScope).toLowerCase()}.') : 'Type a name, component, project or post to get started.') : _errors.isNotEmpty
+                  ? (widget.lockedScope ? (context.isArabic ? 'ابحث في ${context.tr(_label(widget.initialScope))}.' : 'Type to search ${_label(widget.initialScope).toLowerCase()}.') : widget.communityOnly ? (context.isArabic?'ابحث عن منشور أو عضو.':'Type a post or member name.') : 'Type a name, component, project or post to get started.') : _errors.isNotEmpty
                     ? 'Some searches could not be completed.' : 'No matching results.',
                 textAlign: TextAlign.center))
             : SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(
@@ -271,7 +272,7 @@ class _WorkspaceGlobalSearchState extends State<WorkspaceGlobalSearch> {
           const Divider(height: 1),
           Padding(padding: const EdgeInsets.all(12), child: EngiText(_results.isNotEmpty
             ? '↑ ↓ Navigate · Enter to open · Esc to close'
-            : 'Search projects, marketplace listings, members and community posts.',
+            : widget.communityOnly ? (context.isArabic?'ابحث في منشورات المجتمع والأعضاء.':'Search community posts and members.') : 'Search projects, marketplace listings, members and community posts.',
             textAlign: TextAlign.center, style: theme.textTheme.bodySmall)),
         ])),
     ));
