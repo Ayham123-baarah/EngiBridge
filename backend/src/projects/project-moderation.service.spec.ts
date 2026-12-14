@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { reportHiddenProjectReason } from './project-moderation-policy.js';
 import { ProjectModerationService } from './project-moderation.service.js';
 
 const id = 'b5e8ef02-5fc7-4b9d-9808-833c9454cb81';
@@ -14,7 +15,7 @@ function fixture() {
     findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(pending),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
-  const audit = { create: vi.fn().mockResolvedValue({}) };
+  const audit = { create: vi.fn().mockResolvedValue({}), findFirst: vi.fn().mockResolvedValue({id:'event'}) };
   const tx = { project, adminAuditEvent: audit };
   const transaction = vi.fn((fn: (client: typeof tx) => unknown) => fn(tx));
   const service = new ProjectModerationService({ ...tx, $transaction: transaction } as unknown as PrismaService);
@@ -22,6 +23,53 @@ function fixture() {
 }
 
 describe('ProjectModerationService', () => {
+  const owner = {sub:'platform-owner',role:'OWNER'};
+  const hidden = {...pending,status:'REJECTED',rejectionReason:reportHiddenProjectReason};
+  const restoreBody = {revision:2,reason:'  Accidental test report  '};
+
+  it('allows only the platform owner to restore a report-hidden project and audits the reason', async () => {
+    const {service,project,audit,transaction} = fixture();
+    project.findFirst.mockResolvedValue(hidden);
+    await expect(service.restore(admin,id,restoreBody)).rejects.toThrow('Only the platform owner');
+    await expect(service.restore(user,id,restoreBody)).rejects.toThrow('Only the platform owner');
+    expect(transaction).not.toHaveBeenCalled();
+    await expect(service.restore(owner,id,restoreBody)).resolves.toMatchObject({id,status:'APPROVED',revision:3});
+    expect(audit.findFirst).toHaveBeenCalledWith({where:{action:'project.report.hidden',targetId:id},select:{id:true}});
+    expect(project.updateMany).toHaveBeenCalledWith({
+      where:{id,archivedAt:null,status:'REJECTED',revision:2,rejectionReason:reportHiddenProjectReason,
+        category:{active:true},owner:{status:'ACTIVE',emailVerifiedAt:{not:null}},
+        media:{some:{type:'IMAGE',isCover:true}},components:{some:{}}},
+      data:{status:'APPROVED',rejectionReason:null,publishedAt:expect.any(Date),revision:{increment:1}},
+    });
+    expect(audit.create).toHaveBeenCalledWith({data:expect.objectContaining({
+      action:'project.restored',actorId:owner.sub,targetId:id,detail:'Accidental test report',
+    })});
+  });
+
+  it('rejects stale revisions, ordinary rejections, self-restoration and missing report history', async () => {
+    const {service,project,audit} = fixture();
+    project.findFirst.mockResolvedValue(hidden);
+    await expect(service.restore(owner,id,{...restoreBody,revision:1})).rejects.toThrow('current report-hidden');
+    await expect(service.restore(owner,id,{...restoreBody,reason:'  '})).rejects.toThrow('restoration reason');
+    project.findFirst.mockResolvedValueOnce({...hidden,rejectionReason:'Incomplete documentation'});
+    await expect(service.restore(owner,id,restoreBody)).rejects.toThrow('current report-hidden');
+    project.findFirst.mockResolvedValueOnce({...hidden,ownerId:owner.sub});
+    await expect(service.restore(owner,id,restoreBody)).rejects.toThrow('cannot restore your own');
+    audit.findFirst.mockResolvedValueOnce(null);
+    await expect(service.restore(owner,id,restoreBody)).rejects.toThrow('No recorded report-hide decision');
+    expect(project.updateMany).not.toHaveBeenCalled();
+    expect(audit.create).not.toHaveBeenCalled();
+  });
+
+  it('does not restore or audit a project that fails current publication requirements', async () => {
+    const {service,project,audit} = fixture();
+    project.findFirst.mockResolvedValue(hidden);
+    project.updateMany.mockResolvedValue({count:0});
+    await expect(service.restore(owner,id,restoreBody)).rejects.toThrow('no longer meets publication requirements');
+    expect(audit.create).not.toHaveBeenCalled();
+  });
+
+
   it('rejects all moderation operations from regular users', async () => {
     const { service, project, transaction } = fixture();
     await expect(service.list(user, {})).rejects.toThrow('Insufficient permissions');

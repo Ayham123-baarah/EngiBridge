@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { ArchiveProjectDto, ModerationListQuery, ReviewProjectDto } from './dto/project-moderation.dto.js';
+import { ArchiveProjectDto, ModerationListQuery, ReviewProjectDto, RestoreProjectDto } from './dto/project-moderation.dto.js';
 import { ProjectModerationService } from './project-moderation.service.js';
 
 type AuthRequest = Request & { user: { sub: string; role: string } };
@@ -29,6 +29,12 @@ export class ProjectModerationController {
   @Header('Cache-Control', 'private, no-store')
   review(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ReviewProjectDto) {
     return this.moderation.review(req.user, id, body);
+  }
+
+  @Patch(':id/restore')
+  @Header('Cache-Control', 'private, no-store')
+  restore(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: RestoreProjectDto) {
+    return this.moderation.restore(req.user, id, body);
   }
 
   @Patch(':id/archive')

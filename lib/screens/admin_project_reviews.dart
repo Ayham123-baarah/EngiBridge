@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../models/hardware_project.dart';
+import '../l10n/engi_localization.dart';
 import '../services/auth_session.dart';
 
 List<Map<String, dynamic>> _rows(Object? value) =>
@@ -185,6 +186,48 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
     }
   }
 
+  Future<void> _restore(Map<String, dynamic> row) async {
+    if (_busy || widget.session.user?.role != 'OWNER' || row['canRestore'] != true) return;
+    final viewerId = widget.session.user?.id;
+    var reason = '';
+    final result = await showDialog<String>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, update) => AlertDialog(
+        title: Text(ctx.isArabic ? 'استعادة نشر المشروع؟' : 'Restore project?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ctx.isArabic ? 'سيعود المشروع للظهور للجميع مع محتواه وتفاعلاته. سيتم تسجيل السبب في سجل الإدارة.'
+            : 'The project will be public again with its existing content and interactions. Your reason will be recorded in the audit log.'),
+          const SizedBox(height: 12),
+          TextField(maxLength: 500, maxLines: 3,
+            decoration: InputDecoration(labelText: ctx.isArabic ? 'سبب الاستعادة' : 'Restoration reason'),
+            onChanged: (value) => update(() => reason = value.trim())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const EngiText('Cancel')),
+          FilledButton(onPressed: reason.isEmpty ? null : () => Navigator.pop(ctx, reason),
+            child: Text(ctx.isArabic ? 'استعادة ونشر' : 'Restore & publish')),
+        ],
+      )));
+    if (!mounted || result == null || _busy ||
+        widget.session.user?.id != viewerId || widget.session.user?.role != 'OWNER') return;
+    setState(() => _busy = true);
+    try {
+      await widget.session.authorizedRequest('PATCH',
+        '/administration/projects/${Uri.encodeComponent(widget.id)}/restore',
+        body: {'revision': row['revision'], 'reason': result});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        context.isArabic ? 'تمت استعادة المشروع ونشره.' : 'Project restored and published.')));
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        setState(() => _detail = _fetch());
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _file(Map<String, dynamic> row, {required bool video}) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -317,6 +360,15 @@ class _AdminProjectDetailState extends State<_AdminProjectDetail> {
             for (final video in videos) _mediaTile(video, video: true),
             for (final resource in _rows(row['resources'])) _mediaTile(resource, video: false),
           ], icon: Icons.folder_open),
+          if (row['canRestore'] == true && widget.session.user?.role == 'OWNER')
+            _panel(context.isArabic ? 'استعادة المشروع' : 'Restore project', [
+              Text(context.isArabic ? 'هذا المشروع أُخفي بعد مراجعة بلاغ. يمكن لمالك المنصة استعادة نشره.'
+                : 'This project was unpublished after a report review. The platform owner can restore its publication.'),
+              const SizedBox(height: 12),
+              Align(alignment: AlignmentDirectional.centerStart, child: FilledButton.icon(
+                onPressed: _busy ? null : () => _restore(row),
+                icon: const Icon(Icons.restore), label: Text(context.isArabic ? 'استعادة ونشر' : 'Restore & publish'))),
+            ], icon: Icons.restore),
           if (project.status == 'PENDING') _panel('Moderation decision', [
             if (own) const Text('You cannot review your own project. Sign in with another moderator account.')
             else ...[

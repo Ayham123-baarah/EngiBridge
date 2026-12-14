@@ -4,7 +4,9 @@ import {
 import { Prisma, ProjectStatus, Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { audited } from '../admin/admin-audit.js';
-import type { ArchiveProjectDto, ModerationListQuery, ReviewProjectDto } from './dto/project-moderation.dto.js';
+import type { ArchiveProjectDto, ModerationListQuery, ReviewProjectDto, RestoreProjectDto } from './dto/project-moderation.dto.js';
+
+import { reportHiddenProjectReason } from './project-moderation-policy.js';
 
 type Actor = { sub: string; role: string };
 
@@ -75,7 +77,11 @@ export class ProjectModerationService {
       where: { id, ...reviewable }, select: detailSelect,
     });
     if (!project) throw new NotFoundException('Project not found');
-    return project;
+    return {
+      ...project,
+      canRestore: actor.role === Role.OWNER && project.owner.id !== actor.sub &&
+        project.status === ProjectStatus.REJECTED && project.rejectionReason === reportHiddenProjectReason,
+    };
   }
 
   async review(actor: Actor, id: string, body: ReviewProjectDto) {
@@ -119,6 +125,42 @@ export class ProjectModerationService {
       if (result.count !== 1) throw new ConflictException('Project changed or no longer meets publication requirements');
       return { id, title: project.title, status: body.status, revision: body.revision + 1 };
     }, approve ? '' : reason);
+  }
+
+  async restore(actor: Actor, id: string, body: RestoreProjectDto) {
+    if (actor.role !== Role.OWNER) throw new ForbiddenException('Only the platform owner can restore a project');
+    const reason = body.reason.trim();
+    if (!reason || reason.length > 500) throw new BadRequestException('A restoration reason is required');
+    return audited(this.prisma, actor, 'project.restored', async tx => {
+      const project = await tx.project.findFirst({
+        where: {id, ...reviewable},
+        select: {id:true,title:true,ownerId:true,revision:true,status:true,rejectionReason:true,
+          description:true,shortDescription:true},
+      });
+      if (!project) throw new NotFoundException('Project not found');
+      if (project.ownerId === actor.sub) throw new ForbiddenException('You cannot restore your own project');
+      if (project.status !== ProjectStatus.REJECTED || project.revision !== body.revision ||
+          project.rejectionReason !== reportHiddenProjectReason) {
+        throw new ConflictException('Only the current report-hidden project revision can be restored');
+      }
+      const reportDecision = await tx.adminAuditEvent.findFirst({
+        where:{action:'project.report.hidden',targetId:id},select:{id:true},
+      });
+      if (!reportDecision) throw new ConflictException('No recorded report-hide decision for this project');
+      if (!project.description.trim() || !project.shortDescription.trim()) {
+        throw new BadRequestException('Project descriptions are required');
+      }
+      const result = await tx.project.updateMany({
+        where:{id,archivedAt:null,status:ProjectStatus.REJECTED,revision:body.revision,
+          rejectionReason:reportHiddenProjectReason,
+          category:{active:true},owner:{status:'ACTIVE',emailVerifiedAt:{not:null}},
+          media:{some:{type:'IMAGE',isCover:true}},components:{some:{}}},
+        data:{status:ProjectStatus.APPROVED,rejectionReason:null,publishedAt:new Date(),
+          revision:{increment:1}},
+      });
+      if (result.count !== 1) throw new ConflictException('Project changed or no longer meets publication requirements');
+      return {id,title:project.title,status:ProjectStatus.APPROVED,revision:body.revision+1};
+    }, reason);
   }
 
   async archive(actor: Actor, id: string, body: ArchiveProjectDto) {

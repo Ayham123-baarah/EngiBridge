@@ -42,7 +42,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Map<int, int> _categoryCounts = {}, _subcategoryCounts = {};
   static const _actionNames = {
     'listing.approved': 'Listing approved', 'listing.rejected': 'Listing rejected',
-    'project.approved': 'Project approved', 'project.rejected': 'Project rejected', 'project.archived': 'Project archived',
+    'project.approved': 'Project approved', 'project.rejected': 'Project rejected', 'project.archived': 'Project archived', 'project.restored': 'Project restored',
+    'project.report.hidden': 'Project hidden after report',
     'user.role': 'User role changed', 'user.status': 'Account status changed',
     'user.deleted': 'Account deleted', 'user.self_deleted': 'Account self-deleted',
     'category.created': 'Category created', 'category.updated': 'Category updated',

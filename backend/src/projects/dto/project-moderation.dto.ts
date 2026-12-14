@@ -20,3 +20,8 @@ export class ArchiveProjectDto extends ProjectRevisionDto {
   @IsString() @MaxLength(500)
   reason!: string;
 }
+
+export class RestoreProjectDto extends ProjectRevisionDto {
+  @IsString() @MaxLength(500)
+  reason!: string;
+}

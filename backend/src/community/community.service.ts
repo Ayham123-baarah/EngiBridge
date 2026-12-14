@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { prepareCommunityFile, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { reportHiddenProjectReason } from '../projects/project-moderation-policy.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto, CommunityReportDto, CommunityResolveDto, ContentReportsQuery } from './community.dto.js';
 
@@ -408,7 +409,7 @@ export class CommunityService {
         } else if (report.targetKind === 'PROJECT') {
           await tx.project.updateMany({
             where:{id:report.targetId,status:'APPROVED',archivedAt:null},
-            data:{status:'REJECTED',publishedAt:null,rejectionReason:'Unpublished after a content report review.',revision:{increment:1}},
+            data:{status:'REJECTED',publishedAt:null,rejectionReason:reportHiddenProjectReason,revision:{increment:1}},
           });
           await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',
             action:'project.report.hidden',targetId:report.targetId,detail:'Report '+report.id}});
