@@ -97,6 +97,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
   }
 
+  void _openMessagedProject(HardwareProject project) {
+    if (_messagesOpen && !_messengerMinimized) _minimizeMessenger();
+    _openProjectDetail(project, false);
+  }
+
   void _closeProjectDetail() => setState(() { _projectDetail = null; });
   int _catalogRevision = 0;
   int _catalogNavigation = 0;
@@ -518,6 +523,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         initialConversation: _initialChat, conversationRequest: _chatRequest,
         floating: true, active: !_messengerMinimized,
         realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh()),
+        onOpenProject: _openMessagedProject,
         onOpenListing: (id) {
           if (MediaQuery.sizeOf(context).width < 760 && !_messengerMinimized) {
             _minimizeMessenger();
@@ -684,7 +690,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ),
       5 => MessagesScreen(viewerId: authSession.user!.id, initialConversation: _initialChat,
         realtime: messagingRealtime, onUnreadChanged: () => unawaited(_unread.refresh()),
-        onOpenListing: (id) => _openCatalogComponent('listing:$id')),
+        onOpenListing: (id) => _openCatalogComponent('listing:$id'), onOpenProject: _openMessagedProject),
       6 => MessagingActivityScreen(repository: MessagingRepository(), realtime: messagingRealtime,
         onOpenConversation: _openNotificationChat, unreadCount: _unread, communityUnread: _communityUnread,
         onCommunityReadChanged: () => unawaited(_communityUnread.refresh()),

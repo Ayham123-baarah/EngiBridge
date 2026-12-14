@@ -1,6 +1,7 @@
 import 'community_screen.dart';
 import 'hardware_projects_screen.dart';
 import '../services/hardware_projects_repository.dart';
+import '../models/hardware_project.dart';
 import '../services/community_repository.dart';
 import '../l10n/engi_localization.dart';
 import 'dart:async';
@@ -31,12 +32,13 @@ bool _canAcknowledge(BuildContext context) =>
     messagingCanAcknowledge(WidgetsBinding.instance.lifecycleState) && _canRefresh(context);
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing, this.floating = false, this.active = true, this.conversationRequest = 0});
+  const MessagesScreen({super.key, required this.viewerId, this.repository, this.initialConversation, this.onUnreadChanged, this.realtime, this.onOpenListing, this.onOpenProject, this.floating = false, this.active = true, this.conversationRequest = 0});
   final String viewerId;
   final MessagingRepository? repository;
   final ChatConversation? initialConversation;
   final VoidCallback? onUnreadChanged;
   final ValueChanged<String>? onOpenListing;
+  final ValueChanged<HardwareProject>? onOpenProject;
   final MessagingRealtime? realtime;
   final bool floating, active;
   final int conversationRequest;
@@ -214,7 +216,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
             final preview = last?.type == ChatMessageType.listing
                 ? last?.listing?.title ?? 'Listing unavailable'
                 : sharedProjectMessageId(last?.body ?? '') != null
-                  ? (context.isArabic ? 'مشروع هندسي مشارك' : 'Shared a project') : last?.body ?? '';
+                  ? (context.isArabic ? 'مشروع هندسي مشارك' : 'Shared a project')
+                  : communityPostMessageId(last?.body ?? '') != null
+                    ? (context.isArabic ? 'منشور مشارك' : 'Shared a post') : last?.body ?? '';
             final selected = _selected?.id == chat.id;
             final accent = theme.colorScheme.secondary;
             final stamp = _chatDate(context, chat.updatedAt);
@@ -266,7 +270,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               description: 'Select a chat to continue exchanging ideas and discussing components.'))
           : ConversationPane(key: ValueKey(selected.id), conversation: selected,
               viewerId: widget.viewerId, repository: _repository, realtime: widget.realtime,
-              onOpenListing: _openSharedListing,
+              onOpenListing: _openSharedListing, onOpenProject: widget.onOpenProject,
               onChanged: () {
                 widget.onUnreadChanged?.call();
                 if (!_loading) _load();
@@ -346,12 +350,13 @@ String _messageError(Object error) =>
 
 class ConversationPane extends StatefulWidget {
   const ConversationPane({super.key, required this.conversation, required this.viewerId,
-    required this.repository, this.onBack, this.onChanged, this.realtime, this.onOpenListing});
+    required this.repository, this.onBack, this.onChanged, this.realtime, this.onOpenListing, this.onOpenProject});
   final ChatConversation conversation;
   final String viewerId;
   final MessagingRepository repository;
   final VoidCallback? onBack, onChanged;
   final ValueChanged<String>? onOpenListing;
+  final ValueChanged<HardwareProject>? onOpenProject;
   final MessagingRealtime? realtime;
   @override
   State<ConversationPane> createState() => _ConversationPaneState();
@@ -767,7 +772,7 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
                     ? _bubbleKeys.putIfAbsent(_messages[index].id, GlobalKey.new)
                     : ValueKey(_messages[index].id),
                   message: _messages[index], mine: _messages[index].isMine(widget.viewerId),
-                  onOpenListing: widget.onOpenListing),
+                  onOpenListing: widget.onOpenListing, onOpenProject: widget.onOpenProject),
               ]),
             ),
           ),
@@ -821,10 +826,11 @@ class _ConversationPaneState extends State<ConversationPane> with WidgetsBinding
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({super.key, required this.message, required this.mine, this.onOpenListing});
+  const _MessageBubble({super.key, required this.message, required this.mine, this.onOpenListing, this.onOpenProject});
   final ChatMessage message;
   final bool mine;
   final ValueChanged<String>? onOpenListing;
+  final ValueChanged<HardwareProject>? onOpenProject;
 
   @override
   Widget build(BuildContext context) {
@@ -859,22 +865,8 @@ class _MessageBubble extends StatelessWidget {
           ],
           if (postId != null) TextButton.icon(onPressed: () => openCommunityView(context, postId: postId),
             icon: Icon(Icons.forum_outlined, color: ink), label: Text(context.tr('Community post'), style: TextStyle(color: ink)))
-          else if (projectId != null) TextButton.icon(onPressed: () async {
-            try {
-              const repo = HardwareProjectsRepository();
-              final viewer = authSession.user;
-              final project = await repo.detail(projectId);
-              if (!context.mounted || !identical(viewer, authSession.user)) return;
-              await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
-                HardwareProjectOverview(repository: repo, project: project, mine: false)));
-            } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  const SnackBar(content: EngiText('Project unavailable.')));
-              }
-            }
-          }, icon: Icon(Icons.account_tree_outlined, color: ink),
-            label: Text(context.isArabic ? 'مشروع هندسي' : 'Engineering project', style: TextStyle(color: ink)))
+          else if (projectId != null) _SharedProjectPreview(key:ValueKey(projectId),
+            projectId:projectId, ink:ink,onOpen: onOpenProject)
           else if (message.body.isNotEmpty) Text(message.body, style: TextStyle(color: ink)),
           const SizedBox(height: 5),
           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -885,6 +877,57 @@ class _MessageBubble extends StatelessWidget {
         ]),
       ));
   }
+}
+
+class _SharedProjectPreview extends StatefulWidget {
+  const _SharedProjectPreview({super.key,required this.projectId,required this.ink,this.onOpen});
+  final String projectId;
+  final Color ink;
+  final ValueChanged<HardwareProject>? onOpen;
+  @override
+  State<_SharedProjectPreview> createState() => _SharedProjectPreviewState();
+}
+
+class _SharedProjectPreviewState extends State<_SharedProjectPreview> {
+  static const _repo = HardwareProjectsRepository();
+  final _viewer = authSession.user;
+  late final _project = _repo.detail(widget.projectId);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<HardwareProject>(future:_project,builder:(context,snapshot) {
+    if (!identical(_viewer,authSession.user)) return const SizedBox.shrink();
+    final project = snapshot.data;
+    final cover = project == null ? null : _repo.coverUrl(project);
+    Widget placeholder() => ColoredBox(color:widget.ink.withValues(alpha:.1),
+      child:Center(child:Icon(Icons.account_tree_outlined,color:widget.ink,size:24)));
+    return SizedBox(width:260,child:InkWell(
+      borderRadius:BorderRadius.circular(10),
+      onTap:project == null ? null : () {
+        final callback = widget.onOpen;
+        if (callback != null) {
+          callback(project);
+        } else {
+          Navigator.of(context).push<void>(MaterialPageRoute(builder:(_) =>
+            HardwareProjectOverview(repository:_repo,project:project,mine:false)));
+        }
+      },
+      child: Row(children:[
+        ClipRRect(borderRadius:BorderRadius.circular(8),child:SizedBox(width:76,height:76,
+          child:cover == null ? placeholder() : Image.network(cover,fit:BoxFit.cover,
+            errorBuilder:(_,_,_) => placeholder()))),
+        const SizedBox(width:10),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+          Text(context.isArabic ? 'مشروع هندسي' : 'Engineering project',style:TextStyle(color:widget.ink,fontSize:11)),
+          const SizedBox(height:4),
+          Text(project?.title ?? (snapshot.hasError
+            ? (context.isArabic ? 'المشروع غير متاح' : 'Project unavailable')
+            : (context.isArabic ? 'جارٍ التحميل...' : 'Loading project...')),
+            maxLines:3,overflow:TextOverflow.ellipsis,style:TextStyle(color:widget.ink,fontWeight:FontWeight.w700)),
+          if (project != null) Text(context.isArabic ? 'عرض المشروع' : 'View project',style:TextStyle(color:widget.ink,fontSize:12)),
+        ])),
+        if (project != null) Icon(Icons.chevron_right,size:18,color:widget.ink),
+      ])));
+  });
 }
 
 class _TypingDots extends StatefulWidget {

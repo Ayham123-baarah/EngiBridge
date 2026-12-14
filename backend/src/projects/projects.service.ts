@@ -194,16 +194,22 @@ export class ProjectsService {
       select: { id: true },
     })) throw new NotFoundException('Comment not found');
     const limit = 20;
-    const rows = await this.prisma.projectComment.findMany({
-      where: { projectId: id, parentId, ...this.visibleComment(actor) },
+    const visibility = this.visibleComment(actor);
+    const [totalCount, rows] = await Promise.all([
+      this.prisma.projectComment.count({where:{projectId:id,...visibility}}),
+      this.prisma.projectComment.findMany({
+      where: { projectId: id, parentId, ...visibility },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip: ((query.page ?? 1) - 1) * limit, take: limit + 1,
       select: { id: true, parentId: true, body: true, createdAt: true,
         user: { select: memberPhotoSelect },
-        _count: { select: { replies: { where: this.visibleComment(actor) } } } },
-    });
-    return { items: rows.slice(0, limit).map(({user, _count, ...row}) => ({
+        likes: {where:{userId:actor},select:{userId:true},take:1},
+        _count: { select: { replies: { where: visibility }, likes: {where:{user:visibleLiker(actor)}} } } },
+      }),
+    ]);
+    return { totalCount, items: rows.slice(0, limit).map(({user, _count, likes, ...row}) => ({
       ...row, author: presentMember(user), replyCount: _count.replies,
+      likeCount: _count.likes, liked: likes.length > 0,
     })), hasMore: rows.length > limit };
   }
 
@@ -223,6 +229,28 @@ export class ProjectsService {
       data: { projectId: id, userId: actor, body, parentId: dto.parentId ?? null },
       select: { id: true },
     });
+  }
+
+  async setCommentLiked(id: string, commentId: string, actor: string, liked: boolean) {
+    await this.requireLikeableProject(id, actor);
+    const target = await this.prisma.projectComment.findFirst({
+      where:{id:commentId,projectId:id,...this.visibleComment(actor)},select:{id:true},
+    });
+    if (!target) throw new NotFoundException('Comment not found');
+    const key = {commentId,userId:actor};
+    if (liked) {
+      await this.prisma.projectCommentLike.upsert({
+        where:{commentId_userId:key},create:key,update:{},
+      });
+    } else {
+      await this.prisma.projectCommentLike.deleteMany({where:key});
+    }
+    const where = {commentId,user:visibleLiker(actor)};
+    const [count,mine] = await Promise.all([
+      this.prisma.projectCommentLike.count({where}),
+      this.prisma.projectCommentLike.count({where:{...where,userId:actor}}),
+    ]);
+    return {count,liked:mine>0};
   }
 
   async deleteComment(id: string, commentId: string, actor: string) {
@@ -256,10 +284,12 @@ export class ProjectsService {
 
   async detail(id: string) {
     const project = await this.prisma.project.findFirst({
-      where: { id, ...publicWhere }, select: publicSelect,
+      where: { id, ...publicWhere },
+      select: {...publicSelect, media:{where:{type:'IMAGE',isCover:true},select:{id:true},take:1}},
     });
     if (!project) throw new NotFoundException('Project not found');
-    return presentProject(project);
+    const {media,...rest} = project;
+    return {...presentProject(rest),coverImageUrl:media[0] ? '/projects/'+id+'/images/'+media[0].id : null};
   }
 
   async mine(ownerId: string, query: ProjectListQuery) {

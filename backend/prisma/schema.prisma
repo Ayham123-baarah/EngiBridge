@@ -52,6 +52,7 @@ model User {
   projectMemberships ProjectMember[]
   projectReactions ProjectReaction[]
   projectComments ProjectComment[]
+  projectCommentLikes ProjectCommentLike[]
   communityPosts CommunityPost[]
   communityComments CommunityComment[]
   communityReactions CommunityReaction[]
@@ -455,6 +456,7 @@ model ProjectComment {
   parentId String? @db.Uuid
   parent ProjectComment? @relation("ProjectCommentThread", fields: [parentId], references: [id], onDelete: Cascade)
   replies ProjectComment[] @relation("ProjectCommentThread")
+  likes ProjectCommentLike[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   hiddenAt DateTime?
@@ -596,5 +598,15 @@ model CommunityCommentLike {
   comment CommunityComment @relation(fields:[commentId],references:[id],onDelete:Cascade)
   user User @relation(fields:[userId],references:[id],onDelete:Cascade)
   @@id([commentId,userId])
+  @@index([userId])
+}
+
+model ProjectCommentLike {
+  commentId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  comment ProjectComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([commentId, userId])
   @@index([userId])
 }

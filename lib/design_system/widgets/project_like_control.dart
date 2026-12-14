@@ -80,7 +80,8 @@ class _ProjectLikeControlState extends State<ProjectLikeControl> {
     }
     return Row(mainAxisSize: MainAxisSize.min, children: [
       IconButton(tooltip: label, onPressed: _loading ? null : _toggle,
-        style: IconButton.styleFrom(minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        style: IconButton.styleFrom(backgroundColor: scheme.surface,
+          minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
         icon: Icon(_liked ? Icons.favorite : Icons.favorite_border,
           size: 19, color: _liked ? scheme.secondary : scheme.primary)),
       if (_loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
@@ -138,10 +139,10 @@ class _ProjectLikesDialogState extends State<_ProjectLikesDialog> {
         icon: const Icon(Icons.close)),
     ]),
     content: SizedBox(width: 400,
-      height: (MediaQuery.sizeOf(context).height * .42).clamp(140.0, 340.0).toDouble(),
-      child: !identical(authSession.user, _owner) ? const SizedBox.shrink() : Column(children: [
+      child: !identical(authSession.user, _owner) ? const SizedBox.shrink() : ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .45).clamp(100.0, 340.0).toDouble()),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_loading) const LinearProgressIndicator(minHeight: 2),
-        Expanded(child: ListView(children: [
           if (!_loading && !_failed && _people.isEmpty)
             Padding(padding: const EdgeInsets.all(16), child: Text(context.isArabic ? 'لا توجد إعجابات بعد' : 'No likes yet')),
           for (final p in _people) ListTile(
@@ -152,7 +153,6 @@ class _ProjectLikesDialogState extends State<_ProjectLikesDialog> {
             onTap: () => Navigator.pop(context, p.id)),
           if (_failed) TextButton(onPressed: _load, child: const EngiText('Retry')),
           if (_more && !_failed) TextButton(onPressed: _loading ? null : _load, child: const EngiText('Load more')),
-        ])),
-      ])),
+      ])))),
   );
 }

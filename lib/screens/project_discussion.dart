@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_details_layout.dart';
+import '../design_system/design_tokens.dart';
+import '../services/profile_identity_repository.dart';
+import 'messaging_activity_screen.dart' show notificationAge;
 import '../design_system/widgets/profile_identity_header.dart';
 import '../l10n/engi_localization.dart';
 import '../models/profile_identity.dart';
@@ -82,7 +85,9 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   final _moreReplies = <String, bool>{};
   final _expanded = <String>{};
   String? _replyTo, _replyName;
-  int _page = 0;
+  int _page = 0, _totalCount = 0;
+  late final Future<String?> _avatar = _viewer == null ? Future.value(null) :
+    const ProfileIdentityRepository().mine().then<String?>((p) => p.avatarUrl).catchError((Object _) => null);
   bool _more = false, _loading = false, _failed = false, _busy = false;
   bool get _current => mounted && identical(_viewer, authSession.user);
   @override
@@ -99,6 +104,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
       if (!_current) return;
       final items = projectRows(data['items']);
       setState(() {
+        _totalCount = data['totalCount'] as int? ?? _totalCount;
         final list = parent == null ? _roots : _replies.putIfAbsent(parent, () => []);
         if (reset) list.clear();
         final ids = list.map((row) => row['id']).toSet();
@@ -175,7 +181,23 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
         }
       });
       await _load(reset: true);
-      if (parent != null) await _load(parent: parent, reset: true);
+      if (parent != null && _current) {
+        setState(() => _expanded.add(parent));
+        await _load(parent: parent, reset: true);
+      }
+    } catch (_) { _error(); }
+    finally { if (_current) setState(() => _busy = false); }
+  }
+
+  Future<void> _like(Map<String,dynamic> row) async {
+    if (!_current || _busy || _loading) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.repository.setCommentLiked(widget.projectId,row['id'] as String,row['liked'] != true);
+      if (_current) setState(() {
+        row['liked'] = result['liked'];
+        row['likeCount'] = result['count'];
+      });
     } catch (_) { _error(); }
     finally { if (_current) setState(() => _busy = false); }
   }
@@ -190,18 +212,25 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
     final date = DateTime.tryParse(row['createdAt']?.toString() ?? '')?.toLocal();
     return Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ProfileAvatar(name: name, url: ProfileIdentity.mediaUrl(author['avatarUrl']), radius: 18),
+        ProfileAvatar(name: name, url: ProfileIdentity.mediaUrl(author['avatarUrl']), radius: root == null ? 18 : 14),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             InkWell(onTap: widget.onOpenProfile == null ? null : () => widget.onOpenProfile!(authorId),
               child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700))),
-            if (date != null) Text(MaterialLocalizations.of(context).formatShortDate(date),
+            if (date != null) Text(notificationAge(date, DateTime.now(), arabic: context.isArabic),
               style: Theme.of(context).textTheme.bodySmall),
           ]),
           const SizedBox(height: 4),
           SelectableText(row['body'] as String),
           Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6), foregroundColor: row['liked'] == true ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.onSurfaceVariant),
+              onPressed: _busy || _loading ? null : () => _like(row),
+              icon: Icon(row['liked'] == true ? Icons.favorite : Icons.favorite_border,size:15),
+              label: Text((row['likeCount'] as int? ?? 0) == 0
+                ? _tr(context,'Like','إعجاب') : '${row['likeCount']}')),
             if (root == null) TextButton(onPressed: _busy || _loading ? null : () {
               setState(() { _replyTo = id; _replyName = name; });
               _focus.requestFocus();
@@ -243,9 +272,13 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
     return EngiDetailsPanel(padding: const EdgeInsets.all(24), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Icon(Icons.forum_outlined, color: Theme.of(context).colorScheme.secondary),
+          Container(width:38,height:38,decoration:BoxDecoration(
+            color:EngiColors.accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(10)),
+            child:Icon(Icons.forum_outlined,color:Theme.of(context).colorScheme.secondary,size:21)),
           const SizedBox(width: 10),
-          Expanded(child: Text(_tr(context, 'Project discussion', 'مناقشة المشروع'), style: Theme.of(context).textTheme.titleLarge)),
+          Expanded(child: Text(_tr(context, 'Project discussion ($_totalCount)', 'مناقشة المشروع ($_totalCount)'),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily:'EngiSerif',
+              fontWeight:FontWeight.w700,color:Theme.of(context).colorScheme.primary))),
           IconButton(tooltip: context.tr('Retry'), onPressed: _loading || _busy ? null : () => _load(reset: true),
             icon: const Icon(Icons.refresh)),
         ]),
@@ -262,9 +295,13 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
           IconButton(onPressed: _busy ? null : () => setState(() { _replyTo = null; _replyName = null; }), icon: const Icon(Icons.close)),
         ]),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FutureBuilder<String?>(future:_avatar,builder:(_,snapshot) => ProfileAvatar(
+            name:_viewer?.name ?? 'EngiBridge',url:snapshot.data,radius:20)),
+          const SizedBox(width:10),
           Expanded(child: TextField(controller: _body, focusNode: _focus, enabled: !_busy,
             maxLength: 2000, minLines: 1, maxLines: 4, onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(hintText: _tr(context, 'Write a comment…', 'اكتب تعليقاً…'), counterText: ''))),
+            decoration: InputDecoration(hintText: _tr(context, 'Write a comment…', 'اكتب تعليقاً…'), counterText: '', border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24),borderSide:BorderSide(color:Theme.of(context).colorScheme.outlineVariant))))),
           const SizedBox(width: 8),
           IconButton.filled(tooltip: _tr(context, 'Send comment', 'إرسال التعليق'),
             onPressed: _busy || _loading || _body.text.trim().isEmpty ? null : _send,

@@ -32,13 +32,30 @@ function fixture() {
   const projectComment = {findFirst:vi.fn().mockResolvedValue({id:'parent'}),
     findMany:vi.fn().mockResolvedValue([]),count:vi.fn().mockResolvedValue(0),
     create:vi.fn().mockResolvedValue({id:'comment'}),updateMany:vi.fn().mockResolvedValue({count:1})};
+  const projectCommentLike = {upsert:vi.fn().mockResolvedValue({}),deleteMany:vi.fn().mockResolvedValue({count:1}),count:vi.fn().mockResolvedValue(0)};
   const communityReport = {upsert:vi.fn().mockResolvedValue({id:'report',resolvedAt:null})};
   const service = new ProjectsService({ project, projectCategory: category, projectReaction, projectMember, user,
-    projectComment, communityReport } as unknown as PrismaService);
-  return { service, project, category, projectReaction, projectMember, user, projectComment, communityReport };
+    projectComment, projectCommentLike, communityReport } as unknown as PrismaService);
+  return { service, project, category, projectReaction, projectMember, user, projectComment, projectCommentLike, communityReport };
 }
 
 describe('ProjectsService', () => {
+  it('likes a visible comment idempotently and rejects comments from another project', async () => {
+    const {service,projectComment,projectCommentLike} = fixture();
+    const key = {commentId:'c',userId:ownerId};
+    projectCommentLike.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+    await expect(service.setCommentLiked(id,'c',ownerId,true)).resolves.toEqual({count:2,liked:true});
+    expect(projectComment.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where:expect.objectContaining({id:'c',projectId:id,hiddenAt:null}),
+    }));
+    expect(projectCommentLike.upsert).toHaveBeenCalledWith({where:{commentId_userId:key},create:key,update:{}});
+    await service.setCommentLiked(id,'c',ownerId,false);
+    expect(projectCommentLike.deleteMany).toHaveBeenCalledWith({where:key});
+    projectComment.findFirst.mockResolvedValueOnce(null);
+    await expect(service.setCommentLiked(id,'foreign',ownerId,true)).rejects.toThrow('Comment not found');
+    expect(projectCommentLike.upsert).toHaveBeenCalledTimes(1);
+  });
+
   it('creates a trimmed comment and verifies that replies belong to a visible root in the same project', async () => {
     const {service,projectComment} = fixture();
     await service.comment(id,ownerId,{body:'  Useful design  ',parentId:'parent'});
@@ -66,12 +83,12 @@ describe('ProjectsService', () => {
   it('lists only visible threads and their reply counts with bounded pagination', async () => {
     const {service,projectComment} = fixture();
     projectComment.findMany.mockResolvedValueOnce([{id:'c',parentId:null,body:'hello',createdAt:new Date(),
-      user:owner,_count:{replies:2}}]);
+      user:owner,likes:[{userId:ownerId}],_count:{replies:2,likes:3}}]);
     const result = await service.comments(id,ownerId,{page:2});
     expect(projectComment.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where:expect.objectContaining({projectId:id,parentId:null,hiddenAt:null}),skip:20,take:21,
     }));
-    expect(result.items[0]).toMatchObject({id:'c',replyCount:2,author:{id:ownerId,name:'Owner'}});
+    expect(result.items[0]).toMatchObject({id:'c',replyCount:2,likeCount:3,liked:true,author:{id:ownerId,name:'Owner'}});
   });
 
   it('allows only the comment author to soft-delete their own comment', async () => {
@@ -385,7 +402,9 @@ describe('ProjectsService', () => {
       }),
       skip: 5, take: 6,
     }));
-    await service.detail(id);
+    project.findFirst.mockResolvedValueOnce({...draft,media:[{id:'cover'}]});
+    const detail = await service.detail(id);
+    expect(detail.coverImageUrl).toBe('/projects/'+id+'/images/cover');
     expect(project.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ id, status: ProjectStatus.APPROVED, archivedAt: null }),
     }));

@@ -7,13 +7,20 @@ class _DiscussionRepo extends HardwareProjectsRepository {
   String? parent;
   String? body;
   bool sent = false;
+  bool liked = false;
+  @override
+  Future<Map<String,dynamic>> setCommentLiked(String id,String commentId,bool value) async {
+    expect(commentId,'root');
+    liked = value;
+    return {'liked':liked,'count':liked ? 1 : 0};
+  }
   @override
   Future<Map<String,dynamic>> comments(String id, {int page = 1, String? parentId}) async {
     final root = {'id':'root','body':'Original question','parentId':null,'replyCount':sent ? 1 : 0,
-      'author':{'id':'a','name':'Student'}};
+      'author':{'id':'a','name':'Student'},'liked':liked,'likeCount':liked ? 1 : 0};
     return {'items': parentId == null ? [root] : [
       if (sent) {'id':'reply','body':body,'parentId':'root','replyCount':0,'author':{'id':'b','name':'Engineer'}}
-    ],'hasMore':false};
+    ],'hasMore':false,'totalCount':sent ? 2 : 1};
   }
   @override
   Future<void> comment(String id, String value, {String? parentId}) async {
@@ -21,6 +28,23 @@ class _DiscussionRepo extends HardwareProjectsRepository {
   }
 }
 void main() {
+  testWidgets('comment likes toggle and discussion shows the server total', (tester) async {
+    final repo = _DiscussionRepo();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: ProjectDiscussion(repository:repo,projectId:'project')))));
+    await tester.pumpAndSettle();
+    expect(find.text('Project discussion (1)'),findsOneWidget);
+    await tester.tap(find.text('Like'));
+    await tester.pumpAndSettle();
+    expect(repo.liked,isTrue);
+    expect(find.byIcon(Icons.favorite),findsOneWidget);
+    await tester.tap(find.byIcon(Icons.favorite));
+    await tester.pumpAndSettle();
+    expect(repo.liked,isFalse);
+    expect(find.text('Like'),findsOneWidget);
+  });
+
+
   testWidgets('a reply is sent with its parent ID and displayed inside the thread', (tester) async {
     final repo = _DiscussionRepo();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(

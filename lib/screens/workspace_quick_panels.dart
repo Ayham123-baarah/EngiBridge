@@ -5,6 +5,7 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 import '../models/messaging.dart';
 import '../services/messaging_repository.dart';
+import '../services/community_repository.dart';
 import 'messaging_activity_screen.dart';
 import '../utils/group_message_notifications.dart';
 
@@ -110,7 +111,8 @@ class _WorkspaceMessagesPanelState extends State<WorkspaceMessagesPanel> {
             final last = chat.lastMessage;
             final preview = last == null ? 'Start a conversation' :
               last.type == ChatMessageType.listing ? 'Shared a listing' :
-              sharedProjectMessageId(last.body) != null ? (context.isArabic ? 'مشروع هندسي مشارك' : 'Shared a project') : last.body;
+              sharedProjectMessageId(last.body) != null ? (context.isArabic ? 'مشروع هندسي مشارك' : 'Shared a project') :
+              communityPostMessageId(last.body) != null ? (context.isArabic ? 'منشور مشارك' : 'Shared a post') : last.body;
             return ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

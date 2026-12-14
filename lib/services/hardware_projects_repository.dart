@@ -113,6 +113,10 @@ class HardwareProjectsRepository {
       body: {'body': body, 'parentId': ?parentId}), EngiSound.send);
   }
 
+  Future<Map<String,dynamic>> setCommentLiked(String id, String commentId, bool liked) =>
+    soundService.feedback(() => authSession.authorizedRequest('PUT', '/projects/$id/comments/$commentId/like',
+      body: {'liked':liked}), EngiSound.interaction);
+
   Future<void> deleteComment(String id, String commentId) async {
     await authSession.authorizedRequest('DELETE', '/projects/$id/comments/$commentId');
   }

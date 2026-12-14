@@ -657,10 +657,16 @@ class _CommunityLikesDialogState extends State<CommunityLikesDialog> {
   );
 }
 
-Future<bool?> shareProjectToCommunity(BuildContext context, String projectId, String title) =>
-  showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _Composer(
-    repository: CommunityRepository(), authorName: authSession.user?.name ?? 'EngiBridge',
+Future<bool?> shareProjectToCommunity(BuildContext context, String projectId, String title) async {
+  final viewer = authSession.user;
+  if (viewer == null) return null;
+  String? avatar;
+  try { avatar = (await const ProfileIdentityRepository().mine()).avatarUrl; } catch (_) { /* Avatar is optional. */ }
+  if (!context.mounted || !identical(authSession.user, viewer)) return null;
+  return showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _Composer(
+    repository: CommunityRepository(), authorName: viewer.name, avatarUrl: avatar,
     initialReference: {'kind': 'PROJECT', 'id': projectId, 'title': title}));
+}
 
 class CommunitySendPostDialog extends StatefulWidget {
   const CommunitySendPostDialog({super.key,required this.postId,this.repository,this.project = false});

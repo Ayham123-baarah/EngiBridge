@@ -94,6 +94,14 @@ export class ProjectsController {
     return this.projects.comment(id, req.user.sub, body);
   }
 
+  @Put(':id/comments/:commentId/like')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  likeComment(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string, @Body() body: LikeProjectDto) {
+    return this.projects.setCommentLiked(id, commentId, req.user.sub, body.liked);
+  }
+
   @Delete(':id/comments/:commentId')
   @UseGuards(JwtAuthGuard)
   deleteComment(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,

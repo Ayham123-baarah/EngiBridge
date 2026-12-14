@@ -1031,16 +1031,16 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       if (authSession.isAuthenticated && (p.status == null || p.status == 'APPROVED')) ...[
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 6, children: [
-          TextButton.icon(icon: const Icon(Icons.share_outlined), label: Text(context.isArabic ? 'مشاركة' : 'Share'),
-            onPressed: () async {
-              final destination = await showModalBottomSheet<String>(context: context, builder: (ctx) =>
-                SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  ListTile(leading: const Icon(Icons.forum_outlined), title: Text(context.isArabic ? 'مشاركة في المجتمع' : 'Share to community'),
-                    onTap: () => Navigator.pop(ctx, 'community')),
-                  ListTile(leading: const Icon(Icons.send_outlined), title: Text(context.isArabic ? 'إرسال برسالة' : 'Send in message'),
-                    onTap: () => Navigator.pop(ctx, 'message')),
-                ])));
-              if (!mounted || destination == null) return;
+          PopupMenuButton<String>(
+            tooltip: context.isArabic ? 'مشاركة المشروع' : 'Share project',
+            position: PopupMenuPosition.under,
+            itemBuilder: (ctx) => [
+              PopupMenuItem(value:'community',child:ListTile(contentPadding:EdgeInsets.zero,
+                leading:const Icon(Icons.forum_outlined),title:Text(ctx.isArabic ? 'مشاركة في المجتمع' : 'Share to community'))),
+              PopupMenuItem(value:'message',child:ListTile(contentPadding:EdgeInsets.zero,
+                leading:const Icon(Icons.send_outlined),title:Text(ctx.isArabic ? 'إرسال برسالة' : 'Send in message'))),
+            ],
+            onSelected: (destination) async {
               final bool? shared = destination == 'community'
                 ? await shareProjectToCommunity(context, p.id, p.title)
                 : await showDialog<bool>(context: context, barrierDismissible: false,
@@ -1049,7 +1049,13 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
               soundService.play(EngiSound.success);
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:
                 Text(context.isArabic ? 'تمت المشاركة' : 'Project shared')));
-            }),
+            },
+            child: Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),
+              child: Row(mainAxisSize:MainAxisSize.min,children:[
+                const Icon(Icons.share_outlined,size:18),const SizedBox(width:8),
+                Text(context.isArabic ? 'مشاركة' : 'Share'),const SizedBox(width:5),
+                const Icon(Icons.expand_more,size:16),
+              ]))),
           if (p.ownerId != null && p.ownerId != authSession.user?.id)
             TextButton.icon(icon: const Icon(Icons.flag_outlined), label: Text(context.isArabic ? 'إبلاغ' : 'Report'),
               onPressed: () => showProjectReport(context, widget.repository, p.id)),
