@@ -55,6 +55,8 @@ model User {
   communityPosts CommunityPost[]
   communityComments CommunityComment[]
   communityReactions CommunityReaction[]
+  communityFollowing CommunityFollow[] @relation("CommunityFollower")
+  communityFollowers CommunityFollow[] @relation("CommunityFollowed")
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 }
@@ -480,7 +482,9 @@ model CommunityPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  comments CommunityComment[]
+  comments CommunityComment[] @relation("CommunityPostComments")
+  acceptedCommentId String? @unique @db.Uuid
+  acceptedComment CommunityComment? @relation("CommunityAcceptedAnswer", fields: [acceptedCommentId], references: [id], onDelete: SetNull)
   reactions CommunityReaction[]
   @@index([createdAt, id])
   @@index([authorId, createdAt])
@@ -493,9 +497,14 @@ model CommunityComment {
   authorId String @db.Uuid
   body String @db.VarChar(2000)
   createdAt DateTime @default(now())
-  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parentId String? @db.Uuid
+  parent CommunityComment? @relation("CommunityReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies CommunityComment[] @relation("CommunityReplies")
+  acceptedBy CommunityPost? @relation("CommunityAcceptedAnswer")
+  post CommunityPost @relation("CommunityPostComments", fields: [postId], references: [id], onDelete: Cascade)
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
   @@index([postId, createdAt, id])
+  @@index([parentId])
   @@index([authorId])
 }
 
@@ -509,4 +518,14 @@ model CommunityReaction {
   @@id([postId, userId, type])
   @@index([userId, type, createdAt])
   @@index([postId, type])
+}
+
+model CommunityFollow {
+  followerId String @db.Uuid
+  followedId String @db.Uuid
+  createdAt DateTime @default(now())
+  follower User @relation("CommunityFollower", fields: [followerId], references: [id], onDelete: Cascade)
+  followed User @relation("CommunityFollowed", fields: [followedId], references: [id], onDelete: Cascade)
+  @@id([followerId, followedId])
+  @@index([followedId, createdAt])
 }

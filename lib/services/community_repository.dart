@@ -23,8 +23,15 @@ class CommunityRepository {
   }
   Future<Map<String, dynamic>> comments(String id, {int page = 1}) =>
     _session.authorizedRequest('GET', '$_root/$id/comments?page=$page');
-  Future<void> comment(String id, String body) async {
-    await _session.authorizedRequest('POST', '$_root/$id/comments', body: {'body': body});
+  Future<void> comment(String id, String body, {String? parentId}) async {
+    await _session.authorizedRequest('POST', '$_root/$id/comments', body: {'body': body, 'parentId': ?parentId});
+  }
+  Future<Map<String, dynamic>> discover() => _session.authorizedRequest('GET', '/community/discover');
+  Future<void> follow(String id, bool active) async {
+    await _session.authorizedRequest('PUT', '/community/members/$id/follow', body: {'active': active});
+  }
+  Future<void> answer(String postId, String commentId, bool active) async {
+    await _session.authorizedRequest('PUT', '$_root/$postId/answer', body: {'commentId': commentId, 'active': active});
   }
   Future<void> deleteComment(String id) async {
     await _session.authorizedRequest('DELETE', '/community/comments/$id');

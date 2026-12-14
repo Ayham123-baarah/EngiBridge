@@ -32,4 +32,26 @@ describe('CommunityService', () => {
     findFirst.mockResolvedValue(null);
     await expect(s.react('u','p',{ type:'LIKE', active:true })).rejects.toThrow('Post not found');
   });
+
+  it('rejects self-follow and uses the authenticated follower', async () => {
+    const upsert = vi.fn().mockResolvedValue({});
+    const s = new CommunityService({ user: { findFirst: vi.fn().mockResolvedValue({ id: 'b' }) },
+      communityFollow: { upsert } } as unknown as PrismaService);
+    await expect(s.follow('a','a',{ active:true })).rejects.toThrow('Cannot follow yourself');
+    await s.follow('a','b',{ active:true });
+    expect(upsert).toHaveBeenCalledWith({ where: { followerId_followedId: { followerId:'a', followedId:'b' } }, create: { followerId:'a', followedId:'b' }, update:{} });
+  });
+  it('rejects replies to comments outside the current post', async () => {
+    const create = vi.fn();
+    const s = new CommunityService({ communityPost: { findFirst: vi.fn().mockResolvedValue({ id:'p' }) },
+      communityComment: { findFirst: vi.fn().mockResolvedValue(null), create } } as unknown as PrismaService);
+    await expect(s.comment('a','p',{ body:'reply', parentId:'other' })).rejects.toThrow('Comment not found');
+    expect(create).not.toHaveBeenCalled();
+  });
+  it('restricts best answers to the question owner', async () => {
+    const updateMany = vi.fn();
+    const s = new CommunityService({ communityPost: { findFirst: vi.fn().mockResolvedValue(null), updateMany } } as unknown as PrismaService);
+    await expect(s.answer('a','p',{ commentId:'c', active:true })).rejects.toThrow('Question not found');
+    expect(updateMany).not.toHaveBeenCalled();
+  });
 });

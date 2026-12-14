@@ -665,7 +665,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onOpenConversation: _openNotificationChat, unreadCount: _unread,
         onProjectInvitationsChanged: _projectsChanged),
       7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects,
-        onOpenProfile: (id) => unawaited(_openMemberProfile(id))),
+        onOpenProfile: (id) => unawaited(_openMemberProfile(id)), avatarUrl: _identity?.avatarUrl),
       _ => ValueListenableBuilder<String>(valueListenable: _toolsQuery,
         builder: (_, query, _) => AiToolsScreen(initialView: _initialAiView, searchQuery: query)),
     };

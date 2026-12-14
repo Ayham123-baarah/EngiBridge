@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { CommunityPostType, CommunityReactionType } from '../generated/prisma/client.js';
 
 export class CommunityPostDto {
@@ -8,6 +8,7 @@ export class CommunityPostDto {
 }
 export class CommunityCommentDto {
   @IsString() @MaxLength(2000) body!: string;
+  @IsOptional() @IsUUID() parentId?: string;
 }
 export class CommunityReactionDto {
   @IsEnum(CommunityReactionType) type!: CommunityReactionType;
@@ -15,10 +16,18 @@ export class CommunityReactionDto {
 }
 export class CommunityFeedQuery {
   @IsOptional() @IsEnum(CommunityPostType) type?: CommunityPostType;
-  @IsOptional() @IsIn(['all','mine','saved']) scope?: 'all' | 'mine' | 'saved';
+  @IsOptional() @IsIn(['all','mine','saved','following']) scope?: 'all' | 'mine' | 'saved' | 'following';
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page?: number;
 }
 export class CommunityPageQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page?: number;
+}
+
+export class CommunityFollowDto {
+  @IsBoolean() active!: boolean;
+}
+export class CommunityAnswerDto {
+  @IsUUID() commentId!: string;
+  @IsBoolean() active!: boolean;
 }
