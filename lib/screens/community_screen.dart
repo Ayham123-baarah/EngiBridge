@@ -932,7 +932,8 @@ class _CommentsState extends State<_Comments> {
     final onChanged = widget.onChanged;
     try {
       await widget.repository.answer(widget.postId, row['id'] as String, row['accepted'] != true);
-      if (mounted) { await _load(); if (mounted) { widget.onChanged(); } }
+      onChanged();
+      if (mounted) { await _load(); }
     } catch (_) { if (mounted) setState(() => _failed = true); }
     finally { if (mounted) setState(() => _busy = false); }
   }
