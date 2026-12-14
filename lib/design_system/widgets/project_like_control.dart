@@ -1,3 +1,4 @@
+import '../../services/social_refresh.dart';
 import 'package:flutter/material.dart';
 import '../../l10n/engi_localization.dart';
 import '../../models/messaging.dart';
@@ -17,13 +18,25 @@ class ProjectLikeControl extends StatefulWidget {
 class _ProjectLikeControlState extends State<ProjectLikeControl> {
   final _owner = authSession.user;
   bool _loading = true, _failed = false, _liked = false;
-  int _count = 0;
+  int _count = 0, _version = 0;
+  late final SocialRefresh _live;
   bool get _current => mounted && identical(authSession.user, _owner);
 
   @override
   void initState() {
     super.initState();
     _load();
+    _live = SocialRefresh(canRefresh:()=>_current && TickerMode.of(context) && !_loading,
+      refresh:_refreshSilently);
+  }
+
+  @override
+  void dispose() { _live.dispose(); super.dispose(); }
+
+  Future<void> _refreshSilently() async {
+    final version = _version;
+    final data = await widget.repository.likeState(widget.projectId);
+    if (_current && !_loading && version==_version) { _apply(data); }
   }
 
   void _apply(Map<String, dynamic> data) {
@@ -34,6 +47,7 @@ class _ProjectLikeControlState extends State<ProjectLikeControl> {
 
   Future<void> _load() async {
     if (!_current) return;
+    _version++;
     setState(() { _loading = true; _failed = false; });
     try {
       final result = await widget.repository.likeState(widget.projectId);
@@ -47,6 +61,7 @@ class _ProjectLikeControlState extends State<ProjectLikeControl> {
 
   Future<void> _toggle() async {
     if (!_current || _loading || _failed) return;
+    _version++;
     setState(() => _loading = true);
     try {
       final result = await widget.repository.setLiked(widget.projectId, !_liked);

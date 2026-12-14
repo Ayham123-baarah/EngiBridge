@@ -7,6 +7,7 @@ import { CommunityService, visibleMember, visiblePost } from './community.servic
 type Activity = {
   id: string; kind: string; createdAt: Date; author?: ReturnType<typeof presentMember> | null;
   preview?: string; projectId?: string; listingId?: string; postId?: string | null;
+  commentId?: string; parentCommentId?: string | null;
   category: 'community' | 'projects' | 'marketplace' | 'system';
   unread?: boolean;
 };
@@ -54,14 +55,14 @@ export class PlatformActivityService {
           {project:authored},{parent:{userId:actor,hiddenAt:null}},
         ]}]},
         orderBy:[{createdAt:'desc'},{id:'asc'}],take:100,
-        select:{id:true,projectId:true,createdAt:true,body:true,user:{select:memberPhotoSelect},
+        select:{id:true,projectId:true,parentId:true,createdAt:true,body:true,user:{select:memberPhotoSelect},
           project:{select:{title:true}},parent:{select:{userId:true}}},
       }),
       this.prisma.projectCommentLike.findMany({
         where:{createdAt:dates,userId:{not:actor},user:member,comment:{...comment,userId:actor}},
         orderBy:[{createdAt:'desc'},{commentId:'asc'},{userId:'asc'}],take:100,
         select:{commentId:true,userId:true,createdAt:true,user:{select:memberPhotoSelect},
-          comment:{select:{projectId:true,body:true}}},
+          comment:{select:{projectId:true,parentId:true,body:true}}},
       }),
       this.prisma.communityCommentLike.findMany({
         where:{createdAt:dates,userId:{not:actor},user:member,comment:{...communityComment,authorId:actor}},
@@ -86,13 +87,13 @@ export class PlatformActivityService {
         category:'projects' as const,createdAt:row.createdAt,projectId:row.projectId,
         author:presentMember(row.user),preview:row.project.title})),
       ...comments.map(row=>({id:'project-comment:'+row.id,kind:row.parent?.userId===actor?'PROJECT_REPLY':'PROJECT_COMMENT',
-        category:'projects' as const,createdAt:row.createdAt,projectId:row.projectId,
+        category:'projects' as const,createdAt:row.createdAt,projectId:row.projectId,commentId:row.id,parentCommentId:row.parentId,
         author:presentMember(row.user),preview:snippet(row.body.trim() ? row.body+' · '+row.project.title : row.project.title)})),
       ...commentLikes.map(row=>({id:'project-comment-like:'+row.commentId+':'+row.userId,kind:'PROJECT_COMMENT_LIKE',
-        category:'projects' as const,createdAt:row.createdAt,projectId:row.comment.projectId,
+        category:'projects' as const,createdAt:row.createdAt,projectId:row.comment.projectId,commentId:row.commentId,parentCommentId:row.comment.parentId,
         author:presentMember(row.user),preview:snippet(row.comment.body)})),
       ...communityLikes.map(row=>({id:'community-comment-like:'+row.commentId+':'+row.userId,kind:'COMMENT_LIKE',
-        category:'community' as const,createdAt:row.createdAt,postId:row.comment.postId,
+        category:'community' as const,createdAt:row.createdAt,postId:row.comment.postId,commentId:row.commentId,
         author:presentMember(row.user),preview:snippet(row.comment.body)})),
       ...decisions.map(row=>({
         id:'decision:'+row.id,kind:row.kind,category:activityCategory(row.kind),createdAt:row.createdAt,

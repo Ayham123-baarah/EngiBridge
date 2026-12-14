@@ -1,6 +1,7 @@
 import '../services/sound_service.dart';
 import '../utils/community_counts.dart';
 import 'dart:async';
+import '../services/social_refresh.dart';
 import '../services/messaging_repository.dart';
 import '../services/hardware_projects_repository.dart';
 import 'hardware_projects_screen.dart';
@@ -93,13 +94,13 @@ String _tr(BuildContext context, String text) => context.isArabic ? (_arabic[tex
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key, required this.onFindPeople, required this.onProjects,
-    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.initialQuery = '', this.savedOnly = false, this.likedOnly = false});
+    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.focusCommentId, this.initialQuery = '', this.savedOnly = false, this.likedOnly = false});
   final VoidCallback? onFindPeople, onProjects;
   final ValueChanged<String>? onOpenProfile;
   final CommunityRepository? repository;
   final String? avatarUrl;
   final Future<void> Function(String kind, String id)? onOpenReference;
-  final String? authorId, postId;
+  final String? authorId, postId, focusCommentId;
   final String initialQuery;
   final bool savedOnly, likedOnly;
   @override
@@ -118,13 +119,56 @@ class _CommunityScreenState extends State<CommunityScreen> {
   String? _type;
   int _page = 1, _generation = 0;
   final _commentRefreshVersions = <String,int>{};
+  late final SocialRefresh _live;
+  int _liveVersion = 0;
   bool _loading = false, _hasMore = false, _failed = false, _mutating = false;
   bool get _current => mounted && identical(authSession.user, _owner);
 
   @override
-  void initState() { super.initState(); _load(); if (widget.postId != null) { _expandedComments.add(widget.postId!); } }
+  void initState() {
+    super.initState();
+    _load();
+    if (widget.postId != null) { _expandedComments.add(widget.postId!); }
+    _live = SocialRefresh(canRefresh: () => _current && TickerMode.of(context) &&
+      !_loading && !_mutating && _posts.isNotEmpty, refresh: _refreshVisiblePosts);
+  }
   @override
-  void dispose() { _scrollController.dispose(); _query.dispose(); super.dispose(); }
+  void dispose() { _live.dispose(); _scrollController.dispose(); _query.dispose(); super.dispose(); }
+
+  Future<void> _refreshVisiblePosts() async {
+    final generation = _generation, version = _liveVersion;
+    final pages = _page;
+    final scope = _scope, type = _type, query = _query.text.trim();
+    final fresh = <Object?,Map<String,dynamic>>{};
+    bool valid() => _current && generation == _generation && version == _liveVersion &&
+      !_loading && !_mutating;
+    for (var page = 1; page <= pages; page++) {
+      final response = await _repo.feed(scope:scope,type:type,query:query,page:page,
+        authorId:widget.authorId,postId:widget.postId);
+      if (!valid()) return;
+      for (final row in communityItems(response)) { fresh[row['id']] = row; }
+      if (response['hasMore'] != true) break;
+    }
+    // A newly published post can push an existing card off the fetched pages.
+    // Refresh a bounded number of those cards by identity without moving them.
+    for (final row in _posts.where((row)=>!fresh.containsKey(row['id'])).take(8)) {
+      final response=await _repo.feed(postId:row['id'] as String);
+      if (!valid()) return;
+      for (final item in communityItems(response)) { fresh[item['id']]=item; }
+    }
+    if (!valid()) return;
+    setState(() {
+      // Keep the original cards, ordering, keys, scroll position and editors.
+      for (final row in _posts) {
+        final latest = fresh[row['id']];
+        if (latest == null) continue;
+        for (final key in ['reactionCount','reactingPeopleCount','myReactions',
+          'commentCount','recentComments','acceptedCommentId']) {
+          if (latest.containsKey(key)) { row[key] = latest[key]; }
+        }
+      }
+    });
+  }
 
   Future<void> _load({bool more = false, bool preserve = false}) async {
     if (!_current || (more && (_loading || !_hasMore))) return;
@@ -150,7 +194,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _follow(String id, bool active) async {
     if (_mutating || !_current) return;
-    setState(() => _mutating = true);
+    setState(() { _liveVersion++; _mutating = true; });
     try {
       await _repo.follow(id, active);
       if (!_current) return;
@@ -196,7 +240,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_tr(ctx, 'Delete'))),
       ]));
     if (!_current || confirm != true || _mutating) return;
-    setState(() => _mutating = true);
+    setState(() { _liveVersion++; _mutating = true; });
     try { await _repo.removeAttachment(postId, id); if (_current) await _load(); }
     catch (_) { _error(); }
     finally { if (_current) setState(() => _mutating = false); }
@@ -213,7 +257,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_tr(ctx, 'Block'))),
       ]));
     if (!_current || confirmed != true || _mutating) return;
-    setState(() => _mutating = true);
+    setState(() { _liveVersion++; _mutating = true; });
     try {
       await _repo.block(id, true);
       if (_current) await _load();
@@ -254,7 +298,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_tr(ctx, 'Delete'))),
       ]));
     if (!_current || confirmed != true || _mutating) return;
-    setState(() => _mutating = true);
+    setState(() { _liveVersion++; _mutating = true; });
     try { await _repo.remove(id); if (_current) await _load(); }
     catch (_) { _error(); }
     finally { if (_current) setState(() => _mutating = false); }
@@ -270,7 +314,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final people = post['reactingPeopleCount'] as int?;
     final change = (after.contains('LIKE') ? 1 : 0) - (before.contains('LIKE') ? 1 : 0);
     setState(() {
-      _mutating = true;
+      _liveVersion++; _mutating = true;
       post['myReactions'] = after;
       if (type != 'SAVE') {
         post['reactionCount'] = (count + (active ? 1 : -1)).clamp(0, 2147483647);
@@ -303,6 +347,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _refreshPost(String id) async {
     if (!_current) { return; }
+    _liveVersion++;
     final generation = _generation;
     final version = (_commentRefreshVersions[id] ?? 0) + 1;
     _commentRefreshVersions[id] = version;
@@ -443,6 +488,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               const SizedBox(height: 8),
               _Comments(key: ValueKey('comments-${post['id']}'),repository:_repo,postId:post['id'] as String,
                 viewer:_owner?.id,canAccept:post['type']=='QUESTION' && mine,
+                focusCommentId:widget.postId == post['id'] ? widget.focusCommentId : null,
                 onChanged:() => _refreshPost(post['id'] as String)),
             ]) : const SizedBox(width: double.infinity)),
 
@@ -579,10 +625,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
 }
 
-Future<void> openCommunityView(BuildContext context, {String? authorId, String? postId, String query = '', bool savedOnly = false, bool likedOnly = false}) =>
+Future<void> openCommunityView(BuildContext context, {String? authorId, String? postId, String? focusCommentId, String query = '', bool savedOnly = false, bool likedOnly = false}) =>
   Navigator.of(context).push<void>(MaterialPageRoute(builder: (routeContext) => Scaffold(
     appBar: AppBar(title: Text(_tr(routeContext, savedOnly ? 'Saved posts' : likedOnly ? 'Liked posts' : postId != null ? 'Community post' : authorId != null ? 'Member posts' : 'Community'))),
-    body: CommunityScreen(authorId: authorId, postId: postId, initialQuery: query, savedOnly: savedOnly, likedOnly: likedOnly,
+    body: CommunityScreen(authorId: authorId, postId: postId, focusCommentId:focusCommentId, initialQuery: query, savedOnly: savedOnly, likedOnly: likedOnly,
       onFindPeople: null, onProjects: null,
       onOpenProfile: (id) => Navigator.of(routeContext).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: id))),
       onOpenReference: (kind, id) async {
@@ -1094,10 +1140,11 @@ class _ComposerState extends State<_Composer> {
 }
 
 class _Comments extends StatefulWidget {
-  const _Comments({super.key,required this.repository, required this.postId, required this.viewer, required this.canAccept,required this.onChanged});
+  const _Comments({super.key,required this.repository, required this.postId, required this.viewer, required this.canAccept,required this.onChanged,this.focusCommentId});
   final VoidCallback onChanged;
   final CommunityRepository repository;
   final String postId;
+  final String? focusCommentId;
   final String? viewer;
   final bool canAccept;
   @override
@@ -1109,55 +1156,111 @@ class _CommentsState extends State<_Comments> {
   bool _loading = false, _busy = false, _failed = false, _more = false;
   final _collapsed = <String>{};
   final _focus = FocusNode();
-  int _page = 1;
+  int _page = 1, _version = 0;
+  final _owner = authSession.user;
+  late final SocialRefresh _live;
+  final _targetKey = GlobalKey();
+  bool _focusing = false, _focusMissing = false;
+  bool get _current => mounted && identical(_owner,authSession.user);
   String? _replyId, _replyUsername;
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    unawaited(_initialLoad());
+    _live = SocialRefresh(canRefresh: () => _current && TickerMode.of(context) &&
+      !_loading && !_busy && !_focusing, refresh: _refreshVisibleComments);
+  }
   @override
-  void dispose() { _focus.dispose(); _body.dispose(); super.dispose(); }
+  void dispose() { _live.dispose(); _focus.dispose(); _body.dispose(); super.dispose(); }
+
+  Future<void> _initialLoad() async {
+    _focusing = widget.focusCommentId != null;
+    await _load();
+    final target = widget.focusCommentId;
+    if (target == null || !_current) return;
+    // A notification can refer to a comment outside the first page.
+    while (_current && !_failed && !_busy && !_loading && _more && _page < 20 &&
+        !_rows.any((r)=>r['id']==target)) {
+      await _load(more:true);
+    }
+    if (!_current) return;
+    setState(() { _focusing=false; _focusMissing=!_rows.any((r)=>r['id']==target); });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_current) return;
+      final targetContext = _targetKey.currentContext;
+      if (targetContext != null) {
+        unawaited(Scrollable.ensureVisible(targetContext,alignment:.25,
+          duration: const Duration(milliseconds:300)));
+      }
+    });
+  }
+
+  Future<void> _refreshVisibleComments() async {
+    final version = _version;
+    // If the previously loaded discussion was complete, include new replies
+    // even when they cross a page boundary.
+    final pages = _page + (_more ? 0 : 1);
+    final rows = <Map<String,dynamic>>[];
+    var more = false, lastPage = 1;
+    for (var page=1;page<=pages;page++) {
+      final result = await widget.repository.comments(widget.postId,page:page);
+      if (!_current || _version!=version || _busy || _loading) return;
+      rows.addAll(communityItems(result));
+      more = result['hasMore']==true;
+      lastPage=page;
+      if (!more) break;
+    }
+    if (!_current || _version!=version || _busy || _loading) return;
+    setState(() {
+      final ids=<Object?>{};
+      _rows..clear()..addAll(rows.where((r)=>ids.add(r['id'])));
+      _more=more; _page=lastPage;
+    });
+  }
   Future<void> _load({bool more = false}) async {
-    if (_loading) return;
+    if (!_current || _loading) return;
+    _version++;
     setState(() { _loading = true; _failed = false; });
     try {
       final page = more ? _page + 1 : 1;
       final result = await widget.repository.comments(widget.postId, page: page);
-      if (mounted) {
+      if (_current) {
         setState(() {
           if (!more) _rows.clear();
           final ids=_rows.map((row)=>row['id']).toSet();
           _rows.addAll(communityItems(result).where((row)=>ids.add(row['id']))); _more = result['hasMore'] == true; _page = page;
         });
       }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _loading = false); }
+    } catch (_) { if (_current) setState(() => _failed = true); }
+    finally { if (_current) setState(() => _loading = false); }
   }
   Future<void> _mutate({String? id}) async {
-    if (_busy || _loading || (id == null && _body.text.trim().isEmpty)) return;
-    setState(() { _busy = true; _failed = false; });
+    if (!_current || _focusing || _busy || _loading || (id == null && _body.text.trim().isEmpty)) return;
+    setState(() { _version++; _busy = true; _failed = false; });
     final onChanged = widget.onChanged;
     try {
       if (id == null) {
         await widget.repository.comment(widget.postId, _body.text.trim(), parentId: _replyId);
         soundService.play(EngiSound.send);
         _collapsed.remove(_replyId);
-        if (mounted) { _body.clear(); setState(() { _replyId = null; _replyUsername = null; }); }
+        if (_current) { _body.clear(); setState(() { _replyId = null; _replyUsername = null; }); }
       }
       else { await widget.repository.deleteComment(id); }
       onChanged();
-      if (mounted) { await _load(); }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _busy = false); }
+      if (_current) { await _load(); }
+    } catch (_) { if (_current) setState(() => _failed = true); }
+    finally { if (_current) setState(() => _busy = false); }
   }
   Future<void> _accept(Map<String, dynamic> row) async {
-    if (_busy || _loading) return;
-    setState(() { _busy = true; _failed = false; });
+    if (!_current || _focusing || _busy || _loading) return;
+    setState(() { _version++; _busy = true; _failed = false; });
     final onChanged = widget.onChanged;
     try {
       await widget.repository.answer(widget.postId, row['id'] as String, row['accepted'] != true);
       onChanged();
-      if (mounted) { await _load(); }
-    } catch (_) { if (mounted) setState(() => _failed = true); }
-    finally { if (mounted) setState(() => _busy = false); }
+      if (_current) { await _load(); }
+    } catch (_) { if (_current) setState(() => _failed = true); }
+    finally { if (_current) setState(() => _busy = false); }
   }
 
   List<({Map<String,dynamic> row, int depth})> _thread() {
@@ -1190,7 +1293,7 @@ class _CommentsState extends State<_Comments> {
     final replies = _rows.where((r) => r['parentId'] == row['id']).length;
     final isReply = row['parentId'] != null;
     final indent=MediaQuery.sizeOf(context).width<480 ? 10.0 : 22.0;
-    return Padding(padding: EdgeInsetsDirectional.only(start: depth*indent,bottom: 8),child: DecoratedBox(
+    return Padding(key:row['id']==widget.focusCommentId ? _targetKey : ValueKey(row['id']),padding: EdgeInsetsDirectional.only(start: depth*indent,bottom: 8),child: DecoratedBox(
       decoration: BoxDecoration(border: isReply ? BorderDirectional(start: BorderSide(color:theme.colorScheme.outlineVariant,width:2)) : null),
       child: Padding(padding: EdgeInsetsDirectional.only(start:isReply?10:0), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,children: [
@@ -1199,7 +1302,7 @@ class _CommentsState extends State<_Comments> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
           Container(width: double.infinity,padding: const EdgeInsets.symmetric(horizontal:12,vertical:9),
             decoration: BoxDecoration(color: Color.alphaBlend(theme.colorScheme.onSurface.withValues(alpha:.045),theme.colorScheme.surface),
-              borderRadius: BorderRadius.circular(14),border: accepted ? Border.all(color:theme.colorScheme.secondary) : null),
+              borderRadius: BorderRadius.circular(14),border: accepted || row['id']==widget.focusCommentId ? Border.all(color:theme.colorScheme.secondary) : null),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
               Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children: [
                 Text(author.name,style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
@@ -1234,21 +1337,22 @@ class _CommentsState extends State<_Comments> {
   }
 
   Future<void> _like(Map<String,dynamic> row) async {
-    if (_busy) return;
+    if (!_current || _focusing || _busy || _loading) return;
     final active = row['liked'] != true;
-    setState(() => _busy = true);
+    setState(() { _version++; _busy = true; });
     try {
       await widget.repository.likeComment(row['id'] as String,active);
       if (active) { soundService.play(EngiSound.interaction); }
-      if (mounted) { setState(() { row['liked']=active; row['likeCount']=((row['likeCount'] as int? ?? 0)+(active?1:-1)).clamp(0,2147483647); }); }
-    } catch (_) { if (mounted) { setState(() => _failed=true); } }
-    finally { if (mounted) { setState(() => _busy=false); } }
+      if (_current) { setState(() { row['liked']=active; row['likeCount']=((row['likeCount'] as int? ?? 0)+(active?1:-1)).clamp(0,2147483647); }); }
+    } catch (_) { if (_current) { setState(() => _failed=true); } }
+    finally { if (_current) { setState(() => _busy=false); } }
   }
   @override
   Widget build(BuildContext context) {
     final thread = _thread();
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      if (_loading) const LinearProgressIndicator(minHeight:2),
+      if (_loading || _focusing) const LinearProgressIndicator(minHeight:2),
+      if (_focusMissing) Text(context.isArabic ? 'التعليق غير متاح أو خارج الصفحات المحمّلة.' : 'The comment is unavailable or outside the loaded pages.'),
       if (_failed) TextButton(onPressed:() => _load(),child:Text(_tr(context,'Unable to load. Retry'))),
       for (final item in thread) _commentCard(item.row,item.depth),
       if (_more) TextButton(onPressed:_loading?null:() => _load(more:true),child:Text(_tr(context,'Load more'))),

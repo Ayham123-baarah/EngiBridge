@@ -19,6 +19,8 @@ class CommunityActivityTile extends StatelessWidget {
       return _text(context,'Liked your post','أعجب بمنشورك');
     }
     return switch(item['kind']) {
+      'TEAM_INVITATION' => _text(context,'You have a new project invitation','لديك دعوة مشروع جديدة'),
+      'NEW_MESSAGE' => _text(context,'You have a new message','لديك رسالة جديدة'),
       'PROJECT_LIKE' => _text(context,'Liked your project','أعجب بمشروعك'),
       'PROJECT_COMMENT' => _text(context,'Commented on your project','علّق على مشروعك'),
       'PROJECT_REPLY' => _text(context,'Replied to your project comment','ردّ على تعليقك في المشروع'),
@@ -54,6 +56,7 @@ class CommunityActivityTile extends StatelessWidget {
     final unread = item['unread'] == true;
     final icon = switch(item['kind']) {
       'REACTION' || 'PROJECT_LIKE' || 'PROJECT_COMMENT_LIKE' || 'COMMENT_LIKE' => Icons.favorite,
+      'TEAM_INVITATION' => Icons.group_add_outlined, 'NEW_MESSAGE' => Icons.chat_bubble_outline,
       'PROJECT_COMMENT' => Icons.chat_bubble_outline, 'PROJECT_REPLY' => Icons.reply,
       'TEAM_ACCEPTED' || 'TEAM_DECLINED' || 'TEAM_REMOVED' || 'TEAM_LEFT' => Icons.group_outlined,
       'PROJECT_APPROVED' || 'PROJECT_RESTORED' || 'LISTING_APPROVED' => Icons.check_circle_outline,
@@ -85,7 +88,7 @@ class CommunityActivityTile extends StatelessWidget {
           }
           final postId = item['postId'] as String?;
           if (postId != null) {
-            await openCommunityView(context,postId:postId);
+            await openCommunityView(context,postId:postId,focusCommentId:item['commentId'] as String?);
           } else if (author != null) {
             await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId:author.id)));
           }

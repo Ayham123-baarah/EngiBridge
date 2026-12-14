@@ -39,7 +39,7 @@ describe('Platform activity',()=>{
     const {service,prisma}=fixture();
     const title='Echo Vision - '+ 'Automated Recycling Sorting System '.repeat(6);
     prisma.projectComment.findMany.mockResolvedValue([
-      {id:'reply',projectId:'p',createdAt:earlier,body:'  Great\n project!  ',user:person,project:{title},parent:{userId:'viewer'}},
+      {id:'reply',projectId:'p',parentId:'root',createdAt:earlier,body:'  Great\n project!  ',user:person,project:{title},parent:{userId:'viewer'}},
       {id:'comment',projectId:'p',createdAt:earlier,body:'How does the sensor work?',user:person,project:{title},parent:null},
     ]);
     const {items}=await service.activity('viewer');
@@ -49,6 +49,8 @@ describe('Platform activity',()=>{
     expect(comment?.preview).toMatch(/^How does the sensor work\? · Echo Vision/);
     expect(Array.from(reply?.preview ?? '').length).toBeLessThanOrEqual(120);
     expect(reply?.projectId).toBe('p');
+    expect(reply?.commentId).toBe('reply');
+    expect(reply?.parentCommentId).toBe('root');
   });
   it('reads only a visible event and only the requested version',async()=>{
     const {service,prisma}=fixture();

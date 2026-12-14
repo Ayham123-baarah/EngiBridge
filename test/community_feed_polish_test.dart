@@ -44,6 +44,19 @@ Widget _screen(_Feed repository,{bool saved=false,bool liked=false,VoidCallback?
   repository:repository,onFindPeople:onFindPeople,onProjects:null,savedOnly:saved,likedOnly:liked)));
 
 void main() {
+  testWidgets('opening a comment notification expands the post discussion',(tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200,1000));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final repo=_Feed();
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:CommunityScreen(
+      repository:repo,onFindPeople:null,onProjects:null,postId:'post-1',focusCommentId:'comment-1'))));
+    await tester.pumpAndSettle();
+    expect(find.text('Thread test comment'),findsOneWidget);
+    expect(repo.commentRequests,1);
+    expect(tester.takeException(),isNull);
+  });
+
+
   testWidgets('general feed hides ordinary tags and comments until expanded', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200,1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));

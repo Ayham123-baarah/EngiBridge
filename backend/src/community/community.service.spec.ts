@@ -187,7 +187,7 @@ describe('CommunityService', () => {
     expect(result.items).toEqual(expect.arrayContaining([
       expect.objectContaining({id:'reaction:p:other',reactionTypes:['LIKE'],preview:'Engineering update'}),
       expect.objectContaining({id:'reaction:q:other',reactionTypes:['LIKE']}),
-      expect.objectContaining({id:'comment:c',kind:'REPLY',preview:'Original post'}),
+      expect.objectContaining({id:'comment:c',kind:'REPLY',commentId:'c',preview:'thanks'}),
     ]));
   });
 });

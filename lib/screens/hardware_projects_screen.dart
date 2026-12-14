@@ -906,7 +906,7 @@ class HardwareProjectCard extends StatelessWidget {
 
 class HardwareProjectOverview extends StatefulWidget {
   const HardwareProjectOverview({super.key, required this.repository, required this.project, required this.mine, this.favorites, this.projectFavorites, this.onSavedChanged,
-    this.onBack, this.backLabel = 'Back to projects'});
+    this.onBack, this.backLabel = 'Back to projects',this.focusCommentId,this.focusParentId});
   final HardwareProjectsRepository repository;
   final HardwareProject project;
   final bool mine;
@@ -915,6 +915,7 @@ class HardwareProjectOverview extends StatefulWidget {
   final VoidCallback? onSavedChanged;
   final VoidCallback? onBack;
   final String backLabel;
+  final String? focusCommentId,focusParentId;
   @override
   State<HardwareProjectOverview> createState() => _HardwareProjectOverviewState();
 }
@@ -1171,6 +1172,7 @@ class _HardwareProjectOverviewState extends State<HardwareProjectOverview> {
       if (authSession.isAuthenticated && (p.status == null || p.status == 'APPROVED')) ...[
         const SizedBox(height: 20),
         ProjectDiscussion(key: ValueKey('discussion-${p.id}'), repository: widget.repository, projectId: p.id,
+          focusCommentId:widget.focusCommentId,focusParentId:widget.focusParentId,
           onOpenProfile: (id) => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
             PublicProfileScreen(userId: id, favorites: widget.favorites, projectFavorites: widget.projectFavorites,
               onSavedChanged: widget.onSavedChanged)))),

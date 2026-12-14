@@ -462,7 +462,7 @@ export class CommunityService {
     const rows = [
       ...grouped.values(),
       ...comments.filter(c=>c.post.authorId===actor || (c.parent?.authorId===actor && c.parent.hiddenAt===null) || mentioned(c.body))
-        .map(c=>({id:'comment:'+c.id,kind:c.parent?.authorId===actor && c.parent.hiddenAt===null ? 'REPLY' : mentioned(c.body)?'MENTION':'COMMENT',postId:c.postId,createdAt:c.createdAt,author:presentAuthor(c.author),preview:preview(c.post.body)})),
+        .map(c=>({id:'comment:'+c.id,kind:c.parent?.authorId===actor && c.parent.hiddenAt===null ? 'REPLY' : mentioned(c.body)?'MENTION':'COMMENT',postId:c.postId,commentId:c.id,createdAt:c.createdAt,author:presentAuthor(c.author),preview:preview(c.body)})),
       ...follows.map(f=>({id:'follow:'+f.followerId,kind:'FOLLOW',postId:null,createdAt:f.createdAt,author:presentAuthor(f.follower)})),
       ...mentions.filter(p=>mentioned(p.body)).map(p=>({id:'mention:'+p.id,kind:'MENTION',postId:p.id,createdAt:p.createdAt,author:presentAuthor(p.author),preview:preview(p.body)})),
     ].sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime() || a.id.localeCompare(b.id)).slice(0,50)

@@ -35,6 +35,7 @@ import 'design_system/widgets/engi_global_header.dart';
 import 'design_system/widgets/engi_context_search.dart';
 import 'design_system/widgets/engi_workspace_header.dart';
 import 'screens/community_screen.dart';
+import 'screens/community_activity_panel.dart';
 import 'screens/workspace_global_search.dart';
 import 'design_system/widgets/engi_floating_messenger.dart';
 import 'design_system/widgets/engi_workspace_stack.dart';
@@ -88,12 +89,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int navigationVersion = 0;
   final _workspaceKey = GlobalKey();
   (HardwareProject, bool)? _projectDetail;
+  String? _focusProjectComment,_focusProjectParent;
+  int _focusProjectRequest=0;
 
-  void _openProjectDetail(HardwareProject project, bool mine) {
+  void _openProjectDetail(HardwareProject project, bool mine, {String? commentId,String? parentId}) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       currentIndex = 1;
       _projectDetail = (project, mine);
+      _focusProjectComment=commentId; _focusProjectParent=parentId;
+      if (commentId!=null) { _focusProjectRequest++; }
     });
   }
 
@@ -174,14 +179,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       interval: const Duration(seconds: 8), onLoaded: _onInvitationSound,
       load: () async {
         final rows = await const HardwareProjectsRepository().invitations();
-        return rows.where((row) => row['status'] == 'PENDING').length;
+        final pending=rows.where((row) => row['status'] == 'PENDING').toList();
+        if (mounted && identical(sessionUser,authSession.user)) { _pendingInvitations=pending; }
+        return pending.length;
       },
       canRefresh: () => mounted && !_isSigningOut && sessionUser != null &&
         identical(authSession.user, sessionUser) &&
         messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
     )..start();
     _communityUnread = UnreadMessagesCounter(interval: const Duration(seconds: 8), onLoaded: _onCommunitySound,
-      load: CommunityRepository().unreadActivityCount,
+      load: _loadActivityCount,
       canRefresh: () => mounted && !_isSigningOut && sessionUser != null &&
         identical(authSession.user,sessionUser) && messagingCanRefresh(WidgetsBinding.instance.lifecycleState),
     )..start();
@@ -197,6 +204,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _unread.dispose();
     _invitations.dispose();
     _communityUnread.dispose();
+    _toastTimer?.cancel();
     _favorites.dispose();
     _projectFavorites.dispose();
     _headerSearch.dispose();
@@ -216,32 +224,96 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  int? _lastCommunityCount, _lastInvitationCount;
-  void _showActivityToast(String en,String ar) {
-    if (!mounted || _notificationsOpen || _isSigningOut ||
+  int? _lastInvitationCount;
+  List<Map<String,dynamic>> _pendingInvitations=[];
+  Set<String>? _seenActivityKeys;
+  List<Map<String,dynamic>> _activitySnapshot=[];
+  Map<String,dynamic>? _activityToast;
+  Timer? _toastTimer;
+
+  Future<int> _loadActivityCount() async {
+    final owner=authSession.user;
+    final data=await CommunityRepository().activity();
+    if (mounted && identical(owner,authSession.user)) {
+      _activitySnapshot=communityItems(data);
+    }
+    return data['unread'] as int;
+  }
+  String _activityKey(Map<String,dynamic> row)=>'${row['id']}:${row['createdAt']}';
+
+  void _dismissActivityToast() {
+    _toastTimer?.cancel();
+    if (mounted && _activityToast!=null) {
+      setState(()=>_activityToast=null);
+    }
+  }
+  void _showActivityToast(Map<String,dynamic> item) {
+    if (!mounted || _notificationsOpen || _panelOpen || _isSigningOut ||
         !(ModalRoute.isCurrentOf(context) ?? false) ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-      content:Text(context.isArabic ? ar : en),
-      action:SnackBarAction(label:context.isArabic ? 'عرض' : 'View',onPressed:()=>unawaited(_quickNotifications())),
-      duration:const Duration(seconds:3)));
+    _toastTimer?.cancel();
+    setState(()=>_activityToast=item);
+    _toastTimer=Timer(const Duration(seconds:5),_dismissActivityToast);
   }
   void _onCommunitySound(int count) {
-    if (_lastCommunityCount != null && count>_lastCommunityCount!) {
+    final before=_seenActivityKeys;
+    _seenActivityKeys=_activitySnapshot.map(_activityKey).toSet();
+    if (before==null || count==0) return;
+    final fresh=_activitySnapshot.where((row)=>row['unread']==true && !before.contains(_activityKey(row))).firstOrNull;
+    if (fresh!=null) {
       soundService.play(EngiSound.notification);
-      _showActivityToast('You have new activity','لديك إشعار جديد');
+      _showActivityToast(fresh);
     }
-    _lastCommunityCount=count;
   }
   void _onInvitationSound(int count) {
     if (_lastInvitationCount != null && count>_lastInvitationCount!) {
       soundService.play(EngiSound.notification);
-      _showActivityToast('You have a new project invitation','لديك دعوة مشروع جديدة');
+      final invitation=_pendingInvitations.firstOrNull;
+      final project=invitation?['project'];
+      _showActivityToast({'kind':'TEAM_INVITATION','createdAt':DateTime.now().toIso8601String(),
+        if (project is Map) 'author':project['owner'],
+        if (project is Map) 'preview':project['title']});
     }
     _lastInvitationCount=count;
   }
+  Future<void> _showMessageToast(String? id) async {
+    final owner=authSession.user;
+    final item=<String,dynamic>{'kind':'NEW_MESSAGE','conversationId':id,
+      'createdAt':DateTime.now().toIso8601String()};
+    _showActivityToast(item);
+    if (id==null || owner==null || !identical(_activityToast,item)) return;
+    try {
+      final conversation=await MessagingRepository().getConversation(id);
+      if (!mounted || !identical(authSession.user,owner) || !identical(_activityToast,item) ||
+          _notificationsOpen || _panelOpen) { return; }
+      final peer=conversation.otherParticipant(owner.id);
+      setState(()=>_activityToast={...item,'author':{'id':peer.id,'name':peer.name,'username':peer.username,
+        'avatarUrl':Uri.tryParse(peer.avatarUrl??'')?.path}});
+    } catch (_) { /* A generic message notice is still useful. */ }
+  }
+
+  Future<void> _tapActivityToast(Map<String,dynamic> item) async {
+    _dismissActivityToast();
+    final owner=authSession.user;
+    if (item['kind']=='NEW_MESSAGE' && item['conversationId'] is String) {
+      await _openNotificationChat(item['conversationId'] as String);
+      return;
+    }
+    final hasTarget=item['projectId'] is String || item['postId'] is String ||
+      item['listingId'] is String || item['kind']=='FOLLOW';
+    if (!hasTarget) { await _quickNotifications(); return; }
+    try {
+      if (item['unread']==true) {
+        await CommunityRepository().markActivityItemRead(item['id'] as String,item['createdAt'] as String);
+      }
+    } catch (_) { /* Navigation is still available. */ }
+    if (!mounted || !identical(owner,authSession.user)) return;
+    unawaited(_communityUnread.refresh());
+    await _openActivity(item);
+  }
+
   void _onMessageEvent(Map<String, dynamic> event) {
     if (!mounted || !identical(authSession.user, _realtimeOwner)) return;
     if (event['type'] == 'ready' || event['type'] == 'changed') {
@@ -258,17 +330,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (event['type'] == 'changed' && event['incoming'] == true &&
         (!_messagesOpen || _messengerMinimized) && !_notificationsOpen && (ModalRoute.isCurrentOf(context) ?? false) &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const EngiText('You have a new message'),
-        action: SnackBarAction(label: 'View', onPressed: () {
-          if (event['conversationId'] is String) {
-            unawaited(_openNotificationChat(event['conversationId'] as String));
-          } else {
-            changePage(5);
-          }
-        }),
-        duration: const Duration(seconds: 3),
-      ));
+      unawaited(_showMessageToast(event['conversationId'] as String?));
     }
   }
 
@@ -560,6 +622,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (owner == null || !mounted) return;
     final kind = item['kind'];
     final projectId = item['projectId'];
+    final version = navigationVersion;
     final listingId = item['listingId'];
     final postId = item['postId'];
     try {
@@ -572,8 +635,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final mine = kind == 'PROJECT_REJECTED' || kind == 'PROJECT_HIDDEN' ||
           kind == 'TEAM_ACCEPTED' || kind == 'TEAM_DECLINED' || kind == 'TEAM_LEFT';
         final project = await repo.detail(projectId,mine:mine);
-        if (!mounted || !identical(owner,authSession.user)) return;
-        _openProjectDetail(project,mine);
+        if (!mounted || !identical(owner,authSession.user) || version!=navigationVersion) { return; }
+        _openProjectDetail(project,mine,commentId:item['commentId'] as String?,parentId:item['parentCommentId'] as String?);
       } else if (listingId is String) {
         if (kind == 'LISTING_REJECTED') {
           _openAccountSection(AccountSection.listings);
@@ -581,7 +644,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _openCatalogComponent('listing:$listingId');
         }
       } else if (postId is String) {
-        await openCommunityView(context,postId:postId);
+        await openCommunityView(context,postId:postId,focusCommentId:item['commentId'] as String?);
       } else if (kind == 'FOLLOW' && item['author'] is Map) {
         final id = (item['author'] as Map)['id'];
         if (id is String) { await _openMemberProfile(id); }
@@ -599,6 +662,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final owner = authSession.user;
     if (owner == null) return;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _dismissActivityToast();
     _panelOpen = true;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -694,7 +758,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           key: _workspaceKey, index: currentIndex, pageCount: _titles.length,
           retainedIndices: const {0, 1, 2}, pageBuilder: _page))),
       if (detail != null) HardwareProjectOverview(
-        key: ValueKey('shell-project-${detail.$1.id}-${detail.$2}'),
+        key: ValueKey('shell-project-${detail.$1.id}-${detail.$2}-${_focusProjectComment==null ? '' : _focusProjectRequest}'),
+        focusCommentId:_focusProjectComment,focusParentId:_focusProjectParent,
         repository: const HardwareProjectsRepository(), project: detail.$1, mine: detail.$2,
         favorites: _favorites, projectFavorites: _projectFavorites,
         onSavedChanged: _homeProjectSaved, onBack: _closeProjectDetail)
@@ -987,6 +1052,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     Expanded(child: _activePage()),
                   ]),
               if (_messagesOpen) _floatingMessenger(),
+              if (_activityToast != null && !_notificationsOpen && !_isSigningOut)
+                PositionedDirectional(top:80,end:16,width:(viewport.maxWidth-32).clamp(0.0,380.0).toDouble(),
+                  child: Material(elevation:8,borderRadius:BorderRadius.circular(14),clipBehavior:Clip.antiAlias,
+                    color:Theme.of(context).colorScheme.surface,
+                    child: Column(mainAxisSize:MainAxisSize.min,children:[
+                      Padding(padding:const EdgeInsetsDirectional.only(start:12),child:Row(children:[
+                        Expanded(child:Text(context.isArabic?'إشعار جديد':'New notification',
+                          style:Theme.of(context).textTheme.labelLarge)),
+                        IconButton(tooltip:context.tr('Close'),onPressed:_dismissActivityToast,icon:const Icon(Icons.close,size:18)),
+                      ])),
+                      CommunityActivityTile(item:_activityToast!,onOpen:_tapActivityToast),
+                    ]))),
             ]),
           ),
           bottomNavigationBar: desktop ? null : _mobileNavigation(context),

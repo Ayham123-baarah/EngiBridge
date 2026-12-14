@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../services/social_refresh.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_details_layout.dart';
 import '../design_system/design_tokens.dart';
@@ -68,9 +70,10 @@ class _ProjectReportDialogState extends State<_ProjectReportDialog> {
 }
 
 class ProjectDiscussion extends StatefulWidget {
-  const ProjectDiscussion({super.key, required this.repository, required this.projectId, this.onOpenProfile});
+  const ProjectDiscussion({super.key, required this.repository, required this.projectId, this.onOpenProfile,this.focusCommentId,this.focusParentId});
   final HardwareProjectsRepository repository;
   final String projectId;
+  final String? focusCommentId,focusParentId;
   final ValueChanged<String>? onOpenProfile;
   @override
   State<ProjectDiscussion> createState() => _ProjectDiscussionState();
@@ -85,18 +88,106 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   final _moreReplies = <String, bool>{};
   final _expanded = <String>{};
   String? _replyTo, _replyName;
-  int _page = 0, _totalCount = 0;
+  int _page = 0, _totalCount = 0, _version = 0;
+  late final SocialRefresh _live;
+  final _targetKey = GlobalKey();
+  final _sectionKey = GlobalKey();
+  bool _focusing = false, _focusMissing = false;
   late final Future<String?> _avatar = _viewer == null ? Future.value(null) :
     const ProfileIdentityRepository().mine().then<String?>((p) => p.avatarUrl).catchError((Object _) => null);
   bool _more = false, _loading = false, _failed = false, _busy = false;
   bool get _current => mounted && identical(_viewer, authSession.user);
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    unawaited(_initialLoad());
+    _live=SocialRefresh(canRefresh:()=>_current && TickerMode.of(context) &&
+      !_loading && !_busy && !_focusing,refresh:_refreshDiscussion);
+  }
   @override
-  void dispose() { _body.dispose(); _focus.dispose(); super.dispose(); }
+  void dispose() { _live.dispose(); _body.dispose(); _focus.dispose(); super.dispose(); }
+
+  Future<void> _initialLoad() async {
+    final target = widget.focusCommentId;
+    _focusing = target != null;
+    await _load();
+    if (target == null || !_current) return;
+    final rootId = widget.focusParentId ?? target;
+    while (_current && !_failed && !_busy && !_loading && _more && _page<20 &&
+        !_roots.any((row)=>row['id']==rootId)) {
+      await _load();
+    }
+    if (!_current) return;
+    if (widget.focusParentId != null && _roots.any((row)=>row['id']==rootId)) {
+      setState(()=>_expanded.add(rootId));
+      await _load(parent:rootId);
+      while (_current && !_failed && !_busy && !_loading && _moreReplies[rootId]==true &&
+          (_replyPages[rootId]??0)<20 && !(_replies[rootId]??[]).any((row)=>row['id']==target)) {
+        await _load(parent:rootId);
+      }
+    }
+    if (!_current) return;
+    final found = _roots.any((row)=>row['id']==target) ||
+      (_replies[rootId]??[]).any((row)=>row['id']==target);
+    setState(() { _focusing=false; _focusMissing=!found; });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_current) return;
+      final targetContext = _targetKey.currentContext ?? _sectionKey.currentContext;
+      if (targetContext != null) {
+        unawaited(Scrollable.ensureVisible(targetContext,alignment:.25,
+          duration:const Duration(milliseconds:300)));
+      }
+    });
+  }
+
+  Future<void> _refreshDiscussion() async {
+    final version = _version;
+    bool valid()=>_current && _version==version && !_busy && !_loading;
+    final rootPages = (_page < 1 ? 1 : _page) + (_more ? 0 : 1);
+    final open = _expanded.toList();
+    var total = _totalCount;
+    Future<({List<Map<String,dynamic>> rows,int page,bool more})> fetch(String? parent,int pages) async {
+      final rows = <Map<String,dynamic>>[];
+      var more=false, last=1;
+      for (var page=1;page<=pages;page++) {
+        final data=await widget.repository.comments(widget.projectId,page:page,parentId:parent);
+        if (!valid()) return (rows:rows,page:last,more:more);
+        total=data['totalCount'] as int? ?? total;
+        rows.addAll(projectRows(data['items']));
+        more=data['hasMore']==true; last=page;
+        if (!more) break;
+      }
+      final ids=<Object?>{};
+      return (rows:rows.where((row)=>ids.add(row['id'])).toList(),page:last,more:more);
+    }
+    final roots=await fetch(null,rootPages);
+    if (!valid()) return;
+    final rootIds=roots.rows.map((row)=>row['id']).toSet();
+    final threads=<String,({List<Map<String,dynamic>> rows,int page,bool more})>{};
+    for (final id in open) {
+      if (!rootIds.contains(id)) continue;
+      threads[id]=await fetch(id,(_replyPages[id]??1)+(_moreReplies[id]==true ? 0 : 1));
+      if (!valid()) return;
+    }
+    if (!valid()) return;
+    setState(() {
+      _roots..clear()..addAll(roots.rows);
+      _page=roots.page; _more=roots.more; _totalCount=total;
+      _expanded.removeWhere((id)=>!rootIds.contains(id));
+      _replies.removeWhere((id,_)=>!rootIds.contains(id));
+      _replyPages.removeWhere((id,_)=>!rootIds.contains(id));
+      _moreReplies.removeWhere((id,_)=>!rootIds.contains(id));
+      for (final entry in threads.entries) {
+        _replies[entry.key]=entry.value.rows;
+        _replyPages[entry.key]=entry.value.page;
+        _moreReplies[entry.key]=entry.value.more;
+      }
+    });
+  }
 
   Future<void> _load({String? parent, bool reset = false}) async {
     if (!_current || _loading) return;
+    _version++;
     setState(() { _loading = true; _failed = false; });
     try {
       final page = reset ? 1 : (parent == null ? _page : (_replyPages[parent] ?? 0)) + 1;
@@ -128,9 +219,9 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   }
 
   Future<void> _send() async {
-    if (!_current || _busy || _loading || _body.text.trim().isEmpty) return;
+    if (!_current || _focusing || _busy || _loading || _body.text.trim().isEmpty) return;
     final parent = _replyTo;
-    setState(() => _busy = true);
+    setState(() { _version++; _busy = true; });
     try {
       await widget.repository.comment(widget.projectId, _body.text.trim(), parentId: parent);
       if (!_current) return;
@@ -157,7 +248,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   }
 
   Future<void> _delete(Map<String, dynamic> row) async {
-    if (_busy || _loading) return;
+    if (_focusing || _busy || _loading) return;
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(_tr(ctx, 'Delete comment?', 'حذف التعليق؟')),
       content: Text(_tr(ctx, 'Replies to this comment will also be hidden.', 'سيتم إخفاء الردود على هذا التعليق أيضاً.')),
@@ -165,7 +256,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const EngiText('Delete'))],
     ));
     if (ok != true || !_current || _busy || _loading) return;
-    setState(() => _busy = true);
+    setState(() { _version++; _busy = true; });
     try {
       final id = row['id'] as String;
       final parent = row['parentId'] as String?;
@@ -190,8 +281,8 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   }
 
   Future<void> _like(Map<String,dynamic> row) async {
-    if (!_current || _busy || _loading) return;
-    setState(() => _busy = true);
+    if (!_current || _focusing || _busy || _loading) return;
+    setState(() { _version++; _busy = true; });
     try {
       final result = await widget.repository.setCommentLiked(widget.projectId,row['id'] as String,row['liked'] != true);
       if (_current) {
@@ -212,7 +303,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
     final count = row['replyCount'] as int? ?? 0;
     final mine = authorId == _viewer?.id;
     final date = DateTime.tryParse(row['createdAt']?.toString() ?? '')?.toLocal();
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Row(
+    return Padding(key:id==widget.focusCommentId ? _targetKey : ValueKey(id),padding: const EdgeInsets.symmetric(vertical: 9), child: Row(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
         ProfileAvatar(name: name, url: ProfileIdentity.mediaUrl(author['avatarUrl']), radius: root == null ? 18 : 14),
         const SizedBox(width: 10),
@@ -224,23 +315,26 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
               style: Theme.of(context).textTheme.bodySmall),
           ]),
           const SizedBox(height: 4),
-          SelectableText(row['body'] as String),
+          Container(padding:id==widget.focusCommentId ? const EdgeInsets.all(8) : EdgeInsets.zero,
+            decoration:id==widget.focusCommentId ? BoxDecoration(color:Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius:BorderRadius.circular(8)) : null,
+            child:SelectableText(row['body'] as String)),
           Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 6), foregroundColor: row['liked'] == true ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.onSurfaceVariant),
-              onPressed: _busy || _loading ? null : () => _like(row),
+              onPressed: _focusing || _busy || _loading ? null : () => _like(row),
               icon: Icon(row['liked'] == true ? Icons.favorite : Icons.favorite_border,size:15),
               label: Text((row['likeCount'] as int? ?? 0) == 0
                 ? _tr(context,'Like','إعجاب') : '${row['likeCount']}')),
-            if (root == null) TextButton(onPressed: _busy || _loading ? null : () {
+            if (root == null) TextButton(onPressed: _focusing || _busy || _loading ? null : () {
               setState(() { _replyTo = id; _replyName = name; });
               _focus.requestFocus();
             }, child: Text(_tr(context, 'Reply', 'رد'))),
             if (root == null && count > 0)
-              TextButton(onPressed: _loading || _busy ? null : () {
+              TextButton(onPressed: _focusing || _loading || _busy ? null : () {
                 final open = _expanded.contains(id);
-                setState(() { if (open) { _expanded.remove(id); } else { _expanded.add(id); } });
+                setState(() { _version++; if (open) { _expanded.remove(id); } else { _expanded.add(id); } });
                 if (!open) _load(parent: id, reset: true);
               }, child: Text(_expanded.contains(id)
                 ? _tr(context, 'Hide replies ($count)', 'إخفاء الردود ($count)')
@@ -252,13 +346,13 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
               padding: const EdgeInsetsDirectional.only(start: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final reply in _replies[id] ?? <Map<String,dynamic>>[]) _comment(reply, root: id),
-                if (_moreReplies[id] == true) TextButton(onPressed: _loading || _busy ? null : () => _load(parent: id),
+                if (_moreReplies[id] == true) TextButton(onPressed: _focusing || _loading || _busy ? null : () => _load(parent: id),
                   child: const EngiText('Load more')),
-                if (_failed) TextButton(onPressed: _loading || _busy ? null : () => _load(parent: id, reset: true),
+                if (_failed) TextButton(onPressed: _focusing || _loading || _busy ? null : () => _load(parent: id, reset: true),
                   child: const EngiText('Retry')),
               ])),
         ])),
-        PopupMenuButton<String>(enabled: !_busy && !_loading, onSelected: (value) {
+        PopupMenuButton<String>(enabled: !_focusing && !_busy && !_loading, onSelected: (value) {
           if (value == 'delete') { _delete(row); }
           else { showProjectReport(context, widget.repository, widget.projectId, commentId: id); }
         }, itemBuilder: (_) => [
@@ -271,7 +365,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   @override
   Widget build(BuildContext context) {
     if (!identical(_viewer, authSession.user)) return const SizedBox.shrink();
-    return EngiDetailsPanel(padding: const EdgeInsets.all(24), child: Column(
+    return EngiDetailsPanel(key:_sectionKey,padding: const EdgeInsets.all(24), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Container(width:38,height:38,decoration:BoxDecoration(
@@ -281,16 +375,17 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
           Expanded(child: Text(_tr(context, 'Project discussion ($_totalCount)', 'مناقشة المشروع ($_totalCount)'),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily:'EngiSerif',
               fontWeight:FontWeight.w700,color:Theme.of(context).colorScheme.primary))),
-          IconButton(tooltip: context.tr('Retry'), onPressed: _loading || _busy ? null : () => _load(reset: true),
+          IconButton(tooltip: context.tr('Retry'), onPressed: _focusing || _loading || _busy ? null : () => _load(reset: true),
             icon: const Icon(Icons.refresh)),
         ]),
-        if (_loading) const LinearProgressIndicator(minHeight: 2),
-        if (_failed) TextButton(onPressed: _loading || _busy ? null : () => _load(reset: true), child: const EngiText('Retry')),
+        if (_loading || _focusing) const LinearProgressIndicator(minHeight: 2),
+        if (_focusMissing) Text(_tr(context,'The comment is unavailable or outside the loaded pages.','التعليق غير متاح أو خارج الصفحات المحمّلة.')),
+        if (_failed) TextButton(onPressed: _focusing || _loading || _busy ? null : () => _load(reset: true), child: const EngiText('Retry')),
         if (!_loading && !_failed && _roots.isEmpty)
           Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text(_tr(context,
             'No comments yet. Start the discussion.', 'لا توجد تعليقات بعد. ابدأ النقاش.'))),
         for (final row in _roots) _comment(row),
-        if (_more) TextButton(onPressed: _loading || _busy ? null : () => _load(), child: const EngiText('Load more')),
+        if (_more) TextButton(onPressed: _focusing || _loading || _busy ? null : () => _load(), child: const EngiText('Load more')),
         const Divider(),
         if (_replyTo != null) Row(children: [
           Expanded(child: Text(_tr(context, 'Replying to $_replyName', 'رد على $_replyName'))),

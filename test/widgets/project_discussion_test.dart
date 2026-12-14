@@ -28,6 +28,21 @@ class _DiscussionRepo extends HardwareProjectsRepository {
   }
 }
 void main() {
+  testWidgets('notification opens the parent thread and displays its target reply', (tester) async {
+    final repo = _DiscussionRepo()..sent=true..body='Target reply';
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(
+      child:Column(children:[
+        const SizedBox(height:700),
+        ProjectDiscussion(repository:repo,projectId:'project',focusCommentId:'reply',focusParentId:'root'),
+      ])))));
+    await tester.pumpAndSettle();
+    expect(find.text('Target reply'),findsOneWidget);
+    expect(find.text('Hide replies (1)'),findsOneWidget);
+    expect(tester.getTopLeft(find.text('Target reply')).dy,lessThan(600));
+    expect(tester.takeException(),isNull);
+  });
+
+
   testWidgets('comment likes toggle and discussion shows the server total', (tester) async {
     final repo = _DiscussionRepo();
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
