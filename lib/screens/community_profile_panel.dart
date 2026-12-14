@@ -89,7 +89,8 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
         if (_failed) TextButton(onPressed: _load, child: Text(_label(context,'Could not load community stats. Retry','تعذر تحميل إحصاءات المجتمع. حاول مجدداً'))),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: _posts, icon: const Icon(Icons.forum_outlined),
-            label: Text('${stats?['posts'] ?? '—'} ${_label(context,'Posts','منشورات')}')),
+            label: Text(mine ? _label(context,'My posts','منشوراتي') : '${stats?['posts'] ?? '—'} ${_label(context,'Posts','منشورات')}')),
+          if (mine) OutlinedButton.icon(onPressed:() => openCommunityView(context,savedOnly:true),icon:const Icon(Icons.bookmark_outline),label:Text(_label(context,'Saved posts','المنشورات المحفوظة'))),
           OutlinedButton.icon(onPressed: () => _connections(true), icon: const Icon(Icons.people_outline),
             label: Text('${stats?['followers'] ?? '—'} ${_label(context,'Followers','متابعون')}')),
           OutlinedButton.icon(onPressed: () => _connections(false), icon: const Icon(Icons.person_outline),

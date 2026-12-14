@@ -281,32 +281,35 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
               ]),
               if (widget.onClose == null) EngiText(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
-                const SizedBox(height: 10),
-                Wrap(spacing:6,runSpacing:6,children: [
-                  for (final entry in {'all':_text('All','الكل'),'community':_text('Community','المجتمع'),
-                    'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}.entries)
-                    ChoiceChip(label:Text(entry.value),selected:_category == entry.key,
-                      onSelected: (_) => setState(() => _category = entry.key)),
+                const SizedBox(height:6),
+                Row(children:[
+                  Expanded(child:DropdownButtonHideUnderline(child:DropdownButton<String>(
+                    isExpanded:true,isDense:true,value:_category,
+                    items:[for(final entry in {'all':_text('All activity','كل النشاط'),'community':_text('Community','المجتمع'),
+                      'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}.entries)
+                      DropdownMenuItem(value:entry.key,child:Text(entry.value,overflow:TextOverflow.ellipsis))],
+                    onChanged:(value) { if(value!=null) { setState(() => _category=value); } },
+                  ))),
+                  const SizedBox(width:8),
+                  FilterChip(label:const EngiText('Unread'),selected:_unreadOnly,
+                    onSelected:(value)=>setState(()=>_unreadOnly=value),visualDensity:VisualDensity.compact),
+                  if (_category != 'projects') PopupMenuButton<String>(tooltip:_text('Mark as read','تحديد كمقروء'),
+                    icon:const Icon(Icons.done_all),onSelected:(value) {
+                      if(value=='messages') { unawaited(_markRecentRead()); }
+                      if(value=='community') { unawaited(_markCommunityRead()); }
+                    },itemBuilder:(ctx)=>[
+                      if(_category=='all'||_category=='messages') PopupMenuItem(value:'messages',
+                        enabled:!_marking&&!_loading&&_items.any((r)=>r['readAt']==null),
+                        child:Text(_text('Mark messages read','تحديد الرسائل كمقروءة'))),
+                      if(_category=='all'||_category=='community') PopupMenuItem(value:'community',
+                        enabled:!_communityMarking&&!_communityLoading&&_communityItems.any((r)=>r['unread']==true),
+                        child:Text(_text('Mark community read','تحديد نشاط المجتمع كمقروء'))),
+                    ]),
                 ]),
-                const SizedBox(height: 8),
-                Wrap(spacing:8,runSpacing:6,crossAxisAlignment:WrapCrossAlignment.center,children: [
-                  FilterChip(label: const EngiText('Unread'),selected:_unreadOnly,
-                    onSelected:(value) => setState(() => _unreadOnly = value)),
-                  if (_category == 'all' || _category == 'messages')
-                    _countLabel(_items.where((row) => row['readAt'] == null).length),
-                  if (_category == 'all' || _category == 'community')
-                    Text(_text('${_communityItems.where((r) => r['unread'] == true).length} community unread',
-                      '${_communityItems.where((r) => r['unread'] == true).length} من المجتمع غير مقروءة'),
-                      style:theme.textTheme.labelMedium),
-                ]),
-                Wrap(spacing:4,children: [
-                  if (_category == 'all' || _category == 'messages') TextButton.icon(
-                    onPressed:_marking || _loading || !_items.any((r) => r['readAt'] == null) ? null : _markRecentRead,
-                    icon:const Icon(Icons.done_all,size:18),label:Text(_text('Mark messages read','تحديد الرسائل كمقروءة'))),
-                  if (_category == 'all' || _category == 'community') TextButton.icon(
-                    onPressed:_communityMarking || _communityLoading || !_communityItems.any((r) => r['unread'] == true) ? null : _markCommunityRead,
-                    icon:const Icon(Icons.done_all,size:18),label:Text(_text('Mark community read','تحديد نشاط المجتمع كمقروء'))),
-                ]),
+                Padding(padding:const EdgeInsets.only(top:4),child:_countLabel(
+                    (_category=='all'||_category=='messages'?_items.where((r)=>r['readAt']==null).length:0)+
+                    (_category=='all'||_category=='community'?_communityItems.where((r)=>r['unread']==true).length:0)+
+                    (_category=='all'||_category=='projects'?(_pendingInvitations??0):0))),
 
               ],
             ])),

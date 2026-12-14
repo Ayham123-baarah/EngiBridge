@@ -83,7 +83,7 @@ String _tr(BuildContext context, String text) => context.isArabic ? (_arabic[tex
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key, required this.onFindPeople, required this.onProjects,
-    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.initialQuery = ''});
+    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.initialQuery = '', this.savedOnly = false});
   final VoidCallback? onFindPeople, onProjects;
   final ValueChanged<String>? onOpenProfile;
   final CommunityRepository? repository;
@@ -91,6 +91,7 @@ class CommunityScreen extends StatefulWidget {
   final Future<void> Function(String kind, String id)? onOpenReference;
   final String? authorId, postId;
   final String initialQuery;
+  final bool savedOnly;
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
 }
@@ -102,8 +103,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
   final _owner = authSession.user;
   final _posts = <Map<String, dynamic>>[];
   final _expandedComments = <String>{};
-  String _scope = 'all';
-  bool get _focused => widget.authorId != null || widget.postId != null;
+  late String _scope = widget.savedOnly ? 'saved' : 'all';
+  bool get _focused => widget.authorId != null || widget.postId != null || widget.savedOnly;
   String? _type;
   int _page = 1, _generation = 0;
   bool _loading = false, _hasMore = false, _failed = false, _mutating = false;
@@ -270,7 +271,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       await _repo.react(post['id'] as String, type, active);
       if (active) { soundService.play(EngiSound.interaction); }
       if (_current && type == 'SAVE' && !active && _scope == 'saved') {
-        setState(() => _posts.remove(post));
+        setState(() => _posts.removeWhere((item) => item['id'] == post['id']));
       }
     } catch (_) {
       if (_current) {
@@ -285,6 +286,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   Future<void> _refreshPost(String id) async {
+    if (!_current) { return; }
     try {
       final response = await _repo.feed(postId: id);
       if (!_current) return;
@@ -313,7 +315,6 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final attachments = (post['attachments'] as List? ?? []).map((x) => Map<String, dynamic>.from(x as Map)).toList();
     final reference = post['reference'] as Map<String, dynamic>?;
     final expanded = _expandedComments.contains(post['id']);
-    final recent = (post['recentComments'] as List? ?? []).map((r) => Map<String,dynamic>.from(r as Map)).toList();
     Widget action(String label, IconData icon, String type) => _CommunityAction(
       label: _tr(context, label), icon: icon, selected: reactions.contains(type),
       onTap: _mutating ? null : () => _react(post, type));
@@ -350,6 +351,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           ]),
         ]),
         const SizedBox(height: 12),
+        if (post['type'] != null && post['type'] != 'GENERAL') ...[
         Wrap(spacing: 8, runSpacing: 6, children: [
           _CommunityTag(icon: _typeIcon(post['type'] as String?),
             label: _tr(context, _types[post['type']] ?? 'General post')),
@@ -357,6 +359,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
             _CommunityTag(icon: Icons.check_circle_outline, label: _tr(context, 'Solved')),
         ]),
         const SizedBox(height: 8),
+        ],
         if ((post['body'] as String).isNotEmpty)
           _LinkedBody(body: post['body'] as String, tags: tags, onTag: _openTag, onMention: _mention),
         if (reference != null) ...[
@@ -376,7 +379,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ],
         const SizedBox(height: 8),
         Row(children: [
-          Icon(Icons.favorite, size: 15, color: theme.colorScheme.secondary),
+          Icon((post['reactionCount'] as int? ?? 0)>0 ? Icons.favorite : Icons.favorite_border, size: 15, color: theme.colorScheme.secondary),
           const SizedBox(width: 5),
           Expanded(child: Text(communityLikeCount(post['reactionCount'] as int? ?? 0, arabic: context.isArabic),
             style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
@@ -396,88 +399,67 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ? Row(children: [for (final item in actions) Expanded(child:item)])
             : Wrap(spacing:4,runSpacing:4,children:actions);
         }),
-        if (expanded) ...[
-          const Divider(),
-          _Comments(key: ValueKey('comments-${post['id']}'),repository:_repo,postId:post['id'] as String,
-            viewer:_owner?.id,canAccept:post['type']=='QUESTION' && mine,
-            onChanged:() => _refreshPost(post['id'] as String)),
-        ] else if (recent.isNotEmpty) ...[
-          const Divider(),
-          for (final comment in recent) _commentPreview(comment, () => _comments(post)),
-          TextButton(onPressed: () => _comments(post),child: Text(_tr(context,'View all comments'))),
-        ],
+        AnimatedSize(duration: const Duration(milliseconds: 220),curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,child: expanded ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,children:[
+              const SizedBox(height: 8),
+              _Comments(key: ValueKey('comments-${post['id']}'),repository:_repo,postId:post['id'] as String,
+                viewer:_owner?.id,canAccept:post['type']=='QUESTION' && mine,
+                onChanged:() => _refreshPost(post['id'] as String)),
+            ]) : const SizedBox(width: double.infinity)),
 
       ]));
   }
 
-  Widget _commentPreview(Map<String,dynamic> comment, VoidCallback onTap, {bool reply=false}) {
-    final author = ChatParticipant.fromJson(Map<String,dynamic>.from(comment['author'] as Map));
-    final theme=Theme.of(context);
-    final replies=(comment['replies'] as List? ?? []).map((row)=>Map<String,dynamic>.from(row as Map));
-    return Padding(padding: const EdgeInsets.only(bottom:8), child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      InkWell(onTap:onTap,borderRadius:BorderRadius.circular(12),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        ProfileAvatar(name:author.name,url:author.avatarUrl,radius:reply?14:17), const SizedBox(width:9),
-        Expanded(child:Container(padding:const EdgeInsets.all(10),
-          decoration:BoxDecoration(color:theme.colorScheme.surfaceContainerHighest.withValues(alpha:.35),borderRadius:BorderRadius.circular(12)),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(author.name,style:theme.textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w600)),
-            Text(comment['body'] as String,maxLines:2,overflow:TextOverflow.ellipsis),
-          ]))),
-      ])),
-      if (!reply && (comment['replyCount'] as int? ?? 0)>0)
-        Padding(padding:const EdgeInsetsDirectional.only(start:16,top:6),child:DecoratedBox(
-          decoration:BoxDecoration(border:BorderDirectional(start:BorderSide(color:theme.colorScheme.outlineVariant,width:2))),
-          child:Padding(padding:const EdgeInsetsDirectional.only(start:22),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            for(final child in replies) _commentPreview(child,onTap,reply:true),
-            TextButton(onPressed:onTap,child:Text('${_tr(context,'View replies')} (${comment['replyCount']})')),
-          ])))),
-    ]));
-  }
-
-  Widget _composerCard() => _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Row(children: [
-      ProfileAvatar(name: _owner?.name ?? 'EngiBridge', url: widget.avatarUrl, radius: 24),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_tr(context, 'Create post'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 5),
-        InkWell(borderRadius: BorderRadius.circular(12), onTap: () => _compose(),
-          child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .38),
-              borderRadius: BorderRadius.circular(12), border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
-            child: Text(_tr(context, 'Share a question, idea or update…'), style: Theme.of(context).textTheme.bodyMedium))),
-      ])),
-    ]),
-    const SizedBox(height: 14),
-    const Divider(height: 1),
-    const SizedBox(height: 8),
-    Wrap(spacing: 6, runSpacing: 4, alignment: WrapAlignment.spaceBetween, children: [
-      _CommunityAction(icon: Icons.photo_library_outlined, label: _tr(context, 'Photo'), onTap: () => _compose(null, 'photo')),
-      _CommunityAction(icon: Icons.attach_file, label: _tr(context, 'File'), onTap: () => _compose(null, 'file')),
-      _CommunityAction(icon: Icons.account_tree_outlined, label: _tr(context, 'Share project'), onTap: () => _compose(null, 'project')),
-      _CommunityAction(icon: Icons.help_outline, label: _tr(context, 'Ask a question'), onTap: () => _compose(null, 'question')),
-    ]),
-  ]));
-
-  Widget _filters() => _CommunitySurface(padding: const EdgeInsets.all(12), child: Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(spacing: 5, runSpacing: 6, children: [
-        for (final pair in const {'all':'Latest','forYou':'For you','following':'Following','mine':'My posts','saved':'Saved posts'}.entries)
-          _CommunityAction(label: _tr(context, pair.value), icon: switch (pair.key) {
-            'forYou' => Icons.auto_awesome_outlined, 'following' => Icons.people_outline,
-            'mine' => Icons.person_outline, 'saved' => Icons.bookmark_border, _ => Icons.schedule,
-          }, selected: _scope == pair.key, onTap: () {
-            if (_scope == pair.key) return;
-            setState(() => _scope = pair.key); _load();
-          }),
-        PopupMenuButton<String>(tooltip: _tr(context, 'All types'), onSelected: (value) {
-          setState(() => _type = value == 'ALL' ? null : value); _load();
-        }, itemBuilder: (ctx) => [
-          PopupMenuItem(value: 'ALL', child: Text(_tr(ctx, 'All types'))),
-          for (final pair in _types.entries) PopupMenuItem(value: pair.key, child: Text(_tr(ctx, pair.value))),
-        ], child: Chip(label: Text(_tr(context, _types[_type] ?? 'All types')), avatar: const Icon(Icons.tune, size: 18))),
+  Widget _composerCard() => _CommunitySurface(padding: const EdgeInsets.fromLTRB(14,12,14,6),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
+      Row(children:[
+        ProfileAvatar(name:_owner?.name ?? 'EngiBridge',url:widget.avatarUrl,radius:20),
+        const SizedBox(width:10),
+        Expanded(child: Material(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.36),
+          borderRadius:BorderRadius.circular(24),child:InkWell(borderRadius:BorderRadius.circular(24),
+            onTap:() => _compose(),child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:12),
+              child:Text(_tr(context,'Share a question, idea or update…'),style:Theme.of(context).textTheme.bodyMedium))))),
+      ]),
+      const SizedBox(height:4),
+      Wrap(spacing:6,runSpacing:2,alignment:WrapAlignment.spaceAround,children:[
+        _CommunityAction(icon:Icons.photo_library_outlined,label:_tr(context,'Photo'),onTap:() => _compose(null,'photo')),
+        _CommunityAction(icon:Icons.attach_file,label:_tr(context,'File'),onTap:() => _compose(null,'file')),
+        _CommunityAction(icon:Icons.account_tree_outlined,label:_tr(context,'Share project'),onTap:() => _compose(null,'project')),
+        _CommunityAction(icon:Icons.help_outline,label:_tr(context,'Ask a question'),onTap:() => _compose(null,'question')),
       ]),
     ]));
+
+  Widget _filters() => LayoutBuilder(builder:(context,constraints) {
+    final theme = Theme.of(context);
+    final tabs = [
+      for (final pair in const {'all':'Latest','forYou':'For you','following':'Following'}.entries)
+        Semantics(selected:_scope == pair.key,child:TextButton(onPressed:() {
+          if (_scope == pair.key) { return; }
+          setState(() => _scope = pair.key); _load();
+        },style:TextButton.styleFrom(
+          foregroundColor:_scope == pair.key ? theme.colorScheme.secondary : theme.colorScheme.onSurfaceVariant,
+          padding:const EdgeInsets.symmetric(horizontal:12,vertical:10)),
+          child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Text(_tr(context,pair.value),style:TextStyle(fontWeight:_scope == pair.key ? FontWeight.w700 : FontWeight.w500)),
+            const SizedBox(height:5),
+            AnimatedContainer(duration:const Duration(milliseconds:160),height:2,width:_scope == pair.key ? 26 : 0,
+              decoration:BoxDecoration(color:theme.colorScheme.secondary,borderRadius:BorderRadius.circular(2))),
+          ]))),
+    ];
+    return Row(children:[
+      Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:tabs))),
+      PopupMenuButton<String>(tooltip:_tr(context,'All types'),onSelected:(value) {
+        setState(() => _type = value == 'ALL' ? null : value); _load();
+      },itemBuilder:(ctx)=>[
+        CheckedPopupMenuItem(value:'ALL',checked:_type == null,child:Text(_tr(ctx,'All types'))),
+        for(final pair in _types.entries) CheckedPopupMenuItem(value:pair.key,checked:_type == pair.key,child:Text(_tr(ctx,pair.value))),
+      ],child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:8),child:Row(mainAxisSize:MainAxisSize.min,children:[
+        Icon(Icons.tune,size:19,color:_type == null ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.secondary),
+        if (constraints.maxWidth >= 550) ...[const SizedBox(width:6),Text(_tr(context,_types[_type] ?? 'All types'))],
+      ]))),
+    ]);
+  });
 
   Widget _feedHeader() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     if (!_focused) ...[
@@ -487,12 +469,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
           _load(preserve: true);
         }, icon: const Icon(Icons.refresh)),
       ]),
-      const SizedBox(height: 20),
-      _composerCard(),
       const SizedBox(height: 14),
+      _composerCard(),
+      const SizedBox(height: 6),
       _filters(),
       if (_query.text.isNotEmpty) Align(alignment:AlignmentDirectional.centerStart,child:InputChip(label:Text(_query.text),onDeleted:() { _query.clear(); _load(); })),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
     ],
     if (_loading) const LinearProgressIndicator(minHeight: 2),
     if (_failed) TextButton(onPressed: () => _load(preserve: _posts.isNotEmpty), child: Text(_tr(context, 'Unable to load. Retry'))),
@@ -547,10 +529,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
 }
 
-Future<void> openCommunityView(BuildContext context, {String? authorId, String? postId, String query = ''}) =>
+Future<void> openCommunityView(BuildContext context, {String? authorId, String? postId, String query = '', bool savedOnly = false}) =>
   Navigator.of(context).push<void>(MaterialPageRoute(builder: (routeContext) => Scaffold(
-    appBar: AppBar(title: Text(_tr(routeContext, postId != null ? 'Community post' : authorId != null ? 'Member posts' : 'Community'))),
-    body: CommunityScreen(authorId: authorId, postId: postId, initialQuery: query,
+    appBar: AppBar(title: Text(_tr(routeContext, savedOnly ? 'Saved posts' : postId != null ? 'Community post' : authorId != null ? 'Member posts' : 'Community'))),
+    body: CommunityScreen(authorId: authorId, postId: postId, initialQuery: query, savedOnly: savedOnly,
       onFindPeople: null, onProjects: null,
       onOpenProfile: (id) => Navigator.of(routeContext).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: id))),
       onOpenReference: (kind, id) async {
@@ -699,7 +681,7 @@ class _AttachmentTileState extends State<_AttachmentTile> {
     final theme = Theme.of(context);
     final pdf = widget.file['mime'] == 'application/pdf';
     return Padding(padding: const EdgeInsets.only(top: 8), child: Container(
-      decoration: BoxDecoration(border: Border.all(color: theme.colorScheme.outlineVariant), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color:theme.colorScheme.surfaceContainerHighest.withValues(alpha:.30),borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         leading: _CommunityIcon(icon: pdf ? Icons.picture_as_pdf_outlined : Icons.insert_drive_file_outlined),
         title: Text(_attachmentName(widget.file), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -930,6 +912,7 @@ class _CommentsState extends State<_Comments> {
   Future<void> _mutate({String? id}) async {
     if (_busy || _loading || (id == null && _body.text.trim().isEmpty)) return;
     setState(() { _busy = true; _failed = false; });
+    final onChanged = widget.onChanged;
     try {
       if (id == null) {
         await widget.repository.comment(widget.postId, _body.text.trim(), parentId: _replyId);
@@ -938,13 +921,15 @@ class _CommentsState extends State<_Comments> {
         if (mounted) { _body.clear(); setState(() { _replyId = null; _replyUsername = null; }); }
       }
       else { await widget.repository.deleteComment(id); }
-      if (mounted) { await _load(); if (mounted) { widget.onChanged(); } }
+      onChanged();
+      if (mounted) { await _load(); }
     } catch (_) { if (mounted) setState(() => _failed = true); }
     finally { if (mounted) setState(() => _busy = false); }
   }
   Future<void> _accept(Map<String, dynamic> row) async {
     if (_busy || _loading) return;
     setState(() { _busy = true; _failed = false; });
+    final onChanged = widget.onChanged;
     try {
       await widget.repository.answer(widget.postId, row['id'] as String, row['accepted'] != true);
       if (mounted) { await _load(); if (mounted) { widget.onChanged(); } }
@@ -991,7 +976,7 @@ class _CommentsState extends State<_Comments> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
           Container(width: double.infinity,padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .38),
-              borderRadius: BorderRadius.circular(14),border: Border.all(color: accepted ? theme.colorScheme.secondary : theme.colorScheme.outlineVariant)),
+              borderRadius: BorderRadius.circular(14),border: accepted ? Border.all(color:theme.colorScheme.secondary) : null),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
               Row(children: [
                 Expanded(child: Text(author.name,style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold))),
@@ -1169,8 +1154,7 @@ class _CommunitySurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero, elevation: 1,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     child: Padding(padding: padding, child: child));
 }
 
@@ -1222,17 +1206,17 @@ class _CommunityActionState extends State<_CommunityAction> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final active = widget.selected || (_hover && widget.onTap != null);
+    final active = _hover && widget.onTap != null;
     return MouseRegion(onEnter: (_) => setState(() => _hover = true), onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(duration: const Duration(milliseconds: 160),
-        decoration: BoxDecoration(color: active ? colors.secondary.withValues(alpha: widget.selected ? .15 : .07) : Colors.transparent,
+        decoration: BoxDecoration(color: active ? colors.secondary.withValues(alpha: .06) : Colors.transparent,
           borderRadius: BorderRadius.circular(10)),
         child: TextButton.icon(onPressed: widget.onTap,
           style: TextButton.styleFrom(
             foregroundColor: widget.selected ? colors.secondary : colors.onSurfaceVariant,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-          icon: AnimatedScale(scale: _hover && widget.onTap != null ? 1.08 : 1, duration: const Duration(milliseconds: 160),
+          icon: AnimatedScale(scale: widget.selected ? 1.10 : _hover && widget.onTap != null ? 1.06 : 1, duration: const Duration(milliseconds: 160),
             child: Icon(widget.icon, size: 19)),
           label: Text(widget.label, style: TextStyle(fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500)))));
   }
@@ -1265,7 +1249,7 @@ class _SharedReferenceCard extends StatelessWidget {
     final price = reference['price'];
     final category = kind == 'PROJECT' ? 'Shared project' : kind == 'COMPONENT' ? 'Shared component' : 'Shared listing';
     return Material(color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .30),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: theme.colorScheme.outlineVariant)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SizedBox(width: 104, height: 104, child: ClipRRect(borderRadius: BorderRadius.circular(10),
