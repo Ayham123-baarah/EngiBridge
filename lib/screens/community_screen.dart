@@ -98,6 +98,7 @@ class CommunityScreen extends StatefulWidget {
 class _CommunityScreenState extends State<CommunityScreen> {
   late final _repo = widget.repository ?? CommunityRepository();
   late final _query = TextEditingController(text: widget.initialQuery);
+  final _scrollController = ScrollController();
   final _owner = authSession.user;
   final _posts = <Map<String, dynamic>>[];
   final _expandedComments = <String>{};
@@ -111,7 +112,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   @override
   void initState() { super.initState(); _load(); if (widget.postId != null) { _expandedComments.add(widget.postId!); } }
   @override
-  void dispose() { _query.dispose(); super.dispose(); }
+  void dispose() { _scrollController.dispose(); _query.dispose(); super.dispose(); }
 
   Future<void> _load({bool more = false, bool preserve = false}) async {
     if (!_current || (more && (_loading || !_hasMore))) return;
@@ -510,8 +511,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ]))),
   ]);
 
-  Widget _feedList() => ListView.builder(
-    primary: false, padding: const EdgeInsets.only(bottom: 24), itemCount: _posts.length + 2,
+  Widget _feedList(EdgeInsets padding) => ListView.builder(
+    controller: _scrollController, primary: false, padding: padding, itemCount: _posts.length + 2,
     findChildIndexCallback: (key) {
       if (key is! ValueKey) return null;
       final index = _posts.indexWhere((post) => post['id'] == key.value);
@@ -530,8 +531,17 @@ class _CommunityScreenState extends State<CommunityScreen> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, viewport) {
     final inset = EngiContent.insetFor(viewport.maxWidth);
-    return Padding(padding: EdgeInsets.fromLTRB(inset, inset, inset, 0), child: Center(
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: _feedList())));
+    // The scroll viewport fills the workspace; only its content is centered.
+    final centerInset = (viewport.maxWidth - 820) / 2;
+    final horizontal = centerInset > inset ? centerInset : inset;
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: Scrollbar(
+        controller: _scrollController,
+        scrollbarOrientation: ScrollbarOrientation.right,
+        child: _feedList(EdgeInsets.fromLTRB(horizontal, inset, horizontal, 24)),
+      ),
+    );
 
   });
 

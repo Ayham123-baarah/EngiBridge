@@ -38,6 +38,19 @@ void main() {
       expect(find.text('Explore the network'),findsNothing);
       expect(find.text('Search posts'),findsNothing);
       expect(find.byType(TextField),findsNothing);
+      final scrollbar = find.byType(Scrollbar);
+      final feed = find.byType(ListView);
+      expect(scrollbar,findsOneWidget);
+      expect(feed,findsOneWidget);
+      expect(tester.getRect(scrollbar).right,width);
+      expect(tester.getSize(feed).width,width);
+      expect(tester.widget<Scrollbar>(scrollbar).scrollbarOrientation,ScrollbarOrientation.right);
+      expect(tester.widget<Scrollbar>(scrollbar).controller,
+        same(tester.widget<ListView>(feed).controller));
+      if (width == 1280) {
+        final padding = tester.widget<ListView>(feed).padding! as EdgeInsets;
+        expect(width-padding.horizontal,820);
+      }
       expect(tester.takeException(),isNull);
     });
   }
