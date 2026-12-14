@@ -1,3 +1,8 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:file_selector/file_selector.dart';
+import '../services/profile_identity_repository.dart';
+import '../utils/community_download.dart';
 import 'package:flutter/material.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
@@ -30,6 +35,12 @@ const _arabic = <String, String>{
   'Explore the network': 'استكشف المجتمع', 'Find members': 'البحث عن الأعضاء',
   'Explore projects': 'استكشاف المشاريع', 'Topics': 'المواضيع',
   'Search with #Arduino or another hashtag.': 'ابحث باستخدام وسم مثل #Arduino.',
+  'Add files': 'إرفاق ملفات', 'Share an engineering item': 'مشاركة عنصر هندسي',
+  'Project': 'مشروع', 'Component': 'قطعة', 'Listing': 'إعلان بيع',
+  'Search': 'بحث', 'Choose item': 'اختر عنصراً', 'Download': 'تنزيل',
+  'Remove attachment?': 'إزالة المرفق؟', 'Open image': 'فتح الصورة',
+  'Up to 4 files, 5 MiB each': 'حتى ٤ ملفات، ٥ ميبيبايت لكل ملف',
+  'Member not found': 'لم يتم العثور على العضو', 'Remove shared item': 'إزالة العنصر المشارك',
   'Following': 'أتابعهم', 'Follow': 'متابعة', 'Unfollow': 'إلغاء المتابعة',
   'Trending topics': 'المواضيع الرائجة', 'Suggested people': 'أشخاص مقترحون',
   'No trending topics yet': 'لا توجد مواضيع رائجة بعد', 'No suggestions yet': 'لا توجد اقتراحات بعد',
@@ -42,11 +53,12 @@ String _tr(BuildContext context, String text) => context.isArabic ? (_arabic[tex
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key, required this.onFindPeople, required this.onProjects,
-    this.onOpenProfile, this.repository, this.avatarUrl});
+    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference});
   final VoidCallback onFindPeople, onProjects;
   final ValueChanged<String>? onOpenProfile;
   final CommunityRepository? repository;
   final String? avatarUrl;
+  final Future<void> Function(String kind, String id)? onOpenReference;
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
 }
@@ -125,6 +137,38 @@ class _CommunityScreenState extends State<CommunityScreen> {
     _load();
   }
 
+  Future<void> _mention(String username) async {
+    try {
+      final members = await const ProfileIdentityRepository().search('@$username');
+      if (!_current) return;
+      final match = members.where((m) => m.username.toLowerCase() == username.toLowerCase()).firstOrNull;
+      if (match != null) {
+        widget.onOpenProfile?.call(match.id);
+      } else {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_tr(context, 'Member not found'))));
+      }
+    } catch (_) { _error(); }
+  }
+
+  Future<void> _openReference(Map<String, dynamic> reference) async {
+    try { await widget.onOpenReference?.call(reference['kind'] as String, reference['id'] as String); }
+    catch (_) { _error(); }
+  }
+
+  Future<void> _removeAttachment(String postId, String id) async {
+    if (_mutating || !_current) return;
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(_tr(ctx, 'Remove attachment?')), actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_tr(ctx, 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_tr(ctx, 'Delete'))),
+      ]));
+    if (!_current || confirm != true || _mutating) return;
+    setState(() => _mutating = true);
+    try { await _repo.removeAttachment(postId, id); if (_current) await _load(); }
+    catch (_) { _error(); }
+    finally { if (_current) setState(() => _mutating = false); }
+  }
+
   void _error() {
     if (_current) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -189,6 +233,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
     final reactions = List<String>.from(post['myReactions'] as List? ?? []);
     final mine = author.id == _owner?.id;
     final tags = List<String>.from(post['tags'] as List? ?? []);
+    final attachments = (post['attachments'] as List? ?? []).map((x) => Map<String, dynamic>.from(x as Map)).toList();
+    final reference = post['reference'] as Map<String, dynamic>?;
     Widget action(String label, IconData icon, String type) => TextButton.icon(
       onPressed: _mutating ? null : () => _react(post, type),
       icon: Icon(icon, size: 19, color: reactions.contains(type) ? theme.colorScheme.secondary : null),
@@ -224,10 +270,24 @@ class _CommunityScreenState extends State<CommunityScreen> {
         if (post['type'] == 'QUESTION' && post['acceptedCommentId'] != null)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_tr(context, 'Solved'),
             style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.secondary))),
-        SelectableText(post['body'] as String, style: theme.textTheme.bodyLarge),
-        if (tags.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, children: [for (final tag in tags) ActionChip(label: Text('#$tag'), onPressed: () => _openTag(tag))]),
+        if ((post['body'] as String).isNotEmpty)
+          _LinkedBody(body: post['body'] as String, tags: tags, onTag: _openTag, onMention: _mention),
+        if (reference != null) ...[
+          const SizedBox(height: 10),
+          Card(margin: EdgeInsets.zero, child: ListTile(
+            leading: Icon(reference['kind'] == 'PROJECT' ? Icons.account_tree_outlined :
+              reference['kind'] == 'COMPONENT' ? Icons.memory : Icons.storefront_outlined),
+            title: Text(reference['title'] as String),
+            subtitle: Text(_tr(context, _referenceKinds[reference['kind']] ?? 'Project')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: widget.onOpenReference == null ? null : () => _openReference(reference))),
+        ],
+        if (attachments.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (final file in attachments) _AttachmentTile(
+            key: ValueKey(file['id']), repository: _repo, postId: post['id'] as String, file: file,
+            onRemove: mine && (post['body'] as String).isNotEmpty && !_mutating
+              ? () => _removeAttachment(post['id'] as String, file['id'] as String) : null),
         ],
         const SizedBox(height: 8),
         Text('${post['reactionCount'] ?? 0} ♡  ·  '
@@ -334,6 +394,154 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ])));
 }
 
+const _referenceKinds = {'PROJECT':'Project', 'COMPONENT':'Component', 'LISTING':'Listing'};
+const _imageExtensions = ['jpg','jpeg','png','webp'];
+const _extensions = [..._imageExtensions,'pdf','txt','md','c','h','cpp','hpp','py','java','ino','v','sv','vhd','vhdl','js','ts','json','csv','sql','dart','kicad_sch','kicad_pcb'];
+
+class _LinkedBody extends StatefulWidget {
+  const _LinkedBody({required this.body, required this.tags, required this.onTag, required this.onMention});
+  final String body;
+  final List<String> tags;
+  final ValueChanged<String> onTag, onMention;
+  @override
+  State<_LinkedBody> createState() => _LinkedBodyState();
+}
+class _LinkedBodyState extends State<_LinkedBody> {
+  final _links = <TapGestureRecognizer>[];
+  @override
+  void dispose() { for (final link in _links) { link.dispose(); } super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    for (final link in _links) { link.dispose(); }
+    _links.clear();
+    final tags = [...widget.tags]..sort((a,b) => b.length.compareTo(a.length));
+    final pattern = RegExp([
+      if (tags.isNotEmpty) '#(?:${tags.map(RegExp.escape).join('|')})',
+      r'@[a-z0-9][a-z0-9._]{2,39}',
+    ].join('|'), caseSensitive: false);
+    final spans = <TextSpan>[];
+    var cursor = 0;
+    for (final match in pattern.allMatches(widget.body)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: widget.body.substring(cursor, match.start)));
+      }
+      final token = match.group(0)!;
+      final link = TapGestureRecognizer()..onTap = () {
+        if (token.startsWith('#')) { widget.onTag(token.substring(1).toLowerCase()); }
+        else { widget.onMention(token.substring(1)); }
+      };
+      _links.add(link);
+      spans.add(TextSpan(text: token, recognizer: link,
+        style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w600)));
+      cursor = match.end;
+    }
+    spans.add(TextSpan(text: widget.body.substring(cursor)));
+    return SelectableText.rich(TextSpan(style: Theme.of(context).textTheme.bodyLarge, children: spans));
+  }
+}
+
+class _AttachmentTile extends StatefulWidget {
+  const _AttachmentTile({super.key, required this.repository, required this.postId, required this.file, this.onRemove});
+  final CommunityRepository repository;
+  final String postId;
+  final Map<String, dynamic> file;
+  final VoidCallback? onRemove;
+  @override
+  State<_AttachmentTile> createState() => _AttachmentTileState();
+}
+class _AttachmentTileState extends State<_AttachmentTile> {
+  late Future<Uint8List> _image = _fetch();
+  bool _busy = false;
+  Future<Uint8List> _fetch() => widget.repository.attachment(widget.postId, widget.file['id'] as String);
+  Future<void> _download() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await _fetch();
+      if (!mounted) return;
+      await saveCommunityFile(bytes, widget.file['filename'] as String, widget.file['mime'] as String);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_tr(context, 'Unable to complete this action. Please retry.'))));
+      }
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    final name = widget.file['filename'] as String;
+    final isImage = widget.file['mime'] == 'image/webp';
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (isImage) FutureBuilder<Uint8List>(future: _image, builder: (ctx, snapshot) {
+        if (snapshot.hasError) {
+          return TextButton(onPressed: () => setState(() => _image = _fetch()), child: Text(_tr(ctx, 'Unable to load. Retry')));
+        }
+        final bytes = snapshot.data;
+        if (bytes == null) return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+        return InkWell(onTap: () => showDialog<void>(context: context, builder: (ctx) => Dialog(
+          child: SizedBox(width: 900, height: MediaQuery.sizeOf(ctx).height * .75, child: Stack(children: [
+            Positioned.fill(child: InteractiveViewer(child: Center(child: Image.memory(bytes, fit: BoxFit.contain)))),
+            PositionedDirectional(top: 8, end: 8, child: IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close))),
+          ])))), child: ClipRRect(borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, fit: BoxFit.contain, height: 260, width: double.infinity,
+              errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined))));
+      }),
+      ListTile(dense: true, contentPadding: EdgeInsets.zero,
+        leading: Icon(isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined),
+        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('${((widget.file['size'] as int) / 1024).ceil()} KB'),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: _tr(context, 'Download'), onPressed: _busy ? null : _download,
+            icon: _busy ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download_outlined)),
+          if (widget.onRemove != null) IconButton(tooltip: _tr(context, 'Delete'), onPressed: widget.onRemove, icon: const Icon(Icons.close)),
+        ])),
+    ]));
+  }
+}
+
+class _ReferencePicker extends StatefulWidget {
+  const _ReferencePicker({required this.repository});
+  final CommunityRepository repository;
+  @override
+  State<_ReferencePicker> createState() => _ReferencePickerState();
+}
+class _ReferencePickerState extends State<_ReferencePicker> {
+  final _query = TextEditingController();
+  String _kind = 'PROJECT';
+  bool _loading = false, _failed = false;
+  List<Map<String, dynamic>> _items = [];
+  int _version = 0;
+  @override
+  void dispose() { _query.dispose(); super.dispose(); }
+  Future<void> _search() async {
+    final version = ++_version;
+    setState(() { _loading = true; _failed = false; _items = []; });
+    try {
+      final items = await widget.repository.references(_kind, _query.text.trim());
+      if (mounted && version == _version) setState(() => _items = items);
+    } catch (_) { if (mounted && version == _version) setState(() => _failed = true); }
+    finally { if (mounted && version == _version) setState(() => _loading = false); }
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_tr(context, 'Choose item')),
+    content: SizedBox(width: 480, height: 360, child: Column(children: [
+      DropdownButtonFormField<String>(initialValue: _kind, isExpanded: true,
+        items: _referenceKinds.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(_tr(context, e.value)))).toList(),
+        onChanged: (value) { setState(() => _kind = value ?? 'PROJECT'); _search(); }),
+      const SizedBox(height: 10),
+      TextField(controller: _query, maxLength: 100, onSubmitted: (_) => _search(),
+        decoration: InputDecoration(counterText: '', hintText: _tr(context, 'Search'),
+          suffixIcon: IconButton(onPressed: _search, icon: const Icon(Icons.search)))),
+      if (_loading) const LinearProgressIndicator(),
+      if (_failed) TextButton(onPressed: _search, child: Text(_tr(context, 'Unable to load. Retry'))),
+      Expanded(child: ListView(children: [
+        for (final item in _items) ListTile(title: Text(item['title'] as String),
+          trailing: const Icon(Icons.add), onTap: () => Navigator.pop(context, item)),
+      ])),
+    ])),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(_tr(context, 'Cancel')))]);
+}
+
 class _Composer extends StatefulWidget {
   const _Composer({required this.repository, this.post});
   final CommunityRepository repository;
@@ -344,14 +552,38 @@ class _Composer extends StatefulWidget {
 class _ComposerState extends State<_Composer> {
   late final _body = TextEditingController(text: widget.post?['body'] as String? ?? '');
   late String _type = widget.post?['type'] as String? ?? 'GENERAL';
-  bool _busy = false, _failed = false;
+  bool _busy = false, _failed = false, _picking = false;
+  final _files = <({String name, Uint8List bytes})>[];
+  late Map<String, dynamic>? _reference = widget.post?['reference'] as Map<String, dynamic>?;
+  bool _referenceChanged = false;
+  bool get _canSubmit => !_busy && !_picking && (_body.text.trim().isNotEmpty || _files.isNotEmpty);
   @override
   void dispose() { _body.dispose(); super.dispose(); }
+  Future<void> _pick() async {
+    if (_busy || _picking || _files.length >= 4) return;
+    setState(() { _picking = true; _failed = false; });
+    try {
+      final files = await openFiles(acceptedTypeGroups: [const XTypeGroup(label: 'Engineering files', extensions: _extensions)]);
+      for (final file in files.take(4 - _files.length)) {
+        if (await file.length() > 5 * 1024 * 1024) throw const FormatException('File too large');
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        setState(() => _files.add((name: file.name, bytes: bytes)));
+      }
+    } catch (_) { if (mounted) setState(() => _failed = true); }
+    finally { if (mounted) setState(() => _picking = false); }
+  }
+  Future<void> _choose() async {
+    final item = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _ReferencePicker(repository: widget.repository));
+    if (mounted && item != null) setState(() { _reference = item; _referenceChanged = true; });
+  }
   Future<void> _submit() async {
-    if (_busy || _body.text.trim().isEmpty) return;
+    if (!_canSubmit) return;
     setState(() { _busy = true; _failed = false; });
     try {
-      await widget.repository.publish(_type, _body.text.trim(), id: widget.post?['id'] as String?);
+      await widget.repository.publish(_type, _body.text.trim(), id: widget.post?['id'] as String?,
+        referenceKind: _referenceChanged ? (_reference?['kind'] as String? ?? 'NONE') : null,
+        referenceId: _referenceChanged ? _reference?['id'] as String? : null, files: _files);
       if (mounted) Navigator.pop(context, true);
     } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
   }
@@ -365,11 +597,28 @@ class _ComposerState extends State<_Composer> {
       const SizedBox(height: 14),
       TextField(controller: _body, enabled: !_busy, maxLength: 4000, minLines: 5, maxLines: 10,
         onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: _tr(context, 'Share a question, idea or update…'))),
+      if (_reference != null) ListTile(
+        title: Text(_reference!['title'] as String), subtitle: Text(_tr(context, _referenceKinds[_reference!['kind']] ?? 'Project')),
+        trailing: IconButton(tooltip: _tr(context, 'Remove shared item'), onPressed: _busy ? null : () =>
+          setState(() { _reference = null; _referenceChanged = true; }), icon: const Icon(Icons.close))),
+      for (var i = 0; i < _files.length; i++) ListTile(dense: true,
+        leading: _imageExtensions.contains(_files[i].name.split('.').last.toLowerCase())
+          ? SizedBox.square(dimension: 48, child: Image.memory(_files[i].bytes, fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)))
+          : const Icon(Icons.insert_drive_file_outlined),
+        title: Text(_files[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: IconButton(onPressed: _busy || _picking ? null : () => setState(() => _files.removeAt(i)), icon: const Icon(Icons.close))),
+      Wrap(spacing: 8, children: [
+        if (widget.post == null) TextButton.icon(onPressed: _busy || _picking || _files.length >= 4 ? null : _pick,
+          icon: const Icon(Icons.attach_file), label: Text(_tr(context, 'Add files'))),
+        TextButton.icon(onPressed: _busy ? null : _choose, icon: const Icon(Icons.link), label: Text(_tr(context, 'Share an engineering item'))),
+      ]),
+      if (widget.post == null) Text(_tr(context, 'Up to 4 files, 5 MiB each'), style: Theme.of(context).textTheme.bodySmall),
       if (_failed) Text(_tr(context, 'Unable to complete this action. Please retry.')),
     ]))),
     actions: [
       TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(_tr(context, 'Cancel'))),
-      FilledButton(onPressed: _busy || _body.text.trim().isEmpty ? null : _submit,
+      FilledButton(onPressed: _canSubmit ? _submit : null,
         child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) :
           Text(_tr(context, widget.post == null ? 'Post' : 'Save'))),
     ]);

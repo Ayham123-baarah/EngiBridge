@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'auth_session.dart';
 
 class CommunityRepository {
@@ -11,9 +14,36 @@ class CommunityRepository {
         if (query.isNotEmpty) 'q': query,
       }).toString());
 
-  Future<void> publish(String type, String body, {String? id}) async {
-    await _session.authorizedRequest(id == null ? 'POST' : 'PATCH',
-      id == null ? _root : '$_root/$id', body: {'type': type, 'body': body});
+  Future<void> publish(String type, String body, {String? id, String? referenceKind,
+      String? referenceId, List<({String name, Uint8List bytes})> files = const []}) async {
+    final fields = <String, String>{'type': type, 'body': body,
+      'referenceKind': ?referenceKind, 'referenceId': ?referenceId};
+    if (files.isNotEmpty) {
+      if (id != null) throw ArgumentError('New attachments are supported on new posts only');
+      await _session.uploadCommunityPost(fields, files);
+    } else {
+      await _session.authorizedRequest(id == null ? 'POST' : 'PATCH',
+        id == null ? _root : '$_root/$id', body: fields);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> references(String kind, String q) async =>
+    communityItems(await _session.authorizedRequest('GET', Uri(path: '/community/references',
+      queryParameters: {'kind': kind, 'q': q}).toString()));
+
+  Future<Uint8List> attachment(String postId, String id) async {
+    final result = await _session.authorizedRequest('GET', '$_root/$postId/attachments/$id');
+    final encoded = result['data'] as String;
+    if (encoded.length > 7 * 1024 * 1024) throw const FormatException('Attachment exceeds size limit');
+    final bytes = base64Decode(encoded);
+    if (bytes.length > 5 * 1024 * 1024 || bytes.length != result['size']) {
+      throw const FormatException('Invalid attachment size');
+    }
+    return bytes;
+  }
+
+  Future<void> removeAttachment(String postId, String id) async {
+    await _session.authorizedRequest('DELETE', '$_root/$postId/attachments/$id');
   }
   Future<void> remove(String id) async {
     await _session.authorizedRequest('DELETE', '$_root/$id');

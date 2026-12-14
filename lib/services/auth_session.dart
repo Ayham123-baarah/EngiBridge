@@ -83,6 +83,16 @@ class AuthApi {
     return _sendJson(request, timeout: const Duration(seconds: 120));
   }
 
+  Future<Map<String, dynamic>> uploadCommunityPost(Map<String, String> fields,
+      List<({String name, Uint8List bytes})> files, String token) {
+    final request = http.MultipartRequest('POST', _base.resolve('/community/posts/media'))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token'
+      ..fields.addAll(fields)
+      ..files.addAll(files.map((file) => http.MultipartFile.fromBytes('files', file.bytes, filename: file.name)));
+    return _sendJson(request, timeout: const Duration(seconds: 120));
+  }
+
   Future<Uint8List> privateProjectFile(String path, String token) async {
     final match = RegExp(r'^/projects/[a-f0-9-]{36}/(private-videos|private-resources)/[a-f0-9-]{36}$').firstMatch(path);
     if (match == null) {
@@ -568,6 +578,21 @@ class AuthSession extends ChangeNotifier {
     if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
     try {
       final result = await _api.uploadProjectFile(path, field, filename, bytes, fields, token);
+      if (generation != _generation) throw const AuthApiException('Session changed.');
+      return result;
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401 && generation == _generation) await invalidate();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> uploadCommunityPost(Map<String, String> fields,
+      List<({String name, Uint8List bytes})> files) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) throw const AuthApiException('Please sign in.', statusCode: 401);
+    try {
+      final result = await _api.uploadCommunityPost(fields, files, token);
       if (generation != _generation) throw const AuthApiException('Session changed.');
       return result;
     } on AuthApiException catch (error) {

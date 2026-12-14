@@ -665,7 +665,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onOpenConversation: _openNotificationChat, unreadCount: _unread,
         onProjectInvitationsChanged: _projectsChanged),
       7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects,
-        onOpenProfile: (id) => unawaited(_openMemberProfile(id)), avatarUrl: _identity?.avatarUrl),
+        onOpenProfile: (id) => unawaited(_openMemberProfile(id)), avatarUrl: _identity?.avatarUrl,
+        onOpenReference: (kind, id) async {
+          if (kind == 'PROJECT') {
+            final project = await const HardwareProjectsRepository().detail(id);
+            if (mounted) _openProjectDetail(project, false);
+          } else if (mounted) {
+            _openCatalogComponent(kind == 'LISTING' ? 'listing:$id' : id);
+          }
+        }),
       _ => ValueListenableBuilder<String>(valueListenable: _toolsQuery,
         builder: (_, query, _) => AiToolsScreen(initialView: _initialAiView, searchQuery: query)),
     };

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { prepareCommunityFile, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto } from './community.dto.js';
@@ -19,6 +20,10 @@ export function communityTags(body: string) {
   return [...new Set(Array.from(body.matchAll(/#([\p{L}\p{N}_]{1,40})/gu), m => m[1].toLowerCase()))].slice(0, 12);
 }
 const limit = 20;
+const attachmentSelect = { id: true, filename: true, mime: true, size: true } as const;
+const publicProject = { status: 'APPROVED', archivedAt: null, owner: active, category: { active: true } } as const;
+const publicListing = { status: 'APPROVED', availability: 'AVAILABLE', seller: active } as const;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 @Injectable()
 export class CommunityService {
   constructor(private readonly prisma: PrismaService) {}
@@ -39,26 +44,33 @@ export class CommunityService {
     };
     const rows = await this.prisma.communityPost.findMany({
       where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit + 1,
-      include: { author: { select: { ...authorSelect, communityFollowers: { where: { followerId: actor }, select: { followerId: true } } } }, reactions: { where: { userId: actor }, select: { type: true } },
+      include: { attachments: { select: attachmentSelect, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, author: { select: { ...authorSelect, communityFollowers: { where: { followerId: actor }, select: { followerId: true } } } }, reactions: { where: { userId: actor }, select: { type: true } },
         _count: { select: { comments: { where: { author: active } },
           reactions: { where: { type: { not: 'SAVE' }, user: active } } } } },
     });
-    return { items: rows.slice(0, limit).map(({ author, reactions, _count, ...post }) => ({
-      ...post, author: presentAuthor({ id: author.id, name: author.name, username: author.username, major: author.major, photos: author.photos }),
+    const selected = rows.slice(0, limit);
+    const refs = await this.resolveReferences(selected);
+    return { items: selected.map(({ author, reactions, _count, ...post }) => ({
+      ...post, reference: refs.get(post.referenceKind + ':' + post.referenceId) ?? null, author: presentAuthor({ id: author.id, name: author.name, username: author.username, major: author.major, photos: author.photos }),
       followingAuthor: author.communityFollowers.length > 0, myReactions: reactions.map(r => r.type),
       commentCount: _count.comments, reactionCount: _count.reactions,
     })), hasMore: rows.length > limit };
   }
 
-  async create(actor: string, dto: CommunityPostDto) {
-    const body = communityBody(dto.body, 4000);
-    return this.prisma.communityPost.create({ data: { authorId: actor, type: dto.type, body, tags: communityTags(body) }, select: { id: true } });
+  async create(actor: string, dto: CommunityPostDto, files: CommunityUpload[] = []) {
+    const body = files.length && !dto.body.trim() ? '' : communityBody(dto.body, 4000);
+    if (files.length > COMMUNITY_FILE_COUNT) throw new BadRequestException('Too many attachments');
+    const reference = await this.referenceFields(dto);
+    const attachments = await Promise.all(files.map(prepareCommunityFile));
+    return this.prisma.communityPost.create({ data: { authorId: actor, type: dto.type, body, tags: communityTags(body),
+      ...reference, ...(attachments.length ? { attachments: { create: attachments } } : {}) }, select: { id: true } });
   }
 
   async edit(actor: string, id: string, dto: CommunityPostDto) {
     const body = communityBody(dto.body, 4000);
+    const reference = await this.referenceFields(dto);
     const result = await this.prisma.communityPost.updateMany({ where: { id, authorId: actor },
-      data: { body, type: dto.type, tags: communityTags(body), ...(dto.type !== 'QUESTION' ? { acceptedCommentId: null } : {}) } });
+      data: { body, type: dto.type, tags: communityTags(body), ...reference, ...(dto.type !== 'QUESTION' ? { acceptedCommentId: null } : {}) } });
     if (!result.count) throw new NotFoundException('Post not found');
     return { updated: true };
   }
@@ -149,5 +161,55 @@ export class CommunityService {
       + u.skills.filter(skill => viewer?.skills.some(s => s.toLowerCase() === skill.toLowerCase())).length;
     return { topics: [...counts.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0,8).map(([tag,count]) => ({ tag,count })),
       people: candidates.sort((a,b) => score(b) - score(a)).slice(0,5).map(({ university: _university, skills: _skills, ...author }) => presentAuthor(author)) };
+  }
+
+  private async resolveReferences(rows: { referenceKind: string | null; referenceId: string | null }[]) {
+    const ids = (kind: string) => [...new Set(rows.filter(r => r.referenceKind === kind && r.referenceId).map(r => r.referenceId!))];
+    const projectIds = ids('PROJECT').filter(x => uuid.test(x));
+    const listingIds = ids('LISTING').filter(x => uuid.test(x));
+    const catalogIds = ids('COMPONENT');
+    const [projects, listings, components] = await Promise.all([
+      projectIds.length ? this.prisma.project.findMany({ where: { ...publicProject, id: { in: projectIds } }, select: { id:true, title:true } }) : [],
+      listingIds.length ? this.prisma.marketplaceListing.findMany({ where: { ...publicListing, id: { in: listingIds } }, select: { id:true, title:true } }) : [],
+      catalogIds.length ? this.prisma.catalogComponent.findMany({ where: { id: { in: catalogIds } }, select: { id:true, name:true } }) : [],
+    ]);
+    const result = new Map<string, { kind:string; id:string; title:string }>();
+    for (const p of projects) result.set('PROJECT:'+p.id,{kind:'PROJECT',...p});
+    for (const p of listings) result.set('LISTING:'+p.id,{kind:'LISTING',...p});
+    for (const p of components) result.set('COMPONENT:'+p.id,{kind:'COMPONENT',id:p.id,title:p.name});
+    return result;
+  }
+
+  private async referenceFields(dto: CommunityPostDto) {
+    if (!dto.referenceKind && !dto.referenceId) return {};
+    if (dto.referenceKind === 'NONE' && !dto.referenceId) return { referenceKind:null, referenceId:null };
+    if (!dto.referenceKind || !dto.referenceId || !['PROJECT','LISTING','COMPONENT'].includes(dto.referenceKind))
+      throw new BadRequestException('Invalid shared item');
+    const fields = { referenceKind:dto.referenceKind, referenceId:dto.referenceId };
+    if (!(await this.resolveReferences([fields])).size) throw new NotFoundException('Shared item unavailable');
+    return fields;
+  }
+
+  async searchReferences(kind: string, query: string) {
+    const q = query.trim().replace(/[\\%_]/g, '\\$&');
+    if (!q) return { items: [] };
+    const contains = { contains:q, mode:'insensitive' as const };
+    if (kind === 'PROJECT') return { items: (await this.prisma.project.findMany({ where:{...publicProject,title:contains}, orderBy:{title:'asc'}, take:20,select:{id:true,title:true} })).map(p=>({...p,kind})) };
+    if (kind === 'LISTING') return { items: (await this.prisma.marketplaceListing.findMany({ where:{...publicListing,title:contains}, orderBy:{title:'asc'}, take:20,select:{id:true,title:true} })).map(p=>({...p,kind})) };
+    return { items: (await this.prisma.catalogComponent.findMany({ where:{name:contains}, orderBy:{name:'asc'}, take:20,select:{id:true,name:true} })).map(p=>({id:p.id,title:p.name,kind})) };
+  }
+
+  async attachment(id: string, itemId: string) {
+    const file = await this.prisma.communityAttachment.findFirst({ where: { id:itemId, postId:id, post:{author:active} },
+      select:{filename:true,mime:true,size:true,bytes:true} });
+    if (!file) throw new NotFoundException('Attachment unavailable');
+    const { bytes, ...meta } = file;
+    return { ...meta, data: Buffer.from(bytes).toString('base64') };
+  }
+
+  async removeAttachment(actor: string, postId: string, id: string) {
+    const result = await this.prisma.communityAttachment.deleteMany({ where:{ id,postId,post:{authorId:actor,body:{not:''}} } });
+    if (!result.count) throw new BadRequestException('Attachment unavailable; image-only posts must retain their media or be deleted');
+    return { deleted:true };
   }
 }

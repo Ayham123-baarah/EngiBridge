@@ -1,7 +1,9 @@
-import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, UploadedFiles, UseInterceptors, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { COMMUNITY_FILE_LIMIT, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
+import { CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
 import { CommunityService } from './community.service.js';
 
 type Actor = Request & { user: { sub: string; role: string } };
@@ -32,4 +34,16 @@ export class CommunityController {
   follow(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityFollowDto) { return this.service.follow(req.user.sub, id, body); }
   @Put('posts/:id/answer')
   answer(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityAnswerDto) { return this.service.answer(req.user.sub, id, body); }
+
+  @Post('posts/media')
+  @UseInterceptors(FilesInterceptor('files', COMMUNITY_FILE_COUNT, { limits: { files: COMMUNITY_FILE_COUNT, fileSize: COMMUNITY_FILE_LIMIT, fields:4, fieldSize:20000, parts:9 } }))
+  createMedia(@Req() req: Actor, @Body() body: CommunityPostDto, @UploadedFiles() files: CommunityUpload[]) {
+    return this.service.create(req.user.sub, body, files ?? []);
+  }
+  @Get('references') @Header('Cache-Control', 'private, no-store')
+  references(@Query() query: CommunityReferenceQuery) { return this.service.searchReferences(query.kind, query.q); }
+  @Get('posts/:id/attachments/:itemId') @Header('Cache-Control', 'private, no-store')
+  attachment(@Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.attachment(id,itemId); }
+  @Delete('posts/:id/attachments/:itemId')
+  removeAttachment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.removeAttachment(req.user.sub,id,itemId); }
 }
