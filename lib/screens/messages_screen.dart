@@ -868,8 +868,10 @@ class _MessageBubble extends StatelessWidget {
               await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
                 HardwareProjectOverview(repository: repo, project: project, mine: false)));
             } catch (_) {
-              if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                const SnackBar(content: EngiText('Project unavailable.')));
+              if (context.mounted) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  const SnackBar(content: EngiText('Project unavailable.')));
+              }
             }
           }, icon: Icon(Icons.account_tree_outlined, color: ink),
             label: Text(context.isArabic ? 'مشروع هندسي' : 'Engineering project', style: TextStyle(color: ink)))

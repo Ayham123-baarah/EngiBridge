@@ -732,7 +732,7 @@ class _SendPostState extends State<CommunitySendPostDialog> {
         setState((){_sent.add(person.id);_selected.remove(person.id);});
       }catch(_){if(_current)setState(()=>_sendFailed=true);}
     }
-    if(!_current)return;
+    if(!mounted || !identical(authSession.user,_owner))return;
     if(_selected.isEmpty){Navigator.pop(context,true);return;}
     setState(()=>_busy=false);
   }

@@ -52,7 +52,7 @@ class _ProjectLikeControlState extends State<ProjectLikeControl> {
       final result = await widget.repository.setLiked(widget.projectId, !_liked);
       if (_current) _apply(result);
     } catch (_) {
-      if (_current) {
+      if (mounted && identical(authSession.user, _owner)) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(content: Text(context.isArabic ? 'تعذر تحديث الإعجاب. أعد المحاولة.' : 'Could not update like. Please retry.')));
         await _load();

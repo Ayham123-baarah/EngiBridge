@@ -29,9 +29,17 @@ void main() {
     await tester.tap(find.text('Reply'));
     await tester.pumpAndSettle();
     expect(find.text('Replying to Student'), findsOneWidget);
+    final send = find.byTooltip('Send comment');
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byType(TextField),'Design answer');
-    await tester.tap(find.byTooltip('Send comment'));
     await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+    await tester.ensureVisible(send);
+    await tester.pumpAndSettle();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(repo.sent, isTrue);
+    expect(repo.body, 'Design answer');
     expect(repo.parent,'root');
     expect(find.text('Design answer'), findsOneWidget);
     expect(find.text('Hide replies (1)'), findsOneWidget);

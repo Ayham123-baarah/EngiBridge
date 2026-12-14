@@ -142,8 +142,10 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   }
 
   void _error() {
-    if (_current) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:
-      Text(_tr(context, 'Could not complete the action. Please retry.', 'تعذر تنفيذ العملية. حاول مجدداً.'))));
+    if (_current) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:
+        Text(_tr(context, 'Could not complete the action. Please retry.', 'تعذر تنفيذ العملية. حاول مجدداً.'))));
+    }
   }
 
   Future<void> _delete(Map<String, dynamic> row) async {
