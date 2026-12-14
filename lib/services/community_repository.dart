@@ -7,7 +7,7 @@ class CommunityRepository {
 
   Future<Map<String, dynamic>> feed({String scope = 'all', String? type, String query = '', int page = 1}) =>
       _session.authorizedRequest('GET', Uri(path: _root, queryParameters: {
-        'scope': scope, 'page': '$page', if (type != null) 'type': type,
+        'scope': scope, 'page': '$page', 'type': ?type,
         if (query.isNotEmpty) 'q': query,
       }).toString());
 

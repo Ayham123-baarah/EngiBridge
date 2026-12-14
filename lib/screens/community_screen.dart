@@ -82,8 +82,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   void _error() {
-    if (_current) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(_tr(context, 'Unable to complete this action. Please retry.'))));
+    if (_current) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(_tr(context, 'Unable to complete this action. Please retry.'))));
+    }
   }
 
   Future<void> _compose([Map<String, dynamic>? post]) async {
@@ -156,7 +158,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           Expanded(child: InkWell(onTap: widget.onOpenProfile == null ? null : () => widget.onOpenProfile!(author.id),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(author.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-              Text([if (author.username.isNotEmpty) '@' + author.username,
+              Text([if (author.username.isNotEmpty) '@${author.username}',
                 if ((authorData['major'] as String? ?? '').isNotEmpty) authorData['major'] as String,
                 if (date != null) notificationAge(date, DateTime.now(), arabic: context.isArabic)].join(' · '),
                 style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -180,8 +182,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
           })]),
         ],
         const SizedBox(height: 8),
-        Text((post['reactionCount'] ?? 0).toString() + ' ♡  ·  ' +
-          (post['commentCount'] ?? 0).toString() + ' ' + _tr(context, 'Comments'), style: theme.textTheme.bodySmall),
+        Text('${post['reactionCount'] ?? 0} ♡  ·  '
+          '${post['commentCount'] ?? 0} ${_tr(context, 'Comments')}', style: theme.textTheme.bodySmall),
         const Divider(),
         Wrap(spacing: 2, children: [
           action('Like', reactions.contains('LIKE') ? Icons.favorite : Icons.favorite_border, 'LIKE'),
@@ -321,10 +323,12 @@ class _CommentsState extends State<_Comments> {
     try {
       final page = more ? _page + 1 : 1;
       final result = await widget.repository.comments(widget.postId, page: page);
-      if (mounted) setState(() {
-        if (!more) _rows.clear();
-        _rows.addAll(communityItems(result)); _more = result['hasMore'] == true; _page = page;
-      });
+      if (mounted) {
+        setState(() {
+          if (!more) _rows.clear();
+          _rows.addAll(communityItems(result)); _more = result['hasMore'] == true; _page = page;
+        });
+      }
     } catch (_) { if (mounted) setState(() => _failed = true); }
     finally { if (mounted) setState(() => _loading = false); }
   }
