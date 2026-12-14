@@ -140,7 +140,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _mention(String username) async {
     try {
       final members = await const ProfileIdentityRepository().search('@$username');
-      if (!_current) return;
+      if (!mounted || !identical(authSession.user, _owner)) return;
       final match = members.where((m) => m.username.toLowerCase() == username.toLowerCase()).firstOrNull;
       if (match != null) {
         widget.onOpenProfile?.call(match.id);
@@ -583,7 +583,7 @@ class _ComposerState extends State<_Composer> {
     try {
       await widget.repository.publish(_type, _body.text.trim(), id: widget.post?['id'] as String?,
         referenceKind: _referenceChanged ? (_reference?['kind'] as String? ?? 'NONE') : null,
-        referenceId: _referenceChanged ? _reference?['id'] as String? : null, files: _files);
+        referenceId: _referenceChanged ? (_reference?['id'] as String?) : null, files: _files);
       if (mounted) Navigator.pop(context, true);
     } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
   }
