@@ -77,6 +77,8 @@ class CommunityRepository {
   Future<void> react(String id, String type, bool active) async {
     await _session.authorizedRequest('PUT', '$_root/$id/reaction', body: {'type': type, 'active': active});
   }
+  Future<Map<String, dynamic>> likes(String id, {int page = 1}) =>
+    _session.authorizedRequest('GET', '$_root/$id/likes?page=$page');
   Future<Map<String, dynamic>> comments(String id, {int page = 1}) =>
     _session.authorizedRequest('GET', '$_root/$id/comments?page=$page');
   Future<void> comment(String id, String body, {String? parentId}) async {

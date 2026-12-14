@@ -47,6 +47,8 @@ const _arabic = <String, String>{
   'Create post': 'إنشاء منشور', 'Edit post': 'تعديل المنشور', 'Delete post?': 'حذف المنشور؟',
   'Share a question, idea or update…': 'شارك سؤالاً أو فكرة أو تحديثاً…',
   'Search posts': 'البحث في المنشورات', 'Latest': 'الأحدث', 'My posts': 'منشوراتي',
+  'Liked posts': 'المنشورات المعجب بها', 'No liked posts yet': 'لا توجد منشورات أعجبتك بعد',
+  'Likes': 'الإعجابات', 'No likes yet': 'لا توجد إعجابات بعد',
   'Saved posts': 'المحفوظات', 'All types': 'جميع الأنواع', 'Post': 'نشر',
   'Comments': 'التعليقات', 'Write a comment…': 'اكتب تعليقاً…', 'Send': 'إرسال',
   'Like': 'إعجاب', 'Helpful': 'مفيد', 'Inspiring': 'ملهم', 'Save': 'حفظ',
@@ -91,7 +93,7 @@ String _tr(BuildContext context, String text) => context.isArabic ? (_arabic[tex
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key, required this.onFindPeople, required this.onProjects,
-    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.initialQuery = '', this.savedOnly = false});
+    this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.initialQuery = '', this.savedOnly = false, this.likedOnly = false});
   final VoidCallback? onFindPeople, onProjects;
   final ValueChanged<String>? onOpenProfile;
   final CommunityRepository? repository;
@@ -99,7 +101,7 @@ class CommunityScreen extends StatefulWidget {
   final Future<void> Function(String kind, String id)? onOpenReference;
   final String? authorId, postId;
   final String initialQuery;
-  final bool savedOnly;
+  final bool savedOnly, likedOnly;
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
 }
@@ -111,8 +113,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
   final _owner = authSession.user;
   final _posts = <Map<String, dynamic>>[];
   final _expandedComments = <String>{};
-  late String _scope = widget.savedOnly ? 'saved' : 'all';
-  bool get _focused => widget.authorId != null || widget.postId != null || widget.savedOnly;
+  late String _scope = widget.savedOnly ? 'saved' : widget.likedOnly ? 'liked' : 'all';
+  bool get _focused => widget.authorId != null || widget.postId != null || widget.savedOnly || widget.likedOnly;
   String? _type;
   int _page = 1, _generation = 0;
   final _commentRefreshVersions = <String,int>{};
@@ -280,8 +282,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
     try {
       await _repo.react(post['id'] as String, type, active);
       if (active) { soundService.play(EngiSound.interaction); }
-      if (_current && type == 'SAVE' && !active && _scope == 'saved') {
-        setState(() => _posts.removeWhere((item) => item['id'] == post['id']));
+      if (_current && !active && ((type == 'SAVE' && _scope == 'saved') || (type == 'LIKE' && _scope == 'liked'))) {
+        setState(() {
+          _posts.removeWhere((item) => item['id'] == post['id']);
+          _expandedComments.remove(post['id']);
+        });
+        await _load(preserve: true);
       }
     } catch (_) {
       if (_current) {
@@ -316,6 +322,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
         }
       });
     } catch (_) { _error(); }
+  }
+
+  Future<void> _showLikes(String id) async {
+    await showDialog<void>(context: context, builder: (_) => CommunityLikesDialog(
+      repository: _repo, postId: id,
+      onOpenProfile: (memberId) => Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: memberId))),
+    ));
   }
 
   void _comments(Map<String, dynamic> post) {
@@ -398,10 +412,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ],
         const SizedBox(height: 8),
         Row(children: [
-          Icon((post['reactionCount'] as int? ?? 0)>0 ? Icons.favorite : Icons.favorite_border, size: 15, color: theme.colorScheme.secondary),
-          const SizedBox(width: 5),
-          Expanded(child: Text(communityLikeCount(post['reactionCount'] as int? ?? 0, arabic: context.isArabic),
-            style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Align(alignment: AlignmentDirectional.centerStart,child: TextButton.icon(
+            onPressed: _mutating || _loading || (post['reactionCount'] as int? ?? 0)==0 ? null : () => _showLikes(post['id'] as String),
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+              foregroundColor: theme.colorScheme.onSurfaceVariant, disabledForegroundColor: theme.colorScheme.onSurfaceVariant),
+            icon: Icon((post['reactionCount'] as int? ?? 0)>0 ? Icons.favorite : Icons.favorite_border,
+              size: 15, color: theme.colorScheme.secondary),
+            label: Text(communityLikeCount(post['reactionCount'] as int? ?? 0, arabic: context.isArabic),
+              style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ))),
           const SizedBox(width: 8),
           TextButton(onPressed: () => _comments(post), child: Text(communityCommentCount(post['commentCount'] as int? ?? 0, arabic: context.isArabic))),
         ]),
@@ -504,9 +523,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
     if (!_loading && !_failed && _posts.isEmpty) _CommunitySurface(child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(children: [
-        Icon(_scope == 'following' ? Icons.group_outlined : widget.savedOnly ? Icons.bookmark_outline : Icons.forum_outlined, size: 38, color: Theme.of(context).colorScheme.secondary),
+        Icon(_scope == 'following' ? Icons.group_outlined : widget.savedOnly ? Icons.bookmark_outline : widget.likedOnly ? Icons.favorite_border : Icons.forum_outlined, size: 38, color: Theme.of(context).colorScheme.secondary),
         const SizedBox(height: 10),
-        Text(_tr(context, _scope == 'following' ? 'No posts from people you follow yet' : widget.savedOnly ? 'No saved posts yet' : 'No matching posts yet'), textAlign:TextAlign.center,style: Theme.of(context).textTheme.titleMedium),
+        Text(_tr(context, _scope == 'following' ? 'No posts from people you follow yet' : widget.savedOnly ? 'No saved posts yet' : widget.likedOnly ? 'No liked posts yet' : 'No matching posts yet'), textAlign:TextAlign.center,style: Theme.of(context).textTheme.titleMedium),
         if (!_focused && _scope == 'following') ...[
           const SizedBox(height:6),
           Text(_tr(context,'Find engineers to follow, or explore the latest posts.'),textAlign:TextAlign.center),
@@ -560,10 +579,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
 }
 
-Future<void> openCommunityView(BuildContext context, {String? authorId, String? postId, String query = '', bool savedOnly = false}) =>
+Future<void> openCommunityView(BuildContext context, {String? authorId, String? postId, String query = '', bool savedOnly = false, bool likedOnly = false}) =>
   Navigator.of(context).push<void>(MaterialPageRoute(builder: (routeContext) => Scaffold(
-    appBar: AppBar(title: Text(_tr(routeContext, savedOnly ? 'Saved posts' : postId != null ? 'Community post' : authorId != null ? 'Member posts' : 'Community'))),
-    body: CommunityScreen(authorId: authorId, postId: postId, initialQuery: query, savedOnly: savedOnly,
+    appBar: AppBar(title: Text(_tr(routeContext, savedOnly ? 'Saved posts' : likedOnly ? 'Liked posts' : postId != null ? 'Community post' : authorId != null ? 'Member posts' : 'Community'))),
+    body: CommunityScreen(authorId: authorId, postId: postId, initialQuery: query, savedOnly: savedOnly, likedOnly: likedOnly,
       onFindPeople: null, onProjects: null,
       onOpenProfile: (id) => Navigator.of(routeContext).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: id))),
       onOpenReference: (kind, id) async {
@@ -577,6 +596,66 @@ Future<void> openCommunityView(BuildContext context, {String? authorId, String? 
             appBar: AppBar(title: const Text('Marketplace product')), body: ComponentsScreen(initialComponentId: kind == 'LISTING' ? 'listing:$id' : id))));
         }
       }))));
+
+class CommunityLikesDialog extends StatefulWidget {
+  const CommunityLikesDialog({super.key, required this.repository, required this.postId, this.onOpenProfile});
+  final CommunityRepository repository;
+  final String postId;
+  final ValueChanged<String>? onOpenProfile;
+  @override
+  State<CommunityLikesDialog> createState() => _CommunityLikesDialogState();
+}
+
+class _CommunityLikesDialogState extends State<CommunityLikesDialog> {
+  final _owner = authSession.user;
+  final _rows = <ChatParticipant>[];
+  bool _loading = false, _failed = false, _more = false;
+  int _page = 0;
+  bool get _current => mounted && identical(authSession.user, _owner);
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    if (!_current || _loading) return;
+    setState(() { _loading = true; _failed = false; });
+    try {
+      final result = await widget.repository.likes(widget.postId, page: _page + 1);
+      if (!_current) return;
+      final people = communityItems(result).map(ChatParticipant.fromJson);
+      setState(() {
+        final seen = _rows.map((p) => p.id).toSet();
+        _rows.addAll(people.where((p) => seen.add(p.id)));
+        _page++;
+        _more = result['hasMore'] == true;
+      });
+    } catch (_) { if (_current) setState(() => _failed = true); }
+    finally { if (_current) setState(() => _loading = false); }
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Row(children: [
+      Icon(Icons.favorite, color: Theme.of(context).colorScheme.secondary),
+      const SizedBox(width: 10),
+      Expanded(child: Text(_tr(context, 'Likes'))),
+      IconButton(tooltip: _tr(context, 'Close'), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+    ]),
+    content: SizedBox(width: 400, height: (MediaQuery.sizeOf(context).height * .42).clamp(160.0, 340.0).toDouble(),
+      child: Column(children: [
+        if (_loading) const LinearProgressIndicator(minHeight: 2),
+        Expanded(child: ListView(children: [
+          if (!_loading && !_failed && _rows.isEmpty)
+            Padding(padding: const EdgeInsets.all(16), child: Text(_tr(context, 'No likes yet'), textAlign: TextAlign.center)),
+          for (final p in _rows) ListTile(
+            leading: ProfileAvatar(name: p.name, url: p.avatarUrl, radius: 20),
+            title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: p.username.isEmpty ? null : Text('@${p.username}', maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: widget.onOpenProfile == null ? null : const Icon(Icons.chevron_right),
+            onTap: widget.onOpenProfile == null ? null : () => widget.onOpenProfile!(p.id)),
+          if (_failed) TextButton(onPressed: _load, child: Text(_tr(context, 'Unable to load. Retry'))),
+          if (_more && !_failed) TextButton(onPressed: _loading ? null : _load, child: Text(_tr(context, 'Load more'))),
+        ])),
+      ])),
+  );
+}
 
 class CommunitySendPostDialog extends StatefulWidget {
   const CommunitySendPostDialog({super.key,required this.postId,this.repository});

@@ -83,14 +83,13 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
     final mine = widget.userId == _session.user?.id;
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_label(context,'Community','المجتمع'), style: Theme.of(context).textTheme.titleLarge),
+        Text(mine ? _label(context,'Community activity','نشاط المجتمع') : _label(context,'Community','المجتمع'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         if (_loading) const LinearProgressIndicator(),
         if (_failed) TextButton(onPressed: _load, child: Text(_label(context,'Could not load community stats. Retry','تعذر تحميل إحصاءات المجتمع. حاول مجدداً'))),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(onPressed: _posts, icon: const Icon(Icons.forum_outlined),
-            label: Text(mine ? _label(context,'My posts','منشوراتي') : '${stats?['posts'] ?? '—'} ${_label(context,'Posts','منشورات')}')),
-          if (mine) OutlinedButton.icon(onPressed:() => openCommunityView(context,savedOnly:true),icon:const Icon(Icons.bookmark_outline),label:Text(_label(context,'Saved posts','المنشورات المحفوظة'))),
+          if (!mine) OutlinedButton.icon(onPressed: _posts, icon: const Icon(Icons.forum_outlined),
+            label: Text('${stats?['posts'] ?? '—'} ${_label(context,'Posts','منشورات')}')),
           OutlinedButton.icon(onPressed: () => _connections(true), icon: const Icon(Icons.people_outline),
             label: Text('${stats?['followers'] ?? '—'} ${_label(context,'Followers','متابعون')}')),
           OutlinedButton.icon(onPressed: () => _connections(false), icon: const Icon(Icons.person_outline),
@@ -99,6 +98,19 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
             icon: Icon(stats['isFollowing'] == true ? Icons.person_remove_outlined : Icons.person_add_outlined),
             label: Text(stats['isFollowing'] == true ? _label(context,'Unfollow','إلغاء المتابعة') : _label(context,'Follow','متابعة'))),
         ]),
+        if (mine) ...[
+          const SizedBox(height: 12),
+          ListTile(leading: const Icon(Icons.forum_outlined), title: Text(_label(context,'My posts','منشوراتي')),
+            subtitle: Text(_label(context,'Manage your published posts','إدارة منشوراتك')), trailing: const Icon(Icons.chevron_right), onTap: _posts),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.favorite_border), title: Text(_label(context,'Liked posts','المنشورات المعجب بها')),
+            subtitle: Text(_label(context,'Posts you have liked','المنشورات التي أعجبتك')), trailing: const Icon(Icons.chevron_right),
+            onTap: () => openCommunityView(context, likedOnly: true)),
+          const Divider(height: 1),
+          ListTile(leading: const Icon(Icons.bookmark_outline), title: Text(_label(context,'Saved posts','المنشورات المحفوظة')),
+            subtitle: Text(_label(context,'Your private collection','مجموعتك الخاصة')), trailing: const Icon(Icons.chevron_right),
+            onTap: () => openCommunityView(context, savedOnly: true)),
+        ],
         const SizedBox(height: 12),
         Text(_label(context,'Recent posts','أحدث المنشورات'),style: Theme.of(context).textTheme.titleMedium),
         if (_previewFailed) TextButton(onPressed: _load,child: Text(_label(context,'Retry posts','إعادة تحميل المنشورات'))),

@@ -7,6 +7,12 @@ import 'package:engibridge/services/community_repository.dart';
 class _Feed extends CommunityRepository {
   int commentRequests = 0;
   String? lastScope;
+  int likesRequests=0;
+  @override
+  Future<Map<String,dynamic>> likes(String id,{int page=1}) async {
+    likesRequests++;
+    return {'items':[{'id':'member','name':'Test Liker','username':'test_liker'}],'hasMore':false};
+  }
   bool liked=false, saved=false, emptyFollowing=false;
   Completer<void>? pendingReaction;
   @override
@@ -18,6 +24,7 @@ class _Feed extends CommunityRepository {
   @override
   Future<Map<String,dynamic>> feed({String scope='all',String? type,String query='',int page=1,String? authorId,String? postId}) async {
     lastScope=scope;
+    if(scope=='liked' && !liked) { return {'items':[],'hasMore':false}; }
     if(scope=='following' && emptyFollowing) { return {'items':[],'hasMore':false}; }
     return {'items':[
       {'id':'post-1','author':{'id':'author-1','name':'Test Author','username':'test_author'},
@@ -33,8 +40,8 @@ class _Feed extends CommunityRepository {
       'createdAt':'2026-12-14T12:01:00Z'}],'hasMore':false};
   }
 }
-Widget _screen(_Feed repository,{bool saved=false,VoidCallback? onFindPeople}) => MaterialApp(home:Scaffold(body:CommunityScreen(
-  repository:repository,onFindPeople:onFindPeople,onProjects:null,savedOnly:saved)));
+Widget _screen(_Feed repository,{bool saved=false,bool liked=false,VoidCallback? onFindPeople}) => MaterialApp(home:Scaffold(body:CommunityScreen(
+  repository:repository,onFindPeople:onFindPeople,onProjects:null,savedOnly:saved,likedOnly:liked)));
 
 void main() {
   testWidgets('general feed hides ordinary tags and comments until expanded', (tester) async {
@@ -118,6 +125,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastScope,'all');
     expect(find.text('Engineering test post'),findsOneWidget);
+  });
+
+  testWidgets('liked collection lists own likes and removes an unliked post',(tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200,1000));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final repo=_Feed()..liked=true;
+    await tester.pumpWidget(_screen(repo,liked:true));
+    await tester.pumpAndSettle();
+    expect(repo.lastScope,'liked');
+    expect(find.text('Engineering test post'),findsOneWidget);
+    expect(find.text('Latest'),findsNothing);
+    await tester.tap(find.text('Like'));
+    await tester.pumpAndSettle();
+    expect(find.text('Engineering test post'),findsNothing);
+    expect(find.text('No liked posts yet'),findsOneWidget);
+  });
+
+  testWidgets('tapping like count lists the members who liked a post',(tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200,1000));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final repo=_Feed()..liked=true;
+    await tester.pumpWidget(_screen(repo));
+    await tester.pumpAndSettle();
+    expect(repo.likesRequests,0);
+    await tester.tap(find.text('1 like'));
+    await tester.pumpAndSettle();
+    expect(repo.likesRequests,1);
+    expect(find.text('Test Liker'),findsOneWidget);
+    expect(find.text('@test_liker'),findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test Liker'),findsNothing);
   });
 
 }

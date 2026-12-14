@@ -46,6 +46,7 @@ export class CommunityService {
       ...(query.type ? { type: query.type } : {}),
       ...(query.scope === 'mine' ? { authorId: actor } : {}),
       ...(query.scope === 'saved' ? { reactions: { some: { userId: actor, type: 'SAVE' } } } : {}),
+      ...(query.scope === 'liked' ? { reactions: { some: { userId: actor, type: 'LIKE' } } } : {}),
       ...(q.startsWith('#') ? { tags: { has: q.slice(1).toLowerCase() } } :
         q ? { OR: [{ body: { contains: literal, mode: 'insensitive' } },
           { author: { name: { contains: literal, mode: 'insensitive' } } },
@@ -127,6 +128,17 @@ export class CommunityService {
     if (dto.active) await this.prisma.communityReaction.upsert({ where: { postId_userId_type: key }, create: key, update: {} });
     else await this.prisma.communityReaction.deleteMany({ where: key });
     return { active: dto.active };
+  }
+
+  async likes(actor: string, id: string, page = 1) {
+    await this.requirePost(actor, id);
+    const rows = await this.prisma.communityReaction.findMany({
+      where: { postId: id, type: 'LIKE', user: visibleMember(actor) },
+      orderBy: [{ createdAt: 'desc' }, { userId: 'asc' }],
+      skip: (page - 1) * limit, take: limit + 1,
+      select: { user: { select: authorSelect } },
+    });
+    return { items: rows.slice(0, limit).map(row => presentAuthor(row.user)), hasMore: rows.length > limit };
   }
 
   async comments(actor: string, id: string, page = 1) {

@@ -34,6 +34,35 @@ describe('CommunityService', () => {
     await expect(s.react('u','p',{ type:'LIKE', active:true })).rejects.toThrow('Post not found');
   });
 
+  it('keeps liked and saved collections scoped to the authenticated user', async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const s = new CommunityService({communityPost:{findMany}} as unknown as PrismaService);
+    for (const [scope,type] of [['liked','LIKE'],['saved','SAVE']] as const) {
+      await s.feed('viewer',{scope,authorId:'another-member'});
+      expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+        where:expect.objectContaining({AND:[visiblePost('viewer')],authorId:'another-member',
+          reactions:{some:{userId:'viewer',type}}}),
+      }));
+    }
+  });
+
+  it('lists only visible post likers, excludes saves and checks post access', async () => {
+    const findFirst = vi.fn().mockResolvedValueOnce({id:'p'}).mockResolvedValueOnce(null);
+    const user = {id:'liker',name:'Liker',username:'liker',major:'Engineering',photos:[]};
+    const findMany = vi.fn().mockResolvedValue(Array.from({length:21},()=>({user})));
+    const s = new CommunityService({communityPost:{findFirst},communityReaction:{findMany}} as unknown as PrismaService);
+    const result = await s.likes('viewer','p',2);
+    expect(findFirst).toHaveBeenCalledWith({where:{id:'p',...visiblePost('viewer')},select:{id:true}});
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where:{postId:'p',type:'LIKE',user:visibleMember('viewer')},skip:20,take:21,
+    }));
+    expect(result.items).toHaveLength(20);
+    expect(result.items[0]).toEqual({id:'liker',name:'Liker',username:'liker',major:'Engineering',avatarUrl:null});
+    expect(result.hasMore).toBe(true);
+    await expect(s.likes('viewer','hidden')).rejects.toThrow('Post not found');
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects self-follow and uses the authenticated follower', async () => {
     const upsert = vi.fn().mockResolvedValue({});
     const s = new CommunityService({ user: { findFirst: vi.fn().mockResolvedValue({ id: 'b' }) },

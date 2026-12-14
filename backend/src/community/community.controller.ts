@@ -21,6 +21,8 @@ export class CommunityController {
   remove(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string) { return this.service.remove(req.user.sub, id); }
   @Put('posts/:id/reaction')
   react(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReactionDto) { return this.service.react(req.user.sub, id, body); }
+  @Get('posts/:id/likes') @Header('Cache-Control', 'private, no-store')
+  likes(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.likes(req.user.sub, id, query.page); }
   @Get('posts/:id/comments') @Header('Cache-Control', 'private, no-store')
   comments(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.comments(req.user.sub,id, query.page); }
   @Post('posts/:id/comments')
