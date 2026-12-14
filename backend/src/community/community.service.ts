@@ -376,7 +376,7 @@ export class CommunityService {
       .some(token=>token.slice(1).toLowerCase()===viewer.username.toLowerCase());
     const [reactions,comments,follows,mentions] = await Promise.all([
       this.prisma.communityReaction.findMany({where:{createdAt:dates,userId:{not:actor},user:member,type:{not:'SAVE'},post:{...post,authorId:actor}},
-        orderBy:{createdAt:'desc'},take:50,select:{postId:true,userId:true,type:true,createdAt:true,user:{select:authorSelect}}}),
+        orderBy:[{createdAt:'desc'},{postId:'asc'},{userId:'asc'},{type:'asc'}],take:150,select:{postId:true,userId:true,type:true,createdAt:true,user:{select:authorSelect}}}),
       this.prisma.communityComment.findMany({where:{createdAt:dates,hiddenAt:null,authorId:{not:actor},author:member,post,
         OR:[{post:{authorId:actor}},{parent:{authorId:actor,hiddenAt:null}},{body:mention}]},
         orderBy:{createdAt:'desc'},take:100,select:{id:true,postId:true,body:true,createdAt:true,author:{select:authorSelect},
@@ -386,10 +386,21 @@ export class CommunityService {
       this.prisma.communityPost.findMany({where:{...post,createdAt:dates,authorId:{not:actor},body:mention},
         orderBy:{createdAt:'desc'},take:100,select:{id:true,body:true,createdAt:true,author:{select:authorSelect}}}),
     ]);
+    const grouped = new Map<string, {id:string;kind:string;postId:string;createdAt:Date;author:ReturnType<typeof presentAuthor>;reactionTypes:string[]}>();
+    for (const r of reactions) {
+      const id = 'reaction:'+r.postId+':'+r.userId;
+      const existing = grouped.get(id);
+      if (existing) {
+        if (!existing.reactionTypes.includes(r.type)) existing.reactionTypes.push(r.type);
+        if (r.createdAt > existing.createdAt) existing.createdAt = r.createdAt;
+      } else {
+        grouped.set(id,{id,kind:'REACTION',postId:r.postId,createdAt:r.createdAt,author:presentAuthor(r.user),reactionTypes:[r.type]});
+      }
+    }
     const rows = [
-      ...reactions.map(r=>({id:'reaction:'+r.postId+':'+r.userId+':'+r.type,kind:'REACTION',postId:r.postId,createdAt:r.createdAt,author:presentAuthor(r.user)})),
+      ...grouped.values(),
       ...comments.filter(c=>c.post.authorId===actor || (c.parent?.authorId===actor && c.parent.hiddenAt===null) || mentioned(c.body))
-        .map(c=>({id:'comment:'+c.id,kind:mentioned(c.body)?'MENTION':'COMMENT',postId:c.postId,createdAt:c.createdAt,author:presentAuthor(c.author)})),
+        .map(c=>({id:'comment:'+c.id,kind:c.parent?.authorId===actor && c.parent.hiddenAt===null ? 'REPLY' : mentioned(c.body)?'MENTION':'COMMENT',postId:c.postId,createdAt:c.createdAt,author:presentAuthor(c.author)})),
       ...follows.map(f=>({id:'follow:'+f.followerId,kind:'FOLLOW',postId:null,createdAt:f.createdAt,author:presentAuthor(f.follower)})),
       ...mentions.filter(p=>mentioned(p.body)).map(p=>({id:'mention:'+p.id,kind:'MENTION',postId:p.id,createdAt:p.createdAt,author:presentAuthor(p.author)})),
     ].sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime() || a.id.localeCompare(b.id)).slice(0,50)

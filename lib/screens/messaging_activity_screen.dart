@@ -7,6 +7,7 @@ import '../services/auth_session.dart';
 import '../services/hardware_projects_repository.dart';
 import 'project_team_dialog.dart';
 import 'community_activity_panel.dart';
+import '../services/community_repository.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
 import '../services/messaging_visibility.dart';
@@ -47,7 +48,12 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true, _requesting = false, _unreadOnly = false, _resolving = false;
   String? _error;
-  bool _communityTab = false;
+  String _category = 'all';
+  final _communityRepo = CommunityRepository();
+  List<Map<String,dynamic>> _communityItems = [];
+  String? _communitySnapshot;
+  bool _communityLoading = false, _communityMarking = false, _communityFailed = false;
+  Timer? _communityTimer;
   int? _pendingInvitations;
   bool _checkingInvitations = false, _marking = false;
   StreamSubscription<Map<String, dynamic>>? _events;
@@ -60,6 +66,13 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     _load();
     if (!widget.moderation) {
       unawaited(_loadInvitations());
+      unawaited(_loadCommunity());
+      _communityTimer = Timer.periodic(const Duration(seconds:30), (_) {
+        if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
+            (ModalRoute.isCurrentOf(context) ?? false)) {
+          unawaited(_loadCommunity());
+        }
+      });
       _events = widget.realtime?.events.listen((event) {
         if (mounted && messagingCanRefresh(WidgetsBinding.instance.lifecycleState) &&
             (event['type'] == 'changed' || event['type'] == 'ready')) {
@@ -79,6 +92,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _communityTimer?.cancel();
     unawaited(_events?.cancel());
     super.dispose();
   }
@@ -97,6 +111,49 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  Future<void> _loadCommunity() async {
+    if (_communityLoading || _communityMarking || widget.moderation || !mounted || !identical(authSession.user,_owner)) return;
+    setState(() => _communityLoading = true);
+    try {
+      final result = await _communityRepo.activity();
+      if (mounted && identical(authSession.user,_owner)) {
+        setState(() {
+          _communityItems = communityItems(result);
+          _communitySnapshot = result['snapshot'] as String?;
+          _communityFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && identical(authSession.user,_owner)) setState(() => _communityFailed = true);
+    } finally {
+      if (mounted) setState(() => _communityLoading = false);
+    }
+  }
+
+  Future<void> _markCommunityRead() async {
+    final snapshot = _communitySnapshot;
+    if (snapshot == null || _communityMarking || _communityLoading || !identical(authSession.user,_owner)) return;
+    setState(() => _communityMarking = true);
+    try {
+      await _communityRepo.markActivityRead(snapshot);
+      if (mounted && identical(authSession.user,_owner)) {
+        setState(() => _communityItems = _communityItems.map((item) => {...item,'unread':false}).toList());
+        widget.onCommunityReadChanged?.call();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_text('Unable to mark community activity as read.','تعذر تحديد نشاط المجتمع كمقروء.'))));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _communityMarking = false);
+        await _loadCommunity();
+      }
+    }
+  }
+
+  String _text(String en,String ar) => context.isArabic ? ar : en;
 
   Future<void> _loadInvitations() async {
     if (_checkingInvitations || widget.moderation || !identical(authSession.user, _owner)) return;
@@ -190,12 +247,21 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     final active = identical(authSession.user, _owner) && authSession.isAuthenticated;
     final theme = Theme.of(context);
     final grouped = widget.moderation ? _items : groupMessageNotifications(_items);
-    final items = _unreadOnly && !widget.moderation ? grouped.where((row) => row['readAt'] == null).toList() : grouped;
-    if (!active) return const Center(child: EngiText('Session ended.'));
-    if (_communityTab && !widget.moderation) {
-      return CommunityActivityPanel(onBack: () => setState(() => _communityTab = false),
-        onClose: widget.onClose, onReadChanged: widget.onCommunityReadChanged);
+    final messages = _unreadOnly ? grouped.where((row) => row['readAt'] == null).toList() : grouped;
+    final community = _unreadOnly ? _communityItems.where((row) => row['unread'] == true).toList() : _communityItems;
+    final items = widget.moderation ? grouped : <Map<String,dynamic>>[
+      if (_category == 'all' || _category == 'messages')
+        for (final row in messages) {...row,'activitySource':'messages'},
+      if (_category == 'all' || _category == 'community')
+        for (final row in community) {...row,'activitySource':'community'},
+    ];
+    if (!widget.moderation) {
+      items.sort((a,b) => ('${b['createdAt']}').compareTo('${a['createdAt']}'));
+      if ((_category == 'all' || _category == 'projects') && (!_unreadOnly || (_pendingInvitations ?? 0) > 0)) {
+        items.insert(0,{'activitySource':'projects'});
+      }
     }
+    if (!active) return const Center(child: EngiText('Session ended.'));
     return Padding(padding: EdgeInsets.all(widget.moderation || widget.onClose != null ? 0 : 16),
       child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000),
         child: Material(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(widget.onClose == null ? 16 : 0),
@@ -206,49 +272,51 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'EngiSerif', color: theme.colorScheme.primary, fontWeight: FontWeight.w700))),
                 IconButton(tooltip: 'Refresh', onPressed: _loading ? null : () {
                   unawaited(_load());
-                  if (!widget.moderation) unawaited(_loadInvitations());
+                  if (!widget.moderation) {
+                    unawaited(_loadInvitations());
+                    unawaited(_loadCommunity());
+                  }
                 }, icon: const Icon(Icons.refresh)),
                 if (widget.onClose != null) IconButton(tooltip: 'Close notifications', onPressed: widget.onClose, icon: const Icon(Icons.close)),
               ]),
               if (widget.onClose == null) EngiText(widget.moderation ? 'Review member reports without accessing private chats.' : 'Stay updated on engineering conversations and project invitations.'),
               if (!widget.moderation) ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(onPressed: () => setState(() => _communityTab = true),
-                  icon: const Icon(Icons.forum_outlined), label: widget.communityUnread == null
-                    ? Text(context.isArabic ? 'نشاط المجتمع' : 'Community activity')
-                    : ValueListenableBuilder<int>(valueListenable: widget.communityUnread!,builder: (context,count,_) =>
-                      Text(context.isArabic ? 'نشاط المجتمع${count > 0 ? ' ($count)' : ''}' : 'Community activity${count > 0 ? ' ($count)' : ''}'))),
-                if (widget.onClose == null) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(onPressed: _openProjectInvitations,
-                  icon: const Icon(Icons.group_add_outlined), label: Text((_pendingInvitations ?? 0) > 0
-                    ? 'Project invitations ($_pendingInvitations)' : 'Project invitations')),
-                ],
-                SizedBox(height: widget.onClose != null ? 6 : 16),
-                Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  ChoiceChip(label: const EngiText('All'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
-                  ChoiceChip(label: const EngiText('Unread'), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),
-                  if (widget.unreadCount != null)
-                    ValueListenableBuilder<int>(valueListenable: widget.unreadCount!, builder: (_, count, _) => _countLabel(count)),
+                const SizedBox(height: 10),
+                Wrap(spacing:6,runSpacing:6,children: [
+                  for (final entry in {'all':_text('All','الكل'),'community':_text('Community','المجتمع'),
+                    'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}.entries)
+                    ChoiceChip(label:Text(entry.value),selected:_category == entry.key,
+                      onSelected: (_) => setState(() => _category = entry.key)),
                 ]),
-                if (widget.onClose != null) Align(alignment: Alignment.centerRight, child: TextButton.icon(
-                  onPressed: _marking || _loading || !_items.any((row) => row['readAt'] == null) ? null : _markRecentRead,
-                  icon: const Icon(Icons.done_all, size: 18), label: EngiText(_marking ? 'Updating…' : 'Mark recent as read'))),
+                const SizedBox(height: 8),
+                Wrap(spacing:8,runSpacing:6,crossAxisAlignment:WrapCrossAlignment.center,children: [
+                  FilterChip(label: const EngiText('Unread'),selected:_unreadOnly,
+                    onSelected:(value) => setState(() => _unreadOnly = value)),
+                  if (_category == 'all' || _category == 'messages')
+                    _countLabel(_items.where((row) => row['readAt'] == null).length),
+                  if (_category == 'all' || _category == 'community')
+                    Text(_text('${_communityItems.where((r) => r['unread'] == true).length} community unread',
+                      '${_communityItems.where((r) => r['unread'] == true).length} من المجتمع غير مقروءة'),
+                      style:theme.textTheme.labelMedium),
+                ]),
+                Wrap(spacing:4,children: [
+                  if (_category == 'all' || _category == 'messages') TextButton.icon(
+                    onPressed:_marking || _loading || !_items.any((r) => r['readAt'] == null) ? null : _markRecentRead,
+                    icon:const Icon(Icons.done_all,size:18),label:Text(_text('Mark messages read','تحديد الرسائل كمقروءة'))),
+                  if (_category == 'all' || _category == 'community') TextButton.icon(
+                    onPressed:_communityMarking || _communityLoading || !_communityItems.any((r) => r['unread'] == true) ? null : _markCommunityRead,
+                    icon:const Icon(Icons.done_all,size:18),label:Text(_text('Mark community read','تحديد نشاط المجتمع كمقروء'))),
+                ]),
+
               ],
             ])),
             const Divider(height: 1),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
             if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
-            if (widget.onClose != null && (!_unreadOnly || (_pendingInvitations ?? 0) > 0)) Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Material(
-                color: (_pendingInvitations ?? 0) > 0 ? theme.colorScheme.secondary.withValues(alpha: .09) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10), child: ListTile(
-                  leading: CircleAvatar(backgroundColor: theme.colorScheme.secondary.withValues(alpha: .12),
-                    foregroundColor: theme.colorScheme.secondary, child: const Icon(Icons.group_add_outlined)),
-                  title: const EngiText('Project invitations'),
-                  subtitle: Text((_pendingInvitations ?? 0) > 0 ? (context.isArabic ? '$_pendingInvitations قيد الانتظار' : '$_pendingInvitations pending') : context.tr('View your invitations')),
-                  trailing: const Icon(Icons.chevron_right), onTap: _openProjectInvitations,
-                ))),
+            if (!widget.moderation && _communityLoading && (_category == 'all' || _category == 'community'))
+              const LinearProgressIndicator(minHeight:2),
+            if (!widget.moderation && _communityFailed && (_category == 'all' || _category == 'community'))
+              TextButton(onPressed:_loadCommunity,child:Text(_text('Community activity unavailable. Retry','تعذر تحميل نشاط المجتمع. حاول مجدداً'))),
             Expanded(child: items.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(widget.moderation ? Icons.flag_outlined : Icons.notifications_none, size: 46, color: theme.colorScheme.secondary),
@@ -264,6 +332,19 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                       subtitle: Text('Reporter: ${item['reporterName'] ?? item['reporterId']}\n${item['detail']}\n${item['createdAt']}'),
                       trailing: TextButton(onPressed: _resolving ? null : () => _resolve(item['id'] as String), child: const EngiText('Resolve')),
                     ));
+                  }
+                  if (item['activitySource'] == 'community') {
+                    return CommunityActivityTile(item:item,onReturned: () => unawaited(_loadCommunity()));
+                  }
+                  if (item['activitySource'] == 'projects') {
+                    final pending = _pendingInvitations ?? 0;
+                    return Material(color: pending > 0 ? theme.colorScheme.secondary.withValues(alpha:.09) : Colors.transparent,
+                      borderRadius:BorderRadius.circular(12),child:ListTile(
+                        leading:CircleAvatar(backgroundColor:theme.colorScheme.secondary.withValues(alpha:.12),
+                          foregroundColor:theme.colorScheme.secondary,child:const Icon(Icons.group_add_outlined)),
+                        title:const EngiText('Project invitations'),
+                        subtitle:Text(pending > 0 ? _text('$pending pending','$pending قيد الانتظار') : context.tr('View your invitations')),
+                        trailing:const Icon(Icons.chevron_right),onTap:_openProjectInvitations));
                   }
                   final sender = ChatParticipant.fromJson(Map<String, dynamic>.from(item['sender'] as Map));
                   final date = DateTime.tryParse('${item['createdAt']}')?.toLocal();
@@ -289,7 +370,7 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                     ));
                 })),
             if (!widget.moderation && widget.onClose == null)
-              const Padding(padding: EdgeInsets.all(12), child: EngiText('Recent incoming messages, grouped by conversation.', textAlign: TextAlign.center)),
+              Padding(padding: const EdgeInsets.all(12), child: Text(_text('Messages are grouped by conversation.','تُجمع الرسائل حسب المحادثة.'),textAlign:TextAlign.center)),
           ]),
         ),
       )),

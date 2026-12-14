@@ -1,101 +1,78 @@
 import 'package:flutter/material.dart';
 import '../l10n/engi_localization.dart';
-import '../services/community_repository.dart';
-import '../services/auth_session.dart';
 import '../models/messaging.dart';
 import '../design_system/widgets/profile_identity_header.dart';
 import 'community_screen.dart';
 import 'public_profile_screen.dart';
 import 'messaging_activity_screen.dart';
 
-class CommunityActivityPanel extends StatefulWidget {
-  const CommunityActivityPanel({super.key,required this.onBack,this.onClose,this.onReadChanged});
-  final VoidCallback onBack;
-  final VoidCallback? onClose,onReadChanged;
-  @override
-  State<CommunityActivityPanel> createState() => _CommunityActivityPanelState();
-}
-class _CommunityActivityPanelState extends State<CommunityActivityPanel> {
-  final _repo = CommunityRepository();
-  final _owner = authSession.user;
-  List<Map<String,dynamic>> _items = [];
-  String? _snapshot;
-  bool _loading = false,_failed = false,_marking = false,_unreadOnly = false;
-  bool get _current => mounted && identical(authSession.user,_owner);
-  @override
-  void initState() { super.initState(); _load(); }
-  String _text(String en,String ar) => context.isArabic ? ar : en;
-  Future<void> _load() async {
-    if (!_current || _loading) return;
-    setState(() { _loading = true; _failed = false; });
-    try {
-      final result = await _repo.activity();
-      if (_current) setState(() { _items = communityItems(result); _snapshot = result['snapshot'] as String?; });
-    } catch (_) { if (_current) setState(() => _failed = true); }
-    finally { if (_current) setState(() => _loading = false); }
-  }
-  Future<void> _mark() async {
-    final snapshot = _snapshot;
-    if (_marking || snapshot == null || !_current) return;
-    setState(() => _marking = true);
-    try {
-      await _repo.markActivityRead(snapshot);
-      if (!_current) return;
-      widget.onReadChanged?.call();
-      await _load();
-    } catch (_) { if (_current) setState(() => _failed = true); }
-    finally { if (_current) setState(() => _marking = false); }
-  }
-  Future<void> _open(Map<String,dynamic> item,ChatParticipant author) async {
-    final postId = item['postId'] as String?;
-    if (postId != null) {
-      await openCommunityView(context,postId:postId);
-    } else {
-      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId:author.id)));
+class CommunityActivityTile extends StatelessWidget {
+  const CommunityActivityTile({super.key, required this.item, this.onReturned});
+  final Map<String,dynamic> item;
+  final VoidCallback? onReturned;
+
+  String _text(BuildContext context,String en,String ar) => context.isArabic ? ar : en;
+
+  String _summary(BuildContext context,List<String> types) {
+    if (item['kind'] == 'REACTION') {
+      final labels = [
+        for (final type in types) switch(type) {
+          'LIKE' => _text(context,'Like','إعجاب'),
+          'HELPFUL' => _text(context,'Helpful','مفيد'),
+          'INSPIRING' => _text(context,'Inspiring','ملهم'),
+          _ => type,
+        },
+      ];
+      return labels.isEmpty ? _text(context,'Reacted to your post','تفاعل مع منشورك') :
+        '${_text(context,'Reacted to your post','تفاعل مع منشورك')} · ${labels.join(context.isArabic ? '، ' : ', ')}';
     }
-    if (_current) await _load();
+    return switch(item['kind']) {
+      'COMMENT' => _text(context,'Commented on your post','علّق على منشورك'),
+      'REPLY' => _text(context,'Replied to your comment','ردّ على تعليقك'),
+      'FOLLOW' => _text(context,'Started following you','بدأ بمتابعتك'),
+      'MENTION' => _text(context,'Mentioned you','أشار إليك'),
+      _ => _text(context,'Community activity','نشاط المجتمع'),
+    };
   }
-  String _summary(String kind) => switch (kind) {
-    'REACTION' => _text('Reacted to your post','تفاعل مع منشورك'),
-    'COMMENT' => _text('Commented or replied','علّق أو ردّ عليك'),
-    'FOLLOW' => _text('Started following you','بدأ بمتابعتك'),
-    'MENTION' => _text('Mentioned you','أشار إليك'),
-    _ => _text('Community activity','نشاط المجتمع'),
-  };
+
   @override
   Widget build(BuildContext context) {
-    if (!_current) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final rows = _items.where((r) => !_unreadOnly || r['unread'] == true).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch,children: [
-      Padding(padding: const EdgeInsets.all(10),child: Row(children: [
-        IconButton(onPressed:widget.onBack,tooltip:_text('Back','رجوع'),icon:const Icon(Icons.arrow_back)),
-        Expanded(child:Text(_text('Community activity','نشاط المجتمع'),style:theme.textTheme.titleLarge)),
-        IconButton(onPressed:_loading ? null : _load,tooltip:_text('Refresh','تحديث'),icon:const Icon(Icons.refresh)),
-        if (widget.onClose != null) IconButton(onPressed:widget.onClose,icon:const Icon(Icons.close)),
-      ])),
-      Padding(padding: const EdgeInsets.symmetric(horizontal:12),child: Wrap(spacing:8,runSpacing:4,children: [
-        ChoiceChip(label:Text(_text('All','الكل')),selected:!_unreadOnly,onSelected:(_) => setState(() => _unreadOnly = false)),
-        ChoiceChip(label:Text(_text('Unread','غير مقروءة')),selected:_unreadOnly,onSelected:(_) => setState(() => _unreadOnly = true)),
-        TextButton.icon(onPressed:_marking || _loading || !_items.any((r) => r['unread']==true) ? null : _mark,
-          icon:const Icon(Icons.done_all),label:Text(_text('Mark all as read','تحديد الكل كمقروء'))),
-      ])),
-      const Divider(height:1),
-      if (_loading) const LinearProgressIndicator(minHeight:2),
-      if (_failed) TextButton(onPressed:_load,child:Text(_text('Unable to load or update. Retry','تعذر التحميل أو التحديث. حاول مجدداً'))),
-      Expanded(child: rows.isEmpty ? Center(child: Text(_text('No community activity','لا يوجد نشاط للمجتمع'))) :
-        ListView.builder(padding:const EdgeInsets.all(10),itemCount:rows.length,itemBuilder:(context,index) {
-          final row = rows[index];
-          final author = ChatParticipant.fromJson(Map<String,dynamic>.from(row['author'] as Map));
-          final created = DateTime.tryParse(row['createdAt'] as String? ?? '')?.toLocal();
-          return ListTile(selected:row['unread']==true,selectedTileColor:theme.colorScheme.secondary.withValues(alpha:.10),
-            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),
-            leading:ProfileAvatar(name:author.name,url:author.avatarUrl,radius:21),
-            title:Text(author.name,style:const TextStyle(fontWeight:FontWeight.w600)),
-            subtitle:Text('${_summary(row['kind'] as String)}${created == null ? '' : ' · ${notificationAge(created,DateTime.now(),arabic:context.isArabic)}'}'),
-            trailing:row['unread']==true ? Icon(Icons.circle,size:9,color:theme.colorScheme.secondary) : const Icon(Icons.chevron_right),
-            onTap:() => _open(row,author));
-        })),
-    ]);
+    final author = ChatParticipant.fromJson(Map<String,dynamic>.from(item['author'] as Map));
+    final date = DateTime.tryParse(item['createdAt'] as String? ?? '')?.toLocal();
+    final unread = item['unread'] == true;
+    final types = List<String>.from(item['reactionTypes'] as List? ?? []);
+    final icons = item['kind'] == 'REACTION' ? [
+      for (final type in types) switch(type) {
+        'LIKE' => Icons.favorite, 'HELPFUL' => Icons.thumb_up_outlined,
+        'INSPIRING' => Icons.lightbulb_outline, _ => Icons.favorite_border,
+      },
+      if (types.isEmpty) Icons.favorite_border,
+    ] : <IconData>[switch(item['kind']) {
+      'COMMENT' => Icons.chat_bubble_outline, 'REPLY' => Icons.reply,
+      'FOLLOW' => Icons.person_add_alt_1_outlined, 'MENTION' => Icons.alternate_email,
+      _ => Icons.forum_outlined,
+    }];
+    return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha:.09) : theme.colorScheme.surface,
+      borderRadius:BorderRadius.circular(12),child:ListTile(
+        contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
+        leading:ProfileAvatar(name:author.name,url:author.avatarUrl,radius:22),
+        title:Text(author.name,style:TextStyle(fontWeight:unread ? FontWeight.w700 : FontWeight.w500)),
+        subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(_summary(context,types)),
+          if (date != null) Text(notificationAge(date,DateTime.now(),arabic:context.isArabic),style:theme.textTheme.bodySmall),
+          const SizedBox(height:4),
+          Wrap(spacing:6,children:[for(final icon in icons) Icon(icon,size:15,color:theme.colorScheme.secondary)]),
+        ]),
+        trailing:unread ? Icon(Icons.circle,size:9,color:theme.colorScheme.secondary) : const Icon(Icons.chevron_right),
+        onTap:() async {
+          final postId = item['postId'] as String?;
+          if (postId != null) {
+            await openCommunityView(context,postId:postId);
+          } else {
+            await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId:author.id)));
+          }
+          if (context.mounted) onReturned?.call();
+        }));
   }
 }

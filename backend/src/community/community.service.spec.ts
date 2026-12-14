@@ -111,4 +111,24 @@ describe('CommunityService', () => {
     await s.markActivityRead('viewer-id',result.snapshot);
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({id:'viewer-id'})}));
   });
+
+  it('groups reactions by actor and post and distinguishes replies', async () => {
+    const now = new Date(Date.now()-1000);
+    const author = {id:'other',name:'Other',username:'other',major:'Engineering',photos:[]};
+    const react = (postId:string,type:string) => ({postId,userId:author.id,type,createdAt:now,user:author});
+    const s = new CommunityService({
+      user:{findUnique:vi.fn().mockResolvedValue({username:'viewer',communityActivitySeenAt:null})},
+      communityReaction:{findMany:vi.fn().mockResolvedValue([react('p','LIKE'),react('p','HELPFUL'),react('q','INSPIRING')])},
+      communityComment:{findMany:vi.fn().mockResolvedValue([{id:'c',postId:'p',body:'thanks',createdAt:now,author,
+        post:{authorId:'viewer'},parent:{authorId:'viewer',hiddenAt:null}}])},
+      communityFollow:{findMany:vi.fn().mockResolvedValue([])},communityPost:{findMany:vi.fn().mockResolvedValue([])},
+    } as unknown as PrismaService);
+    const result = await s.activity('viewer');
+    expect(result.unread).toBe(3);
+    expect(result.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({id:'reaction:p:other',reactionTypes:['LIKE','HELPFUL']}),
+      expect.objectContaining({id:'reaction:q:other',reactionTypes:['INSPIRING']}),
+      expect.objectContaining({id:'comment:c',kind:'REPLY'}),
+    ]));
+  });
 });

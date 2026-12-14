@@ -1,3 +1,4 @@
+import '../utils/community_counts.dart';
 import 'dart:async';
 import '../services/messaging_repository.dart';
 import '../services/hardware_projects_repository.dart';
@@ -362,13 +363,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 if (date != null) notificationAge(date, DateTime.now(), arabic: context.isArabic)].join(' · '),
                 style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
             ]))),
-          if (!mine) TextButton(onPressed: _mutating ? null : () => _follow(author.id, post['followingAuthor'] != true),
-            child: Text(_tr(context, post['followingAuthor'] == true ? 'Unfollow' : 'Follow'))),
-          if (!mine) PopupMenuButton<String>(onSelected: (value) {
+          if (!mine) PopupMenuButton<String>(enabled: !_mutating,onSelected: (value) {
             if (value == 'report') {
               _reportContent(context, _repo, 'posts', post['id'] as String);
+            } else if (value == 'follow') {
+              _follow(author.id, post['followingAuthor'] != true);
             } else { _block(author.id); }
           }, itemBuilder: (ctx) => [
+            PopupMenuItem(value: 'follow', child: Text(_tr(ctx, post['followingAuthor'] == true ? 'Unfollow' : 'Follow'))),
             PopupMenuItem(value: 'report', child: Text(_tr(ctx, 'Report post'))),
             PopupMenuItem(value: 'block', child: Text(_tr(ctx, 'Block member'))),
           ]),
@@ -419,12 +421,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
         Row(children: [
           Icon(Icons.favorite, size: 15, color: theme.colorScheme.secondary),
           const SizedBox(width: 5),
-          Expanded(child: Text(post['reactingPeopleCount'] == null
-            ? '${post['reactionCount'] ?? 0} ${_tr(context, 'Reactions')}'
-            : '${post['reactingPeopleCount']} ${_tr(context, 'People reacted')} · ${post['reactionCount'] ?? 0} ${_tr(context, 'Reactions')}',
+          Expanded(child: Text(communityReactionSummary(post['reactionCount'] as int? ?? 0,
+            post['reactingPeopleCount'] as int?, arabic: context.isArabic),
             style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
           const SizedBox(width: 8),
-          TextButton(onPressed: () => _comments(post), child: Text('${post['commentCount'] ?? 0} ${_tr(context, 'Comments')}')),
+          TextButton(onPressed: () => _comments(post), child: Text(communityCommentCount(post['commentCount'] as int? ?? 0, arabic: context.isArabic))),
         ]),
         const Divider(height: 1),
         const SizedBox(height: 6),
