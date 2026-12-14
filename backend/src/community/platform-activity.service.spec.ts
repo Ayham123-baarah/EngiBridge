@@ -35,6 +35,21 @@ describe('Platform activity',()=>{
     expect(activityCategory('LISTING_REJECTED')).toBe('marketplace');
     expect(activityCategory('REPORT_DISMISSED')).toBe('system');
   });
+  it('prioritizes the comment or reply text over long project titles',async()=>{
+    const {service,prisma}=fixture();
+    const title='Echo Vision - '+ 'Automated Recycling Sorting System '.repeat(6);
+    prisma.projectComment.findMany.mockResolvedValue([
+      {id:'reply',projectId:'p',createdAt:earlier,body:'  Great\n project!  ',user:person,project:{title},parent:{userId:'viewer'}},
+      {id:'comment',projectId:'p',createdAt:earlier,body:'How does the sensor work?',user:person,project:{title},parent:null},
+    ]);
+    const {items}=await service.activity('viewer');
+    const reply=items.find(row=>row.kind==='PROJECT_REPLY');
+    const comment=items.find(row=>row.kind==='PROJECT_COMMENT');
+    expect(reply?.preview).toMatch(/^Great project! · Echo Vision/);
+    expect(comment?.preview).toMatch(/^How does the sensor work\? · Echo Vision/);
+    expect(Array.from(reply?.preview ?? '').length).toBeLessThanOrEqual(120);
+    expect(reply?.projectId).toBe('p');
+  });
   it('reads only a visible event and only the requested version',async()=>{
     const {service,prisma}=fixture();
     await expect(service.read('viewer','foreign',now.toISOString())).rejects.toThrow('Activity not found');

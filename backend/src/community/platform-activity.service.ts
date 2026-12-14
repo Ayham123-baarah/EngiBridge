@@ -87,7 +87,7 @@ export class PlatformActivityService {
         author:presentMember(row.user),preview:row.project.title})),
       ...comments.map(row=>({id:'project-comment:'+row.id,kind:row.parent?.userId===actor?'PROJECT_REPLY':'PROJECT_COMMENT',
         category:'projects' as const,createdAt:row.createdAt,projectId:row.projectId,
-        author:presentMember(row.user),preview:snippet(row.project.title+' · '+row.body)})),
+        author:presentMember(row.user),preview:snippet(row.body.trim() ? row.body+' · '+row.project.title : row.project.title)})),
       ...commentLikes.map(row=>({id:'project-comment-like:'+row.commentId+':'+row.userId,kind:'PROJECT_COMMENT_LIKE',
         category:'projects' as const,createdAt:row.createdAt,projectId:row.comment.projectId,
         author:presentMember(row.user),preview:snippet(row.comment.body)})),
