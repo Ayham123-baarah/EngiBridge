@@ -404,10 +404,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ]));
   }
 
-  Widget _side() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget _side({bool showExploreHeading = true}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _CommunitySurface(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _sideHeading(Icons.explore_outlined, 'Explore the network'),
-      const SizedBox(height: 8),
+      if (showExploreHeading) ...[
+        _sideHeading(Icons.explore_outlined, 'Explore the network'),
+        const SizedBox(height: 8),
+      ],
       if (widget.onFindPeople != null) _sideLink(Icons.people_outline, 'Find members', widget.onFindPeople!),
       if (widget.onProjects != null) _sideLink(Icons.account_tree_outlined, 'Explore projects', widget.onProjects!),
       _sideLink(Icons.block, 'Blocked members', _blocked),
@@ -524,8 +526,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (compact) ...[
         const SizedBox(height: 10),
         _CommunitySurface(padding: EdgeInsets.zero, child: ExpansionTile(
-          leading: const Icon(Icons.explore_outlined), title: Text(_tr(context, 'Discover')),
-          childrenPadding: const EdgeInsets.all(10), children: [_side()])),
+          leading: const Icon(Icons.explore_outlined), title: Text(_tr(context, 'Explore the network')),
+          childrenPadding: const EdgeInsets.all(10), children: [_side(showExploreHeading: false)])),
       ],
       const SizedBox(height: 14),
     ],
@@ -1259,7 +1261,9 @@ String? _referenceImage(Map<String,dynamic> reference) {
   if (reference['kind'] == 'COMPONENT') return _communityMediaApi.resolveCatalogImage(path);
   if (reference['kind'] == 'LISTING') return _communityMediaApi.resolveListingImage(path);
   if (path is! String || !RegExp(r'^/projects/[a-f0-9-]{36}/images/[a-f0-9-]{36}$').hasMatch(path) ||
-      !path.startsWith('/projects/${reference['id']}/images/')) return null;
+      !path.startsWith('/projects/${reference['id']}/images/')) {
+    return null;
+  }
   return Uri.parse(const String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:3000')).resolve(path).toString();
 }
 
@@ -1331,9 +1335,11 @@ class _CommunityGalleryState extends State<_CommunityGallery> {
     return ClipRRect(borderRadius: BorderRadius.circular(12), child: ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .35),
       child: FutureBuilder<Uint8List>(future: _bytes(file), builder: (ctx,snapshot) {
-        if (snapshot.hasError) return Center(child: TextButton(onPressed: () {
-          setState(() => _cache.remove(file['id']));
-        },child: Text(_tr(ctx,'Unable to load. Retry'))));
+        if (snapshot.hasError) {
+          return Center(child: TextButton(onPressed: () {
+            setState(() => _cache.remove(file['id']));
+          },child: Text(_tr(ctx,'Unable to load. Retry'))));
+        }
         final data = snapshot.data;
         if (data == null) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
         return InkWell(onTap: () => showDialog<void>(context: context, builder: (_) =>

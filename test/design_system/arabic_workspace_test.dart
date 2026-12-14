@@ -28,6 +28,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('community discovery expands on compact Arabic layouts', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {}, onProjects: () {}), 'ar'));
+    await tester.pumpAndSettle();
+    final discovery = find.text('استكشف المجتمع');
+    expect(discovery, findsOneWidget);
+    await tester.ensureVisible(discovery);
+    await tester.tap(discovery);
+    await tester.pumpAndSettle();
+    expect(find.text('البحث عن الأعضاء'), findsOneWidget);
+    expect(find.text('استكشف المجتمع'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('community discovery is visible on wide layouts', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {}, onProjects: () {}), 'en'));
+    await tester.pumpAndSettle();
+    expect(find.text('Explore the network'), findsOneWidget);
+    expect(find.text('Find members'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('AI tools support Arabic and English search terms', (tester) async {
     await tester.pumpWidget(_app(const AiToolsScreen(searchQuery: 'مخطط'), 'ar'));
     await tester.pumpAndSettle();
