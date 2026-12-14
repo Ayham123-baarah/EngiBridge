@@ -29,7 +29,9 @@ void main() {
     await tester.tap(find.text('Reply'));
     await tester.pumpAndSettle();
     expect(find.text('Replying to Student'), findsOneWidget);
-    final send = find.byTooltip('Send comment');
+    final send = find.byWidgetPredicate((widget) =>
+      widget is IconButton && widget.tooltip == 'Send comment');
+    expect(send, findsOneWidget);
     expect(tester.widget<IconButton>(send).onPressed, isNull);
     await tester.enterText(find.byType(TextField),'Design answer');
     await tester.pumpAndSettle();
