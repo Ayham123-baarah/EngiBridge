@@ -14,4 +14,10 @@ describe('community attachments', () => {
     await expect(prepareCommunityFile({originalname:'fake.png',buffer:Buffer.from('not image')})).rejects.toThrow('Invalid image');
     await expect(prepareCommunityFile({originalname:'fake.pdf',buffer:Buffer.from('not pdf')})).rejects.toThrow('Invalid PDF');
   });
+
+  it('preserves Arabic filenames transported as ASCII', async () => {
+    const filename = 'مشروع هندسي.c';
+    const file = await prepareCommunityFile({originalname:'engifile-v1-'+encodeURIComponent(filename),buffer:Buffer.from('int main() {}')});
+    expect(file.filename).toBe(filename);
+  });
 });

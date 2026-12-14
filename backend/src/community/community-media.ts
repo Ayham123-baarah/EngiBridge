@@ -11,7 +11,18 @@ export async function prepareCommunityFile(file: CommunityUpload) {
   const raw = file.buffer;
   if (!Buffer.isBuffer(raw) || !raw.length || raw.length > COMMUNITY_FILE_LIMIT)
     throw new BadRequestException('Files must be at most 5 MiB');
-  const name = file.originalname.split(/[\\/]/).pop()!.replace(/[\x00-\x1f\x7f]/g, '').trim();
+  let original = file.originalname;
+  if (original.startsWith('engifile-v1-')) {
+    try { original = decodeURIComponent(original.slice('engifile-v1-'.length)); }
+    catch { throw new BadRequestException('Invalid filename encoding'); }
+  } else {
+    // Multipart clients may send UTF-8 bytes that are parsed as Latin-1.
+    if (/[\u0080-\u00ff]/.test(original) && !/[^\u0000-\u00ff]/.test(original)) {
+      try { original = new TextDecoder('utf-8',{fatal:true}).decode(Buffer.from(original,'latin1')); }
+      catch { /* Preserve genuine Latin-1 names. */ }
+    }
+  }
+  const name = original.split(/[\\/]/).pop()!.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '').trim();
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
   if (!name || name.length > 150) throw new BadRequestException('Invalid filename');
   if (['jpg','jpeg','png','webp'].includes(ext)) {

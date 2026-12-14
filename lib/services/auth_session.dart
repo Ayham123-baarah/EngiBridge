@@ -89,7 +89,7 @@ class AuthApi {
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer $token'
       ..fields.addAll(fields)
-      ..files.addAll(files.map((file) => http.MultipartFile.fromBytes('files', file.bytes, filename: file.name)));
+      ..files.addAll(files.map((file) => http.MultipartFile.fromBytes('files', file.bytes, filename: 'engifile-v1-${Uri.encodeComponent(file.name)}')));
     return _sendJson(request, timeout: const Duration(seconds: 120));
   }
 

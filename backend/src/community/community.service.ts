@@ -191,14 +191,22 @@ export class CommunityService {
     const listingIds = ids('LISTING').filter(x => uuid.test(x));
     const catalogIds = ids('COMPONENT');
     const [projects, listings, components] = await Promise.all([
-      projectIds.length ? this.prisma.project.findMany({ where: { ...publicProject, id: { in: projectIds } }, select: { id:true, title:true } }) : [],
-      listingIds.length ? this.prisma.marketplaceListing.findMany({ where: { ...publicListing, id: { in: listingIds } }, select: { id:true, title:true } }) : [],
-      catalogIds.length ? this.prisma.catalogComponent.findMany({ where: { id: { in: catalogIds } }, select: { id:true, name:true } }) : [],
+      projectIds.length ? this.prisma.project.findMany({ where: { ...publicProject, id: { in: projectIds } },
+        select: { id:true, title:true, shortDescription:true, university:true,
+          media:{where:{type:'IMAGE',storageKey:{not:null}},orderBy:[{isCover:'desc'},{sortOrder:'asc'},{id:'asc'}],take:1,select:{id:true}} } }) : [],
+      listingIds.length ? this.prisma.marketplaceListing.findMany({ where: { ...publicListing, id: { in: listingIds } },
+        select: { id:true,title:true,description:true,priceIls:true,imageFiles:true,itemCondition:true } }) : [],
+      catalogIds.length ? this.prisma.catalogComponent.findMany({ where: { id: { in: catalogIds } },
+        select: { id:true,name:true,description:true,priceNis:true,imageUrl:true,supplierName:true } }) : [],
     ]);
-    const result = new Map<string, { kind:string; id:string; title:string }>();
-    for (const p of projects) result.set('PROJECT:'+p.id,{kind:'PROJECT',...p});
-    for (const p of listings) result.set('LISTING:'+p.id,{kind:'LISTING',...p});
-    for (const p of components) result.set('COMPONENT:'+p.id,{kind:'COMPONENT',id:p.id,title:p.name});
+    const result = new Map<string, { kind:string; id:string; title:string; description:string; imageUrl:string|null; price:string|null; detail:string }>();
+    for (const p of projects) result.set('PROJECT:'+p.id,{kind:'PROJECT',id:p.id,title:p.title,
+      description:p.shortDescription,imageUrl:p.media[0] ? '/projects/'+p.id+'/images/'+p.media[0].id : null,price:null,detail:p.university});
+    for (const p of listings) result.set('LISTING:'+p.id,{kind:'LISTING',id:p.id,title:p.title,
+      description:p.description.slice(0,300),imageUrl:p.imageFiles[0] ? '/marketplace/'+p.id+'/images/'+p.imageFiles[0] : null,
+      price:p.priceIls.toString(),detail:p.itemCondition});
+    for (const p of components) result.set('COMPONENT:'+p.id,{kind:'COMPONENT',id:p.id,title:p.name,
+      description:p.description.slice(0,300),imageUrl:p.imageUrl,price:p.priceNis?.toString() ?? null,detail:p.supplierName});
     return result;
   }
 
