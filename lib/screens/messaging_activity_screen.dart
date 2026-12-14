@@ -29,6 +29,16 @@ String notificationAge(DateTime date, DateTime now, {bool arabic = false}) {
   return '${age.inDays} day${age.inDays == 1 ? '' : 's'} ago';
 }
 
+/// Group by local calendar day, not elapsed 24-hour intervals.
+String notificationDay(DateTime? date,DateTime now,{bool arabic=false}) {
+  if(date==null)return arabic?'سابقاً':'Earlier';
+  final local=date.toLocal(),today=now.toLocal();
+  final days=DateTime.utc(today.year,today.month,today.day).difference(DateTime.utc(local.year,local.month,local.day)).inDays;
+  if(days<=0)return arabic?'اليوم':'Today';
+  if(days==1)return arabic?'أمس':'Yesterday';
+  return arabic?'سابقاً':'Earlier';
+}
+
 /// Embedded workspace view. Read state is authoritative message readAt.
 class MessagingActivityScreen extends StatefulWidget {
   const MessagingActivityScreen({super.key, required this.repository, this.realtime,
@@ -257,9 +267,19 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
     ];
     if (!widget.moderation) {
       items.sort((a,b) => ('${b['createdAt']}').compareTo('${a['createdAt']}'));
-      if ((_category == 'all' || _category == 'projects') && (!_unreadOnly || (_pendingInvitations ?? 0) > 0)) {
+      if ((_category == 'all' || _category == 'projects') && (_pendingInvitations ?? 0) > 0) {
         items.insert(0,{'activitySource':'projects'});
       }
+    }
+    final displayItems=<Map<String,dynamic>>[];
+    String? previousDay;
+    final now=DateTime.now();
+    for(final item in items){
+      if(!widget.moderation && item['activitySource']!='projects'){
+        final day=notificationDay(DateTime.tryParse('${item['createdAt']}'),now,arabic:context.isArabic);
+        if(day!=previousDay){displayItems.add({'activitySource':'heading','label':day});previousDay=day;}
+      }
+      displayItems.add(item);
     }
     if (!active) return const Center(child: EngiText('Session ended.'));
     return Padding(padding: EdgeInsets.all(widget.moderation || widget.onClose != null ? 0 : 16),
@@ -283,16 +303,18 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
               if (!widget.moderation) ...[
                 const SizedBox(height:6),
                 Row(children:[
-                  Expanded(child:DropdownButtonHideUnderline(child:DropdownButton<String>(
-                    isExpanded:true,isDense:true,value:_category,
-                    items:[for(final entry in {'all':_text('All activity','كل النشاط'),'community':_text('Community','المجتمع'),
+                  ChoiceChip(label:Text(_text('All','الكل')),selected:!_unreadOnly,
+                    showCheckmark:false,onSelected:(_)=>setState(()=>_unreadOnly=false),visualDensity:VisualDensity.compact),
+                  const SizedBox(width:6),
+                  ChoiceChip(label:const EngiText('Unread'),selected:_unreadOnly,
+                    showCheckmark:false,onSelected:(_)=>setState(()=>_unreadOnly=true),visualDensity:VisualDensity.compact),
+                  const Spacer(),
+                  PopupMenuButton<String>(tooltip:_text('Filter activity','تصفية النشاط'),
+                    icon:Icon(Icons.tune,color:_category=='all'?theme.colorScheme.onSurfaceVariant:theme.colorScheme.secondary),
+                    onSelected:(value)=>setState(()=>_category=value),
+                    itemBuilder:(ctx)=>[for(final entry in {'all':_text('All activity','كل النشاط'),'community':_text('Community','المجتمع'),
                       'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}.entries)
-                      DropdownMenuItem(value:entry.key,child:Text(entry.value,overflow:TextOverflow.ellipsis))],
-                    onChanged:(value) { if(value!=null) { setState(() => _category=value); } },
-                  ))),
-                  const SizedBox(width:8),
-                  FilterChip(label:const EngiText('Unread'),selected:_unreadOnly,
-                    onSelected:(value)=>setState(()=>_unreadOnly=value),visualDensity:VisualDensity.compact),
+                      CheckedPopupMenuItem(value:entry.key,checked:_category==entry.key,child:Text(entry.value))]),
                   if (_category != 'projects') PopupMenuButton<String>(tooltip:_text('Mark as read','تحديد كمقروء'),
                     icon:const Icon(Icons.done_all),onSelected:(value) {
                       if(value=='messages') { unawaited(_markRecentRead()); }
@@ -306,6 +328,8 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                         child:Text(_text('Mark community read','تحديد نشاط المجتمع كمقروء'))),
                     ]),
                 ]),
+                if (_category != 'all') Padding(padding:const EdgeInsets.only(top:4),child:Text(_text('Filter: ','التصفية: ')+
+                  ({'community':_text('Community','المجتمع'),'messages':_text('Messages','الرسائل'),'projects':_text('Projects','المشاريع')}[_category] ?? ''),style:theme.textTheme.labelSmall)),
                 Padding(padding:const EdgeInsets.only(top:4),child:_countLabel(
                     (_category=='all'||_category=='messages'?_items.where((r)=>r['readAt']==null).length:0)+
                     (_category=='all'||_category=='community'?_communityItems.where((r)=>r['unread']==true).length:0)+
@@ -326,9 +350,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                 const SizedBox(height: 12),
                 EngiText(_loading ? 'Loading…' : widget.moderation ? 'No open reports' : _unreadOnly ? 'You are all caught up' : 'No notifications yet'),
               ])))
-              : ListView.separated(padding: const EdgeInsets.all(12), itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 5), itemBuilder: (context, index) {
-                  final item = items[index];
+              : ListView.separated(padding: const EdgeInsets.symmetric(horizontal:10,vertical:8), itemCount: displayItems.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 2), itemBuilder: (context, index) {
+                  final item = displayItems[index];
+                  if(item['activitySource']=='heading') return Padding(padding:const EdgeInsetsDirectional.fromSTEB(8,10,8,4),child:Text(item['label'] as String,style:theme.textTheme.labelLarge?.copyWith(fontWeight:FontWeight.w700,color:theme.colorScheme.onSurfaceVariant)));
                   if (widget.moderation) {
                     return Card(child: ListTile(
                       title: Text('${item['reason']} · ${item['reportedName'] ?? item['reportedId']}'),
@@ -360,11 +385,10 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
                   return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha: .09) : theme.colorScheme.surface,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
                       side: BorderSide(color: unread ? theme.colorScheme.secondary.withValues(alpha: .35) : widget.onClose != null ? Colors.transparent : theme.colorScheme.outlineVariant)),
-                    child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                    child: ListTile(dense:true,contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                       leading: ProfileAvatar(name: sender.name, url: sender.avatarUrl, radius: 22),
-                      title: Text(sender.name, style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500)),
-                      subtitle: Text('$summary'
-                        '${date == null ? '' : ' · ${notificationAge(date, DateTime.now(), arabic: context.isArabic)}'}'),
+                      title: Text.rich(TextSpan(children:[TextSpan(text:sender.name,style:const TextStyle(fontWeight:FontWeight.w700)),TextSpan(text:' · $summary')]),maxLines:2,overflow:TextOverflow.ellipsis),
+                      subtitle: date==null?null:Text(notificationAge(date,now,arabic:context.isArabic),style:theme.textTheme.bodySmall),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         if (unread) Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
                         const SizedBox(width: 8), const Icon(Icons.chevron_right),

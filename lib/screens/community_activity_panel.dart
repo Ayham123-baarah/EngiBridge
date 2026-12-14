@@ -39,16 +39,16 @@ class CommunityActivityTile extends StatelessWidget {
     };
     return Material(color: unread ? theme.colorScheme.secondary.withValues(alpha:.09) : theme.colorScheme.surface,
       borderRadius:BorderRadius.circular(12),child:ListTile(
-        contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
+        dense:true,contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:2),
         leading:SizedBox(width:46,height:46,child:Stack(clipBehavior:Clip.none,children:[
           ProfileAvatar(name:author.name,url:author.avatarUrl,radius:21),
           PositionedDirectional(end:0,bottom:0,child:CircleAvatar(radius:10,backgroundColor:theme.colorScheme.secondary,
             foregroundColor:theme.colorScheme.onSecondary,child:Icon(icon,size:12))),
         ])),
-        title:Text(author.name,style:TextStyle(fontWeight:unread ? FontWeight.w700 : FontWeight.w500)),
+        title:Text.rich(TextSpan(children:[TextSpan(text:author.name,style:const TextStyle(fontWeight:FontWeight.w700)),TextSpan(text:' · ${_summary(context)}')]),maxLines:2,overflow:TextOverflow.ellipsis),
         subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(_summary(context)),
-          if (date != null) Text(notificationAge(date,DateTime.now(),arabic:context.isArabic),style:theme.textTheme.bodySmall),
+          if ((item['preview'] as String? ?? '').isNotEmpty) Text(item['preview'] as String,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
+          if (date != null) Text(notificationAge(date,DateTime.now(),arabic:context.isArabic),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.secondary)),
         ]),
         trailing:unread ? Icon(Icons.circle,size:9,color:theme.colorScheme.secondary) : const Icon(Icons.chevron_right),
         onTap:() async {

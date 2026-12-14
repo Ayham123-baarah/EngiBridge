@@ -73,6 +73,11 @@ const _arabic = <String, String>{
   'Post sent': 'تم إرسال المنشور', 'Post reposted': 'تمت إعادة النشر',
   'Community post': 'منشور المجتمع', 'Member posts': 'منشورات العضو',
   'Search recipients': 'البحث عن المستلمين', 'Confirm send': 'تأكيد الإرسال',
+  'Recent conversations': 'المحادثات الأخيرة', 'Search results': 'نتائج البحث', 'No matching members': 'لا يوجد أعضاء مطابقون',
+  'No recent conversations. Search for a member.': 'لا توجد محادثات حديثة. ابحث عن عضو.', 'Enter a username after @': 'أدخل اسم المستخدم بعد @',
+  'Discard changes?': 'تجاهل التغييرات؟', 'Your unsaved changes will be lost.': 'ستفقد تغييراتك غير المحفوظة.',
+  'Keep editing': 'متابعة الكتابة', 'Discard': 'تجاهل', 'Selected': 'تم اختيار', 'Sent': 'تم الإرسال',
+  'Some recipients could not receive the post. Retry to send only to the remaining recipients.': 'تعذر الإرسال لبعض المستلمين. أعد المحاولة للإرسال إلى المستلمين المتبقين فقط.',
   'Following': 'أتابعهم', 'Follow': 'متابعة', 'Unfollow': 'إلغاء المتابعة',
   'Trending topics': 'المواضيع الرائجة', 'Suggested people': 'أشخاص مقترحون',
   'No trending topics yet': 'لا توجد مواضيع رائجة بعد', 'No suggestions yet': 'لا توجد اقتراحات بعد',
@@ -215,7 +220,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   Future<void> _sendPost(String id) async {
-    final sent = await showDialog<bool>(context: context, builder: (_) => _SendPost(postId: id));
+    final sent = await showDialog<bool>(context: context, barrierDismissible:false,builder: (_) => CommunitySendPostDialog(postId: id));
     if (!mounted || !_current || sent != true) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_tr(context, 'Post sent'))));
   }
@@ -573,63 +578,113 @@ Future<void> openCommunityView(BuildContext context, {String? authorId, String? 
         }
       }))));
 
-class _SendPost extends StatefulWidget {
-  const _SendPost({required this.postId});
+class CommunitySendPostDialog extends StatefulWidget {
+  const CommunitySendPostDialog({super.key,required this.postId,this.repository});
   final String postId;
+  final MessagingRepository? repository;
   @override
-  State<_SendPost> createState() => _SendPostState();
+  State<CommunitySendPostDialog> createState() => _SendPostState();
 }
-class _SendPostState extends State<_SendPost> {
-  final _repo = MessagingRepository();
-  final _query = TextEditingController();
-  final _key = newClientMessageId();
-  List<ChatParticipant> _people = [];
-  ChatParticipant? _selected;
-  int _version = 0;
-  bool _busy = false, _loading = false, _failed = false;
+class _SendPostState extends State<CommunitySendPostDialog> {
+  late final _repo = widget.repository ?? MessagingRepository();
+  final _owner=authSession.user;
+  final _query=TextEditingController();
+  final _selected=<String,ChatParticipant>{};
+  final _keys=<String,String>{};
+  final _sent=<String>{};
+  List<ChatParticipant> _people=[];
+  Timer? _debounce;
+  int _version=0;
+  bool _busy=false,_loading=true,_failed=false,_sendFailed=false;
+  bool get _current=>mounted && identical(authSession.user,_owner);
   @override
-  void dispose() { _query.dispose(); super.dispose(); }
+  void initState(){super.initState();_search();}
+  @override
+  void dispose(){_debounce?.cancel();_query.dispose();super.dispose();}
+  void _changed(String value){
+    _debounce?.cancel();
+    _version++;
+    setState((){_people=[];_failed=false;_loading=value.trim()!='@';});
+    if(value.trim()=='@') return;
+    _debounce=Timer(const Duration(milliseconds:300),_search);
+  }
   Future<void> _search() async {
-    if (_busy) return;
-    final version = ++_version;
-    setState(() { _loading = true; _failed = false; _people = []; _selected = null; });
-    try {
-      final results = await _repo.searchRecipients(_query.text.trim());
-      if (mounted && version == _version) setState(() => _people = results);
-    } catch (_) { if (mounted && version == _version) setState(() => _failed = true); }
-    finally { if (mounted && version == _version) setState(() => _loading = false); }
+    if(_busy||!_current) return;
+    _debounce?.cancel();
+    final query=_query.text.trim();
+    final version=++_version;
+    if(query=='@'){
+      setState((){_people=[];_loading=false;_failed=false;});return;
+    }
+    setState((){_loading=true;_failed=false;});
+    try{
+      final List<ChatParticipant> results;
+      if(query.isEmpty){
+        final page=await _repo.inbox();
+        final viewer=_owner?.id;
+        results=viewer==null?[]:page.items.map((chat)=>chat.otherParticipant(viewer)).toList();
+      }else{
+        results=await _repo.searchRecipients(query);
+      }
+      if(_current&&version==_version) setState(()=>_people={for(final p in results)p.id:p}.values.toList());
+    }catch(_){if(_current&&version==_version) setState(()=>_failed=true);}
+    finally{if(_current&&version==_version) setState(()=>_loading=false);}
   }
-  Future<void> _send() async {
-    final person = _selected;
-    if (person == null || _busy) return;
-    setState(() { _busy = true; _failed = false; });
-    try {
-      final chat = await _repo.open(person.id);
-      if (!mounted) return;
-      await _repo.sendText(chat.id, clientMessageId: _key, body: communityPostMessage(widget.postId));
-      if (mounted) Navigator.pop(context, true);
-    } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
+  Future<void> _send() async{
+    if(_busy||_selected.isEmpty||!_current)return;
+    _debounce?.cancel();
+    _version++;
+    setState((){_busy=true;_loading=false;_sendFailed=false;});
+    final pending=_selected.values.toList();
+    for(final person in pending){
+      if(!_current)return;
+      try{
+        final key=_keys.putIfAbsent(person.id,newClientMessageId);
+        final chat=await _repo.open(person.id);
+        if(!_current)return;
+        await _repo.sendText(chat.id,clientMessageId:key,body:communityPostMessage(widget.postId));
+        if(!_current)return;
+        setState((){_sent.add(person.id);_selected.remove(person.id);});
+      }catch(_){if(_current)setState(()=>_sendFailed=true);}
+    }
+    if(!_current)return;
+    if(_selected.isEmpty){Navigator.pop(context,true);return;}
+    setState(()=>_busy=false);
   }
+  void _close(){if(!_busy)Navigator.pop(context,false);}
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(_tr(context, 'Send post')),
-    content: SizedBox(width: 420, height: 310, child: Column(children: [
-      TextField(controller: _query, enabled: !_busy, maxLength: 80, onSubmitted: (_) => _search(),
-        decoration: InputDecoration(counterText: '', hintText: _tr(context, 'Search recipients'),
-          suffixIcon: IconButton(onPressed: _busy ? null : _search, icon: const Icon(Icons.search)))),
-      if (_loading) const LinearProgressIndicator(),
-      if (_failed) Text(_tr(context, 'Unable to complete this action. Please retry.')),
-      Expanded(child: ListView(children: [
-        for (final person in _people) ListTile(selected: _selected?.id == person.id,
-          leading: ProfileAvatar(name: person.name, url: person.avatarUrl, radius: 18),
-          title: Text(person.name), subtitle: Text('@${person.username}'),
-          onTap: _busy ? null : () => setState(() => _selected = person)),
+  Widget build(BuildContext context)=>PopScope(canPop:!_busy,child:AlertDialog(
+    title:Row(children:[Expanded(child:Text(_tr(context,'Send post'))),
+      IconButton(tooltip:_tr(context,'Close'),onPressed:_busy?null:_close,icon:const Icon(Icons.close))]),
+    content:SizedBox(width:440,height:(MediaQuery.sizeOf(context).height*.48).clamp(180.0,360.0).toDouble(),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        TextField(controller:_query,enabled:!_busy,maxLength:80,onChanged:_changed,onSubmitted:(_)=>_search(),
+          decoration:InputDecoration(counterText:'',hintText:_tr(context,'Search recipients'),prefixIcon:const Icon(Icons.search),
+            suffixIcon:_query.text.isEmpty?null:IconButton(onPressed:_busy?null:(){_query.clear();_changed('');},icon:const Icon(Icons.close)))),
+        if(_loading)const LinearProgressIndicator(minHeight:2),
+        if(_selected.isNotEmpty) Padding(padding:const EdgeInsets.only(top:8),child:SingleChildScrollView(scrollDirection:Axis.horizontal,
+          child:Row(children:[for(final p in _selected.values) Padding(padding:const EdgeInsetsDirectional.only(end:6),child:InputChip(
+            label:Text(p.name),onDeleted:_busy?null:()=>setState(()=>_selected.remove(p.id))))]))),
+        if(_sent.isNotEmpty)Text('${_tr(context,'Sent')}: ${_sent.length}',style:Theme.of(context).textTheme.labelMedium),
+        if(_sendFailed)Text(_tr(context,'Some recipients could not receive the post. Retry to send only to the remaining recipients.'),style:Theme.of(context).textTheme.bodySmall),
+        Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(_tr(context,_query.text.trim().isEmpty?'Recent conversations':'Search results'),style:Theme.of(context).textTheme.labelLarge)),
+        Expanded(child:_failed?Center(child:TextButton(onPressed:_busy?null:_search,child:Text(_tr(context,'Unable to load. Retry')))):
+          !_loading&&_people.isEmpty?Center(child:Text(_tr(context,_query.text.trim().isEmpty?'No recent conversations. Search for a member.':_query.text.trim()=='@'?'Enter a username after @':'No matching members'),textAlign:TextAlign.center)):
+          ListView.builder(itemCount:_people.length,itemBuilder:(context,index){
+            final p=_people[index];
+            final sent=_sent.contains(p.id);
+            final selected=_selected.containsKey(p.id);
+            return ListTile(dense:true,selected:selected,leading:ProfileAvatar(name:p.name,url:p.avatarUrl,radius:19),
+              title:Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis),
+              subtitle:p.username.isEmpty?null:Text('@${p.username}',maxLines:1,overflow:TextOverflow.ellipsis),
+              trailing:Icon(sent?Icons.done_all:selected?Icons.check_circle:Icons.radio_button_unchecked,color:sent||selected?Theme.of(context).colorScheme.secondary:null),
+              onTap:_busy||sent?null:()=>setState((){if(selected){_selected.remove(p.id);}else{_selected[p.id]=p;}}));
+          })),
       ])),
-    ])),
-    actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(_tr(context, 'Cancel'))),
-      FilledButton(onPressed: _busy || _selected == null ? null : _send, child: Text(_tr(context, 'Confirm send'))),
-    ]);
+    actions:[SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_busy||_selected.isEmpty?null:_send,
+      icon:_busy?const SizedBox.square(dimension:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send_outlined),
+      label:Text(_selected.isEmpty?_tr(context,'Send'):'${_tr(context,'Send')} (${_selected.length})')))],
+  ));
 }
 
 const _referenceKinds = {'PROJECT':'Project', 'COMPONENT':'Component', 'LISTING':'Listing'};
@@ -850,11 +905,27 @@ class _ComposerState extends State<_Composer> {
       if (mounted) Navigator.pop(context, true);
     } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
   }
+  bool _confirmingClose=false;
+  bool get _dirty=>_body.text!=(widget.post?['body'] as String? ?? '')||_files.isNotEmpty||_referenceChanged||
+    _type!=(widget.post?['type'] as String? ?? (widget.shortcut=='question'?'QUESTION':'GENERAL'));
+  Future<void> _close() async {
+    if(_busy||_picking||_confirmingClose)return;
+    if(!_dirty){Navigator.pop(context);return;}
+    _confirmingClose=true;
+    final discard=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(_tr(ctx,'Discard changes?')),content:Text(_tr(ctx,'Your unsaved changes will be lost.')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(_tr(ctx,'Keep editing'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(_tr(ctx,'Discard')))]));
+    _confirmingClose=false;
+    if(mounted&&discard==true)Navigator.pop(context);
+  }
   @override
-  Widget build(BuildContext context) => PopScope(canPop:!_busy,child:AlertDialog(
+  Widget build(BuildContext context) => PopScope(canPop:false,onPopInvokedWithResult:(didPop,_) {
+    if(!didPop){unawaited(_close());}
+  },child:AlertDialog(
     title: Row(children:[
       Expanded(child:Text(_tr(context, widget.post == null ? 'Create post' : 'Edit post'))),
-      IconButton(tooltip:_tr(context,'Close'),onPressed:_busy?null:()=>Navigator.pop(context),icon:const Icon(Icons.close)),
+      IconButton(tooltip:_tr(context,'Close'),onPressed:_busy||_picking?null:_close,icon:const Icon(Icons.close)),
     ]),
     content: SizedBox(width: 600, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
@@ -879,7 +950,7 @@ class _ComposerState extends State<_Composer> {
       ]),
       const SizedBox(height:14),
       TextField(controller:_body,enabled:!_busy,autofocus:widget.shortcut==null||widget.shortcut=='question',
-        maxLength:4000,minLines:4,maxLines:10,style:Theme.of(context).textTheme.bodyLarge,
+        maxLength:4000,minLines:4,maxLines:10,style:Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize:18),
         onChanged:_bodyChanged,decoration:InputDecoration(hintText:_tr(context,'Write your thoughts'),
           hintStyle:Theme.of(context).textTheme.bodyLarge?.copyWith(color:Theme.of(context).colorScheme.onSurfaceVariant),
           filled:false,contentPadding:const EdgeInsets.symmetric(vertical:12,horizontal:2),
@@ -895,13 +966,23 @@ class _ComposerState extends State<_Composer> {
         title: Text(_reference!['title'] as String), subtitle: Text(_tr(context, _referenceKinds[_reference!['kind']] ?? 'Project')),
         trailing: IconButton(tooltip: _tr(context, 'Remove shared item'), onPressed: _busy ? null : () =>
           setState(() { _reference = null; _referenceChanged = true; }), icon: const Icon(Icons.close))),
-      for (var i = 0; i < _files.length; i++) ListTile(dense: true,
-        leading: _imageExtensions.contains(_files[i].name.split('.').last.toLowerCase())
-          ? SizedBox.square(dimension: 48, child: Image.memory(_files[i].bytes, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined)))
-          : const Icon(Icons.insert_drive_file_outlined),
-        title: Text(_files[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: IconButton(onPressed: _busy || _picking ? null : () => setState(() => _files.removeAt(i)), icon: const Icon(Icons.close))),
+      if(_files.any((f)=>_imageExtensions.contains(f.name.split('.').last.toLowerCase())))
+        LayoutBuilder(builder:(context,constraints){
+          final photos=[for(var i=0;i<_files.length;i++)if(_imageExtensions.contains(_files[i].name.split('.').last.toLowerCase()))i];
+          final width=photos.length==1?constraints.maxWidth:(constraints.maxWidth-8)/2;
+          return Wrap(spacing:8,runSpacing:8,children:[
+            for(final i in photos) SizedBox(width:width,height:photos.length==1?200:128,child:Stack(fit:StackFit.expand,children:[
+              ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.memory(_files[i].bytes,fit:BoxFit.contain,
+                errorBuilder:(_,_,_)=>const Center(child:Icon(Icons.broken_image_outlined)))),
+              PositionedDirectional(top:4,end:4,child:IconButton.filledTonal(tooltip:_tr(context,'Remove attachment?'),
+                onPressed:_busy||_picking?null:()=>setState(()=>_files.removeAt(i)),icon:const Icon(Icons.close,size:18))),
+            ])),
+          ]);
+        }),
+      for(var i=0;i<_files.length;i++) if(!_imageExtensions.contains(_files[i].name.split('.').last.toLowerCase()))
+        ListTile(dense:true,leading:const Icon(Icons.insert_drive_file_outlined),
+          title:Text(_files[i].name,maxLines:1,overflow:TextOverflow.ellipsis),
+          trailing:IconButton(tooltip:_tr(context,'Remove attachment?'),onPressed:_busy||_picking?null:()=>setState(()=>_files.removeAt(i)),icon:const Icon(Icons.close))),
       const Divider(height:20),
       Wrap(spacing: 6, runSpacing:4, children: [
         if (widget.post == null) TextButton.icon(onPressed: _busy || _picking || _files.length >= 4 ? null : () => _pick(imagesOnly: true),
@@ -915,10 +996,9 @@ class _ComposerState extends State<_Composer> {
       if (_failed) Text(_tr(context, 'Unable to complete this action. Please retry.')),
     ]))),
     actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(_tr(context, 'Cancel'))),
-      FilledButton.icon(onPressed: _canSubmit ? _submit : null,
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed: _canSubmit ? _submit : null,
         icon:_busy?const SizedBox.square(dimension:16,child:CircularProgressIndicator(strokeWidth:2)):Icon(widget.post==null?Icons.send_outlined:Icons.check),
-        label:Text(_tr(context, widget.post == null ? 'Post' : 'Save'))),
+        label:Text(_tr(context, widget.post == null ? 'Post' : 'Save')))),
     ]));
 }
 
