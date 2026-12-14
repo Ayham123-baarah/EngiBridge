@@ -1,3 +1,5 @@
+import 'community_screen.dart';
+import '../services/community_repository.dart';
 import '../l10n/engi_localization.dart';
 import 'dart:async';
 
@@ -826,6 +828,7 @@ class _MessageBubble extends StatelessWidget {
     final color = mine ? theme.colorScheme.secondary : _inboxSurface(theme);
     final ink = mine ? theme.colorScheme.onSecondary : theme.colorScheme.onSurface;
     final time = TimeOfDay.fromDateTime(message.createdAt.toLocal()).format(context);
+    final postId = message.type == ChatMessageType.text ? communityPostMessageId(message.body) : null;
     return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -848,7 +851,9 @@ class _MessageBubble extends StatelessWidget {
             ]),
             if (message.body.isNotEmpty) const SizedBox(height: 8),
           ],
-          if (message.body.isNotEmpty) Text(message.body, style: TextStyle(color: ink)),
+          if (postId != null) TextButton.icon(onPressed: () => openCommunityView(context, postId: postId),
+            icon: Icon(Icons.forum_outlined, color: ink), label: Text(context.tr('Community post'), style: TextStyle(color: ink)))
+          else if (message.body.isNotEmpty) Text(message.body, style: TextStyle(color: ink)),
           const SizedBox(height: 5),
           Row(mainAxisSize: MainAxisSize.min, children: [
             Text(time, style: theme.textTheme.labelSmall?.copyWith(color: ink.withValues(alpha: .85))),

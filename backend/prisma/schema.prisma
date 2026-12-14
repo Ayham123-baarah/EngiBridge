@@ -483,6 +483,9 @@ model CommunityPost {
   updatedAt DateTime @updatedAt
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
   comments CommunityComment[] @relation("CommunityPostComments")
+  repostOfId String? @db.Uuid
+  repostOf CommunityPost? @relation("CommunityReposts", fields: [repostOfId], references: [id], onDelete: Cascade)
+  reposts CommunityPost[] @relation("CommunityReposts")
   referenceKind String? @db.VarChar(16)
   referenceId String? @db.VarChar(128)
   attachments CommunityAttachment[]
@@ -492,6 +495,8 @@ model CommunityPost {
   @@index([createdAt, id])
   @@index([authorId, createdAt])
   @@index([type, createdAt])
+  @@unique([authorId, repostOfId])
+  @@index([repostOfId])
 }
 
 model CommunityComment {

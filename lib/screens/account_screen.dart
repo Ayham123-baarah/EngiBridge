@@ -1,3 +1,4 @@
+import 'community_profile_panel.dart';
 import 'package:flutter/material.dart';
 
 import '../design_system/design_tokens.dart';
@@ -233,38 +234,10 @@ class _AccountScreenState extends State<AccountScreen> {
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.projects)),
       const Divider(),
       ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
-        title: const EngiText('My posts'), subtitle: const EngiText('Community — in development'),
+        title: const EngiText('My posts'), subtitle: const EngiText('Manage your community contributions'),
         trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.posts)),
     ])),
   ]);
-
-  Widget _futureSection(BuildContext context, IconData icon, String title, String description) => _panel(
-    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, size: 32, color: Theme.of(context).colorScheme.secondary),
-      const SizedBox(height: 12),
-      EngiText(title, style: _heading(context)),
-      const SizedBox(height: 8),
-      EngiText(description),
-      const SizedBox(height: 12),
-      const EngiText('In development', style: TextStyle(fontWeight: FontWeight.w600)),
-    ]),
-  );
-
-  bool _deleting = false;
-
-  Future<void> _deleteSelf() async {
-    if (_deleting || widget.role == 'OWNER') return;
-    final password = await confirmAccountDeletion(context, email: widget.email, administrative: false);
-    if (!mounted || password == null || _deleting) return;
-    setState(() => _deleting = true);
-    try {
-      await authSession.deleteAccount(password);
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
-  }
 
   Widget _security(BuildContext context) => _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     EngiText('Security & sign-in', style: _heading(context)),
@@ -347,8 +320,7 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     final body = switch (_section) {
       AccountSection.overview => _overview(context),
-      AccountSection.posts => _futureSection(context, Icons.forum_outlined, 'My posts',
-        'Your community questions and contributions will appear here once the community is available.'),
+      AccountSection.posts => authSession.user == null ? const SizedBox.shrink() : CommunityProfilePanel(userId: authSession.user!.id),
       AccountSection.security => _security(context),
       AccountSection.preferences => _preferences(context),
       _ => const SizedBox.shrink(),

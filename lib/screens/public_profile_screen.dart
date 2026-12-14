@@ -1,3 +1,4 @@
+import 'community_profile_panel.dart';
 import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_notice.dart';
@@ -164,7 +165,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             repository: widget.projectsRepository,
             favorites: widget.favorites, projectFavorites: widget.projectFavorites,
             onSavedChanged: widget.onSavedChanged,
-            headerBuilder: (count, selectTab) => ProfileIdentityHeader(
+            headerBuilder: (count, selectTab) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ProfileIdentityHeader(
               name: p.name, identity: p,
               portfolioStats: ProfilePortfolioStats(projectCount: count, listingCount: p.listings.length,
                 onProjects: () => selectTab(0), onListings: () => selectTab(1)),
@@ -180,6 +181,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
                     label: const EngiText('Contact via WhatsApp')),
               ]),
+              const SizedBox(height: 12), CommunityProfilePanel(key: ValueKey(p.id), userId: p.id, session: _session),
+            ]),
             listings: ProfilePortfolioListings(profile: p, favorites: widget.favorites,
               onRefresh: _refreshListings, refreshing: _refreshing, onOpen: (id) {
               if (widget.onListing != null) {

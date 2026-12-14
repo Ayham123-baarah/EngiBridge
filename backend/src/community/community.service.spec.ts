@@ -20,7 +20,7 @@ describe('CommunityService', () => {
     const s = new CommunityService({ communityPost: { updateMany, deleteMany } } as unknown as PrismaService);
     await expect(s.edit('other', 'p', { type: 'GENERAL', body: 'text' })).rejects.toThrow('Post not found');
     await expect(s.remove('other', 'p')).rejects.toThrow('Post not found');
-    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'p', authorId: 'other' } }));
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'p', authorId: 'other', repostOfId: null } }));
     expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'p', authorId: 'other' } });
   });
   it('uses idempotent user-scoped reactions and rejects invisible posts', async () => {
@@ -53,5 +53,13 @@ describe('CommunityService', () => {
     const s = new CommunityService({ communityPost: { findFirst: vi.fn().mockResolvedValue(null), updateMany } } as unknown as PrismaService);
     await expect(s.answer('a','p',{ commentId:'c', active:true })).rejects.toThrow('Question not found');
     expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does not duplicate reposts and points to the original', async () => {
+    const findFirst = vi.fn().mockResolvedValueOnce({id:'r',authorId:'b',repostOfId:'p'}).mockResolvedValueOnce(null);
+    const upsert = vi.fn().mockResolvedValue({id:'new'});
+    const s = new CommunityService({communityPost:{findFirst,upsert}} as unknown as PrismaService);
+    await s.repost('a','r');
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({where:{authorId_repostOfId:{authorId:'a',repostOfId:'p'}}}));
   });
 });

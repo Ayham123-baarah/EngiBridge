@@ -8,9 +8,9 @@ class CommunityRepository {
   final AuthSession _session;
   static const _root = '/community/posts';
 
-  Future<Map<String, dynamic>> feed({String scope = 'all', String? type, String query = '', int page = 1}) =>
+  Future<Map<String, dynamic>> feed({String scope = 'all', String? type, String query = '', int page = 1, String? authorId, String? postId}) =>
       _session.authorizedRequest('GET', Uri(path: _root, queryParameters: {
-        'scope': scope, 'page': '$page', 'type': ?type,
+        'scope': scope, 'page': '$page', 'type': ?type, 'authorId': ?authorId, 'postId': ?postId,
         if (query.isNotEmpty) 'q': query,
       }).toString());
 
@@ -45,6 +45,13 @@ class CommunityRepository {
   Future<void> removeAttachment(String postId, String id) async {
     await _session.authorizedRequest('DELETE', '$_root/$postId/attachments/$id');
   }
+  Future<void> repost(String id) async {
+    await _session.authorizedRequest('POST', '$_root/$id/repost');
+  }
+  Future<Map<String, dynamic>> social(String id) =>
+    _session.authorizedRequest('GET', '/community/members/$id/social');
+  Future<Map<String, dynamic>> connections(String id, bool followers, {int page = 1}) =>
+    _session.authorizedRequest('GET', '/community/members/$id/${followers ? 'followers' : 'following'}?page=$page');
   Future<void> remove(String id) async {
     await _session.authorizedRequest('DELETE', '$_root/$id');
   }
@@ -70,3 +77,6 @@ class CommunityRepository {
 
 List<Map<String, dynamic>> communityItems(Map<String, dynamic> response) =>
   (response['items'] as List).map((row) => Map<String, dynamic>.from(row as Map)).toList();
+
+String communityPostMessage(String id) => 'engibridge:post:$id';
+String? communityPostMessageId(String body) => RegExp(r'^engibridge:post:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$').firstMatch(body)?.group(1);

@@ -46,4 +46,13 @@ export class CommunityController {
   attachment(@Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.attachment(id,itemId); }
   @Delete('posts/:id/attachments/:itemId')
   removeAttachment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.removeAttachment(req.user.sub,id,itemId); }
+
+  @Post('posts/:id/repost')
+  repost(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string) { return this.service.repost(req.user.sub,id); }
+  @Get('members/:id/social') @Header('Cache-Control','private, no-store')
+  social(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string) { return this.service.social(req.user.sub,id); }
+  @Get('members/:id/followers') @Header('Cache-Control','private, no-store')
+  followers(@Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.connections(id,'followers',query.page); }
+  @Get('members/:id/following') @Header('Cache-Control','private, no-store')
+  following(@Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.connections(id,'following',query.page); }
 }

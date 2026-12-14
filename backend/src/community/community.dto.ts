@@ -18,7 +18,9 @@ export class CommunityReactionDto {
 }
 export class CommunityFeedQuery {
   @IsOptional() @IsEnum(CommunityPostType) type?: CommunityPostType;
-  @IsOptional() @IsIn(['all','mine','saved','following']) scope?: 'all' | 'mine' | 'saved' | 'following';
+  @IsOptional() @IsIn(['all','mine','saved','following','forYou']) scope?: 'all' | 'mine' | 'saved' | 'following' | 'forYou';
+  @IsOptional() @IsUUID() authorId?: string;
+  @IsOptional() @IsUUID() postId?: string;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) page?: number;
 }
