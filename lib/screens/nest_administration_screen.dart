@@ -37,6 +37,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _busy = false, _reviewHistory = false, _hasMore = false;
   List<Map<String, dynamic>> _audit = [];
   final _searchController = TextEditingController();
+  final _navigationScroll = ScrollController();
   final _auditSearch = TextEditingController();
   String _auditAction = '', _auditActor = '';
   DateTimeRange? _auditRange;
@@ -79,6 +80,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _navigationScroll.dispose();
     _auditSearch.dispose();
     _imageApi.close();
     super.dispose();
@@ -799,7 +801,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height: 20),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         EngiText('Quick actions', style: Theme.of(context).textTheme.titleLarge),
-        for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), ('Manage users', 1), ('Manage categories', 3)])
+        for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), (context.isArabic ? 'مراجعة بلاغات المحتوى' : 'Review content reports', 9), ('Manage users', 1), ('Manage categories', 3)])
           ListTile(leading: Icon(_icons[action.$2]), title: EngiText(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
         ListTile(leading: const Icon(Icons.add), title: const EngiText('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
       ])),
@@ -832,16 +834,22 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
               const SizedBox(height: 14),
               Expanded(child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                child: ListView(primary: false, padding: EdgeInsets.zero, children: [
-                  for (var i = 0; i < _titles.length; i++)
-                    EngiSidebarItem(
-                      label: context.tr(_titles[i]), icon: _icons[i], selected: _tab == i,
-                      count: i == 5 ? _pendingListings.length : null,
-                      onTap: () => _navigate(i),
-                    ),
-                ]),
+                child: Scrollbar(
+                  controller: _navigationScroll,
+                  thumbVisibility: area.maxHeight < 760,
+                  child: ListView(controller: _navigationScroll, primary: false,
+                    padding: EdgeInsets.zero, children: [
+                    for (var i = 0; i < _titles.length; i++)
+                      EngiSidebarItem(
+                        label: context.tr(_titles[i]), icon: _icons[i], selected: _tab == i,
+                        count: i == 5 ? _pendingListings.length : null,
+                        onTap: () => _navigate(i),
+                      ),
+                  ]),
+                ),
               )),
-              if (area.maxHeight >= 480)
+              // Prioritize every navigation entry over the decorative footer.
+              if (area.maxHeight >= 900)
                 const Padding(padding: EdgeInsets.symmetric(vertical: 12),
                   child: EngiBridgeDecoration()),
               Divider(color: rule, height: 1),
