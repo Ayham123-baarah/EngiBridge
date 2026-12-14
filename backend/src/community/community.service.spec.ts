@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { CommunityService, communityBody, communityTags } from './community.service.js';
+import { CommunityService, communityBody, communityTags, visiblePost, visibleMember } from './community.service.js';
 
 describe('CommunityService', () => {
   it('normalizes hashtags and validates content', () => {
@@ -10,7 +10,8 @@ describe('CommunityService', () => {
   });
   it('uses the authenticated author when creating a post', async () => {
     const create = vi.fn().mockResolvedValue({ id: 'p' });
-    const s = new CommunityService({ communityPost: { create } } as unknown as PrismaService);
+    const tx = { communityPost: { create, count: vi.fn().mockResolvedValue(0) }, $queryRaw: vi.fn() };
+    const s = new CommunityService({ $transaction: (fn: (value: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService);
     await s.create('u', { type: 'QUESTION', body: ' #FPGA ' });
     expect(create).toHaveBeenCalledWith({ data: { authorId: 'u', type: 'QUESTION', body: '#FPGA', tags: ['fpga'] }, select: { id: true } });
   });
@@ -20,7 +21,7 @@ describe('CommunityService', () => {
     const s = new CommunityService({ communityPost: { updateMany, deleteMany } } as unknown as PrismaService);
     await expect(s.edit('other', 'p', { type: 'GENERAL', body: 'text' })).rejects.toThrow('Post not found');
     await expect(s.remove('other', 'p')).rejects.toThrow('Post not found');
-    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'p', authorId: 'other', repostOfId: null } }));
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'p', authorId: 'other', repostOfId: null, hiddenAt: null } }));
     expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'p', authorId: 'other' } });
   });
   it('uses idempotent user-scoped reactions and rejects invisible posts', async () => {
@@ -58,8 +59,39 @@ describe('CommunityService', () => {
   it('does not duplicate reposts and points to the original', async () => {
     const findFirst = vi.fn().mockResolvedValueOnce({id:'r',authorId:'b',repostOfId:'p'}).mockResolvedValueOnce(null);
     const upsert = vi.fn().mockResolvedValue({id:'new'});
-    const s = new CommunityService({communityPost:{findFirst,upsert}} as unknown as PrismaService);
+    const tx = { communityPost: { upsert, count: vi.fn().mockResolvedValue(0) }, $queryRaw: vi.fn() };
+    const s = new CommunityService({communityPost:{findFirst}, $transaction: (fn: (value: typeof tx) => unknown) => fn(tx)} as unknown as PrismaService);
     await s.repost('a','r');
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({where:{authorId_repostOfId:{authorId:'a',repostOfId:'p'}}}));
+  });
+
+  it('denies report administration to ordinary users', async () => {
+    const s = new CommunityService({} as PrismaService);
+    await expect(s.reports('USER')).rejects.toThrow('Moderator required');
+    await expect(s.resolve('u','USER','r',{action:'HIDE'})).rejects.toThrow('Moderator required');
+  });
+  it('limits post creation before writing', async () => {
+    const create = vi.fn();
+    const tx = { communityPost: { create, count: vi.fn().mockResolvedValue(5) }, $queryRaw: vi.fn() };
+    const s = new CommunityService({$transaction: (fn: (value: typeof tx) => unknown) => fn(tx)} as unknown as PrismaService);
+    await expect(s.create('u',{type:'GENERAL',body:'test'})).rejects.toThrow('Too many submissions');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('filters hidden posts and both directions of community blocks', () => {
+    expect(visibleMember('u')).toMatchObject({
+      communityBlocks: { none: { blockedId: 'u' } },
+      communityBlockedBy: { none: { blockerId: 'u' } },
+    });
+    expect(visiblePost('u')).toMatchObject({ hiddenAt: null, author: visibleMember('u'),
+      OR: [{repostOfId:null},{repostOf:{hiddenAt:null,author:visibleMember('u')}}] });
+  });
+  it('rejects self-report and does not create a report for invisible content', async () => {
+    const findFirst = vi.fn().mockResolvedValueOnce({authorId:'u'}).mockResolvedValueOnce(null);
+    const upsert = vi.fn();
+    const s = new CommunityService({communityPost:{findFirst},communityReport:{upsert}} as unknown as PrismaService);
+    await expect(s.report('u','POST','p',{reason:'SPAM'})).rejects.toThrow('Cannot report your own content');
+    await expect(s.report('u','POST','p',{reason:'SPAM'})).rejects.toThrow('Content not found');
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

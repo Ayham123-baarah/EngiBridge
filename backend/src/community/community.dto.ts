@@ -40,3 +40,11 @@ export class CommunityReferenceQuery {
   @IsIn(['PROJECT','COMPONENT','LISTING']) kind!: string;
   @IsString() @MaxLength(100) q!: string;
 }
+
+export class CommunityReportDto {
+  @IsIn(['SPAM','HARASSMENT','FRAUD','OTHER']) reason!: string;
+  @IsOptional() @IsString() @MaxLength(500) detail?: string;
+}
+export class CommunityResolveDto {
+  @IsIn(['DISMISS','HIDE']) action!: 'DISMISS' | 'HIDE';
+}

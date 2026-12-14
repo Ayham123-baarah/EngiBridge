@@ -57,6 +57,9 @@ model User {
   communityReactions CommunityReaction[]
   communityFollowing CommunityFollow[] @relation("CommunityFollower")
   communityFollowers CommunityFollow[] @relation("CommunityFollowed")
+  communityBlocks CommunityBlock[] @relation("CommunityBlocker")
+  communityBlockedBy CommunityBlock[] @relation("CommunityBlocked")
+  communityReports CommunityReport[]
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 }
@@ -474,6 +477,7 @@ enum CommunityReactionType {
 }
 
 model CommunityPost {
+  hiddenAt DateTime?
   id String @id @default(uuid()) @db.Uuid
   authorId String @db.Uuid
   type CommunityPostType @default(GENERAL)
@@ -500,6 +504,7 @@ model CommunityPost {
 }
 
 model CommunityComment {
+  hiddenAt DateTime?
   id String @id @default(uuid()) @db.Uuid
   postId String @db.Uuid
   authorId String @db.Uuid
@@ -548,4 +553,31 @@ model CommunityAttachment {
   createdAt DateTime @default(now())
   post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
   @@index([postId, createdAt])
+}
+
+model CommunityBlock {
+  blockerId String @db.Uuid
+  blockedId String @db.Uuid
+  createdAt DateTime @default(now())
+  blocker User @relation("CommunityBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("CommunityBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model CommunityReport {
+  id String @id @default(uuid()) @db.Uuid
+  reporterId String @db.Uuid
+  targetKind String @db.VarChar(12)
+  targetId String @db.Uuid
+  reason String @db.VarChar(40)
+  detail String @default("") @db.VarChar(500)
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+  resolvedBy String? @db.Uuid
+  resolution String? @db.VarChar(20)
+  reporter User @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  @@unique([reporterId, targetKind, targetId])
+  @@index([resolvedAt, createdAt])
+  @@index([targetKind, targetId])
 }

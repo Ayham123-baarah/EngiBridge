@@ -1,3 +1,4 @@
+import 'admin_community_reports.dart';
 import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,7 +29,7 @@ class NestAdministrationScreen extends StatefulWidget {
 class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _loading = false;
   String? _error;
-  int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0;
+  int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0, _communityReportRevision = 0;
   String _search = '';
   String _role = 'All roles', _status = 'All statuses';
   int? _category;
@@ -349,9 +350,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
-  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Chat reports', 'Project reviews'];
+  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Chat reports', 'Project reviews', 'Community reports'];
   static const _icons = [Icons.dashboard_outlined, Icons.people_outline, Icons.memory,
-    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined];
+    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined, Icons.forum_outlined];
 
   void _navigate(int index) {
     if (_busy || _loading) return;
@@ -872,7 +873,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           IconButton(tooltip: 'Refresh administration',
             onPressed: _loading || _busy ? null : _tab == 7
                 ? () => setState(() => _reportRevision++) : _tab == 8
-                ? () => setState(() => _projectReviewRevision++) : _reload,
+                ? () => setState(() => _projectReviewRevision++) : _tab == 9
+                ? () => setState(() => _communityReportRevision++) : _reload,
             icon: const Icon(Icons.refresh)),
         ]),
         const SizedBox(height: 6),
@@ -887,7 +889,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           4 => _groupsView(true), 5 => _reviewView(), 7 => SizedBox(height: 560,
             child: MessagingActivityScreen(repository: MessagingRepository(), moderation: true,
               key: ValueKey(_reportRevision))),
-          8 => AdminProjectReviews(refreshVersion: _projectReviewRevision), _ => _auditView(),
+          8 => AdminProjectReviews(refreshVersion: _projectReviewRevision),
+          9 => AdminCommunityReports(key: ValueKey(_communityReportRevision)), _ => _auditView(),
         }),
       ]);
       return Row(children: [

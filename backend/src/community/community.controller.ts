@@ -3,7 +3,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { COMMUNITY_FILE_LIMIT, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
+import { CommunityReportDto, CommunityResolveDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
 import { CommunityService } from './community.service.js';
 
 type Actor = Request & { user: { sub: string; role: string } };
@@ -22,7 +22,7 @@ export class CommunityController {
   @Put('posts/:id/reaction')
   react(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReactionDto) { return this.service.react(req.user.sub, id, body); }
   @Get('posts/:id/comments') @Header('Cache-Control', 'private, no-store')
-  comments(@Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.comments(id, query.page); }
+  comments(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.comments(req.user.sub,id, query.page); }
   @Post('posts/:id/comments')
   comment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityCommentDto) { return this.service.comment(req.user.sub, id, body); }
   @Delete('comments/:id')
@@ -43,7 +43,7 @@ export class CommunityController {
   @Get('references') @Header('Cache-Control', 'private, no-store')
   references(@Query() query: CommunityReferenceQuery) { return this.service.searchReferences(query.kind, query.q); }
   @Get('posts/:id/attachments/:itemId') @Header('Cache-Control', 'private, no-store')
-  attachment(@Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.attachment(id,itemId); }
+  attachment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.attachment(req.user.sub,id,itemId); }
   @Delete('posts/:id/attachments/:itemId')
   removeAttachment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) { return this.service.removeAttachment(req.user.sub,id,itemId); }
 
@@ -52,7 +52,20 @@ export class CommunityController {
   @Get('members/:id/social') @Header('Cache-Control','private, no-store')
   social(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string) { return this.service.social(req.user.sub,id); }
   @Get('members/:id/followers') @Header('Cache-Control','private, no-store')
-  followers(@Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.connections(id,'followers',query.page); }
+  followers(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.connections(req.user.sub,id,'followers',query.page); }
   @Get('members/:id/following') @Header('Cache-Control','private, no-store')
-  following(@Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.connections(id,'following',query.page); }
+  following(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Query() query: CommunityPageQuery) { return this.service.connections(req.user.sub,id,'following',query.page); }
+
+  @Put('members/:id/block')
+  block(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityFollowDto) { return this.service.block(req.user.sub,id,body.active); }
+  @Get('blocked') @Header('Cache-Control','private, no-store')
+  blocked(@Req() req: Actor, @Query() query: CommunityPageQuery) { return this.service.blocked(req.user.sub,query.page); }
+  @Post('posts/:id/report')
+  reportPost(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) { return this.service.report(req.user.sub,'POST',id,body); }
+  @Post('comments/:id/report')
+  reportComment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) { return this.service.report(req.user.sub,'COMMENT',id,body); }
+  @Get('reports') @Header('Cache-Control','private, no-store')
+  reports(@Req() req: Actor) { return this.service.reports(req.user.role); }
+  @Patch('reports/:id')
+  resolve(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityResolveDto) { return this.service.resolve(req.user.sub,req.user.role,id,body); }
 }

@@ -47,6 +47,12 @@ const _arabic = <String, String>{
   'Remove attachment?': 'إزالة المرفق؟', 'Open image': 'فتح الصورة',
   'Up to 4 files, 5 MiB each': 'حتى ٤ ملفات، ٥ ميبيبايت لكل ملف',
   'Member not found': 'لم يتم العثور على العضو', 'Remove shared item': 'إزالة العنصر المشارك',
+  'Report post': 'الإبلاغ عن المنشور', 'Report comment': 'الإبلاغ عن التعليق',
+  'Block member': 'حظر العضو', 'Blocked members': 'الأعضاء المحظورون',
+  'Unblock': 'إلغاء الحظر', 'Block': 'حظر', 'Report': 'إبلاغ',
+  'Report sent': 'تم إرسال البلاغ', 'Reason': 'السبب', 'Additional details': 'تفاصيل إضافية',
+  'Spam': 'محتوى مزعج', 'Harassment': 'إساءة', 'Fraud': 'احتيال', 'Other': 'أخرى',
+  'Block this member?': 'حظر هذا العضو؟', 'No blocked members': 'لا يوجد أعضاء محظورون',
   'For you': 'لك', 'Repost': 'إعادة نشر', 'Reposted': 'أعاد النشر',
   'Open original post': 'فتح المنشور الأصلي', 'Send post': 'إرسال المنشور',
   'Post sent': 'تم إرسال المنشور', 'Post reposted': 'تمت إعادة النشر',
@@ -187,6 +193,30 @@ class _CommunityScreenState extends State<CommunityScreen> {
     finally { if (_current) setState(() => _mutating = false); }
   }
 
+  Future<void> _block(String id) async {
+    if (_mutating) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(_tr(ctx, 'Block this member?')),
+      content: Text(ctx.isArabic ? 'لن تظهر منشوراتكما لبعضكما في المجتمع، وستلغى المتابعة بينكما.' :
+        'Your community posts will be hidden from each other and mutual follows will be removed.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_tr(ctx, 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_tr(ctx, 'Block'))),
+      ]));
+    if (!_current || confirmed != true || _mutating) return;
+    setState(() => _mutating = true);
+    try {
+      await _repo.block(id, true);
+      if (_current) await Future.wait([_load(), _discover()]);
+    } catch (_) { _error(); }
+    finally { if (_current) setState(() => _mutating = false); }
+  }
+
+  Future<void> _blocked() async {
+    await showDialog<void>(context: context, builder: (_) => _BlockedMembers(repository: _repo));
+    if (_current) await Future.wait([_load(), _discover()]);
+  }
+
   Future<void> _repost(String id) async {
     if (_mutating || !_current) return;
     setState(() => _mutating = true);
@@ -293,6 +323,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ]))),
           if (!mine) TextButton(onPressed: _mutating ? null : () => _follow(author.id, post['followingAuthor'] != true),
             child: Text(_tr(context, post['followingAuthor'] == true ? 'Unfollow' : 'Follow'))),
+          if (!mine) PopupMenuButton<String>(onSelected: (value) {
+            if (value == 'report') {
+              _reportContent(context, _repo, 'posts', post['id'] as String);
+            } else { _block(author.id); }
+          }, itemBuilder: (ctx) => [
+            PopupMenuItem(value: 'report', child: Text(_tr(ctx, 'Report post'))),
+            PopupMenuItem(value: 'block', child: Text(_tr(ctx, 'Block member'))),
+          ]),
           if (mine) PopupMenuButton<String>(onSelected: (value) {
             if (value == 'edit') { _compose(post); } else { _delete(post['id'] as String); }
           }, itemBuilder: (ctx) => [
@@ -356,10 +394,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   Widget _side() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    if (widget.onFindPeople != null || widget.onProjects != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_tr(context, 'Explore the network'), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
       if (widget.onFindPeople != null) TextButton.icon(onPressed: widget.onFindPeople, icon: const Icon(Icons.people_outline), label: Text(_tr(context, 'Find members'))),
+      TextButton.icon(onPressed: _blocked, icon: const Icon(Icons.block), label: Text(_tr(context, 'Blocked members'))),
       if (widget.onProjects != null) TextButton.icon(onPressed: widget.onProjects, icon: const Icon(Icons.account_tree_outlined), label: Text(_tr(context, 'Explore projects'))),
     ]))),
     const SizedBox(height: 12),
@@ -876,7 +915,9 @@ class _CommentsState extends State<_Comments> {
                   ]),
                 ]),
                 trailing: author.id == widget.viewer ? IconButton(tooltip: _tr(context, 'Delete'),
-                  onPressed: _busy ? null : () => _mutate(id: row['id'] as String), icon: const Icon(Icons.delete_outline)) : null));
+                  onPressed: _busy ? null : () => _mutate(id: row['id'] as String), icon: const Icon(Icons.delete_outline)) :
+                  IconButton(tooltip: _tr(context, 'Report comment'), onPressed: _busy ? null :
+                    () => _reportContent(context, widget.repository, 'comments', row['id'] as String), icon: const Icon(Icons.flag_outlined))));
           }),
           if (_more) TextButton(onPressed: _loading ? null : () => _load(more: true), child: Text(_tr(context, 'Load more'))),
         ])),
@@ -891,4 +932,104 @@ class _CommentsState extends State<_Comments> {
       TextButton(onPressed: _busy ? null : () => Navigator.pop(context, _changed), child: Text(_tr(context, 'Close'))),
       FilledButton(onPressed: _busy || _loading || _body.text.trim().isEmpty ? null : () => _mutate(), child: Text(_tr(context, 'Send'))),
     ]);
+}
+
+Future<void> _reportContent(BuildContext context, CommunityRepository repository, String kind, String id) async {
+  final sent = await showDialog<bool>(context: context, builder: (_) => _ReportContent(repository: repository, kind: kind, id: id));
+  if (context.mounted && sent == true) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(_tr(context, 'Report sent'))));
+  }
+}
+
+class _ReportContent extends StatefulWidget {
+  const _ReportContent({required this.repository, required this.kind, required this.id});
+  final CommunityRepository repository;
+  final String kind, id;
+  @override
+  State<_ReportContent> createState() => _ReportContentState();
+}
+class _ReportContentState extends State<_ReportContent> {
+  final _detail = TextEditingController();
+  String _reason = 'SPAM';
+  bool _busy = false, _failed = false;
+  @override
+  void dispose() { _detail.dispose(); super.dispose(); }
+  Future<void> _send() async {
+    if (_busy) return;
+    setState(() { _busy = true; _failed = false; });
+    try {
+      await widget.repository.report(widget.kind, widget.id, _reason, _detail.text.trim());
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) { if (mounted) setState(() { _busy = false; _failed = true; }); }
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_tr(context, widget.kind == 'posts' ? 'Report post' : 'Report comment')),
+    content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButtonFormField<String>(initialValue: _reason, isExpanded: true,
+        decoration: InputDecoration(labelText: _tr(context, 'Reason')),
+        items: const {'SPAM':'Spam','HARASSMENT':'Harassment','FRAUD':'Fraud','OTHER':'Other'}.entries.map((e) =>
+          DropdownMenuItem(value: e.key, child: Text(_tr(context,e.value)))).toList(),
+        onChanged: _busy ? null : (value) => setState(() => _reason = value ?? 'SPAM')),
+      const SizedBox(height: 12),
+      TextField(controller: _detail, enabled: !_busy, maxLength: 500, maxLines: 3,
+        decoration: InputDecoration(labelText: _tr(context, 'Additional details'))),
+      if (_failed) Text(_tr(context, 'Unable to complete this action. Please retry.')),
+    ])),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(_tr(context,'Cancel'))),
+      FilledButton(onPressed: _busy ? null : _send, child: Text(_tr(context,'Report'))),
+    ]);
+}
+
+class _BlockedMembers extends StatefulWidget {
+  const _BlockedMembers({required this.repository});
+  final CommunityRepository repository;
+  @override
+  State<_BlockedMembers> createState() => _BlockedMembersState();
+}
+class _BlockedMembersState extends State<_BlockedMembers> {
+  final _people = <ChatParticipant>[];
+  int _page = 0;
+  bool _loading = false, _more = false, _failed = false, _busy = false;
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load({bool reset = false}) async {
+    if (_loading) return;
+    setState(() { _loading = true; _failed = false; if (reset) { _page = 0; _people.clear(); } });
+    try {
+      final result = await widget.repository.blocked(page: _page + 1);
+      if (!mounted) return;
+      setState(() {
+        _people.addAll(communityItems(result).map(ChatParticipant.fromJson));
+        _page++; _more = result['hasMore'] == true;
+      });
+    } catch (_) { if (mounted) setState(() => _failed = true); }
+    finally { if (mounted) setState(() => _loading = false); }
+  }
+  Future<void> _unblock(String id) async {
+    if (_busy || _loading) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repository.block(id, false);
+      if (mounted) await _load(reset: true);
+    } catch (_) { if (mounted) setState(() => _failed = true); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_tr(context,'Blocked members')),
+    content: SizedBox(width: 440, height: 340, child: Column(children: [
+      if (_loading) const LinearProgressIndicator(),
+      if (_failed) TextButton(onPressed: () => _load(reset: true), child: Text(_tr(context,'Unable to load. Retry'))),
+      Expanded(child: ListView(children: [
+        if (!_loading && !_failed && _people.isEmpty) Text(_tr(context,'No blocked members')),
+        for (final person in _people) ListTile(
+          leading: ProfileAvatar(name: person.name,url: person.avatarUrl,radius: 18),
+          title: Text(person.name), subtitle: Text('@${person.username}'),
+          trailing: TextButton(onPressed: _busy || _loading ? null : () => _unblock(person.id), child: Text(_tr(context,'Unblock')))),
+        if (_more && !_failed) TextButton(onPressed: _loading || _busy ? null : () => _load(), child: Text(_tr(context,'Load more'))),
+      ])),
+    ])),
+    actions: [TextButton(onPressed: () => Navigator.pop(context),child: Text(_tr(context,'Close')))]);
 }

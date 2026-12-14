@@ -1,8 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { prepareCommunityFile, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto } from './community.dto.js';
+import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto, CommunityReportDto, CommunityResolveDto } from './community.dto.js';
 
 const active = { status: 'ACTIVE', emailVerifiedAt: { not: null } } as const;
 const authorSelect = { id: true, name: true, username: true, major: true,
@@ -19,6 +19,14 @@ export function communityBody(raw: string, max: number) {
 export function communityTags(body: string) {
   return [...new Set(Array.from(body.matchAll(/#([\p{L}\p{N}_]{1,40})/gu), m => m[1].toLowerCase()))].slice(0, 12);
 }
+export function visibleMember(actor: string): Prisma.UserWhereInput {
+  return { ...active, communityBlocks: { none: { blockedId: actor } }, communityBlockedBy: { none: { blockerId: actor } } };
+}
+export function visiblePost(actor: string): Prisma.CommunityPostWhereInput {
+  return { hiddenAt: null, author: visibleMember(actor), OR: [
+    { repostOfId: null }, { repostOf: { hiddenAt: null, author: visibleMember(actor) } },
+  ] };
+}
 const limit = 20;
 const attachmentSelect = { id: true, filename: true, mime: true, size: true } as const;
 const publicProject = { status: 'APPROVED', archivedAt: null, owner: active, category: { active: true } } as const;
@@ -33,7 +41,7 @@ export class CommunityService {
     const literal = q.replace(/[\\%_]/g, '\\$&');
     const page = query.page ?? 1;
     const where: Prisma.CommunityPostWhereInput = {
-      AND: [{ OR: [{ repostOfId: null }, { repostOf: { author: active } }] }],
+      AND: [visiblePost(actor)],
       ...(query.authorId ? { authorId: query.authorId } : {}),
       ...(query.postId ? { id: query.postId } : {}),
       author: { ...active, ...(query.scope === 'following' ? { communityFollowers: { some: { followerId: actor } } } : {}) },
@@ -49,13 +57,13 @@ export class CommunityService {
     const rows = await this.prisma.communityPost.findMany({
       where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: personalized ? 0 : (page - 1) * limit, take: personalized ? 200 : limit + 1,
       include: { repostOf: { select: { id:true, body:true, author: { select:authorSelect }, _count:{select:{attachments:true}} } }, attachments: { select: attachmentSelect, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }, author: { select: { ...authorSelect, communityFollowers: { where: { followerId: actor }, select: { followerId: true } } } }, reactions: { where: { userId: actor }, select: { type: true } },
-        _count: { select: { comments: { where: { author: active } },
-          reactions: { where: { type: { not: 'SAVE' }, user: active } } } } },
+        _count: { select: { comments: { where: { hiddenAt: null, author: visibleMember(actor) } },
+          reactions: { where: { type: { not: 'SAVE' }, user: visibleMember(actor) } } } } },
     });
     if (personalized) {
       const viewer = await this.prisma.user.findUnique({ where:{id:actor}, select:{skills:true,major:true} });
       const interests = new Set((viewer?.skills ?? []).flatMap(s => s.toLowerCase().split(/[^\p{L}\p{N}_]+/u)).filter(Boolean));
-      const history = await this.prisma.communityReaction.findMany({ where:{userId:actor,post:{author:active}}, orderBy:{createdAt:'desc'},take:30,select:{post:{select:{tags:true}}} });
+      const history = await this.prisma.communityReaction.findMany({ where:{userId:actor,post:visiblePost(actor)}, orderBy:{createdAt:'desc'},take:30,select:{post:{select:{tags:true}}} });
       for (const reaction of history) for (const tag of reaction.post.tags) interests.add(tag);
       const score = (row: typeof rows[number]) => (row.author.communityFollowers.length ? 3 : 0) + (viewer?.major && row.author.major.toLowerCase() === viewer.major.toLowerCase() ? 2 : 0) + row.tags.filter(tag => interests.has(tag)).length * 3;
       rows.sort((a,b) => score(b)-score(a));
@@ -76,14 +84,14 @@ export class CommunityService {
     if (files.length > COMMUNITY_FILE_COUNT) throw new BadRequestException('Too many attachments');
     const reference = await this.referenceFields(dto);
     const attachments = await Promise.all(files.map(prepareCommunityFile));
-    return this.prisma.communityPost.create({ data: { authorId: actor, type: dto.type, body, tags: communityTags(body),
-      ...reference, ...(attachments.length ? { attachments: { create: attachments } } : {}) }, select: { id: true } });
+    return this.limited(actor, 'post', tx => tx.communityPost.create({ data: { authorId: actor, type: dto.type, body, tags: communityTags(body),
+      ...reference, ...(attachments.length ? { attachments: { create: attachments } } : {}) }, select: { id: true } }));
   }
 
   async edit(actor: string, id: string, dto: CommunityPostDto) {
     const body = communityBody(dto.body, 4000);
     const reference = await this.referenceFields(dto);
-    const result = await this.prisma.communityPost.updateMany({ where: { id, authorId: actor, repostOfId: null },
+    const result = await this.prisma.communityPost.updateMany({ where: { id, authorId: actor, repostOfId: null, hiddenAt: null },
       data: { body, type: dto.type, tags: communityTags(body), ...reference, ...(dto.type !== 'QUESTION' ? { acceptedCommentId: null } : {}) } });
     if (!result.count) throw new NotFoundException('Post not found');
     return { updated: true };
@@ -95,37 +103,37 @@ export class CommunityService {
     return { deleted: true };
   }
 
-  private async requirePost(id: string) {
-    if (!await this.prisma.communityPost.findFirst({ where: { id, author: active, OR: [{ repostOfId: null }, { repostOf: { author: active } }] }, select: { id: true } }))
+  private async requirePost(actor: string, id: string) {
+    if (!await this.prisma.communityPost.findFirst({ where: { id, ...visiblePost(actor) }, select: { id: true } }))
       throw new NotFoundException('Post not found');
   }
 
   async react(actor: string, id: string, dto: CommunityReactionDto) {
-    await this.requirePost(id);
+    await this.requirePost(actor, id);
     const key = { postId: id, userId: actor, type: dto.type };
     if (dto.active) await this.prisma.communityReaction.upsert({ where: { postId_userId_type: key }, create: key, update: {} });
     else await this.prisma.communityReaction.deleteMany({ where: key });
     return { active: dto.active };
   }
 
-  async comments(id: string, page = 1) {
-    const post = await this.prisma.communityPost.findFirst({ where: { id, author: active }, select: { acceptedCommentId: true } });
+  async comments(actor: string, id: string, page = 1) {
+    const post = await this.prisma.communityPost.findFirst({ where: { id, ...visiblePost(actor) }, select: { acceptedCommentId: true } });
     if (!post) throw new NotFoundException('Post not found');
-    const rows = await this.prisma.communityComment.findMany({ where: { postId: id, author: active },
+    const rows = await this.prisma.communityComment.findMany({ where: { postId: id, hiddenAt: null, author: visibleMember(actor) },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit + 1,
-      include: { author: { select: authorSelect }, parent: { select: { author: { select: { username: true, status: true, emailVerifiedAt: true } } } } } });
+      include: { author: { select: authorSelect }, parent: { select: { hiddenAt: true, author: { select: { username: true, status: true, emailVerifiedAt: true, communityBlocks: { where: { blockedId: actor }, select: { blockedId:true } }, communityBlockedBy: { where: { blockerId: actor }, select: { blockerId:true } } } } } } } });
     return { items: rows.slice(0, limit).map(({ author, parent, ...comment }) => ({ ...comment, author: presentAuthor(author),
-      parentUsername: parent?.author.status === 'ACTIVE' && parent.author.emailVerifiedAt ? parent.author.username : null,
+      parentUsername: parent?.hiddenAt === null && parent.author.status === 'ACTIVE' && parent.author.emailVerifiedAt && !parent.author.communityBlocks.length && !parent.author.communityBlockedBy.length ? parent.author.username : null,
       accepted: comment.id === post.acceptedCommentId })), hasMore: rows.length > limit };
   }
 
   async comment(actor: string, id: string, dto: CommunityCommentDto) {
-    await this.requirePost(id);
+    await this.requirePost(actor, id);
     const body = communityBody(dto.body, 2000);
-    if (dto.parentId && !await this.prisma.communityComment.findFirst({ where: { id: dto.parentId, postId: id, author: active }, select: { id: true } })) {
+    if (dto.parentId && !await this.prisma.communityComment.findFirst({ where: { id: dto.parentId, postId: id, hiddenAt: null, author: visibleMember(actor) }, select: { id: true } })) {
       throw new NotFoundException('Comment not found');
     }
-    return this.prisma.communityComment.create({ data: { postId: id, authorId: actor, body, parentId: dto.parentId }, select: { id: true } });
+    return this.limited(actor, 'comment', tx => tx.communityComment.create({ data: { postId: id, authorId: actor, body, parentId: dto.parentId }, select: { id: true } }));
   }
 
   async deleteComment(actor: string, id: string) {
@@ -141,16 +149,16 @@ export class CommunityService {
       await this.prisma.communityFollow.deleteMany({ where: key });
       return { active: false };
     }
-    if (!await this.prisma.user.findFirst({ where: { id, ...active }, select: { id: true } }))
+    if (!await this.prisma.user.findFirst({ where: { id, ...visibleMember(actor) }, select: { id: true } }))
       throw new NotFoundException('Member not found');
     await this.prisma.communityFollow.upsert({ where: { followerId_followedId: key }, create: key, update: {} });
     return { active: true };
   }
 
   async answer(actor: string, id: string, dto: CommunityAnswerDto) {
-    const post = await this.prisma.communityPost.findFirst({ where: { id, authorId: actor, type: 'QUESTION' }, select: { id: true } });
+    const post = await this.prisma.communityPost.findFirst({ where: { id, authorId: actor, type: 'QUESTION', hiddenAt: null }, select: { id: true } });
     if (!post) throw new NotFoundException('Question not found');
-    if (dto.active && !await this.prisma.communityComment.findFirst({ where: { id: dto.commentId, postId: id, parentId: null, author: active }, select: { id: true } }))
+    if (dto.active && !await this.prisma.communityComment.findFirst({ where: { id: dto.commentId, postId: id, parentId: null, hiddenAt: null, author: visibleMember(actor) }, select: { id: true } }))
       throw new NotFoundException('Answer not found');
     const result = await this.prisma.communityPost.updateMany({
       where: { id, authorId: actor, type: 'QUESTION', ...(dto.active ? {} : { acceptedCommentId: dto.commentId }) },
@@ -162,9 +170,9 @@ export class CommunityService {
   async discover(actor: string) {
     const viewer = await this.prisma.user.findUnique({ where: { id: actor }, select: { major: true, university: true, skills: true } });
     const [posts, candidates] = await Promise.all([
-      this.prisma.communityPost.findMany({ where: { author: active, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } },
+      this.prisma.communityPost.findMany({ where: { ...visiblePost(actor), createdAt: { gte: new Date(Date.now() - 7 * 86400000) } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 500, select: { tags: true } }),
-      this.prisma.user.findMany({ where: { ...active, id: { not: actor }, communityFollowers: { none: { followerId: actor } } },
+      this.prisma.user.findMany({ where: { ...visibleMember(actor), id: { not: actor }, communityFollowers: { none: { followerId: actor } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100,
         select: { ...authorSelect, university: true, skills: true } }),
     ]);
@@ -213,8 +221,8 @@ export class CommunityService {
     return { items: (await this.prisma.catalogComponent.findMany({ where:{name:contains}, orderBy:{name:'asc'}, take:20,select:{id:true,name:true} })).map(p=>({id:p.id,title:p.name,kind})) };
   }
 
-  async attachment(id: string, itemId: string) {
-    const file = await this.prisma.communityAttachment.findFirst({ where: { id:itemId, postId:id, post:{author:active} },
+  async attachment(actor: string, id: string, itemId: string) {
+    const file = await this.prisma.communityAttachment.findFirst({ where: { id:itemId, postId:id, post:visiblePost(actor) },
       select:{filename:true,mime:true,size:true,bytes:true} });
     if (!file) throw new NotFoundException('Attachment unavailable');
     const { bytes, ...meta } = file;
@@ -228,34 +236,111 @@ export class CommunityService {
   }
 
   async repost(actor: string, id: string) {
-    const original = await this.prisma.communityPost.findFirst({ where: { id, author:active, OR:[{repostOfId:null},{repostOf:{author:active}}] }, select:{id:true,authorId:true,repostOfId:true} });
+    const original = await this.prisma.communityPost.findFirst({ where: { id, ...visiblePost(actor) }, select:{id:true,authorId:true,repostOfId:true} });
     if (!original) throw new NotFoundException('Post not found');
     const source = original.repostOfId ?? original.id;
     if (await this.prisma.communityPost.findFirst({ where:{id:source,authorId:actor},select:{id:true} }))
       throw new BadRequestException('Cannot repost your own post');
-    return this.prisma.communityPost.upsert({ where:{authorId_repostOfId:{authorId:actor,repostOfId:source}},
-      create:{authorId:actor,repostOfId:source,body:'',type:'GENERAL'},update:{},select:{id:true} });
+    return this.limited(actor, 'post', tx => tx.communityPost.upsert({ where:{authorId_repostOfId:{authorId:actor,repostOfId:source}},
+      create:{authorId:actor,repostOfId:source,body:'',type:'GENERAL'},update:{},select:{id:true} }));
   }
 
   async social(actor: string, id: string) {
-    const user = await this.prisma.user.findFirst({where:{id,...active},select:{id:true}});
+    const user = await this.prisma.user.findFirst({where:{id,...visibleMember(actor)},select:{id:true}});
     if (!user) throw new NotFoundException('Member not found');
     const [followers,following,posts,edge] = await Promise.all([
-      this.prisma.communityFollow.count({where:{followedId:id,follower:active}}),
-      this.prisma.communityFollow.count({where:{followerId:id,followed:active}}),
-      this.prisma.communityPost.count({where:{authorId:id,OR:[{repostOfId:null},{repostOf:{author:active}}]}}),
+      this.prisma.communityFollow.count({where:{followedId:id,follower:visibleMember(actor)}}),
+      this.prisma.communityFollow.count({where:{followerId:id,followed:visibleMember(actor)}}),
+      this.prisma.communityPost.count({where:{authorId:id,...visiblePost(actor)}}),
       this.prisma.communityFollow.findUnique({where:{followerId_followedId:{followerId:actor,followedId:id}},select:{followerId:true}}),
     ]);
     return {followers,following,posts,isFollowing:!!edge};
   }
 
-  async connections(id: string, direction: 'followers'|'following', page=1) {
-    if (!await this.prisma.user.findFirst({where:{id,...active},select:{id:true}})) throw new NotFoundException('Member not found');
+  async connections(actor: string, id: string, direction: 'followers'|'following', page=1) {
+    if (!await this.prisma.user.findFirst({where:{id,...visibleMember(actor)},select:{id:true}})) throw new NotFoundException('Member not found');
     const rows = await this.prisma.communityFollow.findMany({
-      where: direction === 'followers' ? {followedId:id,follower:active} : {followerId:id,followed:active},
+      where: direction === 'followers' ? {followedId:id,follower:visibleMember(actor)} : {followerId:id,followed:visibleMember(actor)},
       orderBy:[{createdAt:'desc'},{followerId:'asc'},{followedId:'asc'}],skip:(page-1)*limit,take:limit+1,
       include:{follower:{select:authorSelect},followed:{select:authorSelect}},
     });
     return {items:rows.slice(0,limit).map(row=>presentAuthor(direction === 'followers' ? row.follower : row.followed)),hasMore:rows.length>limit};
+  }
+
+  private async limited<T>(actor: string, kind: 'post'|'comment', write: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${actor}::uuid FOR UPDATE`;
+      const where = { authorId:actor, createdAt:{gte:new Date(Date.now()-60000)} };
+      const count = kind === 'post' ? await tx.communityPost.count({where}) : await tx.communityComment.count({where});
+      if (count >= (kind === 'post' ? 5 : 12)) throw new HttpException('Too many submissions. Try again shortly.',429);
+      return write(tx);
+    });
+  }
+
+  async block(actor: string, id: string, blocked: boolean) {
+    if (actor === id) throw new BadRequestException('Cannot block yourself');
+    if (!blocked) {
+      await this.prisma.communityBlock.deleteMany({where:{blockerId:actor,blockedId:id}});
+      return {blocked:false};
+    }
+    if (!await this.prisma.user.findUnique({where:{id},select:{id:true}})) throw new NotFoundException('Member not found');
+    await this.prisma.$transaction(async tx => {
+      await tx.communityBlock.upsert({where:{blockerId_blockedId:{blockerId:actor,blockedId:id}},create:{blockerId:actor,blockedId:id},update:{}});
+      await tx.communityFollow.deleteMany({where:{OR:[{followerId:actor,followedId:id},{followerId:id,followedId:actor}]}});
+    });
+    return {blocked:true};
+  }
+
+  async blocked(actor: string, page=1) {
+    const rows = await this.prisma.communityBlock.findMany({where:{blockerId:actor},orderBy:[{createdAt:'desc'},{blockedId:'asc'}],
+      skip:(page-1)*limit,take:limit+1,include:{blocked:{select:authorSelect}}});
+    return {items:rows.slice(0,limit).map(r=>presentAuthor(r.blocked)),hasMore:rows.length>limit};
+  }
+
+  async report(actor: string, kind: 'POST'|'COMMENT', id: string, dto: CommunityReportDto) {
+    const target = kind === 'POST'
+      ? await this.prisma.communityPost.findFirst({where:{id,...visiblePost(actor)},select:{authorId:true}})
+      : await this.prisma.communityComment.findFirst({where:{id,hiddenAt:null,author:visibleMember(actor),post:visiblePost(actor)},select:{authorId:true}});
+    if (!target) throw new NotFoundException('Content not found');
+    if (target.authorId === actor) throw new BadRequestException('Cannot report your own content');
+    const key = {reporterId:actor,targetKind:kind,targetId:id};
+    return this.prisma.communityReport.upsert({where:{reporterId_targetKind_targetId:key},
+      create:{...key,reason:dto.reason,detail:dto.detail?.trim() ?? ''},update:{},select:{id:true,resolvedAt:true}});
+  }
+
+  private moderator(role: string) {
+    if (role !== 'ADMIN' && role !== 'OWNER') throw new ForbiddenException('Moderator required');
+  }
+
+  async reports(role: string) {
+    this.moderator(role);
+    const rows = await this.prisma.communityReport.findMany({where:{resolvedAt:null},orderBy:[{createdAt:'asc'},{id:'asc'}],take:50,
+      include:{reporter:{select:{name:true}}}});
+    const posts = await this.prisma.communityPost.findMany({where:{id:{in:rows.filter(r=>r.targetKind==='POST').map(r=>r.targetId)}},
+      select:{id:true,body:true,hiddenAt:true,author:{select:{name:true}},_count:{select:{attachments:true}}}});
+    const comments = await this.prisma.communityComment.findMany({where:{id:{in:rows.filter(r=>r.targetKind==='COMMENT').map(r=>r.targetId)}},
+      select:{id:true,body:true,hiddenAt:true,author:{select:{name:true}}}});
+    const byId = new Map([...posts,...comments].map(r=>[r.id,r] as const));
+    return {items:rows.map(({reporter,...r})=>({...r,reporterName:reporter.name,target:byId.get(r.targetId) ?? null}))};
+  }
+
+  async resolve(actor: string, role: string, id: string, dto: CommunityResolveDto) {
+    this.moderator(role);
+    return this.prisma.$transaction(async tx => {
+      const report = await tx.communityReport.findFirst({where:{id,resolvedAt:null}});
+      if (!report) throw new NotFoundException('Report not found');
+      const now = new Date();
+      const claimed = await tx.communityReport.updateMany({where:{id,resolvedAt:null},data:{resolvedAt:now,resolvedBy:actor,resolution:dto.action}});
+      if (!claimed.count) throw new NotFoundException('Report not found');
+      if (dto.action === 'HIDE') {
+        if (report.targetKind === 'POST') await tx.communityPost.updateMany({where:{id:report.targetId},data:{hiddenAt:now}});
+        else {
+          await tx.communityComment.updateMany({where:{id:report.targetId},data:{hiddenAt:now}});
+          await tx.communityPost.updateMany({where:{acceptedCommentId:report.targetId},data:{acceptedCommentId:null}});
+        }
+        await tx.communityReport.updateMany({where:{targetKind:report.targetKind,targetId:report.targetId,resolvedAt:null},data:{resolvedAt:now,resolvedBy:actor,resolution:'HIDE'}});
+      }
+      return {resolved:true};
+    });
   }
 }
