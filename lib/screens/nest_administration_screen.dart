@@ -931,7 +931,10 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             [const Color(0xFF542313),const Color(0xFF6A2D16),const Color(0xFF542313)])),
           padding:EdgeInsets.fromLTRB(_collapsed?8:19,18,_collapsed?8:14,8),
           child: LayoutBuilder(builder:(context,area)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Align(alignment:AlignmentDirectional.centerStart,child:EngiBrand(onBrown:true,compact:_collapsed,markOnly:_collapsed,showMonogram:false)),
+            Align(
+              alignment: _collapsed ? Alignment.center : AlignmentDirectional.centerStart,
+              child: EngiBrand(onBrown:true,compact:_collapsed,markOnly:_collapsed,showMonogram:false),
+            ),
             const SizedBox(height:10),Divider(color:rule,height:1),const SizedBox(height:5),
             Expanded(child:ScrollConfiguration(behavior:ScrollConfiguration.of(context).copyWith(scrollbars:false),
               child:ListView(controller:_navigationScroll,primary:false,padding:EdgeInsets.zero,children:[
