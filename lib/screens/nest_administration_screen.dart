@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_brand.dart';
-import '../design_system/widgets/engi_sidebar_item.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import 'public_profile_screen.dart';
 import 'admin_project_reviews.dart';
@@ -803,25 +802,38 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   }
 
   Future<void> _searchAdministration() async {
-    final selected = await showDialog<int>(context: context, builder: (ctx) {
+    final selected = await showDialog<(int,String)>(context: context, builder: (ctx) {
       var query = '';
       return StatefulBuilder(builder: (ctx, update) => AlertDialog(
         title: const EngiText('Search administration'),
         content: SizedBox(width: 480, height: 360, child: Column(children: [
           TextField(autofocus:true, onChanged:(value)=>update(()=>query=value.trim().toLowerCase()),
-            decoration: InputDecoration(prefixIcon:const Icon(Icons.search),hintText:ctx.tr('Search sections'))),
+            decoration: InputDecoration(prefixIcon:const Icon(Icons.search),hintText:ctx.tr('Search users, components or sections'))),
           const SizedBox(height:12),
           Expanded(child: ListView(children:[
             for(var i=0;i<_titles.length;i++)
               if (_titles[i].toLowerCase().contains(query) || ctx.tr(_titles[i]).toLowerCase().contains(query))
                 ListTile(leading:Icon(_icons[i]),title:EngiText(_titles[i]),trailing:const Icon(Icons.chevron_right),
-                  onTap:()=>Navigator.pop(ctx,i)),
+                  onTap:()=>Navigator.pop(ctx,(i,''))),
+            if(query.isNotEmpty)...[
+              for(final user in _users.where((u)=>'${u['name']} ${u['email']}'.toLowerCase().contains(query)).take(5))
+                ListTile(leading:const Icon(Icons.person_outline),title:Text('${user['name']}'),
+                  subtitle:Text('${user['email']}'),onTap:()=>Navigator.pop(ctx,(1,'${user['email']}'))),
+              for(final component in _components.where((c)=>'${c['name']}'.toLowerCase().contains(query)).take(5))
+                ListTile(leading:const Icon(Icons.memory),title:Text('${component['name']}'),
+                  onTap:()=>Navigator.pop(ctx,(2,'${component['name']}'))),
+            ],
           ])),
         ])),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const EngiText('Close'))],
       ));
     });
-    if (mounted && selected != null) _navigate(selected);
+    if (mounted && selected != null) {
+      _navigate(selected.$1);
+      if (_tab == selected.$1 && selected.$2.isNotEmpty) {
+        setState(() { _search = selected.$2; _searchController.text = _search; _page = 0; });
+      }
+    }
   }
 
   Widget _overview({bool analytics = false}) {
@@ -864,6 +876,25 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       });
   }
 
+  Widget _adminNavItem(String label,IconData icon,VoidCallback onTap,{bool selected=false,int? count}) {
+    final foreground=selected?const Color(0xFFF9F2E5):EngiColors.canvas;
+    return Padding(padding:const EdgeInsets.only(bottom:3),child:Tooltip(message:context.tr(label),child:Semantics(
+      button:true,selected:selected,child:Material(color:selected?const Color(0xFF147E79):Colors.transparent,
+        borderRadius:BorderRadius.circular(10),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),
+          hoverColor:EngiColors.canvas.withValues(alpha:.10),child:ConstrainedBox(
+            constraints:const BoxConstraints(minHeight:36),child:Padding(
+              padding:EdgeInsets.symmetric(horizontal:_collapsed?0:10,vertical:7),
+              child:Row(mainAxisAlignment:_collapsed?MainAxisAlignment.center:MainAxisAlignment.start,children:[
+                Icon(icon,color:foreground,size:19),
+                if(!_collapsed)...[const SizedBox(width:10),Expanded(child:EngiText(label,maxLines:1,overflow:TextOverflow.ellipsis,
+                  style:TextStyle(color:foreground,fontSize:13,fontWeight:selected?FontWeight.w700:FontWeight.w500))),
+                  if((count??0)>0)Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:2),
+                    decoration:BoxDecoration(color:foreground.withValues(alpha:.16),borderRadius:BorderRadius.circular(10)),
+                    child:Text(count!>99?'99+':'$count',style:TextStyle(color:foreground,fontSize:11,fontWeight:FontWeight.bold))),
+                ],
+              ]))))))));
+  }
+
   Widget _navigation() {
     final rule = EngiColors.canvas.withValues(alpha:.22);
     final groups = [('Main',[0,1]),('Content management',[2,3,4]),
@@ -883,18 +914,16 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
                 for(final group in groups)...[
                   if(!_collapsed) Padding(padding:const EdgeInsets.fromLTRB(10,8,10,4),child:EngiText(group.$1,
                     style:TextStyle(color:EngiColors.canvas.withValues(alpha:.76),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1))),
-                  for(final i in group.$2) EngiSidebarItem(label:context.tr(_titles[i]),icon:_icons[i],
-                    selected:_tab==i,compact:_collapsed,quietSelection:false,
-                    count:i==5?_pendingListings.length:i==8?_count('pendingProjects'):i==7?_count('reports'):null,
-                    onTap:()=>_navigate(i)),
+                  for(final i in group.$2) _adminNavItem(_titles[i],_icons[i],()=>_navigate(i),
+                    selected:_tab==i,count:i==5?_pendingListings.length:i==8?_count('pendingProjects'):i==7?_count('reports'):null),
                   Divider(color:rule,height:8),
                 ],
               ]))),
-            if(!_collapsed && area.maxHeight>=790) const EngiBridgeDecoration(),
-            EngiSidebarItem(label:context.tr(_collapsed?'Expand sidebar':'Collapse sidebar'),icon:_collapsed?Icons.keyboard_double_arrow_right:Icons.keyboard_double_arrow_left,
-              compact:_collapsed,onTap:()=>setState(()=>_collapsed=!_collapsed)),
+            if(!_collapsed && area.maxHeight>=730) const EngiBridgeDecoration(),
+            _adminNavItem(_collapsed?'Expand sidebar':'Collapse sidebar',_collapsed?Icons.keyboard_double_arrow_right:Icons.keyboard_double_arrow_left,
+              ()=>setState(()=>_collapsed=!_collapsed)),
             Divider(color:rule,height:1),
-            EngiSidebarItem(label:context.tr('Back to EngiBridge'),icon:Icons.arrow_back,compact:_collapsed,onTap:()=>Navigator.maybePop(context)),
+            _adminNavItem('Back to EngiBridge',Icons.arrow_back,()=>Navigator.maybePop(context)),
           ]))),
       ));
   }

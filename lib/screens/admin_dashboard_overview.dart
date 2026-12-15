@@ -156,16 +156,19 @@ class AdminDashboardOverview extends StatelessWidget {
     _title(context,'Quick actions',Icons.bolt_outlined,subtitle:'Common administrative tasks, just a click away.'),
     const SizedBox(height:12),
     LayoutBuilder(builder:(context,area){
-      final n=area.maxWidth>=610?3:area.maxWidth>=270?2:1;
+      final n=area.maxWidth>=550?4:area.maxWidth>=270?2:1;
       final w=(area.maxWidth-(n-1)*8)/n;
       return Wrap(spacing:8,runSpacing:8,children:[
-        for(final action in actions)SizedBox(width:w,child:_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        for(final action in actions.take(4))SizedBox(width:w,child:_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[Icon(action.icon,color:Theme.of(context).colorScheme.secondary),const Spacer(),const Icon(Icons.arrow_forward,size:15)]),
           const SizedBox(height:7),EngiText(action.label,maxLines:2,style:const TextStyle(fontWeight:FontWeight.w700)),
           EngiText(action.description,maxLines:2,style:Theme.of(context).textTheme.bodySmall),
         ]),onTap:action.onTap,padding:const EdgeInsets.all(10))),
       ]);
     }),
+    if(actions.length>4)Padding(padding:const EdgeInsets.only(top:4),child:Wrap(spacing:8,children:[
+      for(final action in actions.skip(4))TextButton.icon(onPressed:action.onTap,icon:Icon(action.icon,size:17),label:EngiText(action.label)),
+    ])),
   ]));
   Widget _pair(Widget left,Widget right,int flexLeft,int flexRight)=>LayoutBuilder(builder:(context,area)=>
     area.maxWidth>=760?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -215,7 +218,7 @@ class _TrendPainter extends CustomPainter {
     final fill=Path.from(line)..lineTo(points.last.dx,size.height)..lineTo(points.first.dx,size.height)..close();
     canvas.drawPath(fill,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
       colors:[color.withValues(alpha:.24),color.withValues(alpha:.015)]).createShader(Offset.zero&size));
-    canvas.drawPath(line,Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=grid?2.4:1.6..strokeJoin=StrokeJoin.round..strokeCap=StrokeCap.round);
+    canvas.drawPath(line,Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=(grid?2.4:1.6)..strokeJoin=StrokeJoin.round..strokeCap=StrokeCap.round);
     if(grid)for(final (i,point) in points.indexed)if(i==0||i==points.length-1||i%((points.length/8).ceil())==0){
       canvas.drawCircle(point,3,Paint()..color=color);
     }
