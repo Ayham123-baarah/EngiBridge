@@ -417,13 +417,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     final pairedIdentity = viewportSize.width >= 640;
     final spaciousLogin = !_isSignUp && viewportSize.height >= 680;
 
+    final heading = EngiAuthHeader(isSignUp: _isSignUp, showBrand: false);
     final fields = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-                        EngiAuthHeader(isSignUp: _isSignUp, showBrand: false),
                         Padding(
-                          padding: EdgeInsets.only(top: _isSignUp ? 8 : spaciousLogin ? 26 : 16, bottom: _isSignUp ? 8 : spaciousLogin ? 22 : 12),
+                          padding: EdgeInsets.only(top: _isSignUp ? 8 : 12, bottom: _isSignUp ? 8 : spaciousLogin ? 22 : 12),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -750,10 +750,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                                           children: [
+                                                            heading,
                                                             Column(mainAxisSize: MainAxisSize.min,
                                                               crossAxisAlignment: CrossAxisAlignment.stretch,
                                                               children: [fields, submitAction]),
-                                                            const SizedBox(height: 10),
                                                             footer,
                                                           ],
                                                         ),
