@@ -440,10 +440,6 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       child: EngiText(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
   );
 
-  Widget _filter(String label, String value, List<String> options, ValueChanged<String> change) =>
-    DropdownButton<String>(value: value, items: options.map((s) => DropdownMenuItem(value: s, child: EngiText(s))).toList(),
-      onChanged: (s) { if (s != null) setState(() { change(s); _page = 0; }); });
-
   Widget _categoryFilter() => DropdownButton<int>(value: _category,
     hint: const EngiText('All categories'), items: [
       const DropdownMenuItem<int>(value: null, child: EngiText('All categories')),

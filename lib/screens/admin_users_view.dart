@@ -184,7 +184,7 @@ class AdminUsersView extends StatelessWidget {
           const EngiText('No matching users.'),TextButton(onPressed:onReset,child:const EngiText('Reset filters')),
         ])) else LayoutBuilder(builder:(context,area)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
           child:ConstrainedBox(constraints:BoxConstraints(minWidth:area.maxWidth),
-            child:DataTable(horizontalMargin:12,columnSpacing:20,dataRowMinHeight:72,dataRowMaxHeight:72,headingRowHeight:42,
+            child:DataTable(horizontalMargin:12,columnSpacing:20,dataRowMinHeight:76,dataRowMaxHeight:76,headingRowHeight:42,
               headingRowColor:WidgetStatePropertyAll(_teal(context).withValues(alpha:.06)),
               dataRowColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.hovered)?_teal(context).withValues(alpha:.06):null),
               columns:[for(final heading in ['User','Role','Status','Email verification','Joined','Actions'])
@@ -194,7 +194,7 @@ class AdminUsersView extends StatelessWidget {
                 DataCell(_roleTag(context,u)),DataCell(_statusTag(context,u)),DataCell(_verificationTag(context,u)),
                 DataCell(Text(_date(context,u['createdAt']),textDirection:TextDirection.ltr)),
                 DataCell(Row(mainAxisSize:MainAxisSize.min,children:[
-                  if(!canChangeRole(u)&&!canChangeStatus(u)) const Tooltip(message:'Protected account',child:Icon(Icons.lock_outline,size:17)),
+                  if(!canChangeRole(u)&&!canChangeStatus(u)) Tooltip(message:context.tr('Protected account'),child:const Icon(Icons.lock_outline,size:17)),
                   PopupMenuButton<String>(tooltip:context.tr('Account actions'),onSelected:(action)=>onAction(u,action),
                     itemBuilder:(_)=>_menuItems(context,u,canChangeRole(u),canChangeStatus(u))),
                 ])),
