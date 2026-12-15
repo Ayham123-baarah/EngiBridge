@@ -129,7 +129,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     super.initState();
     _load();
     if (widget.postId != null) { _expandedComments.add(widget.postId!); }
-    _live = SocialRefresh(canRefresh: () => _current && TickerMode.of(context) &&
+    _live = SocialRefresh(canRefresh: () => _current && TickerMode.valuesOf(context).enabled &&
       !_loading && !_mutating && _posts.isNotEmpty, refresh: _refreshVisiblePosts);
   }
   @override
@@ -1167,7 +1167,7 @@ class _CommentsState extends State<_Comments> {
   void initState() {
     super.initState();
     unawaited(_initialLoad());
-    _live = SocialRefresh(canRefresh: () => _current && TickerMode.of(context) &&
+    _live = SocialRefresh(canRefresh: () => _current && TickerMode.valuesOf(context).enabled &&
       !_loading && !_busy && !_focusing, refresh: _refreshVisibleComments);
   }
   @override

@@ -101,7 +101,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
   void initState() {
     super.initState();
     unawaited(_initialLoad());
-    _live=SocialRefresh(canRefresh:()=>_current && TickerMode.of(context) &&
+    _live=SocialRefresh(canRefresh:()=>_current && TickerMode.valuesOf(context).enabled &&
       !_loading && !_busy && !_focusing,refresh:_refreshDiscussion);
   }
   @override

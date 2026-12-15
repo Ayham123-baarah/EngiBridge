@@ -26,7 +26,7 @@ class _ProjectLikeControlState extends State<ProjectLikeControl> {
   void initState() {
     super.initState();
     _load();
-    _live = SocialRefresh(canRefresh:()=>_current && TickerMode.of(context) && !_loading,
+    _live = SocialRefresh(canRefresh:()=>_current && TickerMode.valuesOf(context).enabled && !_loading,
       refresh:_refreshSilently);
   }
 
