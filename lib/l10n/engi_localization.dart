@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Order cancelled by administration": "ألغت الإدارة الطلب",
+  "Order cancelled. Reserved stock released.": "تم إلغاء الطلب وإعادة الكمية المحجوزة.",
+  "Confirm that no handover or payment took place. Cancellation releases the reserved stock and notifies both participants.": "تأكد من عدم حصول تسليم أو دفع. يؤدي الإلغاء إلى تحرير الكمية المحجوزة وإشعار الطرفين.",
+  "Cancellation reason": "سبب الإلغاء",
+  "Active orders unchanged for 72 hours or involving suspended accounts require review.": "الطلبات النشطة التي لم تتغير لمدة 72 ساعة أو المرتبطة بحساب موقوف تحتاج إلى مراجعة.",
+  "Search by title, member or full order ID": "ابحث بالعنوان أو العضو أو رقم الطلب الكامل",
+  "Review purchases and resolve stalled orders.": "راجع المشتريات وعالج الطلبات العالقة.",
+  "Order management": "إدارة الطلبات",
   "Major": "التخصص",
   "University": "الجامعة",
   "Activity": "النشاط",

@@ -16,6 +16,7 @@ describe('Account deletion (disposable PostgreSQL)', () => {
   const previousMedia = process.env.LISTING_MEDIA_DIR;
   const users: string[] = [];
   const components: string[] = [];
+  const orderIds: string[] = [];
   const password = 'DeletionTest123';
   beforeAll(async () => {
     media = await mkdtemp(join(tmpdir(), 'engibridge-deletion-'));
@@ -29,6 +30,7 @@ describe('Account deletion (disposable PostgreSQL)', () => {
   afterAll(async () => {
     try {
       if (prisma) {
+        await prisma.marketplaceOrder.deleteMany({ where: { id: { in: orderIds } } });
         await prisma.adminAuditEvent.deleteMany({ where: { actorId: { in: users } } });
         await prisma.marketplaceListing.deleteMany({ where: { sellerId: { in: users } } });
         await prisma.user.deleteMany({ where: { id: { in: users } } });
@@ -122,4 +124,72 @@ describe('Account deletion (disposable PostgreSQL)', () => {
       expect(await prisma.adminAuditEvent.count({ where: { actorId: user.id, action: 'user.self_deleted' } })).toBe(1);
     }
   }, 30_000);
+  async function listingFor(sellerId: string, quantity: number) {
+    return prisma.marketplaceListing.create({ data: {
+      sellerId, title:'Reservation test', description:'Test', priceIls:10,
+      quantityAvailable:quantity, itemCondition:'Used', status:'APPROVED', imageFiles:[],
+    } });
+  }
+  function buy(auth: { Authorization:string }, listingId:string) {
+    const requestId=randomUUID();
+    orderIds.push(requestId);
+    return request(server()).post('/marketplace/orders').set(auth)
+      .send({ requestId, listingId, quantity:1, expectedUnitPriceIls:'10.00' });
+  }
+  it('reserves the last unit only once and releases it on pending buyer deletion', async () => {
+    const seller=await account('USER');
+    const buyer=await account('USER');
+    const other=await account('USER');
+    const listing=await listingFor(seller.id,1);
+    const results=await Promise.all([buy(buyer.auth,listing.id),buy(other.auth,listing.id)]);
+    expect(results.filter(response=>response.status===201)).toHaveLength(1);
+    expect(results.every(response=>[201,404,409].includes(response.status))).toBe(true);
+    const winner=results[0].status===201?buyer:other;
+    const orderId=results.find(response=>response.status===201)!.body.id as string;
+    await self(winner.auth).expect(200);
+    expect(await prisma.marketplaceOrder.findUnique({where:{id:orderId}}))
+      .toMatchObject({buyerId:null,sellerId:seller.id,status:'CANCELLED'});
+    expect(await prisma.marketplaceListing.findUnique({where:{id:listing.id}}))
+      .toMatchObject({quantityAvailable:1,availability:'AVAILABLE'});
+  },30_000);
+
+  it('protects accepted and completed orders; preserves history after deletion', async () => {
+    const seller=await account('USER');
+    const buyer=await account('USER');
+    const owner=await account('OWNER');
+    const listing=await listingFor(seller.id,2);
+    const placed=await buy(buyer.auth,listing.id).expect(201);
+    const id=placed.body.id as string;
+    await request(server()).patch('/marketplace/orders/'+id).set(seller.auth).send({action:'ACCEPT'}).expect(200);
+    await self(seller.auth).expect(409);
+    await request(server()).get('/administration/orders').set(buyer.auth).expect(403);
+    await request(server()).patch('/marketplace/orders/'+id).set(buyer.auth).send({action:'COMPLETE'}).expect(200);
+    await request(server()).patch('/administration/orders/'+id+'/cancel').set(owner.auth).send({reason:'Test invalid cancellation'}).expect(409);
+    await self(seller.auth).expect(200);
+    expect(await prisma.marketplaceOrder.findUnique({where:{id}}))
+      .toMatchObject({sellerId:null,listingId:null,buyerId:buyer.id,status:'COMPLETED'});
+    const history=await request(server()).get('/marketplace/orders/mine').set(buyer.auth).expect(200);
+    expect(history.body.items).toEqual(expect.arrayContaining([expect.objectContaining({id,seller:null,status:'COMPLETED'})]));
+  },30_000);
+
+  it('cancels pending orders on suspension and lets staff resolve accepted orders exactly once', async () => {
+    const seller=await account('USER');
+    const buyer=await account('USER');
+    const admin=await account('ADMIN');
+    const listing=await listingFor(seller.id,2);
+    const accepted=(await buy(buyer.auth,listing.id).expect(201)).body.id as string;
+    await request(server()).patch('/marketplace/orders/'+accepted).set(seller.auth).send({action:'ACCEPT'}).expect(200);
+    const pending=(await buy(buyer.auth,listing.id).expect(201)).body.id as string;
+    await request(server()).patch('/users/'+buyer.id+'/status').set(admin.auth).send({status:'SUSPENDED'}).expect(200);
+    expect(await prisma.marketplaceOrder.findUnique({where:{id:pending}})).toMatchObject({status:'CANCELLED'});
+    expect(await prisma.marketplaceListing.findUnique({where:{id:listing.id}})).toMatchObject({quantityAvailable:1});
+    const attention=await request(server()).get('/administration/orders?status=attention').set(admin.auth).expect(200);
+    expect(attention.body.items).toEqual(expect.arrayContaining([expect.objectContaining({id:accepted,requiresAttention:true})]));
+    const cancel=()=>request(server()).patch('/administration/orders/'+accepted+'/cancel').set(admin.auth).send({reason:'Confirmed no payment or handover'});
+    await cancel().expect(200);
+    await cancel().expect(409);
+    expect(await prisma.marketplaceListing.findUnique({where:{id:listing.id}})).toMatchObject({quantityAvailable:2});
+    expect(await prisma.adminAuditEvent.count({where:{action:'order.cancelled',targetId:accepted}})).toBe(1);
+  },30_000);
+
 });

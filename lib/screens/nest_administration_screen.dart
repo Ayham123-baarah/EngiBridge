@@ -1,6 +1,7 @@
 import 'admin_community_reports.dart';
 import 'admin_dashboard_overview.dart';
 import 'admin_users_view.dart';
+import 'admin_orders_view.dart';
 import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +33,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _collapsed = false;
   int _days = 30;
   String? _error;
-  int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0;
+  int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0, _ordersRevision = 0;
   String _search = '';
   String _role = 'All roles', _status = 'All statuses';
   String _verification = 'All verification statuses', _userSort = 'Newest first';
@@ -53,6 +54,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     'listing.report.restored': 'Listing restored',
     'listing.report.hidden': 'Listing hidden after report',
     'user.role': 'User role changed', 'user.status': 'Account status changed',
+    'order.cancelled': 'Order cancelled by administration',
     'user.deleted': 'Account deleted', 'user.self_deleted': 'Account self-deleted',
     'category.created': 'Category created', 'category.updated': 'Category updated',
     'category.deleted': 'Category deleted', 'subcategory.created': 'Subcategory created',
@@ -389,9 +391,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
-  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Reports Center', 'Project reviews', 'Analytics'];
+  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Reports Center', 'Project reviews', 'Analytics', 'Orders'];
   static const _icons = [Icons.dashboard_outlined, Icons.people_outline, Icons.memory,
-    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined, Icons.bar_chart_rounded];
+    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined, Icons.bar_chart_rounded, Icons.shopping_bag_outlined];
 
   void _navigate(int index) {
     if (_busy || _loading) return;
@@ -932,7 +934,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _navigation() {
     final rule = EngiColors.canvas.withValues(alpha:.22);
     final groups = [('Main',[0,1]),('Content management',[2,3,4,5]),
-      ('Administration',[6,7,8]),('Analytics & reports',[9])];
+      ('Administration',[6,7,8,10]),('Analytics & reports',[9])];
     return AnimatedContainer(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),
       width:_collapsed?76:234,
       child: Material(color:Theme.of(context).brightness==Brightness.dark?EngiColors.darkSurface:EngiColors.primary,
@@ -993,7 +995,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             child:Text('Ctrl + K',style:theme.textTheme.labelSmall))],
         ])) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
       IconButton(tooltip:'Refresh administration',onPressed:_loading||_busy?null:_tab==7
-        ?()=>setState(()=>_reportRevision++):_tab==8?()=>setState(()=>_projectReviewRevision++):_reload,icon:const Icon(Icons.refresh)),
+        ?()=>setState(()=>_reportRevision++):_tab==8?()=>setState(()=>_projectReviewRevision++):_tab==10?()=>setState(()=>_ordersRevision++):_reload,icon:const Icon(Icons.refresh)),
       PopupMenuButton<int>(tooltip:context.tr('Requires attention'),onSelected:_navigate,
         icon:Badge(isLabelVisible:_attention>0,label:Text('$_attention'),child:const Icon(Icons.notifications_none)),
         itemBuilder:(_)=>[
@@ -1049,7 +1051,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]))else if(!_loading)AbsorbPointer(absorbing:_busy,child:switch(_tab){
           0=>_overview(),1=>_usersView(),2=>_catalogView(),3=>_groupsView(false),
           4=>_groupsView(true),5=>_reviewView(),7=>AdminReportsCenter(key:ValueKey(_reportRevision)),
-          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision),9=>_overview(analytics:true),_=>_auditView(),
+          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision),9=>_overview(analytics:true),10=>AdminOrdersView(key:ValueKey(_ordersRevision)),_=>_auditView(),
         }),
       ]);
       return Row(children:[

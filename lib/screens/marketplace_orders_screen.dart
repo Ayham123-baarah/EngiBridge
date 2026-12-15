@@ -275,7 +275,7 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
 
   String _name(Map<String, dynamic> row, bool sales) {
     final person = row[sales ? 'buyer' : 'seller'];
-    return person is Map ? person['name']?.toString() ?? '' : '';
+    return person is Map ? person['name']?.toString() ?? context.tr('Former account') : context.tr('Former account');
   }
 
   Future<void> _act(String id, String action, String label) async {

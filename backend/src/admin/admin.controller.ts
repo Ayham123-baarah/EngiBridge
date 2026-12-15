@@ -118,6 +118,9 @@ export class AdminController {
     return audited(this.prisma, req.user, 'order.cancelled', async tx => {
       const order = await tx.marketplaceOrder.findUnique({ where: { id } });
       if (!order) throw new NotFoundException('Order not found');
+      if (order.buyerId === req.user.sub || order.sellerId === req.user.sub) {
+        throw new ForbiddenException('Use your own order actions instead');
+      }
       await cancelReservation(tx, order, req.user.sub);
       return tx.marketplaceOrder.findUniqueOrThrow({ where: { id } });
     }, reason);

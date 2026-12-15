@@ -29,7 +29,7 @@ export class MarketplaceOrdersService {
       if (listing.sellerId === buyerId) throw new BadRequestException('You cannot buy your own listing');
       for (const id of [buyerId, listing.sellerId].sort()) {
         const member = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User"
-          WHERE id = ${id}::uuid AND status = 'ACTIVE' AND "emailVerifiedAt" IS NOT NULL FOR UPDATE`;
+          WHERE id = ${id}::uuid AND status = 'ACTIVE' AND "emailVerifiedAt" IS NOT NULL FOR NO KEY UPDATE`;
         if (!member.length) throw new ConflictException('Account is no longer available');
       }
       if (!listing.priceIls.equals(body.expectedUnitPriceIls)) throw new ConflictException('Price changed; refresh the listing');
@@ -70,9 +70,17 @@ export class MarketplaceOrdersService {
 
   async update(userId: string, id: string, action: OrderAction) {
     return this.prisma.$transaction(async tx => {
-      const order = await tx.marketplaceOrder.findFirst({
+      let order = await tx.marketplaceOrder.findFirst({
         where: { id, OR: [{ buyerId: userId }, { sellerId: userId }] },
       });
+      if (!order) throw new NotFoundException('Order not found');
+      for (const memberId of [order.buyerId, order.sellerId].filter((value): value is string => value !== null).sort()) {
+        const members = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM "User" WHERE id = ${memberId}::uuid FOR NO KEY UPDATE`;
+        if ((memberId === userId || action === 'ACCEPT') && members[0]?.status !== 'ACTIVE') {
+          throw new ConflictException('Account is no longer available');
+        }
+      }
+      order = await tx.marketplaceOrder.findFirst({ where: { id, OR: [{ buyerId: userId }, { sellerId: userId }] } });
       if (!order) throw new NotFoundException('Order not found');
       const status = nextOrderStatus(order.status, action, order.buyerId === userId);
       const changed = await tx.marketplaceOrder.updateMany({
