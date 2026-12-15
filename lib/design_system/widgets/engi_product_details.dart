@@ -201,8 +201,8 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
               FilledButton.icon(
                 onPressed: widget.messageBusy ? null : widget.onMessageSeller,
                 style: widget.onBuy == null ? _primaryAction() : FilledButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                  foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  foregroundColor: Theme.of(context).colorScheme.onSurface,
                   padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12)),
                 icon: widget.messageBusy ? const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chat_bubble_outline, size: 19),

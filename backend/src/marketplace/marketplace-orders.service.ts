@@ -47,10 +47,18 @@ export class MarketplaceOrdersService {
     const rows = await this.prisma.marketplaceOrder.findMany({
       where: sales ? { sellerId: userId } : { buyerId: userId },
       orderBy: { createdAt: 'desc' },
-      include: { buyer: { select: memberPhotoSelect }, seller: { select: memberPhotoSelect } },
+      include: {
+        buyer: { select: memberPhotoSelect }, seller: { select: memberPhotoSelect },
+        listing: { select: { status: true, availability: true, imageFiles: true,
+          seller: { select: { status: true, emailVerifiedAt: true } } } },
+      },
     });
-    return rows.map(({ buyer, seller, ...order }) => ({
+    return rows.map(({ buyer, seller, listing, ...order }) => ({
       ...order, buyer: presentMember(buyer), seller: presentMember(seller),
+      // Only expose a thumbnail while the listing is publicly available.
+      thumbnailPath: listing.status === 'APPROVED' && listing.availability === 'AVAILABLE' &&
+        listing.seller.status === 'ACTIVE' && listing.seller.emailVerifiedAt && listing.imageFiles[0]
+        ? '/marketplace/' + order.listingId + '/images/' + listing.imageFiles[0] : null,
     }));
   }
 

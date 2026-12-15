@@ -3,6 +3,17 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Buyer": "المشتري",
+  "Message buyer": "مراسلة المشتري",
+  "Reserved stock released": "تم تحرير الكمية المحجوزة",
+  "Order placed": "تم إنشاء الطلب",
+  "Order reference copied.": "تم نسخ رقم الطلب.",
+  "Copy order reference": "نسخ رقم الطلب",
+  "Completed purchases total": "إجمالي المشتريات المكتملة",
+  "Completed sales total": "إجمالي المبيعات المكتملة",
+  "Completed orders": "الطلبات المكتملة",
+  "Active orders": "الطلبات النشطة",
+  "All orders": "جميع الطلبات",
   "Order updated.": "تم تحديث الطلب.",
   "The requested quantity is reserved until the order is completed, rejected or cancelled.": "تُحجز الكمية المطلوبة حتى اكتمال الطلب أو رفضه أو إلغائه.",
   "Confirm receipt only after receiving the items and paying the seller.": "أكد الاستلام فقط بعد استلام القطع ودفع المبلغ للبائع.",

@@ -982,7 +982,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             else const SizedBox.shrink(),
             if (_orderSales != null) Padding(padding: EdgeInsetsDirectional.only(end: horizontalInset),
               child: MarketplaceOrdersScreen(key: ValueKey(_orderSales), repository: widget.marketplaceRepository,
-                sales: _orderSales!, search: _search, onChanged: _ordersChanged))
+                sales: _orderSales!, search: _search, active: widget.active && _details == null, onChanged: _ordersChanged))
             else const SizedBox.shrink(),
           ])),
         ]));
