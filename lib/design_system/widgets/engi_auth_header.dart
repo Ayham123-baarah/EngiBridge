@@ -14,9 +14,9 @@ class EngiAuthHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showBrand) const EngiAuthBrand(),
-        const SizedBox(height: 8),
-        Divider(height: 10, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
-        const SizedBox(height: 8),
+        SizedBox(height: isSignUp ? 5 : 20),
+        Divider(height: isSignUp ? 8 : 16, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
+        SizedBox(height: isSignUp ? 4 : 18),
         EngiText(isSignUp ? 'Create an account' : 'Welcome back.',
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w600, fontSize: 28,
@@ -34,8 +34,7 @@ class EngiAuthHeader extends StatelessWidget {
 }
 
 class EngiAuthBrand extends StatelessWidget {
-  const EngiAuthBrand({super.key, this.compact = false});
-  final bool compact;
+  const EngiAuthBrand({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -43,15 +42,15 @@ class EngiAuthBrand extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Center(child: EngiBrand(vertical: true, compact: compact)),
-        SizedBox(height: compact ? 5 : 8),
+        const Center(child: EngiBrand(vertical: true)),
+        const SizedBox(height: 8),
         Center(
           child: EngiText(
             'BUILD · CONNECT · INNOVATE',
             style: theme.textTheme.bodyMedium?.copyWith(
               letterSpacing: 0,
               color: theme.colorScheme.onSurfaceVariant,
-              fontSize: compact ? 13 : 16,
+              fontSize: 16,
             ),
           ),
         ),

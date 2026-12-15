@@ -51,7 +51,7 @@ class AuthGate extends StatelessWidget {
           );
         }
         if (!authSession.isAuthenticated) {
-          return AuthScreen(initialEmail: authSession.signInEmail, initialNotice: authSession.signInNotice);
+          return AuthScreen(initialEmail: authSession.signInEmail);
         }
         // Protected APIs independently require verified email.
         return VerificationGate(
