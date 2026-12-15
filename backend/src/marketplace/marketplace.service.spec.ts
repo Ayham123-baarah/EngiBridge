@@ -103,7 +103,8 @@ describe('MarketplaceService', () => {
     findUnique.mockResolvedValue(owned);
     updateMany.mockResolvedValue({count:1});
     await expect(service.updateStock(listingId,userId,0,3)).resolves.toMatchObject({quantityAvailable:3,availability:'AVAILABLE',revision:1});
-    expect(updateMany).toHaveBeenLastCalledWith({where:{id:listingId,sellerId:userId,revision:0,status:'APPROVED',availability:'AVAILABLE'},
+    expect(updateMany).toHaveBeenLastCalledWith({where:{id:listingId,sellerId:userId,revision:0,status:'APPROVED',availability:'AVAILABLE',
+        orders:{none:{status:{in:['PENDING','ACCEPTED']}}}},
       data:{quantityAvailable:3,availability:'AVAILABLE',revision:{increment:1}}});
     await expect(service.updateStock(listingId,userId,0,0)).resolves.toMatchObject({availability:'SOLD'});
     findUnique.mockResolvedValue({...owned,availability:'SOLD',revision:1});
@@ -114,6 +115,21 @@ describe('MarketplaceService', () => {
     findUnique.mockResolvedValue({...owned,status:'REJECTED'});
     await expect(service.updateStock(listingId,userId,0,2)).rejects.toThrow('Only approved listings');
     expect(updateMany).toHaveBeenCalledTimes(3);
+  });
+
+  it('preserves active order reservations across seller listing mutations', async () => {
+    const { service, findUnique, updateMany } = fixture();
+    findUnique.mockResolvedValue(owned);
+    updateMany.mockResolvedValue({ count: 0 });
+    const reservationGuard = { none: { status: { in: ['PENDING', 'ACCEPTED'] } } };
+    await expect(service.updateStock(listingId, userId, 0, 5)).rejects.toThrow('Listing changed');
+    await expect(service.markSold(listingId, userId, 0)).rejects.toThrow('Listing changed');
+    await expect(service.archive(listingId, userId, 0)).rejects.toThrow('Listing changed');
+    await expect(service.edit(listingId, userId, details)).rejects.toThrow('Listing changed');
+    expect(updateMany).toHaveBeenCalledTimes(4);
+    for (const [query] of updateMany.mock.calls) {
+      expect(query.where.orders).toEqual(reservationGuard);
+    }
   });
 
   it('resubmits approved edits for moderation and checks the revision', async () => {
