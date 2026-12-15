@@ -859,12 +859,12 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
 
   Widget _overview({bool analytics = false}) {
     final stats = <AdminMetric>[
-      AdminMetric('Total users',_users.length,Icons.people_outline,()=>_openUsers('All statuses'),seriesKey:'users',accent:const Color(0xFF147E79)),
-      AdminMetric('Catalog components',_components.length,Icons.memory,()=>_navigate(2),seriesKey:'components',accent:const Color(0xFF805A32)),
-      AdminMetric('Published projects',_count('projects'),Icons.folder_outlined,()=>_navigate(9),accent:const Color(0xFF675A9E)),
-      AdminMetric('Total orders',_count('orders'),Icons.shopping_bag_outlined,()=>_navigate(9),accent:const Color(0xFF386D95)),
-      AdminMetric('Available listings',_count('listings'),Icons.storefront_outlined,()=>_navigate(9),accent:const Color(0xFF408063)),
-      AdminMetric('Community posts',_count('posts'),Icons.forum_outlined,()=>_navigate(9),accent:const Color(0xFF996A35)),
+      AdminMetric('Total users',_users.length,Icons.people_outline,()=>_openUsers('All statuses'),seriesKey:'users'),
+      AdminMetric('Catalog components',_components.length,Icons.memory,()=>_navigate(2),seriesKey:'components'),
+      AdminMetric('Categories',_categories.length,Icons.category_outlined,()=>_navigate(3)),
+      AdminMetric('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5),attention:true),
+      AdminMetric('Active accounts',_users.where((u)=>u['status']=='ACTIVE').length,Icons.people_outline,()=>_openUsers('ACTIVE')),
+      AdminMetric('Suspended accounts',_users.where((u)=>u['status']=='SUSPENDED').length,Icons.person_off_outlined,()=>_openUsers('SUSPENDED'),attention:true),
     ];
     final tasks = <AdminTask>[
       AdminTask('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5)),
@@ -902,47 +902,49 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   Widget _adminNavItem(String label,IconData icon,VoidCallback onTap,{bool selected=false,int? count}) {
     final foreground=selected?const Color(0xFFF9F2E5):EngiColors.canvas;
     return Padding(padding:const EdgeInsets.only(bottom:3),child:Tooltip(message:context.tr(label),child:Semantics(
-      button:true,selected:selected,child:Material(color:selected?const Color(0xFF147E79):Colors.transparent,
-        borderRadius:BorderRadius.circular(10),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),
+      button:true,selected:selected,child:Material(color:Colors.transparent,
+        borderRadius:BorderRadius.circular(10),child:Ink(decoration:BoxDecoration(borderRadius:BorderRadius.circular(10),
+          gradient:selected?const LinearGradient(colors:[Color(0xFF27AAA2),Color(0xFF087D78)]):null),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),
           hoverColor:EngiColors.canvas.withValues(alpha:.10),child:ConstrainedBox(
-            constraints:const BoxConstraints(minHeight:36),child:Padding(
-              padding:EdgeInsets.symmetric(horizontal:_collapsed?0:10,vertical:7),
+            constraints:const BoxConstraints(minHeight:32),child:Padding(
+              padding:EdgeInsets.symmetric(horizontal:_collapsed?0:12,vertical:5),
               child:Row(mainAxisAlignment:_collapsed?MainAxisAlignment.center:MainAxisAlignment.start,children:[
                 Icon(icon,color:foreground,size:19),
                 if(!_collapsed)...[const SizedBox(width:10),Expanded(child:EngiText(label,maxLines:1,overflow:TextOverflow.ellipsis,
-                  style:TextStyle(color:foreground,fontSize:13,fontWeight:selected?FontWeight.w700:FontWeight.w500))),
+                  style:TextStyle(color:foreground,fontSize:14,fontWeight:selected?FontWeight.w700:FontWeight.w500))),
                   if((count??0)>0)Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:2),
                     decoration:BoxDecoration(color:foreground.withValues(alpha:.16),borderRadius:BorderRadius.circular(10)),
                     child:Text(count!>99?'99+':'$count',style:TextStyle(color:foreground,fontSize:11,fontWeight:FontWeight.bold))),
                 ],
-              ]))))))));
+              ])))))))));
   }
 
   Widget _navigation() {
     final rule = EngiColors.canvas.withValues(alpha:.22);
-    final groups = [('Main',[0,1]),('Content management',[2,3,4]),
-      ('Moderation',[5,8,7]),('Administration',[6]),('Analytics & reports',[9])];
+    final groups = [('Main',[0,1]),('Content management',[2,3,4,5]),
+      ('Administration',[6,7,8]),('Analytics & reports',[9])];
     return AnimatedContainer(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),
       width:_collapsed?76:234,
       child: Material(color:Theme.of(context).brightness==Brightness.dark?EngiColors.darkSurface:EngiColors.primary,
         child: Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
           colors:Theme.of(context).brightness==Brightness.dark?[EngiColors.darkSurface,EngiColors.darkCanvas]:
-            [EngiColors.primary,const Color(0xFF70351E)])),
-          padding:EdgeInsets.fromLTRB(_collapsed?8:14,18,_collapsed?8:14,8),
+            [const Color(0xFF542313),const Color(0xFF6A2D16),const Color(0xFF542313)])),
+          padding:EdgeInsets.fromLTRB(_collapsed?8:19,18,_collapsed?8:14,8),
           child: LayoutBuilder(builder:(context,area)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Align(alignment:AlignmentDirectional.centerStart,child:EngiBrand(onBrown:true,compact:_collapsed,markOnly:_collapsed,showMonogram:false)),
             const SizedBox(height:14),Divider(color:rule,height:1),const SizedBox(height:8),
             Expanded(child:ScrollConfiguration(behavior:ScrollConfiguration.of(context).copyWith(scrollbars:false),
               child:ListView(controller:_navigationScroll,primary:false,padding:EdgeInsets.zero,children:[
-                for(final group in groups)...[
-                  if(!_collapsed) Padding(padding:const EdgeInsets.fromLTRB(10,8,10,4),child:EngiText(group.$1,
-                    style:TextStyle(color:EngiColors.canvas.withValues(alpha:.76),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1))),
+                for(final (index,group) in groups.indexed)...[
+                  if(index>0 && !_collapsed) Divider(color:rule,height:12),
+                  if(!_collapsed) Padding(padding:const EdgeInsets.fromLTRB(10,8,10,4),child:Text(context.tr(group.$1).toUpperCase(),
+                    style:TextStyle(color:EngiColors.canvas.withValues(alpha:.88),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.2))),
                   for(final i in group.$2) _adminNavItem(_titles[i],_icons[i],()=>_navigate(i),
                     selected:_tab==i,count:i==5?_pendingListings.length:i==8?_count('pendingProjects'):i==7?_count('reports'):null),
                   const SizedBox(height:7),
                 ],
               ]))),
-            if(!_collapsed && area.maxHeight>=730) const EngiBridgeDecoration(),
+            if(!_collapsed && area.maxHeight>=660) SizedBox(height:70,child:AdminBridgeWatermark(color:const Color(0xFFD38A4D).withValues(alpha:.32))),
             _adminNavItem(_collapsed?'Expand sidebar':'Collapse sidebar',_collapsed?Icons.keyboard_double_arrow_right:Icons.keyboard_double_arrow_left,
               ()=>setState(()=>_collapsed=!_collapsed)),
             Divider(color:rule,height:1),
@@ -957,13 +959,14 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final identity=_users.where((row)=>row['id']==user?.id).firstOrNull;
     final title=Column(key:const ValueKey('admin-header-title'),mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       EngiText(_tab==0?'Admin Dashboard':_titles[_tab],style:theme.textTheme.headlineMedium?.copyWith(
-        fontFamily:'EngiSerif',color:theme.colorScheme.primary,fontWeight:FontWeight.bold)),
+        fontFamily:'EngiSerif',fontSize:32,color:theme.colorScheme.primary,fontWeight:FontWeight.bold)),
       const SizedBox(height:3),
-      const EngiText('Manage your engineering platform.'),
+      EngiText(_tab==0?'Manage your engineering platform, users, content, and reviews in one place.':'Manage your engineering platform.',style:theme.textTheme.bodySmall,maxLines:2),
     ]);
     final controls=Row(mainAxisSize:MainAxisSize.min,children:[
-      if(wide) OutlinedButton.icon(onPressed:_searchAdministration,icon:const Icon(Icons.search,size:19),
-        label:const EngiText('Search administration')) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
+      if(wide) OutlinedButton(onPressed:_searchAdministration,style:OutlinedButton.styleFrom(
+        padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(11))),
+        child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.search,size:19),SizedBox(width:8),EngiText('Search administration')])) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
       IconButton(tooltip:'Refresh administration',onPressed:_loading||_busy?null:_tab==7
         ?()=>setState(()=>_reportRevision++):_tab==8?()=>setState(()=>_projectReviewRevision++):_reload,icon:const Icon(Icons.refresh)),
       PopupMenuButton<int>(tooltip:context.tr('Requires attention'),onSelected:_navigate,
@@ -974,7 +977,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           PopupMenuItem(value:7,child:EngiText('Reported content')),
         ]),
       if(user!=null) ...[
-        const SizedBox(width:8),
+        const SizedBox(width:6),
+        SizedBox(height:34,child:VerticalDivider(width:12,color:theme.colorScheme.outlineVariant)),
         PopupMenuButton<int>(tooltip:context.tr('Administration'),onSelected:(value){
           if(value==0) {
             Navigator.maybePop(context);
@@ -984,7 +988,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         },
           itemBuilder:(_)=>const [PopupMenuItem(value:1,child:EngiText('Manage users')),PopupMenuItem(value:0,child:EngiText('Back to EngiBridge'))],
           child:Row(mainAxisSize:MainAxisSize.min,children:[
-            ProfileAvatar(name:user.name,url:ProfileIdentity.mediaUrl(identity?['avatarUrl']),radius:19),
+            ProfileAvatar(name:user.name,url:ProfileIdentity.mediaUrl(identity?['avatarUrl']),radius:21),
             if(wide)...[const SizedBox(width:8),EngiText(user.role),const Icon(Icons.expand_more,size:18)],
           ])),
       ],
@@ -994,7 +998,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       child:area.maxWidth>=850?Row(children:[
         Container(width:4,height:52,decoration:BoxDecoration(color:theme.colorScheme.primary,borderRadius:BorderRadius.circular(4))),
         const SizedBox(width:14),Expanded(child:Stack(alignment:AlignmentDirectional.centerStart,children:[
-          PositionedDirectional(end:8,child:IgnorePointer(child:Opacity(opacity:.33,child:SizedBox(width:160,child:const EngiBridgeDecoration())))),
+          PositionedDirectional(end:0,top:0,bottom:0,child:SizedBox(width:220,child:AdminBridgeWatermark(color:theme.colorScheme.primary.withValues(alpha:.10)))),
           Align(alignment:AlignmentDirectional.centerStart,child:title),
         ])),const SizedBox(width:12),controls,
       ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -1005,7 +1009,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF4E7D2),
+    backgroundColor:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF5E8D7),
     body:SafeArea(child:LayoutBuilder(builder:(context,area){
       final wide=area.maxWidth>=EngiBreakpoints.desktop;
       final content=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -1024,8 +1028,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Material(
             key:const ValueKey('admin-fixed-header'),
-            color:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF4E7D2),
-            child:Padding(padding:EdgeInsets.fromLTRB(wide?24:16,wide?20:10,wide?24:16,0),
+            color:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF5E8D7),
+            child:Padding(padding:EdgeInsets.fromLTRB(wide?24:16,wide?16:10,wide?24:16,0),
               child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
                 constraints:const BoxConstraints(maxWidth:1440),
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

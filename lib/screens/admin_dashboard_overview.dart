@@ -51,125 +51,237 @@ class AdminDashboardOverview extends StatelessWidget {
   final Map<String,int?> extraMetrics;
   final bool analytics,unavailable;
 
-  Widget _surface(BuildContext context,Widget child,{VoidCallback? onTap,EdgeInsets padding=const EdgeInsets.all(16)}) {
-    final theme=Theme.of(context);
-    final dark=theme.brightness==Brightness.dark;
-    return Card(margin:EdgeInsets.zero,elevation:dark?0:2,
-      shadowColor:const Color(0xFF724B2B).withValues(alpha:.18),
-      color:dark?theme.colorScheme.surface:const Color(0xFFFBF3E6),
-      surfaceTintColor:Colors.transparent,clipBehavior:Clip.antiAlias,
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
-        side:BorderSide(color:dark?theme.colorScheme.outlineVariant:const Color(0xFFE1CEB4))),
-      child:onTap==null?Padding(padding:padding,child:child):InkWell(onTap:onTap,child:Padding(padding:padding,child:child)));
+  Color _ink(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? Theme.of(context).colorScheme.onSurface : const Color(0xFF472417);
+
+  Color _border(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? Theme.of(context).colorScheme.outlineVariant : const Color(0xFFE2CDB5);
+
+  Color _teal(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? Theme.of(context).colorScheme.secondary : const Color(0xFF087D78);
+
+  Widget _surface(BuildContext context, Widget child, {
+    VoidCallback? onTap, EdgeInsets padding = const EdgeInsets.all(14), bool inset = false,
+  }) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(inset ? 11 : 15),
+      side: BorderSide(color: _border(context)),
+    );
+    return Card(
+      margin: EdgeInsets.zero, elevation: dark || inset ? 0 : 4,
+      shadowColor: const Color(0xFF865127).withValues(alpha: .20),
+      color: dark ? theme.colorScheme.surface : const Color(0xFFFBF3E6),
+      surfaceTintColor: Colors.transparent, shape: shape, clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: dark ? null : BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: inset ? [const Color(0xFFFCF3E5), const Color(0xFFF6E9D7)]
+            : [const Color(0xFFFCF5EA), const Color(0xFFF8EDDE)],
+        )),
+        child: onTap == null ? Padding(padding: padding, child: child)
+          : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      ),
+    );
   }
-  Widget _icon(BuildContext context,IconData icon,{Color? color,double size=24}) {
-    final ink=color??Theme.of(context).colorScheme.secondary;
-    return Container(width:44,height:44,decoration:BoxDecoration(color:ink.withValues(alpha:.10),
-      borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:ink,size:size));
+
+  Widget _icon(BuildContext context, IconData icon, {Color? color, double size = 24, double box = 48}) {
+    final ink = color ?? _teal(context);
+    return Container(width: box, height: box, decoration: BoxDecoration(
+      color: ink.withValues(alpha: .09), borderRadius: BorderRadius.circular(box >= 45 ? 13 : 9),
+    ), child: Icon(icon, color: ink, size: size));
   }
-  Widget _title(BuildContext context,String label,IconData icon,{String? subtitle,Widget? trailing}) {
-    final theme=Theme.of(context);
-    return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Icon(icon,color:theme.colorScheme.primary,size:23),const SizedBox(width:9),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        EngiText(label,style:theme.textTheme.titleLarge?.copyWith(fontFamily:'EngiSerif',fontWeight:FontWeight.w700)),
-        if(subtitle!=null)EngiText(subtitle,style:theme.textTheme.bodySmall),
-      ])),?trailing,
+
+  TextStyle _serif(BuildContext context, double size) => TextStyle(
+    fontFamily: 'EngiSerif', fontSize: size, fontWeight: FontWeight.w700,
+    color: _ink(context), height: 1.18,
+  );
+
+  Widget _title(BuildContext context, String label, IconData icon, {String? subtitle, Widget? trailing}) {
+    final theme = Theme.of(context);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: _ink(context), size: 23), const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        EngiText(label, style: _serif(context, 20)),
+        if (subtitle != null) EngiText(subtitle, style: theme.textTheme.bodySmall),
+      ])), ?trailing,
     ]);
   }
-  Widget _metric(BuildContext context,AdminMetric metric) {
-    final theme=Theme.of(context);
-    final color=metric.attention&&(metric.value??0)>0?theme.colorScheme.error:
-      theme.brightness==Brightness.dark?Color.lerp(metric.accent??theme.colorScheme.secondary,Colors.white,.38)!:metric.accent??theme.colorScheme.secondary;
-    final points=metric.seriesKey==null?const <int>[]:adminSeries(history,metric.seriesKey!,days);
-    final delta=points.length>1?points.last-points.first:0;
-    return _surface(context,Row(children:[
-      _icon(context,metric.icon,color:color),const SizedBox(width:12),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        EngiText(metric.label,maxLines:2,style:theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600)),
-        Text(metric.value?.toString()??'—',style:theme.textTheme.headlineMedium?.copyWith(fontFamily:'EngiSerif',fontWeight:FontWeight.w700,color:theme.colorScheme.primary)),
+
+  Widget _pill(BuildContext context, String label, Color color, {IconData? icon}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 2)],
+      Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+    ]),
+  );
+
+  Widget _metric(BuildContext context, AdminMetric metric, bool roomy) {
+    final theme = Theme.of(context);
+    final color = metric.attention && (metric.value ?? 0) > 0 ? theme.colorScheme.error : _teal(context);
+    final points = metric.seriesKey == null ? const <int>[] : adminSeries(history, metric.seriesKey!, days);
+    final delta = points.length > 1 ? points.last - points.first : 0;
+    final percent = points.length > 1 && points.first > 0 ? (delta / points.first * 100).round() : null;
+    final change = percent != null ? '${percent > 0 ? '+' : ''}$percent%' : '${delta > 0 ? '+' : ''}$delta';
+    return _surface(context, Row(children: [
+      _icon(context, metric.icon, color: color, size: roomy ? 30 : 24, box: roomy ? 52 : 44),
+      const SizedBox(width: 14),
+      Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        EngiText(metric.label, maxLines: 2, style: _serif(context, 15)),
+        const SizedBox(height: 3),
+        Text(metric.value?.toString() ?? '—', style: _serif(context, 29)),
       ])),
-      if(points.length>1)SizedBox(width:70,child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-        Text(delta>0?'+$delta':'$delta',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:color)),
-        const SizedBox(height:5),SizedBox(height:24,width:70,child:CustomPaint(painter:_TrendPainter(points,color,grid:false))),
-      ]))else Icon(Icons.chevron_right,size:18,color:theme.colorScheme.onSurfaceVariant),
-    ]),onTap:metric.onTap,padding:const EdgeInsets.all(13));
+      if (points.length > 1 && roomy) SizedBox(width: 96, child: Column(
+        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          _pill(context, change, color, icon: delta > 0 ? Icons.arrow_upward : delta < 0 ? Icons.arrow_downward : Icons.arrow_forward),
+          const SizedBox(height: 4),
+          SizedBox(height: 22, width: 96, child: CustomPaint(painter: _TrendPainter(points, color, grid: false))),
+        ],
+      )) else Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
+    ]), onTap: metric.onTap, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 12));
   }
-  Widget _chart(BuildContext context,String key,String title) {
-    final theme=Theme.of(context);
-    final points=adminSeries(history,key,days);
-    final dates=history.skip((history.length-days).clamp(0,history.length).toInt()).toList();
-    final max=points.fold<int>(2,(a,b)=>a>b?a:b);
-    const chartHeight=166.0;
-    return _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      _title(context,title,Icons.show_chart,subtitle:'Current records by creation date'),
-      const SizedBox(height:10),
-      Align(alignment:AlignmentDirectional.centerEnd,child:Wrap(spacing:6,children:[
-        for(final d in [7,30,90]) ChoiceChip(label:EngiText('$d Days'),selected:days==d,onSelected:(_)=>onDaysChanged(d)),
-      ])),
-      const SizedBox(height:10),
-      if(points.isEmpty)SizedBox(height:chartHeight+18,child:Center(child:EngiText(unavailable?'Statistics unavailable':'No activity recorded yet.')))
+
+  Widget _periods(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? theme.colorScheme.surface : const Color(0xFFF7EBDC),
+        border: Border.all(color: _border(context)), borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.all(2),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final d in [7,30,90]) Material(
+          color: days == d ? const Color(0xFF086C68) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          child: InkWell(borderRadius: BorderRadius.circular(6), onTap: () => onDaysChanged(d),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              child: EngiText('$d Days', style: TextStyle(fontSize: 11,
+                color: days == d ? Colors.white : _ink(context), fontWeight: FontWeight.w600)))),
+        ),
+      ]),
+    );
+  }
+
+  Widget _chart(BuildContext context, String key, String title, bool inlinePeriod) {
+    final theme = Theme.of(context);
+    final points = adminSeries(history, key, days);
+    final dates = history.skip((history.length-days).clamp(0,history.length).toInt()).toList();
+    final max = points.fold<int>(2, (a,b) => a>b?a:b);
+    const chartHeight = 110.0;
+    final period = _periods(context);
+    final label = _title(context, title, Icons.bar_chart_rounded, subtitle: 'Current records by creation date',
+      trailing: inlinePeriod ? period : null);
+    final ticks = dates.isEmpty ? <int>[] : List.generate(inlinePeriod ? 9 : 4,
+      (i) => (i * (dates.length - 1) / (inlinePeriod ? 8 : 3)).round()).toSet().toList();
+    return _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      label,
+      if (!inlinePeriod) ...[const SizedBox(height: 6), Align(alignment: AlignmentDirectional.centerEnd, child: period)],
+      const SizedBox(height: 11),
+      if (points.isEmpty) SizedBox(height: chartHeight+16, child: Center(child: EngiText(unavailable?'Statistics unavailable':'No activity recorded yet.')))
       else ...[
-        Semantics(label:'${context.tr(title)}: ${points.first} – ${points.last}',child:Row(children:[
-          SizedBox(height:chartHeight,width:34,child:Column(mainAxisAlignment:MainAxisAlignment.spaceBetween,
-            children:[Text('$max',style:theme.textTheme.labelSmall),Text('${max~/2}',style:theme.textTheme.labelSmall),Text('0',style:theme.textTheme.labelSmall)])),
-          Expanded(child:SizedBox(height:chartHeight,child:CustomPaint(painter:_TrendPainter(points,theme.colorScheme.secondary)))),
+        Semantics(label: '${context.tr(title)}: ${points.first} – ${points.last}', child: Row(children: [
+          SizedBox(height: chartHeight, width: 24, child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final v in {max, (max*.75).round(), (max*.5).round(), (max*.25).round(), 0})
+                Text('$v', style: theme.textTheme.labelSmall?.copyWith(fontSize: 10)),
+            ])),
+          Expanded(child: SizedBox(height: chartHeight, child: CustomPaint(painter: _TrendPainter(points, _teal(context))))),
         ])),
-        Padding(padding:const EdgeInsetsDirectional.only(start:34),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-          for(final i in {0,dates.length~/2,dates.length-1})
-            Text('${(dates[i] as Map)['day']}'.substring(5),style:theme.textTheme.labelSmall,textDirection:TextDirection.ltr),
-        ])),
+        Padding(padding: const EdgeInsetsDirectional.only(start: 24, top: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final i in ticks) Text(
+              MaterialLocalizations.of(context).formatShortMonthDay(DateTime.parse('${(dates[i] as Map)['day']}')),
+              style: theme.textTheme.labelSmall?.copyWith(fontSize: 9), textDirection: TextDirection.ltr),
+          ])),
       ],
     ]));
   }
-  Widget _recent(BuildContext context) {
-    final theme=Theme.of(context);
-    return _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      _title(context,'Recent activity',Icons.history,trailing:TextButton(onPressed:onAudit,child:const EngiText('View audit log'))),
-      const SizedBox(height:8),
-      if(activity.isEmpty)const Padding(padding:EdgeInsets.all(20),child:EngiText('No recorded actions yet.')),
-      for(final (index,item) in activity.take(4).indexed)...[
-        if(index>0)const Divider(height:12),
-        Row(children:[_icon(context,item.icon,size:20),const SizedBox(width:10),
-          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            EngiText(item.label,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w700)),
-            Text(item.detail,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall),
-            if(item.date!=null)Text('${MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal())} · ${TimeOfDay.fromDateTime(item.date!.toLocal()).format(context)}',style:theme.textTheme.labelSmall),
+
+  Widget _recent(BuildContext context, bool roomy) {
+    final theme = Theme.of(context);
+    return _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context, 'Recent activity', Icons.history,
+        trailing: TextButton(onPressed: onAudit, style: TextButton.styleFrom(padding: EdgeInsets.zero,
+          minimumSize: const Size(0, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          foregroundColor: _teal(context)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const EngiText('View audit log', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 4), const Icon(Icons.arrow_forward, size: 15),
+          ]))),
+      const SizedBox(height: 7),
+      if (activity.isEmpty) const Padding(padding: EdgeInsets.all(20), child: EngiText('No recorded actions yet.')),
+      for (final (index,item) in activity.take(3).indexed) ...[
+        if (index > 0) Divider(height: 9, color: _border(context)),
+        Row(children: [
+          _icon(context,item.icon,size:20,box:36), const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            EngiText(item.label,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall?.copyWith(fontWeight:FontWeight.w700)),
+            Text(item.detail,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.labelSmall),
+            if (!roomy && item.date != null) Text(MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal()),style:theme.textTheme.labelSmall),
           ])),
+          if (roomy && item.date != null) ...[
+            const SizedBox(width: 8),
+            Tooltip(message: '${MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal())} · ${TimeOfDay.fromDateTime(item.date!.toLocal()).format(context)}',
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal()),style:theme.textTheme.labelSmall),
+                Text(TimeOfDay.fromDateTime(item.date!.toLocal()).format(context),style:theme.textTheme.labelSmall),
+              ])),
+          ],
         ]),
       ],
     ]));
   }
+
   Widget _attention(BuildContext context) {
-    final scheme=Theme.of(context).colorScheme;
-    return _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      _title(context,'Requires attention',Icons.shield_outlined,subtitle:'Items that need your review or action.'),
-      const SizedBox(height:10),
-      for(final task in tasks) ListTile(dense:true,contentPadding:EdgeInsets.zero,leading:Icon(task.icon,size:21),
-        title:EngiText(task.label),onTap:task.onTap,trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-          Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:3),decoration:BoxDecoration(
-            color:(task.count==null?scheme.onSurfaceVariant:task.count!>0?scheme.error:scheme.secondary).withValues(alpha:.12),
-            borderRadius:BorderRadius.circular(20)),child:Text(task.count?.toString()??'—',style:TextStyle(fontWeight:FontWeight.bold,
-              color:task.count==null?scheme.onSurfaceVariant:task.count!>0?scheme.error:scheme.secondary))),
-          const SizedBox(width:8),const Icon(Icons.chevron_right,size:19),
+    final scheme = Theme.of(context).colorScheme;
+    return _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context, 'Requires attention', Icons.shield_outlined, subtitle: 'Items that need your review or action.'),
+      const SizedBox(height: 9),
+      Material(color: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: _border(context))), clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (final (i,task) in tasks.indexed) ...[
+            if (i>0) Divider(height: 1, color: _border(context)),
+            InkWell(onTap: task.onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              child: Row(children: [
+                Icon(task.icon, size: 18, color: _ink(context)), const SizedBox(width: 10),
+                Expanded(child: EngiText(task.label, maxLines: 2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                _pill(context, task.count?.toString() ?? '—', task.count == null ? scheme.onSurfaceVariant : task.count! > 0 ? scheme.error : _teal(context)),
+                const SizedBox(width: 8), const Icon(Icons.chevron_right, size: 17),
+              ]))),
+          ],
         ])),
     ]));
   }
-  Widget _quick(BuildContext context) => _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    _title(context,'Quick actions',Icons.bolt_outlined,subtitle:'Common administrative tasks, just a click away.'),
-    const SizedBox(height:12),
-    LayoutBuilder(builder:(context,area){
-      final n=area.maxWidth>=460?3:area.maxWidth>=270?2:1;
-      final w=(area.maxWidth-(n-1)*8)/n;
-      return Wrap(spacing:8,runSpacing:8,children:[
-        for(final action in actions)SizedBox(width:w,height:112,child:_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[Icon(action.icon,color:Theme.of(context).colorScheme.secondary),const Spacer(),const Icon(Icons.arrow_forward,size:15)]),
-          const SizedBox(height:7),EngiText(action.label,maxLines:2,style:const TextStyle(fontWeight:FontWeight.w700)),
-          Expanded(child:EngiText(action.description,maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
-        ]),onTap:action.onTap,padding:const EdgeInsets.all(10))),
-      ]);
-    }),
-  ]));
+
+  Widget _quick(BuildContext context, double width) {
+    final theme = Theme.of(context);
+    final n = width >= 560 ? 4 : width >= 260 ? 2 : 1;
+    final w = (width - (n-1)*8)/n;
+    return _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _title(context, 'Quick actions', Icons.rocket_launch_outlined, subtitle: 'Common administrative tasks, just a click away.',
+        trailing: actions.length > 4 ? PopupMenuButton<int>(
+          tooltip: context.tr('More actions'), icon: const Icon(Icons.more_horiz, size: 20),
+          onSelected: (i) => actions[i].onTap(),
+          itemBuilder: (_) => [for (var i=4;i<actions.length;i++) PopupMenuItem(value:i, child: EngiText(actions[i].label))],
+        ) : null),
+      const SizedBox(height: 9),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final action in actions.take(4)) SizedBox(width: w, height: 113,
+          child: _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _icon(context, action.icon, size: 21, box: 32), const SizedBox(height: 4),
+            EngiText(action.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(context, 13)),
+            const SizedBox(height: 2),
+            Expanded(child: EngiText(action.description,maxLines:2,overflow:TextOverflow.ellipsis,style:theme.textTheme.labelSmall)),
+            Icon(Icons.arrow_forward, color: _ink(context), size: 16),
+          ]), onTap: action.onTap, padding: const EdgeInsets.all(8), inset: true)),
+      ]),
+    ]));
+  }
+
   Widget _pair(Widget left,Widget right,int flexLeft,int flexRight,{bool equalHeight=false})=>LayoutBuilder(builder:(context,area){
     if(area.maxWidth<760) {
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[left,const SizedBox(height:14),right]);
@@ -180,26 +292,38 @@ class AdminDashboardOverview extends StatelessWidget {
     return equalHeight?IntrinsicHeight(child:row):row;
   });
   @override
-  Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    if(unavailable)Padding(padding:const EdgeInsets.only(bottom:10),child:EngiText('Statistics unavailable',style:TextStyle(color:Theme.of(context).colorScheme.error))),
-    if(!analytics)LayoutBuilder(builder:(context,area){
-      final n=area.maxWidth>=850?3:area.maxWidth>=460?2:1;
-      final w=(area.maxWidth-(n-1)*12)/n;
-      return Wrap(spacing:12,runSpacing:12,children:[for(final metric in metrics)SizedBox(width:w,child:_metric(context,metric))]);
-    }),
-    if(!analytics)const SizedBox(height:16),
-    _pair(_chart(context,'users','User growth trend'),analytics?_chart(context,'components','Catalog growth trend'):_recent(context),6,5,equalHeight:true),
-    const SizedBox(height:16),
-    if(!analytics)_pair(_attention(context),_quick(context),4,6),
-    if(analytics)_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      _title(context,'Platform totals',Icons.bar_chart),
-      const SizedBox(height:12),Wrap(spacing:12,runSpacing:12,children:[
-        for(final entry in extraMetrics.entries)SizedBox(width:180,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          EngiText(entry.key),Text(entry.value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium),
-        ])),
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
+    final width = area.maxWidth;
+    final paired = width >= 920;
+    final n = width >= 850 ? 3 : width >= 460 ? 2 : 1;
+    final metricWidth = (width-(n-1)*12)/n;
+    final quickWidth = paired ? (width-14)*.59-28 : width-28;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (unavailable) Padding(padding: const EdgeInsets.only(bottom:10),child:EngiText('Statistics unavailable',style:TextStyle(color:Theme.of(context).colorScheme.error))),
+      if (!analytics) Wrap(spacing:12,runSpacing:12,children:[
+        for (final metric in metrics) SizedBox(width:metricWidth,child:_metric(context,metric,metricWidth>=310)),
       ]),
-    ])),
-  ]);
+      if (!analytics) const SizedBox(height:16),
+      _pair(_chart(context,'users','User growth trend',width>=1160),
+        analytics ? _chart(context,'components','Catalog growth trend',width>=1160) : _recent(context,width>=1160),6,5,equalHeight:true),
+      const SizedBox(height:16),
+      if (!analytics)
+        if (paired) IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(flex:41,child:_attention(context)),const SizedBox(width:14),
+          Expanded(flex:59,child:_quick(context,quickWidth)),
+        ])) else Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          _attention(context),const SizedBox(height:14),_quick(context,quickWidth),
+        ]),
+      if (analytics) _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        _title(context,'Platform totals',Icons.bar_chart),
+        const SizedBox(height:12),Wrap(spacing:12,runSpacing:12,children:[
+          for(final entry in extraMetrics.entries)SizedBox(width:180,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            EngiText(entry.key),Text(entry.value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium),
+          ])),
+        ]),
+      ])),
+    ]);
+  });
 }
 
 class _TrendPainter extends CustomPainter {
@@ -221,8 +345,14 @@ class _TrendPainter extends CustomPainter {
       }
     }
     final line=Path()..moveTo(points.first.dx,points.first.dy);
-    for(final point in points.skip(1)) {
-      line.lineTo(point.dx,point.dy);
+    for(var i=1;i<points.length;i++) {
+      final a=points[i-1], b=points[i];
+      if(grid) {
+        line.lineTo(b.dx,b.dy);
+      } else {
+        final mid=(a.dx+b.dx)/2;
+        line.cubicTo(mid,a.dy,mid,b.dy,b.dx,b.dy);
+      }
     }
     final fill=Path.from(line)..lineTo(points.last.dx,size.height)..lineTo(points.first.dx,size.height)..close();
     canvas.drawPath(fill,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
@@ -231,11 +361,52 @@ class _TrendPainter extends CustomPainter {
     if(grid) {
       for(final (i,point) in points.indexed) {
         if(i==0||i==points.length-1||i%((points.length/8).ceil())==0){
-          canvas.drawCircle(point,3,Paint()..color=color);
+          canvas.drawCircle(point,4,Paint()..color=const Color(0xFFF9F2E6));
+          canvas.drawCircle(point,2.7,Paint()..color=color);
         }
       }
     }
   }
   @override
   bool shouldRepaint(covariant _TrendPainter oldDelegate)=>oldDelegate.values!=values||oldDelegate.color!=color||oldDelegate.grid!=grid;
+}
+
+/// The dashboard's architectural ornament is painted locally, without raster assets.
+class AdminBridgeWatermark extends StatelessWidget {
+  const AdminBridgeWatermark({super.key,required this.color});
+  final Color color;
+  @override
+  Widget build(BuildContext context) => IgnorePointer(child: ExcludeSemantics(
+    child: CustomPaint(painter: _AdminBridgePainter(color), child: const SizedBox.expand()),
+  ));
+}
+class _AdminBridgePainter extends CustomPainter {
+  const _AdminBridgePainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas,Size size) {
+    canvas.save();
+    canvas.scale(size.width/280,size.height/90);
+    final pen=Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=1.25;
+    final bridge=Path()..moveTo(0,65)..quadraticBezierTo(60,65,98,13)
+      ..quadraticBezierTo(148,76,202,4)..quadraticBezierTo(238,53,280,68);
+    canvas.drawPath(bridge,pen);
+    for(final x in [98.0,202.0]) {
+      canvas.drawRect(Rect.fromLTWH(x-2, x==98?12:4,4,x==98?68:80),pen);
+      canvas.drawLine(Offset(x-5,80),Offset(x+5,80),pen);
+    }
+    for(var i=0;i<=20;i++) {
+      final x=i*14.0;
+      final double y;
+      if(x<98) { y=65-52*(x/98)*(x/98); }
+      else if(x<202) { final t=(x-98)/104; y=13*(1-t)+4*t+125*t*(1-t); }
+      else { final t=(x-202)/78; y=4+64*(2*t-t*t); }
+      canvas.drawLine(Offset(x,y),Offset(x,76),pen);
+    }
+    canvas.drawPath(Path()..moveTo(0,75)..quadraticBezierTo(140,68,280,79),pen..strokeWidth=2.4);
+    canvas.drawPath(Path()..moveTo(0,79)..quadraticBezierTo(140,72,280,83),pen..strokeWidth=1.2);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _AdminBridgePainter oldDelegate)=>oldDelegate.color!=color;
 }

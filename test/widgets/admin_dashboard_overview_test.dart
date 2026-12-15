@@ -21,8 +21,13 @@ void main(){
     final chart = find.ancestor(of:find.text('User growth trend'),matching:find.byType(Card)).first;
     final recent = find.ancestor(of:find.text('Recent activity'),matching:find.byType(Card)).first;
     expect(tester.getSize(chart).height, closeTo(tester.getSize(recent).height, 1));
-    for (var i=0;i<6;i++) { expect(find.text('Action $i'), findsOneWidget); }
-    await tester.ensureVisible(find.text('Action 5'));
+    for (var i=0;i<4;i++) { expect(find.text('Action $i'), findsOneWidget); }
+    final more = find.byTooltip('More actions');
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('Action 4'), findsOneWidget);
+    expect(find.text('Action 5'), findsOneWidget);
     await tester.tap(find.text('Action 5'));
     expect(clicked, 1);
     expect(tester.takeException(), isNull);
