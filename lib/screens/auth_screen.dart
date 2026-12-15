@@ -447,8 +447,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             textInputAction: TextInputAction.next,
                             autocorrect: false, enableSuggestions: false,
                             decoration: _field('Username', Icons.alternate_email).copyWith(
-                              hintText: context.tr('Optional · generated if empty'),
-                              fillColor: cardColor),
+                              hintText: context.tr(pairedIdentity ? 'Optional' : 'Optional · generated if empty')),
                           ), showUsernameStatus: !pairedIdentity);
                              if (!pairedIdentity) return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
                                children: [displayName, const SizedBox(height: 8), username]);
@@ -457,10 +456,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                  Expanded(child: displayName), const SizedBox(width: 12),
                                  Expanded(child: username),
                                ]),
-                               SizedBox(height: 16, child: _usernameStatus == null ? null : Align(
+                               SizedBox(height: 16, child: Align(
                                  alignment: AlignmentDirectional.centerEnd,
-                                 child: EngiText(_usernameStatus!, maxLines: 1,
-                                   style: TextStyle(fontSize: 11.5, color: _usernameTaken ? scheme.error : scheme.secondary)),
+                                 child: EngiText(_usernameStatus ?? 'Generated automatically if empty', maxLines: 1,
+                                   style: TextStyle(fontSize: 11.5, color: _usernameStatus == null ? scheme.onSurfaceVariant : _usernameTaken ? scheme.error : scheme.secondary)),
                                )),
                              ]);
                            }),

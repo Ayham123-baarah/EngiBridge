@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Generated automatically if empty": "يُنشأ تلقائياً إذا تُرك فارغاً",
+  "Optional": "اختياري",
   "Invalid login response from server.": "استجابة تسجيل دخول غير صالحة من الخادم.",
   "Unexpected response from the server.": "استجابة غير متوقعة من الخادم.",
   "Request failed. Please try again.": "فشل الطلب. حاول مجدداً.",
