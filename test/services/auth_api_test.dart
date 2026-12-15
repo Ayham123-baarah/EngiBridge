@@ -3,11 +3,33 @@ import 'dart:typed_data';
 import 'package:engibridge/models/listing_photo.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:engibridge/services/auth_session.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('remember me controls persisted token, not the active session', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    const storage = FlutterSecureStorage();
+    const key = 'engibridge_nest_access_token';
+    final api = AuthApi(client: MockClient((request) async {
+      expect(jsonDecode(request.body)['email'], 'engineer.1');
+      return http.Response(jsonEncode({'accessToken':'signed.jwt','user':{
+        'id':'user-id','name':'Student','email':'student@example.com','role':'USER',
+      }}),200);
+    }));
+    final session = AuthSession(api:api, storage:storage);
+    await session.login('engineer.1','Example123',rememberMe:true);
+    expect(await storage.read(key:key),'signed.jwt');
+    await session.login('engineer.1','Example123',rememberMe:false);
+    expect(await storage.read(key:key),isNull);
+    expect(session.isAuthenticated,isTrue);
+    session.dispose();
+  });
+
   test('listing image paths are restricted to API-owned public photos', () {
     final api = AuthApi(baseUrl: 'http://localhost:3000');
     const id = 'ada0e5be-a10e-4a51-9dc9-f6c1ce12a861';

@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Invalid email, username or password": "بيانات تسجيل الدخول غير صحيحة",
+  "Optional": "اختياري",
+  "Remember me": "تذكّرني",
+  "Enter a valid email or username": "أدخل بريداً إلكترونياً أو اسم مستخدم صحيحاً",
+  "Email or username": "البريد الإلكتروني أو اسم المستخدم",
   "Your purchases will appear here.": "ستظهر مشترياتك هنا.",
   "Incoming purchase requests will appear here.": "ستظهر طلبات الشراء الواردة هنا.",
   "No sales yet": "لا توجد مبيعات بعد",

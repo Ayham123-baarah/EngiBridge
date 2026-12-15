@@ -161,14 +161,16 @@ export class AuthService {
 
   // LOGIN: Verify credentials and issue an access token
   async login(data: LoginDto) {
-    const email = data.email.trim().toLowerCase();
+    const identifier = data.email.trim().toLowerCase();
+    const byEmail = !identifier.startsWith('@') && identifier.includes('@');
+    const username = identifier.startsWith('@') ? identifier.slice(1) : identifier;
 
     const user = await this.prisma.user.findUnique({
-      where: { email },
+      where: byEmail ? { email: identifier } : { username },
     });
 
     if (!user || user.status === 'SUSPENDED') {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email, username or password');
     }
 
     const passwordIsValid = await argon2.verify(
@@ -177,7 +179,7 @@ export class AuthService {
     );
 
     if (!passwordIsValid) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email, username or password');
     }
 
     const accessToken = await this.jwtService.signAsync({

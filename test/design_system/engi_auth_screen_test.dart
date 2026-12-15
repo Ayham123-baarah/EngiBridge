@@ -5,6 +5,26 @@ import 'package:engibridge/design_system/widgets/engi_auth_backdrop.dart';
 import 'package:engibridge/screens/auth_screen.dart';
 
 void main() {
+  testWidgets('remember me is optional and appears only on sign in', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
+    await tester.pumpAndSettle();
+    final remember = find.byKey(const ValueKey('auth-remember-me'));
+    expect(tester.widget<Checkbox>(remember).value, isFalse);
+    await tester.tap(remember);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(remember).value, isTrue);
+    await tester.enterText(find.byKey(const ValueKey('auth-email')), '@engineer.1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid email or username'), findsNothing);
+    await tester.tap(find.text('New to EngiBridge? Create an account'));
+    await tester.pumpAndSettle();
+    expect(remember, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login validation stays visible without scrolling or moving controls', (tester) async {
     for (final size in [const Size(1440, 730), const Size(360, 640)]) {
       await tester.binding.setSurfaceSize(size);
@@ -24,7 +44,7 @@ void main() {
       expect(find.descendant(of: card, matching: find.byType(SingleChildScrollView)), findsNothing);
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.text('Enter a valid email address'), findsOneWidget);
+      expect(find.text('Enter a valid email or username'), findsOneWidget);
       expect(find.text('Enter your password'), findsWidgets);
       expect(tester.getRect(card), initialRect);
       expect(tester.getRect(submit), initialButton);
@@ -35,7 +55,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('auth-email')), 'valid@example.com');
       await tester.enterText(find.byKey(const ValueKey('auth-password')), 'abc');
       await tester.pumpAndSettle();
-      expect(find.text('Enter a valid email address'), findsNothing);
+      expect(find.text('Enter a valid email or username'), findsNothing);
       expect(find.descendant(of: card, matching: find.byType(SingleChildScrollView)), findsNothing);
       expect(tester.takeException(), isNull);
     }
@@ -83,6 +103,10 @@ void main() {
     expect(editable.controller.text, isEmpty);
     expect(find.byKey(const ValueKey('auth-confirm')), findsOneWidget);
     expect(find.byKey(const ValueKey('auth-username')), findsOneWidget);
+    final nameRect = tester.getRect(find.byKey(const ValueKey('auth-name')));
+    final usernameRect = tester.getRect(find.byKey(const ValueKey('auth-username')));
+    expect(nameRect.top, closeTo(usernameRect.top, 1));
+    expect(nameRect.right, lessThan(usernameRect.left));
     final hint = find.byKey(const ValueKey('auth-password-hint'));
     expect(hint, findsNothing);
     expect(find.text('Join the engineering community.'), findsNothing);

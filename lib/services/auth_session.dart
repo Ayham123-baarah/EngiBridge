@@ -391,7 +391,7 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String email, String password, {bool rememberMe = true}) async {
     final current = ++_generation;
     final response = await _api.login(email: email, password: password);
     final token = response['accessToken'];
@@ -402,7 +402,11 @@ class AuthSession extends ChangeNotifier {
     }
     final user = AuthUser.fromJson(userData);
     if (current != _generation) return;
-    await _storage.write(key: _tokenKey, value: token);
+    if (rememberMe) {
+      await _storage.write(key: _tokenKey, value: token);
+    } else {
+      await _storage.delete(key: _tokenKey);
+    }
     if (current != _generation) return;
     _token = token;
     _user = user;
