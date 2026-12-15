@@ -1,4 +1,5 @@
 import 'admin_community_reports.dart';
+import 'admin_dashboard_overview.dart';
 import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,10 @@ class NestAdministrationScreen extends StatefulWidget {
 
 class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   bool _loading = false;
+  Map<String, dynamic>? _dashboard;
+  bool _dashboardFailed = false;
+  bool _collapsed = false;
+  int _days = 30;
   String? _error;
   int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0;
   String _search = '';
@@ -102,6 +107,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (_loading) return;
     setState(() { _loading = true; _error = null; });
     try {
+      final dashboardRequest = _loadDashboard();
       final secured = await Future.wait([
         authSession.authorizedRequest('GET', '/users'),
         authSession.authorizedRequest('GET', '/marketplace/pending'),
@@ -131,10 +137,20 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       } finally {
         catalogApi.close();
       }
+      await dashboardRequest;
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadDashboard() async {
+    try {
+      final result = await authSession.authorizedRequest('GET', '/administration/overview');
+      if (mounted) setState(() { _dashboard = result; _dashboardFailed = false; });
+    } catch (_) {
+      if (mounted) setState(() => _dashboardFailed = true);
     }
   }
 
@@ -351,9 +367,9 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     }
   }
 
-  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Reports Center', 'Project reviews'];
+  static const _titles = ['Overview', 'Users', 'Components', 'Categories', 'Subcategories', 'Listing reviews', 'Audit log', 'Reports Center', 'Project reviews', 'Analytics'];
   static const _icons = [Icons.dashboard_outlined, Icons.people_outline, Icons.memory,
-    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined];
+    Icons.category_outlined, Icons.account_tree_outlined, Icons.fact_check_outlined, Icons.history, Icons.flag_outlined, Icons.precision_manufacturing_outlined, Icons.bar_chart_rounded];
 
   void _navigate(int index) {
     if (_busy || _loading) return;
@@ -361,7 +377,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       _tab = index; _search = ''; _searchController.clear(); _category = null; _page = 0;
       _role = 'All roles'; _status = 'All statuses'; _resetAudit(); _reviewHistory = false;
     });
-    if (index == 0 || index == 6 || index == 5) _reload();
+    if (index == 0 || index == 6 || index == 5 || index == 9) _reload();
   }
 
   Widget _panel(Widget child) => Card(
@@ -778,129 +794,181 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     ]),
   ]);
 
-  Widget _overview() {
-    final stats = [('Total users', _users.length, 1), ('Catalog components', _components.length, 2),
-      ('Categories', _categories.length, 3), ('Pending listing reviews', _pendingListings.length, 5),
-      ('Active accounts', _users.where((u) => u['status'] == 'ACTIVE').length, 1),
-      ('Suspended accounts', _users.where((u) => u['status'] == 'SUSPENDED').length, 1)];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      LayoutBuilder(builder: (context, area) {
-        final columns = area.maxWidth >= 850 ? 3 : area.maxWidth >= 380 ? 2 : 1;
-        final width = (area.maxWidth - (columns - 1) * 12) / columns;
-        return Wrap(spacing: 12, runSpacing: 12, children: [
-          for (final stat in stats) SizedBox(width: width, child: _panel(InkWell(onTap: () => _navigate(stat.$3),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(_icons[stat.$3], color: Theme.of(context).colorScheme.secondary),
-              const SizedBox(height: 14),
-              Text('${stat.$2}', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-              EngiText(stat.$1),
-            ])))),
-        ]);
-      }),
-      const SizedBox(height: 20),
-      _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        EngiText('Quick actions', style: Theme.of(context).textTheme.titleLarge),
-        for (final action in [('Review pending listings', 5), ('Review hardware projects', 8), ('Review content reports', 7), ('Manage users', 1), ('Manage categories', 3)])
-          ListTile(leading: Icon(_icons[action.$2]), title: EngiText(action.$1), trailing: const Icon(Icons.chevron_right), onTap: () => _navigate(action.$2)),
-        ListTile(leading: const Icon(Icons.add), title: const EngiText('Add component'), trailing: const Icon(Icons.chevron_right), onTap: () => _editComponent()),
-      ])),
-      const SizedBox(height: 20),
-      EngiText('Recent audit activity', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 10),
-      _panel(Column(children: [
-        if (_audit.isEmpty) const EngiText('No recorded actions yet.'),
-        for (final row in _audit.take(5)) ListTile(leading: const Icon(Icons.history), title: EngiText(_actionName(row['action'])),
-          subtitle: Text('${row['actorName']} · ${_dateTime(row['createdAt'])}')),
-        TextButton(onPressed: () => _navigate(6), child: const EngiText('View audit log')),
-      ])),
-    ]);
+  int? _count(String key) => _dashboardFailed ? null : (_dashboard?[key] as num?)?.toInt();
+  int get _attention => _pendingListings.length + (_count('pendingProjects') ?? 0) + (_count('reports') ?? 0);
+
+  void _openUsers(String status) {
+    _navigate(1);
+    if (_tab == 1) setState(() => _status = status);
+  }
+
+  Future<void> _searchAdministration() async {
+    final selected = await showDialog<int>(context: context, builder: (ctx) {
+      var query = '';
+      return StatefulBuilder(builder: (ctx, update) => AlertDialog(
+        title: const EngiText('Search administration'),
+        content: SizedBox(width: 480, height: 360, child: Column(children: [
+          TextField(autofocus:true, onChanged:(value)=>update(()=>query=value.trim().toLowerCase()),
+            decoration: InputDecoration(prefixIcon:const Icon(Icons.search),hintText:ctx.tr('Search sections'))),
+          const SizedBox(height:12),
+          Expanded(child: ListView(children:[
+            for(var i=0;i<_titles.length;i++)
+              if (_titles[i].toLowerCase().contains(query) || ctx.tr(_titles[i]).toLowerCase().contains(query))
+                ListTile(leading:Icon(_icons[i]),title:EngiText(_titles[i]),trailing:const Icon(Icons.chevron_right),
+                  onTap:()=>Navigator.pop(ctx,i)),
+          ])),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const EngiText('Close'))],
+      ));
+    });
+    if (mounted && selected != null) _navigate(selected);
+  }
+
+  Widget _overview({bool analytics = false}) {
+    final stats = <AdminMetric>[
+      AdminMetric('Total users',_users.length,Icons.people_outline,()=>_openUsers('All statuses'),seriesKey:'users'),
+      AdminMetric('Catalog components',_components.length,Icons.memory,()=>_navigate(2),seriesKey:'components'),
+      AdminMetric('Categories',_categories.length,Icons.category_outlined,()=>_navigate(3)),
+      AdminMetric('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5),attention:true),
+      AdminMetric('Active accounts',_users.where((u)=>u['status']=='ACTIVE').length,Icons.person_outline,()=>_openUsers('ACTIVE')),
+      AdminMetric('Suspended accounts',_users.where((u)=>u['status']=='SUSPENDED').length,Icons.person_off_outlined,()=>_openUsers('SUSPENDED'),attention:true),
+    ];
+    final tasks = <AdminTask>[
+      AdminTask('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5)),
+      AdminTask('Hardware projects to review',_count('pendingProjects'),Icons.precision_manufacturing_outlined,()=>_navigate(8)),
+      AdminTask('Reported content',_count('reports'),Icons.flag_outlined,()=>_navigate(7)),
+    ];
+    final actions = <AdminAction>[
+      AdminAction('Review listings','Review pending listings',Icons.fact_check_outlined,()=>_navigate(5)),
+      AdminAction('Review projects','Review hardware projects',Icons.precision_manufacturing_outlined,()=>_navigate(8)),
+      AdminAction('Manage users','Manage user accounts',Icons.people_outline,()=>_navigate(1)),
+      AdminAction('Manage categories','Organize categories',Icons.category_outlined,()=>_navigate(3)),
+      AdminAction('Add component','Add a catalog component',Icons.add_box_outlined,()=>_editComponent()),
+      AdminAction('Reports Center','Review content reports',Icons.flag_outlined,()=>_navigate(7)),
+    ];
+    final activity = <AdminActivity>[
+      for(final row in _audit.take(8))
+        AdminActivity(_actionName(row['action']),[row['actorName'],row['targetName']].whereType<String>().join(' · '),
+          DateTime.tryParse('${row['createdAt']}'),Icons.history),
+      if (!_dashboardFailed)
+        for(final row in (_dashboard?['recent'] as List? ?? const []))
+          AdminActivity('New user registered','${row['name']}',DateTime.tryParse('${row['createdAt']}'),Icons.person_add_outlined),
+    ]..sort((a,b)=>(b.date??DateTime.fromMillisecondsSinceEpoch(0)).compareTo(a.date??DateTime.fromMillisecondsSinceEpoch(0)));
+    return AdminDashboardOverview(metrics:stats,tasks:tasks,actions:actions,activity:activity,
+      history:_dashboardFailed ? const [] : (_dashboard?['history'] as List? ?? const []),
+      days:_days,onDaysChanged:(days)=>setState(()=>_days=days),onAudit:()=>_navigate(6),
+      analytics:analytics, unavailable:_dashboardFailed, extraMetrics:{
+        'Published projects':_count('projects'),'Available listings':_count('listings'),
+        'Community posts':_count('posts'),'Total orders':_count('orders'),
+        'Active orders':_count('activeOrders'),'Completed orders':_count('completedOrders'),
+      });
   }
 
   Widget _navigation() {
-    final rule = EngiColors.canvas.withValues(alpha: .22);
-    return SizedBox(
-      width: EngiSidebar.width,
-      child: Material(
-        color: Theme.of(context).brightness == Brightness.dark ? EngiColors.darkSurface : EngiColors.primary,
-        child: Padding(
-          padding: EngiSidebar.padding,
-          child: LayoutBuilder(builder: (context, area) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const EngiBrand(onBrown: true),
-              const SizedBox(height: 18),
-              Divider(color: rule, height: 1),
-              const SizedBox(height: 14),
-              Expanded(child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                child: Scrollbar(
-                  controller: _navigationScroll,
-                  thumbVisibility: area.maxHeight < 760,
-                  child: ListView(controller: _navigationScroll, primary: false,
-                    padding: EdgeInsets.zero, children: [
-                    for (var i = 0; i < _titles.length; i++)
-                      EngiSidebarItem(
-                        label: context.tr(_titles[i]), icon: _icons[i], selected: _tab == i,
-                        count: i == 5 ? _pendingListings.length : null,
-                        onTap: () => _navigate(i),
-                      ),
-                  ]),
-                ),
-              )),
-              // Prioritize every navigation entry over the decorative footer.
-              if (area.maxHeight >= 900)
-                const Padding(padding: EdgeInsets.symmetric(vertical: 12),
-                  child: EngiBridgeDecoration()),
-              Divider(color: rule, height: 1),
-              EngiSidebarItem(label: context.tr('Back to EngiBridge'), icon: Icons.arrow_back,
-                onTap: () => Navigator.maybePop(context)),
-            ],
-          )),
-        ),
-      ),
-    );
+    final rule = EngiColors.canvas.withValues(alpha:.22);
+    final groups = [('Main',[0,1]),('Content management',[2,3,4]),
+      ('Moderation',[5,8,7]),('Administration',[6]),('Analytics & reports',[9])];
+    return AnimatedContainer(duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:180),
+      width:_collapsed?76:234,
+      child: Material(color:Theme.of(context).brightness==Brightness.dark?EngiColors.darkSurface:EngiColors.primary,
+        child: Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+          colors:Theme.of(context).brightness==Brightness.dark?[EngiColors.darkSurface,EngiColors.darkCanvas]:
+            [EngiColors.primary,const Color(0xFF70351E)])),
+          padding:EdgeInsets.fromLTRB(_collapsed?8:14,18,_collapsed?8:14,8),
+          child: LayoutBuilder(builder:(context,area)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Align(alignment:AlignmentDirectional.centerStart,child:EngiBrand(onBrown:true,compact:_collapsed,markOnly:_collapsed,showMonogram:false)),
+            const SizedBox(height:14),Divider(color:rule,height:1),const SizedBox(height:8),
+            Expanded(child:ScrollConfiguration(behavior:ScrollConfiguration.of(context).copyWith(scrollbars:false),
+              child:ListView(controller:_navigationScroll,primary:false,padding:EdgeInsets.zero,children:[
+                for(final group in groups)...[
+                  if(!_collapsed) Padding(padding:const EdgeInsets.fromLTRB(10,8,10,4),child:EngiText(group.$1,
+                    style:TextStyle(color:EngiColors.canvas.withValues(alpha:.76),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1))),
+                  for(final i in group.$2) EngiSidebarItem(label:context.tr(_titles[i]),icon:_icons[i],
+                    selected:_tab==i,compact:_collapsed,quietSelection:false,
+                    count:i==5?_pendingListings.length:i==8?_count('pendingProjects'):i==7?_count('reports'):null,
+                    onTap:()=>_navigate(i)),
+                  Divider(color:rule,height:8),
+                ],
+              ]))),
+            if(!_collapsed && area.maxHeight>=790) const EngiBridgeDecoration(),
+            EngiSidebarItem(label:context.tr(_collapsed?'Expand sidebar':'Collapse sidebar'),icon:_collapsed?Icons.keyboard_double_arrow_right:Icons.keyboard_double_arrow_left,
+              compact:_collapsed,onTap:()=>setState(()=>_collapsed=!_collapsed)),
+            Divider(color:rule,height:1),
+            EngiSidebarItem(label:context.tr('Back to EngiBridge'),icon:Icons.arrow_back,compact:_collapsed,onTap:()=>Navigator.maybePop(context)),
+          ]))),
+      ));
+  }
+
+  Widget _header(bool wide) {
+    final theme=Theme.of(context);
+    final user=authSession.user;
+    final identity=_users.where((row)=>row['id']==user?.id).firstOrNull;
+    final title=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      EngiText(_tab==0?'Admin Dashboard':_titles[_tab],style:theme.textTheme.headlineMedium?.copyWith(
+        fontFamily:'EngiSerif',color:theme.colorScheme.primary,fontWeight:FontWeight.bold)),
+      const SizedBox(height:3),
+      const EngiText('Manage your engineering platform.'),
+    ]);
+    final controls=Row(mainAxisSize:MainAxisSize.min,children:[
+      if(wide) OutlinedButton.icon(onPressed:_searchAdministration,icon:const Icon(Icons.search,size:19),
+        label:const EngiText('Search administration')) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
+      IconButton(tooltip:'Refresh administration',onPressed:_loading||_busy?null:_tab==7
+        ?()=>setState(()=>_reportRevision++):_tab==8?()=>setState(()=>_projectReviewRevision++):_reload,icon:const Icon(Icons.refresh)),
+      PopupMenuButton<int>(tooltip:context.tr('Requires attention'),onSelected:_navigate,
+        icon:Badge(isLabelVisible:_attention>0,label:Text('$_attention'),child:const Icon(Icons.notifications_none)),
+        itemBuilder:(_)=>[
+          PopupMenuItem(value:5,child:EngiText('Pending listing reviews')),
+          PopupMenuItem(value:8,child:EngiText('Hardware projects to review')),
+          PopupMenuItem(value:7,child:EngiText('Reported content')),
+        ]),
+      if(user!=null) ...[
+        const SizedBox(width:8),
+        PopupMenuButton<int>(tooltip:context.tr('Administration'),onSelected:(value){if(value==0)Navigator.maybePop(context);else _navigate(1);},
+          itemBuilder:(_)=>const [PopupMenuItem(value:1,child:EngiText('Manage users')),PopupMenuItem(value:0,child:EngiText('Back to EngiBridge'))],
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            ProfileAvatar(name:user.name,url:ProfileIdentity.mediaUrl(identity?['avatarUrl']),radius:19),
+            if(wide)...[const SizedBox(width:8),EngiText(user.role),const Icon(Icons.expand_more,size:18)],
+          ])),
+      ],
+    ]);
+    return LayoutBuilder(builder:(context,area)=>Container(
+      padding:const EdgeInsets.only(bottom:16),
+      child:area.maxWidth>=850?Row(children:[
+        Container(width:4,height:52,decoration:BoxDecoration(color:theme.colorScheme.primary,borderRadius:BorderRadius.circular(4))),
+        const SizedBox(width:14),Expanded(child:Stack(alignment:AlignmentDirectional.centerEnd,children:[
+          PositionedDirectional(end:8,child:IgnorePointer(child:Opacity(opacity:.33,child:SizedBox(width:160,child:const EngiBridgeDecoration())))),
+          title,
+        ])),const SizedBox(width:12),controls,
+      ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(children:[if(!wide)IconButton(onPressed:()=>Navigator.maybePop(context),icon:const Icon(Icons.arrow_back)),Expanded(child:title)]),
+        const SizedBox(height:10),Align(alignment:AlignmentDirectional.centerEnd,child:controls),
+      ])));
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: LayoutBuilder(builder: (context, area) {
-      final wide = area.maxWidth >= EngiBreakpoints.desktop;
-      final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!wide) DropdownButton<int>(value: _tab, isExpanded: true,
-          items: [for (var i = 0; i < _titles.length; i++) DropdownMenuItem(value: i, child: EngiText(_titles[i]))],
-          onChanged: _loading || _busy ? null : (v) { if (v != null) _navigate(v); }),
-        Row(children: [
-          if (!wide) IconButton(
-            tooltip: 'Back to EngiBridge',
-            onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.arrow_back),
-          ),
-          Expanded(child: EngiText(_titles[_tab], style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontFamily: 'EngiSerif', color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold))),
-          IconButton(tooltip: 'Refresh administration',
-            onPressed: _loading || _busy ? null : _tab == 7
-                ? () => setState(() => _reportRevision++) : _tab == 8
-                ? () => setState(() => _projectReviewRevision++) : _reload,
-            icon: const Icon(Icons.refresh)),
-        ]),
-        const SizedBox(height: 6),
-        const EngiText('Manage your engineering platform.'),
-        const SizedBox(height: 20),
-        if (_loading || _busy) const LinearProgressIndicator(),
-        if (_error != null) _panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          TextButton(onPressed: _reload, child: const EngiText('Retry')),
-        ])) else if (!_loading) AbsorbPointer(absorbing: _busy, child: switch (_tab) {
-          0 => _overview(), 1 => _usersView(), 2 => _catalogView(), 3 => _groupsView(false),
-          4 => _groupsView(true), 5 => _reviewView(),
-          7 => AdminReportsCenter(key: ValueKey(_reportRevision)),
-          8 => AdminProjectReviews(refreshVersion: _projectReviewRevision), _ => _auditView(),
+    backgroundColor:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF4E7D2),
+    body:SafeArea(child:LayoutBuilder(builder:(context,area){
+      final wide=area.maxWidth>=EngiBreakpoints.desktop;
+      final content=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(!wide)DropdownButton<int>(value:_tab,isExpanded:true,items:[
+          for(var i=0;i<_titles.length;i++)DropdownMenuItem(value:i,child:EngiText(_titles[i]))],
+          onChanged:_loading||_busy?null:(v){if(v!=null)_navigate(v);}),
+        _header(wide),
+        if(_loading||_busy)const LinearProgressIndicator(),
+        if(_error!=null)_panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+          TextButton(onPressed:_reload,child:const EngiText('Retry')),
+        ]))else if(!_loading)AbsorbPointer(absorbing:_busy,child:switch(_tab){
+          0=>_overview(),1=>_usersView(),2=>_catalogView(),3=>_groupsView(false),
+          4=>_groupsView(true),5=>_reviewView(),7=>AdminReportsCenter(key:ValueKey(_reportRevision)),
+          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision),9=>_overview(analytics:true),_=>_auditView(),
         }),
       ]);
-      return Row(children: [
-        if (wide) _navigation(),
-        Expanded(child: EngiPageScroll(key: ValueKey(_tab), maxWidth: EngiContent.maxWidth, showBackToTop: true,
-          padding: EdgeInsets.all(EngiContent.insetFor(wide ? area.maxWidth - EngiSidebar.width : area.maxWidth)), child: content)),
+      return Row(children:[
+        if(wide)_navigation(),
+        Expanded(child:EngiPageScroll(key:ValueKey(_tab),maxWidth:1440,showBackToTop:true,
+          padding:EdgeInsets.all(wide?24:16),child:content)),
       ]);
     })),
   );

@@ -93,6 +93,12 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .set(studentAuth).expect(200);
     await request(app.getHttpServer()).get('/users')
       .set(studentAuth).expect(403);
+    await request(app.getHttpServer()).get('/administration/overview').set(studentAuth).expect(403);
+    const dashboard = await request(app.getHttpServer()).get('/administration/overview').set(ownerAuth).expect(200);
+    expect(dashboard.body.history).toHaveLength(90);
+    expect(dashboard.body.history.at(-1).users).toBeGreaterThanOrEqual(2);
+    expect(dashboard.body.reports).toBeGreaterThanOrEqual(0);
+    expect(dashboard.body.recent.every((row:Record<string,unknown>)=>!('email' in row)&&!('passwordHash' in row))).toBe(true);
     const users = await request(app.getHttpServer()).get('/users')
       .set(ownerAuth).expect(200);
     expect(users.body.items.some((x: { id: string }) => x.id === studentId)).toBe(true);

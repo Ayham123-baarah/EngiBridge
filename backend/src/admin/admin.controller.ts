@@ -18,6 +18,48 @@ export class AdminController {
     if (role !== Role.ADMIN && role !== Role.OWNER) throw new ForbiddenException('Insufficient permissions');
   }
 
+  @Get('overview')
+  @Header('Cache-Control', 'private, no-store')
+  async overview(@Req() req: Request & { user: { role: string } }) {
+    this.requireAdmin(req.user.role);
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const start = new Date(today.getTime() - 89 * 86400000);
+    const end = new Date(today.getTime() + 86400000);
+    const [pendingProjects, contentReports, chatReports, orders, activeOrders, completedOrders,
+      projects, listings, posts, userBaseline, catalogBaseline, userDays, catalogDays, recent] = await Promise.all([
+      this.prisma.project.count({where:{status:'PENDING',archivedAt:null}}),
+      this.prisma.communityReport.count({where:{resolvedAt:null}}),
+      this.prisma.chatReport.count({where:{resolvedAt:null}}),
+      this.prisma.marketplaceOrder.count(),
+      this.prisma.marketplaceOrder.count({where:{status:{in:['PENDING','ACCEPTED']}}}),
+      this.prisma.marketplaceOrder.count({where:{status:'COMPLETED'}}),
+      this.prisma.project.count({where:{status:'APPROVED',archivedAt:null}}),
+      this.prisma.marketplaceListing.count({where:{status:'APPROVED',availability:'AVAILABLE'}}),
+      this.prisma.communityPost.count({where:{hiddenAt:null}}),
+      this.prisma.user.count({where:{createdAt:{lt:start}}}),
+      this.prisma.catalogComponent.count({where:{createdAt:{lt:start}}}),
+      this.prisma.$queryRaw<{day:string;count:number}[]>(Prisma.sql`
+        SELECT to_char("createdAt", 'YYYY-MM-DD') AS day, count(*)::int AS count FROM "User"
+        WHERE "createdAt" >= ${start} AND "createdAt" < ${end} GROUP BY 1 ORDER BY 1`),
+      this.prisma.$queryRaw<{day:string;count:number}[]>(Prisma.sql`
+        SELECT to_char("createdAt", 'YYYY-MM-DD') AS day, count(*)::int AS count FROM "CatalogComponent"
+        WHERE "createdAt" >= ${start} AND "createdAt" < ${end} GROUP BY 1 ORDER BY 1`),
+      this.prisma.user.findMany({orderBy:{createdAt:'desc'},take:5,select:{id:true,name:true,createdAt:true}}),
+    ]);
+    const userCounts = new Map(userDays.map(row=>[row.day,row.count]));
+    const catalogCounts = new Map(catalogDays.map(row=>[row.day,row.count]));
+    let users = userBaseline, components = catalogBaseline;
+    const history = Array.from({length:90},(_,i)=>{
+      const day = new Date(start.getTime() + i * 86400000).toISOString().slice(0,10);
+      users += userCounts.get(day) ?? 0;
+      components += catalogCounts.get(day) ?? 0;
+      return {day,users,components};
+    });
+    return {pendingProjects, reports:contentReports+chatReports, orders,activeOrders,completedOrders,
+      projects,listings,posts,history,recent};
+  }
+
   @Get('taxonomy-counts')
   @Header('Cache-Control', 'private, no-store')
   async taxonomyCounts(@Req() req: Request & { user: { role: string } }) {
