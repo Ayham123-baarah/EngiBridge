@@ -162,6 +162,23 @@ List<({String action, String label})> marketplaceOrderActions(String status, boo
     (action: 'COMPLETE', label: 'Confirm receipt'),
 ];
 
+/// Opens the same private, participant-scoped order view from a notification.
+Future<void> showMarketplaceOrderDetails(BuildContext context, String orderId, {
+  VoidCallback? onChanged,
+}) async {
+  await showEngiWorkspaceModal<void>(context, title: context.tr('Order details'),
+    maxWidth: 760, maxHeight: 620, builder: (routeContext) => Column(children: [
+      Row(children: [
+        const SizedBox(width: 16),
+        Expanded(child: EngiText('Order details', style: Theme.of(routeContext).textTheme.titleLarge)),
+        IconButton(tooltip: routeContext.tr('Close'), onPressed: () => Navigator.of(routeContext).pop(),
+          icon: const Icon(Icons.close)),
+      ]),
+      Expanded(child: MarketplaceOrdersScreen(repository: const MarketplaceRepository(),
+        focusOrderId: orderId, onChanged: onChanged)),
+    ]));
+}
+
 class MarketplaceOrdersScreen extends StatefulWidget {
   const MarketplaceOrdersScreen({super.key, required this.repository, this.sales = false,
     this.search = '', this.onChanged, this.focusOrderId, this.active = true});

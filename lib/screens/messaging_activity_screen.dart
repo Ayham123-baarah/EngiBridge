@@ -8,8 +8,6 @@ import '../services/hardware_projects_repository.dart';
 import 'project_team_dialog.dart';
 import 'community_activity_panel.dart';
 import 'marketplace_orders_screen.dart';
-import '../services/marketplace_repository.dart';
-import '../design_system/widgets/engi_workspace_modal.dart';
 import '../services/community_repository.dart';
 import '../services/messaging_repository.dart';
 import '../services/messaging_realtime.dart';
@@ -164,24 +162,14 @@ class _MessagingActivityScreenState extends State<MessagingActivityScreen> {
       } catch (_) { /* A temporary read failure must not block navigation. */ }
     }
     if (!mounted || !identical(authSession.user,_owner)) return;
-    if (item['orderId'] is String) {
-      await showEngiWorkspaceModal<void>(context, title: context.tr('Order details'),
-        maxWidth: 760, maxHeight: 620, builder: (routeContext) => Column(children: [
-          Row(children: [
-            const SizedBox(width: 16),
-            Expanded(child: EngiText('Order details', style: Theme.of(routeContext).textTheme.titleLarge)),
-            IconButton(onPressed: () => Navigator.of(routeContext).pop(), icon: const Icon(Icons.close)),
-          ]),
-          Expanded(child: MarketplaceOrdersScreen(repository: const MarketplaceRepository(),
-            focusOrderId: item['orderId'] as String)),
-        ]));
-      if (mounted) unawaited(_loadCommunity());
-      return;
-    }
     final open = widget.onOpenActivity;
     final hasTarget = item['projectId'] is String || item['listingId'] is String ||
-      item['postId'] is String || item['kind'] == 'FOLLOW';
-    if (open != null && hasTarget) { await open(item); }
+      item['orderId'] is String || item['postId'] is String || item['kind'] == 'FOLLOW';
+    if (open != null && hasTarget) {
+      await open(item);
+    } else if (item['orderId'] is String) {
+      await showMarketplaceOrderDetails(context, item['orderId'] as String);
+    }
     if (mounted) { unawaited(_loadCommunity()); }
   }
 

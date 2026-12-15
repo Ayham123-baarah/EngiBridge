@@ -17,6 +17,7 @@ import 'services/messaging_realtime.dart';
 import 'services/messaging_visibility.dart';
 import 'models/messaging.dart';
 import 'screens/messaging_activity_screen.dart';
+import 'screens/marketplace_orders_screen.dart';
 import 'services/unread_messages_counter.dart';
 
 import 'design_system/design_tokens.dart';
@@ -302,7 +303,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return;
     }
     final hasTarget=item['projectId'] is String || item['postId'] is String ||
-      item['listingId'] is String || item['kind']=='FOLLOW';
+      item['listingId'] is String || item['orderId'] is String || item['kind']=='FOLLOW';
     if (!hasTarget) { await _quickNotifications(); return; }
     try {
       if (item['unread']==true) {
@@ -625,8 +626,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final version = navigationVersion;
     final listingId = item['listingId'];
     final postId = item['postId'];
+    final orderId = item['orderId'];
     try {
-      if (projectId is String) {
+      if (orderId is String) {
+        await showMarketplaceOrderDetails(context, orderId, onChanged: _catalogChanged);
+      } else if (projectId is String) {
         if (kind == 'TEAM_REMOVED') {
           _openAccountSection(AccountSection.projects);
           return;

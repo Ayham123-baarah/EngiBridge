@@ -35,6 +35,29 @@ describe('Platform activity',()=>{
     expect(activityCategory('LISTING_REJECTED')).toBe('marketplace');
     expect(activityCategory('REPORT_DISMISSED')).toBe('system');
   });
+  it('routes every purchase lifecycle event to the order rather than the listing', async () => {
+    const {service,prisma}=fixture();
+    const kinds=['LISTING_ORDER_CREATED','LISTING_ORDER_ACCEPTED','LISTING_ORDER_REJECTED',
+      'LISTING_ORDER_CANCELLED','LISTING_ORDER_COMPLETED'];
+    prisma.platformNotification.findMany.mockResolvedValue(kinds.map((kind,i)=>({
+      id:'order-event-'+i,recipientId:'viewer',kind,createdAt:now,targetId:'order-id',
+      preview:'Stepper motor',actorId:'peer',
+    })));
+    const result=await service.activity('viewer');
+    const events=result.items.filter(row=>row.kind.startsWith('LISTING_ORDER_'));
+    expect(events).toHaveLength(5);
+    for (const event of events) {
+      expect(event).toMatchObject({category:'marketplace',orderId:'order-id',unread:true});
+      expect(event.listingId).toBeUndefined();
+    }
+    expect(prisma.platformNotification.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where:expect.objectContaining({recipientId:'viewer'}),
+    }));
+    await service.read('viewer','decision:order-event-0',now.toISOString());
+    expect(prisma.activityReceipt.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where:{userId_eventKey:{userId:'viewer',eventKey:'decision:order-event-0'}},
+    }));
+  });
   it('prioritizes the comment or reply text over long project titles',async()=>{
     const {service,prisma}=fixture();
     const title='Echo Vision - '+ 'Automated Recycling Sorting System '.repeat(6);
