@@ -406,7 +406,8 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
               IconButton(visualDensity: VisualDensity.compact, tooltip: context.tr('Copy order reference'),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: id));
-                  if (context.mounted) EngiNotice.show(context, context.tr('Order reference copied.'));
+                  if (!mounted) return;
+                  EngiNotice.show(context, context.tr('Order reference copied.'));
                 }, icon: const Icon(Icons.copy_outlined, size: 16)),
               if (date != null) Text('${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
                 style: theme.textTheme.bodySmall),
