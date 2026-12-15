@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Major": "التخصص",
+  "University": "الجامعة",
+  "Activity": "النشاط",
+  "Orders": "الطلبات",
+  "Listings": "الإعلانات",
+  "Account role": "دور الحساب",
+  "Account information": "معلومات الحساب",
+  "Open account details": "فتح تفاصيل الحساب",
   "Protected account": "حساب محمي",
   "results": "نتائج",
   "No records yet.": "لا توجد سجلات بعد.",
