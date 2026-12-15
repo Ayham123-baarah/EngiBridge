@@ -975,7 +975,13 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]),
       if(user!=null) ...[
         const SizedBox(width:8),
-        PopupMenuButton<int>(tooltip:context.tr('Administration'),onSelected:(value){if(value==0)Navigator.maybePop(context);else _navigate(1);},
+        PopupMenuButton<int>(tooltip:context.tr('Administration'),onSelected:(value){
+          if(value==0) {
+            Navigator.maybePop(context);
+          } else {
+            _navigate(1);
+          }
+        },
           itemBuilder:(_)=>const [PopupMenuItem(value:1,child:EngiText('Manage users')),PopupMenuItem(value:0,child:EngiText('Back to EngiBridge'))],
           child:Row(mainAxisSize:MainAxisSize.min,children:[
             ProfileAvatar(name:user.name,url:ProfileIdentity.mediaUrl(identity?['avatarUrl']),radius:19),

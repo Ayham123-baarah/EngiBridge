@@ -74,7 +74,7 @@ class AdminDashboardOverview extends StatelessWidget {
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         EngiText(label,style:theme.textTheme.titleLarge?.copyWith(fontFamily:'EngiSerif',fontWeight:FontWeight.w700)),
         if(subtitle!=null)EngiText(subtitle,style:theme.textTheme.bodySmall),
-      ])),if(trailing!=null)trailing,
+      ])),?trailing,
     ]);
   }
   Widget _metric(BuildContext context,AdminMetric metric) {
@@ -134,7 +134,7 @@ class AdminDashboardOverview extends StatelessWidget {
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             EngiText(item.label,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w700)),
             Text(item.detail,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall),
-            if(item.date!=null)Text(MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal())+' · '+TimeOfDay.fromDateTime(item.date!.toLocal()).format(context),style:theme.textTheme.labelSmall),
+            if(item.date!=null)Text('${MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal())} · ${TimeOfDay.fromDateTime(item.date!.toLocal()).format(context)}',style:theme.textTheme.labelSmall),
           ])),
         ]),
       ],
@@ -221,7 +221,9 @@ class _TrendPainter extends CustomPainter {
       }
     }
     final line=Path()..moveTo(points.first.dx,points.first.dy);
-    for(final point in points.skip(1))line.lineTo(point.dx,point.dy);
+    for(final point in points.skip(1)) {
+      line.lineTo(point.dx,point.dy);
+    }
     final fill=Path.from(line)..lineTo(points.last.dx,size.height)..lineTo(points.first.dx,size.height)..close();
     canvas.drawPath(fill,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
       colors:[color.withValues(alpha:.24),color.withValues(alpha:.015)]).createShader(Offset.zero&size));
