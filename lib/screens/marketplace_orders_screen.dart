@@ -142,6 +142,9 @@ String completedOrderTotal(List<Map<String, dynamic>> rows) {
   return '${cents ~/ BigInt.from(100)}.${(cents % BigInt.from(100)).toString().padLeft(2, '0')}';
 }
 
+bool marketplaceOrderMatchesStatus(String filter, Object? status) =>
+  filter == 'all' || (filter == 'active' ? status == 'PENDING' || status == 'ACCEPTED' : status == filter);
+
 String orderStatusLabel(String status) => switch (status) {
   'PENDING' => 'Order pending',
   'ACCEPTED' => 'Order accepted',
@@ -166,27 +169,28 @@ List<({String action, String label})> marketplaceOrderActions(String status, boo
 Future<void> showMarketplaceOrderDetails(BuildContext context, String orderId, {
   VoidCallback? onChanged,
 }) async {
+  final owner = authSession.user;
+  var changed = false;
   await showEngiWorkspaceModal<void>(context, title: context.tr('Order details'),
-    maxWidth: 760, maxHeight: 620, builder: (routeContext) => Column(children: [
-      Row(children: [
-        const SizedBox(width: 16),
-        Expanded(child: EngiText('Order details', style: Theme.of(routeContext).textTheme.titleLarge)),
-        IconButton(tooltip: routeContext.tr('Close'), onPressed: () => Navigator.of(routeContext).pop(),
-          icon: const Icon(Icons.close)),
-      ]),
-      Expanded(child: MarketplaceOrdersScreen(repository: const MarketplaceRepository(),
-        focusOrderId: orderId, onChanged: onChanged)),
-    ]));
+    maxWidth: 700, maxHeight: 580, fitContent: true,
+    builder: (_) => MarketplaceOrdersScreen(repository: const MarketplaceRepository(),
+      focusOrderId: orderId, onChanged: () => changed = true));
+  if (changed && context.mounted && identical(owner, authSession.user)) {
+    onChanged?.call();
+  }
 }
 
 class MarketplaceOrdersScreen extends StatefulWidget {
   const MarketplaceOrdersScreen({super.key, required this.repository, this.sales = false,
-    this.search = '', this.onChanged, this.focusOrderId, this.active = true});
+    this.search = '', this.onChanged, this.focusOrderId, this.active = true,
+    this.refreshVersion = 0, this.contentInset = 0, this.onExplore});
   final MarketplaceRepository repository;
   final bool sales, active;
   final String search;
   final String? focusOrderId;
-  final VoidCallback? onChanged;
+  final VoidCallback? onChanged, onExplore;
+  final int refreshVersion;
+  final double contentInset;
 
   @override
   State<MarketplaceOrdersScreen> createState() => _MarketplaceOrdersScreenState();
@@ -200,6 +204,8 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
   StreamSubscription<Map<String, dynamic>>? _events;
   String? _busyId;
   String _status = 'all';
+  bool _refreshQueued = false;
+  final _scroll = ScrollController();
   bool _actionFailed = false;
 
   @override
@@ -224,18 +230,22 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
   @override
   void didUpdateWidget(covariant MarketplaceOrdersScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active && widget.active) unawaited(_load(silent: true));
+    if (widget.active && (!oldWidget.active || oldWidget.refreshVersion != widget.refreshVersion)) {
+      unawaited(_load(silent: true));
+    }
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _scroll.dispose();
     unawaited(_events?.cancel());
     super.dispose();
   }
 
   Future<void> _load({bool silent = false}) async {
-    if (_requesting || !identical(_owner, authSession.user)) return;
+    if (!mounted || !identical(_owner, authSession.user)) return;
+    if (_requesting) { _refreshQueued = true; return; }
     _requesting = true;
     if (!silent) setState(() { _loading = true; _failed = false; });
     try {
@@ -256,6 +266,10 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
     } finally {
       _requesting = false;
       if (mounted && _loading) setState(() => _loading = false);
+      if (_refreshQueued) {
+        _refreshQueued = false;
+        if (mounted && widget.active) unawaited(_load(silent: true));
+      }
     }
   }
 
@@ -352,25 +366,30 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
     final completed = orders.where((row) => row['status'] == 'COMPLETED').length;
     final total = completedOrderTotal(orders);
     final metrics = [
-      ('All orders', '${orders.length}', Icons.receipt_long_outlined),
-      ('Active orders', '$active', Icons.pending_actions_outlined),
-      ('Completed orders', '$completed', Icons.check_circle_outline),
-      (widget.sales ? 'Completed sales total' : 'Completed purchases total', '₪${total.endsWith('.00') ? total.substring(0, total.length - 3) : total}', Icons.account_balance_wallet_outlined),
+      ('All orders', '${orders.length}', Icons.receipt_long_outlined, 'all'),
+      ('Active orders', '$active', Icons.pending_actions_outlined, 'active'),
+      ('Completed orders', '$completed', Icons.check_circle_outline, 'COMPLETED'),
+      (widget.sales ? 'Completed sales total' : 'Completed purchases total', '₪${total.endsWith('.00') ? total.substring(0, total.length - 3) : total}', Icons.account_balance_wallet_outlined, 'COMPLETED'),
     ];
     return LayoutBuilder(builder: (context, constraints) {
       final columns = constraints.maxWidth >= 760 ? 4 : constraints.maxWidth >= 380 ? 2 : 1;
       final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
       return Wrap(spacing: 10, runSpacing: 10, children: [
-        for (final (label, value, icon) in metrics)
+        for (final (label, value, icon, filter) in metrics)
           SizedBox(width: width, child: Card(margin: EdgeInsets.zero, elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: scheme.outlineVariant)),
-            child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-              Icon(icon, color: scheme.secondary, size: 22), const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                EngiText(label, style: Theme.of(context).textTheme.bodySmall),
-                Text(value, style: Theme.of(context).textTheme.titleLarge, overflow: TextOverflow.ellipsis),
-              ])),
-            ])))),
+            clipBehavior: Clip.antiAlias,
+            color: _status == filter && filter != 'all' ? scheme.secondaryContainer : null,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: _status == filter && filter != 'all' ? scheme.secondary : scheme.outlineVariant)),
+            child: InkWell(onTap: () => setState(() => _status = filter),
+              child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+                Icon(icon, color: scheme.secondary, size: 22), const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  EngiText(label, style: Theme.of(context).textTheme.bodySmall),
+                  Text(value, style: Theme.of(context).textTheme.titleLarge, overflow: TextOverflow.ellipsis),
+                ])),
+                const Icon(Icons.chevron_right, size: 16),
+              ]))))),
       ]);
     });
   }
@@ -386,16 +405,28 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
     }
     final stage = status == 'COMPLETED' ? 2 : status == 'ACCEPTED' ? 1 : 0;
     const labels = ['Order placed', 'Order accepted', 'Order completed'];
-    return Row(children: [
-      for (var i = 0; i < labels.length; i++) ...[
-        if (i != 0) Expanded(child: Container(height: 2, color: i <= stage ? scheme.secondary : scheme.outlineVariant)),
-        Flexible(flex: 3, child: Column(children: [
-          Icon(i <= stage ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: i <= stage ? scheme.secondary : scheme.outline, size: 20),
-          const SizedBox(height: 3),
-          EngiText(labels[i], style: Theme.of(context).textTheme.labelSmall, maxLines: 2, textAlign: TextAlign.center),
-        ])),
-      ],
+    return Column(children: [
+      Row(children: [
+        for (var i = 0; i < labels.length; i++) Expanded(child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Row(children: [
+              Expanded(child: Container(height: 2, color: i == 0 ? Colors.transparent :
+                i <= stage ? scheme.secondary : scheme.outlineVariant)),
+              const SizedBox(width: 24),
+              Expanded(child: Container(height: 2, color: i == labels.length - 1 ? Colors.transparent :
+                i < stage ? scheme.secondary : scheme.outlineVariant)),
+            ]),
+            Icon(i <= stage ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: i <= stage ? scheme.secondary : scheme.outline, size: 20),
+          ],
+        )),
+      ]),
+      const SizedBox(height: 5),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final label in labels) Expanded(child: EngiText(label,
+          style: Theme.of(context).textTheme.labelSmall, maxLines: 2, textAlign: TextAlign.center)),
+      ]),
     ]);
   }
 
@@ -480,42 +511,80 @@ class _MarketplaceOrdersScreenState extends State<MarketplaceOrdersScreen> {
       ])));
   }
 
+  Widget _empty(bool filtered) {
+    final theme = Theme.of(context);
+    final focused = widget.focusOrderId != null;
+    return Padding(padding: EdgeInsets.symmetric(vertical: focused ? 24 : 44),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(_failed ? Icons.error_outline : filtered ? Icons.search_off : Icons.receipt_long_outlined,
+          size: 38, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(height: 12),
+        EngiText(_failed ? 'Could not load orders.' : focused ? 'Order unavailable' :
+          filtered ? 'No matching orders' : widget.sales ? 'No sales yet' : 'No orders yet',
+          style: theme.textTheme.titleMedium),
+        if (!_failed && !focused && !filtered) ...[
+          const SizedBox(height: 6),
+          EngiText(widget.sales ? 'Incoming purchase requests will appear here.' : 'Your purchases will appear here.',
+            style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+          if (widget.onExplore != null && !widget.sales) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(onPressed: widget.onExplore,
+              icon: const Icon(Icons.explore_outlined), label: const EngiText('Explore marketplace')),
+          ],
+        ],
+        if (filtered && _status != 'all') TextButton(onPressed: () => setState(() => _status = 'all'),
+          child: const EngiText('Clear filters')),
+      ]));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!identical(_owner, authSession.user)) return const SizedBox.shrink();
+    final focused = widget.focusOrderId != null;
     final search = widget.search.trim().toLowerCase();
     final visible = (_orders ?? const <Map<String, dynamic>>[]).where((row) =>
-      (_status == 'all' || row['status'] == _status) &&
+      marketplaceOrderMatchesStatus(_status, row['status']) &&
       (search.isEmpty || '${row['title']} ${_name(row, widget.sales)} ${row['id']}'.toLowerCase().contains(search))).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Wrap(
-        alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
-        children: [
-          if (widget.focusOrderId == null) EngiText(widget.sales ? 'My sales' : 'My orders', style: Theme.of(context).textTheme.titleLarge),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            if (widget.focusOrderId == null) DropdownButton<String>(value: _status,
-              items: [const DropdownMenuItem(value: 'all', child: EngiText('All statuses')),
-                for (final status in ['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'COMPLETED'])
-                  DropdownMenuItem(value: status, child: EngiText(orderStatusLabel(status)))],
-              onChanged: (value) { if (value != null) setState(() => _status = value); }),
-            IconButton(tooltip: context.tr('Refresh orders'), onPressed: _loading || _busyId != null ? null : _load,
-              icon: const Icon(Icons.refresh)),
-          ]),
-        ])),
-      if (_loading) const LinearProgressIndicator(),
-      if (_failed || _actionFailed) Padding(padding: const EdgeInsets.all(8), child: EngiText(
-        _actionFailed ? 'Order could not be updated. Refresh and retry.' : 'Could not load orders.',
-        style: TextStyle(color: Theme.of(context).colorScheme.error))),
-      Expanded(child: _orders == null && _loading ? const SizedBox.shrink()
-        : ListView(padding: const EdgeInsets.only(bottom: 20), children: [
-          if (widget.focusOrderId == null && _orders != null) ...[
-            _summary(_orders!), const SizedBox(height: 14),
-          ],
-          if (visible.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 50),
-            child: Center(child: EngiText(_failed ? 'Could not load orders.'
-              : widget.focusOrderId != null ? 'Order unavailable' : _orders?.isEmpty == true ? 'No orders yet' : 'No matching orders')))
-          else for (final order in visible) _card(order),
-        ])),
-    ]);
+    final padding = EdgeInsetsDirectional.only(start: focused ? 16 : 0, end: focused ? 16 : widget.contentInset);
+    final list = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: Scrollbar(controller: _scroll,
+        scrollbarOrientation: context.isArabic ? ScrollbarOrientation.left : ScrollbarOrientation.right,
+        child: ListView(controller: _scroll, primary: false, shrinkWrap: focused,
+          padding: EdgeInsetsDirectional.fromSTEB(focused ? 16 : 0, 0, focused ? 16 : widget.contentInset, focused ? 4 : 20),
+          children: [
+            if (!focused && _orders != null) ...[_summary(_orders!), const SizedBox(height: 14)],
+            if (_orders == null && _loading)
+              const SizedBox(height: 64, child: Center(child: CircularProgressIndicator()))
+            else if (visible.isEmpty) _empty(_orders?.isNotEmpty == true)
+            else for (final order in visible) _card(order),
+          ])),
+    );
+    return PopScope(canPop: !focused || _busyId == null, child: Column(
+      mainAxisSize: focused ? MainAxisSize.min : MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(padding: padding, child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Wrap(
+          alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8,
+          children: [
+            EngiText(focused ? 'Order details' : widget.sales ? 'My sales' : 'My orders', style: Theme.of(context).textTheme.titleLarge),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!focused) DropdownButton<String>(value: _status,
+                items: [const DropdownMenuItem(value: 'all', child: EngiText('All statuses')),
+                  const DropdownMenuItem(value: 'active', child: EngiText('Active orders')),
+                  for (final status in ['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'COMPLETED'])
+                    DropdownMenuItem(value: status, child: EngiText(orderStatusLabel(status)))],
+                onChanged: (value) { if (value != null) setState(() => _status = value); }),
+              IconButton(tooltip: context.tr('Refresh orders'), onPressed: _loading || _busyId != null ? null : _load,
+                icon: const Icon(Icons.refresh)),
+              if (focused) IconButton(tooltip: context.tr('Close'), onPressed: _busyId != null ? null : () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close)),
+            ]),
+          ]))),
+        if (_loading && _orders != null) const LinearProgressIndicator(),
+        if (_failed || _actionFailed) Padding(padding: const EdgeInsets.all(8), child: EngiText(
+          _actionFailed ? 'Order could not be updated. Refresh and retry.' : 'Could not load orders.',
+          style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        Flexible(fit: focused ? FlexFit.loose : FlexFit.tight, child: list),
+      ]));
   }
 }

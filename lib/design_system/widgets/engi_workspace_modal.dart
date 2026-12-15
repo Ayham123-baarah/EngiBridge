@@ -7,6 +7,7 @@ Future<T?> showEngiWorkspaceModal<T>(BuildContext context, {
   required WidgetBuilder builder,
   double maxWidth = 900,
   double maxHeight = 820,
+  bool fitContent = false,
 }) {
   final reduceMotion = MediaQuery.disableAnimationsOf(context);
   return showGeneralDialog<T>(
@@ -17,13 +18,16 @@ Future<T?> showEngiWorkspaceModal<T>(BuildContext context, {
     transitionDuration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
     pageBuilder: (routeContext, _, _) => LayoutBuilder(builder: (context, area) {
       final compact = area.maxWidth < 600 || area.maxHeight < 480;
+      final height = (area.maxHeight - (compact ? 16 : 48)).clamp(0.0, maxHeight).toDouble();
       return Dialog(
         insetPadding: EdgeInsets.symmetric(horizontal: compact ? 8 : 24, vertical: compact ? 8 : 24),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(compact ? 12 : 20)),
-        child: SizedBox(width: maxWidth, height: (area.maxHeight - (compact ? 16 : 48)).clamp(0.0, maxHeight).toDouble(),
-          child: Builder(builder: builder)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: height),
+          child: SizedBox(width: maxWidth, height: fitContent ? null : height,
+            child: Builder(builder: builder))),
       );
     }),
     transitionBuilder: (_, animation, _, child) {

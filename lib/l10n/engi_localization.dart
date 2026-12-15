@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Your purchases will appear here.": "ستظهر مشترياتك هنا.",
+  "Incoming purchase requests will appear here.": "ستظهر طلبات الشراء الواردة هنا.",
+  "No sales yet": "لا توجد مبيعات بعد",
   "Buyer": "المشتري",
   "Message buyer": "مراسلة المشتري",
   "Reserved stock released": "تم تحرير الكمية المحجوزة",

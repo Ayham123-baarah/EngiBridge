@@ -2,6 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:engibridge/screens/marketplace_orders_screen.dart';
 
 void main() {
+  test('summary active filter includes pending and accepted only', () {
+    expect(marketplaceOrderMatchesStatus('active', 'PENDING'), isTrue);
+    expect(marketplaceOrderMatchesStatus('active', 'ACCEPTED'), isTrue);
+    expect(marketplaceOrderMatchesStatus('active', 'COMPLETED'), isFalse);
+    expect(marketplaceOrderMatchesStatus('active', 'CANCELLED'), isFalse);
+    expect(marketplaceOrderMatchesStatus('active', 'REJECTED'), isFalse);
+    expect(marketplaceOrderMatchesStatus('all', 'REJECTED'), isTrue);
+    expect(marketplaceOrderMatchesStatus('COMPLETED', 'COMPLETED'), isTrue);
+    expect(marketplaceOrderMatchesStatus('COMPLETED', 'PENDING'), isFalse);
+  });
+
   test('completed totals exclude active and cancelled orders', () {
     expect(completedOrderTotal([
       {'status': 'COMPLETED', 'totalPriceIls': '12.30'},
