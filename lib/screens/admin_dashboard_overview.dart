@@ -169,7 +169,7 @@ class AdminDashboardOverview extends StatelessWidget {
     final theme = Theme.of(context);
     final points = adminSeries(history, key, days);
     final dates = history.skip((history.length-days).clamp(0,history.length).toInt()).toList();
-    final max = points.fold<int>(2, (a,b) => a>b?a:b);
+    final max = (points.fold<int>(1, (a,b) => a>b?a:b)/4).ceil()*4;
     const chartHeight = 110.0;
     final period = _periods(context);
     final label = _title(context, title, Icons.bar_chart_rounded, subtitle: 'Current records by creation date',
@@ -265,12 +265,13 @@ class AdminDashboardOverview extends StatelessWidget {
       _title(context, 'Quick actions', Icons.rocket_launch_outlined, subtitle: 'Common administrative tasks, just a click away.',
         trailing: actions.length > 4 ? PopupMenuButton<int>(
           tooltip: context.tr('More actions'), icon: const Icon(Icons.more_horiz, size: 20),
+          padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 32, minHeight: 28),
           onSelected: (i) => actions[i].onTap(),
           itemBuilder: (_) => [for (var i=4;i<actions.length;i++) PopupMenuItem(value:i, child: EngiText(actions[i].label))],
         ) : null),
       const SizedBox(height: 9),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final action in actions.take(4)) SizedBox(width: w, height: 113,
+        for (final action in actions.take(4)) SizedBox(width: w, height: 118,
           child: _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _icon(context, action.icon, size: 21, box: 32), const SizedBox(height: 4),
             EngiText(action.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(context, 13)),
@@ -334,7 +335,8 @@ class _TrendPainter extends CustomPainter {
   @override
   void paint(Canvas canvas,Size size){
     if(values.isEmpty||size.width<=0||size.height<=0) { return; }
-    final max=values.fold<int>(2,(a,b)=>a>b?a:b);
+    final peak=values.fold<int>(1,(a,b)=>a>b?a:b);
+    final max=grid?(peak/4).ceil()*4:peak;
     final h=size.height-6;
     final points=List.generate(values.length,(i)=>Offset(
       values.length==1?size.width/2:3+(size.width-6)*i/(values.length-1),3+h*(1-values[i]/max)));

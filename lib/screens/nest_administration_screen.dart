@@ -963,10 +963,18 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       const SizedBox(height:3),
       EngiText(_tab==0?'Manage your engineering platform, users, content, and reviews in one place.':'Manage your engineering platform.',style:theme.textTheme.bodySmall,maxLines:2),
     ]);
-    final controls=Row(mainAxisSize:MainAxisSize.min,children:[
+    Widget controls(bool expandedSearch) => Row(mainAxisSize:MainAxisSize.min,children:[
       if(wide) OutlinedButton(onPressed:_searchAdministration,style:OutlinedButton.styleFrom(
         padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(11))),
-        child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.search,size:19),SizedBox(width:8),EngiText('Search administration')])) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          const Icon(Icons.search,size:19),const SizedBox(width:8),
+          if(expandedSearch) const SizedBox(width:174,child:EngiText('Search administration',maxLines:1,overflow:TextOverflow.ellipsis))
+          else const EngiText('Search administration'),
+          if(expandedSearch) ...[const SizedBox(width:8),Container(
+            padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
+            decoration:BoxDecoration(border:Border.all(color:theme.colorScheme.outlineVariant),borderRadius:BorderRadius.circular(5)),
+            child:Text('Ctrl + K',style:theme.textTheme.labelSmall))],
+        ])) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
       IconButton(tooltip:'Refresh administration',onPressed:_loading||_busy?null:_tab==7
         ?()=>setState(()=>_reportRevision++):_tab==8?()=>setState(()=>_projectReviewRevision++):_reload,icon:const Icon(Icons.refresh)),
       PopupMenuButton<int>(tooltip:context.tr('Requires attention'),onSelected:_navigate,
@@ -1000,15 +1008,19 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         const SizedBox(width:14),Expanded(child:Stack(alignment:AlignmentDirectional.centerStart,children:[
           PositionedDirectional(end:0,top:0,bottom:0,child:SizedBox(width:220,child:AdminBridgeWatermark(color:theme.colorScheme.primary.withValues(alpha:.10)))),
           Align(alignment:AlignmentDirectional.centerStart,child:title),
-        ])),const SizedBox(width:12),controls,
+        ])),const SizedBox(width:12),controls(area.maxWidth>=1160),
       ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[if(!wide)IconButton(onPressed:()=>Navigator.maybePop(context),icon:const Icon(Icons.arrow_back)),Expanded(child:title)]),
-        const SizedBox(height:10),Align(alignment:AlignmentDirectional.centerEnd,child:controls),
+        const SizedBox(height:10),Align(alignment:AlignmentDirectional.centerEnd,child:controls(false)),
       ])));
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.keyK, control:true): () { _searchAdministration(); },
+    },
+    child:Focus(autofocus:true,child:Scaffold(
     backgroundColor:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF5E8D7),
     body:SafeArea(child:LayoutBuilder(builder:(context,area){
       final wide=area.maxWidth>=EngiBreakpoints.desktop;
@@ -1046,7 +1058,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ])),
       ]);
     })),
-  );
+  )));
 }
 
 class _ComponentEditor extends StatefulWidget {
