@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   Header,
+  Query,
   Post,
   Req,
   UseGuards,
@@ -12,6 +13,7 @@ import {
 import type { Request } from 'express';
 
 import { AuthService } from './auth.service.js';
+import { AuthEntryRateLimit } from './auth-entry-rate-limit.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { SellerContactDto } from './dto/seller-contact.dto.js';
@@ -29,16 +31,27 @@ type AuthenticatedRequest = Request & {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService, private readonly entryLimit: AuthEntryRateLimit) {}
 
   @Post('register')
-  register(@Body() data: RegisterDto) {
+  @Header('Cache-Control', 'private, no-store')
+  register(@Req() req: Request, @Body() data: RegisterDto) {
+    this.entryLimit.check(req.ip ?? req.socket.remoteAddress ?? 'unknown', 'register');
     return this.authService.register(data);
   }
 
   @Post('login')
-  login(@Body() data: LoginDto) {
+  @Header('Cache-Control', 'private, no-store')
+  login(@Req() req: Request, @Body() data: LoginDto) {
+    this.entryLimit.check(req.ip ?? req.socket.remoteAddress ?? 'unknown', 'login');
     return this.authService.login(data);
+  }
+
+  @Get('username-available')
+  @Header('Cache-Control', 'private, no-store')
+  usernameAvailable(@Req() req: Request, @Query('username') username: string) {
+    this.entryLimit.check(req.ip ?? req.socket.remoteAddress ?? 'unknown', 'username');
+    return this.authService.usernameAvailable(username);
   }
 
   @UseGuards(JwtAuthGuard)

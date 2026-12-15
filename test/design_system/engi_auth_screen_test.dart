@@ -5,6 +5,22 @@ import 'package:engibridge/design_system/widgets/engi_auth_backdrop.dart';
 import 'package:engibridge/screens/auth_screen.dart';
 
 void main() {
+  testWidgets('signup requires policy acknowledgement', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New to EngiBridge? Create an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('auth-name')), 'Student');
+    await tester.enterText(find.byKey(const ValueKey('auth-email')), 's@example.com');
+    await tester.enterText(find.byKey(const ValueKey('auth-password')), 'Example123');
+    await tester.enterText(find.byKey(const ValueKey('auth-confirm')), 'Example123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Accept the terms and privacy policy to continue.'), findsOneWidget);
+  });
+
   testWidgets('login validation stays visible without scrolling or moving controls', (tester) async {
     for (final size in [const Size(1440, 730), const Size(360, 640)]) {
       await tester.binding.setSurfaceSize(size);
@@ -24,7 +40,7 @@ void main() {
       expect(find.descendant(of: card, matching: find.byType(SingleChildScrollView)), findsNothing);
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.text('Enter a valid email address'), findsOneWidget);
+      expect(find.text('Enter a valid email or username'), findsOneWidget);
       expect(find.text('Enter your password'), findsWidgets);
       expect(tester.getRect(card), initialRect);
       expect(tester.getRect(submit), initialButton);
@@ -35,7 +51,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('auth-email')), 'valid@example.com');
       await tester.enterText(find.byKey(const ValueKey('auth-password')), 'abc');
       await tester.pumpAndSettle();
-      expect(find.text('Enter a valid email address'), findsNothing);
+      expect(find.text('Enter a valid email or username'), findsNothing);
       expect(find.descendant(of: card, matching: find.byType(SingleChildScrollView)), findsNothing);
       expect(tester.takeException(), isNull);
     }
@@ -88,7 +104,7 @@ void main() {
     expect(find.text('Join the engineering community.'), findsNothing);
     await tester.enterText(password, 'abc');
     await tester.pumpAndSettle();
-    expect(find.text('8+ characters · One letter · One number'), findsOneWidget);
+    expect(find.text('8–128 characters'), findsOneWidget);
     expect(tester.getTopLeft(hint).dy,
       greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('auth-confirm'))).dy));
     await tester.enterText(password, '');
@@ -97,7 +113,7 @@ void main() {
     expect(tester.widget<TextFormField>(password).controller!.text, isEmpty);
     await tester.enterText(password, 'hello1234');
     await tester.pumpAndSettle();
-    expect(find.text('Password meets all requirements'), findsOneWidget);
+    expect(find.bySemanticsLabel('Password meets all requirements'), findsOneWidget);
     final back = find.text('Already have an account? Sign in');
     await tester.ensureVisible(back);
     await tester.tap(back);
@@ -192,7 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);
     expect(find.text('Passwords do not match'), findsNothing);
-    expect(find.text('Password meets all requirements'), findsOneWidget);
+    expect(find.bySemanticsLabel('Password meets all requirements'), findsOneWidget);
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);

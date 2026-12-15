@@ -186,6 +186,12 @@ class AuthApi {
   }) => request('POST', '/auth/login',
       body: {'email': email, 'password': password});
 
+  Future<bool> usernameAvailable(String username) async {
+    final result = await request('GET', '/auth/username-available?username=${Uri.encodeQueryComponent(username)}');
+    if (result['available'] is! bool) throw const AuthApiException('Unexpected response from the server.');
+    return result['available'] as bool;
+  }
+
   Future<String> requestPasswordReset(String email) async {
     final result = await request('POST', '/auth/password-reset/request',
         body: {'email': email.trim()});
@@ -348,6 +354,8 @@ class AuthSession extends ChangeNotifier {
   int _generation = 0;
   String? _signInEmail;
   String? get signInEmail => _signInEmail;
+  String? _signInNotice;
+  String? get signInNotice => _signInNotice;
 
   bool get initializing => _initializing;
   bool get isAuthenticated => _user != null && _token != null;
@@ -391,7 +399,9 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  Future<bool> usernameAvailable(String username) => _api.usernameAvailable(username);
+
+  Future<void> login(String email, String password, {bool rememberMe = true}) async {
     final current = ++_generation;
     final response = await _api.login(email: email, password: password);
     final token = response['accessToken'];
@@ -402,11 +412,16 @@ class AuthSession extends ChangeNotifier {
     }
     final user = AuthUser.fromJson(userData);
     if (current != _generation) return;
-    await _storage.write(key: _tokenKey, value: token);
+    if (rememberMe) {
+      await _storage.write(key: _tokenKey, value: token);
+    } else {
+      await _storage.delete(key: _tokenKey);
+    }
     if (current != _generation) return;
     _token = token;
     _user = user;
     _signInEmail = null;
+    _signInNotice = null;
     _initializing = false;
     notifyListeners();
   }
@@ -511,10 +526,11 @@ class AuthSession extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut({bool revokeServer = true, String? signInEmail}) async {
+  Future<void> signOut({bool revokeServer = true, String? signInEmail, String? notice}) async {
     ++_generation;
     final oldToken = _token;
     _signInEmail = signInEmail;
+    _signInNotice = notice;
     _token = null;
     _user = null;
     _initializing = false;
@@ -677,7 +693,8 @@ class AuthSession extends ChangeNotifier {
 
   /// Call when a protected request returns 401. A server-side expired token
   /// should never leave an authenticated screen active.
-  Future<void> invalidate() => signOut(revokeServer: false);
+  Future<void> invalidate() => signOut(revokeServer: false, signInEmail: _user?.email,
+    notice: 'Your session ended. Please sign in again.');
 
   @override
   void dispose() {

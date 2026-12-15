@@ -159,16 +159,26 @@ export class AuthService {
     throw new ConflictException('Could not generate a username. Please choose one.');
   }
 
+  async usernameAvailable(value: string) {
+    if (typeof value !== 'string' || value.length > 40) {
+      throw new BadRequestException('Invalid username');
+    }
+    const username = normalizeUsername(value);
+    const existing = await this.prisma.user.findUnique({where:{username},select:{id:true}});
+    return { available: !existing };
+  }
+
   // LOGIN: Verify credentials and issue an access token
   async login(data: LoginDto) {
-    const email = data.email.trim().toLowerCase();
-
+    const identifier = data.email.trim().toLowerCase();
+    const handle = identifier.startsWith('@') ? identifier.slice(1) : identifier;
+    const byEmail = !identifier.startsWith('@') && identifier.includes('@');
     const user = await this.prisma.user.findUnique({
-      where: { email },
+      where: byEmail ? { email: identifier } : { username: handle },
     });
 
     if (!user || user.status === 'SUSPENDED') {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email, username or password');
     }
 
     const passwordIsValid = await argon2.verify(
@@ -177,7 +187,7 @@ export class AuthService {
     );
 
     if (!passwordIsValid) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid email, username or password');
     }
 
     const accessToken = await this.jwtService.signAsync({
