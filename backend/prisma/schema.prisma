@@ -647,9 +647,9 @@ enum MarketplaceOrderStatus {
 
 model MarketplaceOrder {
   id            String @id @default(uuid()) @db.Uuid
-  listingId     String @db.Uuid
-  buyerId       String @db.Uuid
-  sellerId      String @db.Uuid
+  listingId     String? @db.Uuid
+  buyerId       String? @db.Uuid
+  sellerId      String? @db.Uuid
   title         String
   quantity      Int
   unitPriceIls  Decimal @db.Decimal(12, 2)
@@ -658,9 +658,9 @@ model MarketplaceOrder {
   lastActorId   String @db.Uuid
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-  listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
-  buyer User @relation("OrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
-  seller User @relation("OrderSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  listing MarketplaceListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  buyer User? @relation("OrderBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  seller User? @relation("OrderSeller", fields: [sellerId], references: [id], onDelete: SetNull)
   @@index([buyerId, createdAt])
   @@index([sellerId, createdAt])
   @@index([listingId, status])

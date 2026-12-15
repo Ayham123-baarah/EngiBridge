@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { AccountStatus, Role } from '../generated/prisma/client.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { cancelPendingForMember } from '../marketplace/order-reservations.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -118,10 +119,12 @@ export class UsersService {
     if (target.role === Role.OWNER || (actor.role === Role.ADMIN && target.role !== Role.USER)) {
       throw new ForbiddenException('Cannot change a privileged account');
     }
-    return this.prisma.user.update({
-      where: { id },
-      data: { status },
-      select: this.safeFields,
+    const updated = await this.prisma.user.update({
+      where: { id }, data: { status }, select: this.safeFields,
     });
+    if (status === AccountStatus.SUSPENDED) {
+      await cancelPendingForMember(this.prisma, id, actor.sub);
+    }
+    return updated;
   }
 }

@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { cancelPendingForMember } from '../../marketplace/order-reservations.js';
 import { removeImages } from '../../marketplace/listing-images.js';
 import { removeProjectMedia } from '../../projects/project-image-storage.js';
 
@@ -43,6 +44,10 @@ export class AccountDeletionService {
       if (!target) throw new NotFoundException('User not found');
       if (target.role === 'OWNER') throw new ForbiddenException('Owner accounts cannot be deleted');
 
+      if (await tx.marketplaceOrder.count({ where: { status: 'ACCEPTED', OR: [{ buyerId: targetId }, { sellerId: targetId }] } })) {
+        throw new ConflictException('Resolve accepted orders before deleting this account');
+      }
+      await cancelPendingForMember(tx, targetId, actorId);
       const listings = await tx.marketplaceListing.findMany({
         where: { sellerId: targetId }, select: { id: true },
       });

@@ -1,11 +1,13 @@
-import { Controller, Get, Header, Req, Query, UseGuards, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Header, Req, Query, UseGuards, ForbiddenException, BadRequestException, Body, Patch, Param, ParseUUIDPipe, NotFoundException } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Role, Prisma } from '../generated/prisma/client.js';
+import { cancelReservation } from '../marketplace/order-reservations.js';
+import { audited } from './admin-audit.js';
 import type { AdminAuditEvent } from '../generated/prisma/client.js';
 
-const actions = ['listing.approved', 'listing.rejected', 'project.approved', 'project.rejected', 'project.archived', 'user.role', 'user.status', 'user.deleted', 'user.self_deleted',
+const actions = ['listing.approved', 'listing.rejected', 'project.approved', 'project.rejected', 'project.archived', 'user.role', 'user.status', 'user.deleted', 'user.self_deleted', 'order.cancelled',
   'category.created', 'category.updated', 'category.deleted', 'subcategory.created',
   'subcategory.updated', 'subcategory.deleted', 'component.created', 'component.updated', 'component.deleted'];
 
@@ -58,6 +60,67 @@ export class AdminController {
     });
     return {pendingProjects, reports:contentReports+chatReports, orders,activeOrders,completedOrders,
       projects,listings,posts,history,recent};
+  }
+
+  @Get('orders')
+  @Header('Cache-Control', 'private, no-store')
+  async orders(@Req() req: Request & { user: { role: string } },
+    @Query('page') page?: string, @Query('status') status?: string, @Query('q') q?: string) {
+    this.requireAdmin(req.user.role);
+    const index = Number(page ?? '0');
+    const states = ['PENDING','ACCEPTED','REJECTED','CANCELLED','COMPLETED'] as const;
+    type State = typeof states[number];
+    if (!Number.isSafeInteger(index) || index < 0 || index > 10000 ||
+        (status !== undefined && status !== 'attention' && !states.includes(status as State)) ||
+        (q !== undefined && (typeof q !== 'string' || q.length > 200))) {
+      throw new BadRequestException('Invalid order query');
+    }
+    const stale = new Date(Date.now() - 72 * 3600000);
+    const attention: Prisma.MarketplaceOrderWhereInput = {
+      status: { in: ['PENDING','ACCEPTED'] },
+      OR: [{ updatedAt: { lt: stale } }, { buyer: { is: { status: 'SUSPENDED' } } },
+        { seller: { is: { status: 'SUSPENDED' } } }],
+    };
+    const filters: Prisma.MarketplaceOrderWhereInput[] = [];
+    if (status === 'attention') filters.push(attention);
+    else if (status) filters.push({ status: status as State });
+    const query = q?.trim().replace(/^#/, '');
+    if (query) {
+      const literal = query.replace(/[\\%_]/g, '\\$&');
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query);
+      filters.push({ OR: [
+        ...(uuid ? [{ id: query }] : []),
+        { title: { contains: literal, mode: 'insensitive' } },
+        { buyer: { is: { name: { contains: literal, mode: 'insensitive' } } } },
+        { seller: { is: { name: { contains: literal, mode: 'insensitive' } } } },
+      ] });
+    }
+    const where = { AND: filters };
+    const select = { id: true, name: true, username: true, status: true } as const;
+    const [rows, total, needsAttention] = await Promise.all([
+      this.prisma.marketplaceOrder.findMany({ where, skip: index * 50, take: 50,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { buyer: { select }, seller: { select } } }),
+      this.prisma.marketplaceOrder.count({ where }),
+      this.prisma.marketplaceOrder.count({ where: attention }),
+    ]);
+    return { items: rows.map(row => ({ ...row, requiresAttention:
+      (row.status === 'PENDING' || row.status === 'ACCEPTED') &&
+      (row.updatedAt < stale || row.buyer?.status === 'SUSPENDED' || row.seller?.status === 'SUSPENDED')
+    })), total, needsAttention };
+  }
+
+  @Patch('orders/:id/cancel')
+  async cancelOrder(@Req() req: Request & { user: { sub: string; role: string } },
+    @Param('id', ParseUUIDPipe) id: string, @Body() body: { reason?: string }) {
+    this.requireAdmin(req.user.role);
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 5 || reason.length > 500) throw new BadRequestException('Provide a cancellation reason (5–500 characters)');
+    return audited(this.prisma, req.user, 'order.cancelled', async tx => {
+      const order = await tx.marketplaceOrder.findUnique({ where: { id } });
+      if (!order) throw new NotFoundException('Order not found');
+      await cancelReservation(tx, order, req.user.sub);
+      return tx.marketplaceOrder.findUniqueOrThrow({ where: { id } });
+    }, reason);
   }
 
   @Get('taxonomy-counts')

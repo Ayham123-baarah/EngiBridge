@@ -10,7 +10,7 @@ function fixture() {
   const findMany = vi.fn();
   const findUnique = vi.fn();
   const update = vi.fn();
-  const prisma = { user: { findMany, findUnique, update } } as unknown as PrismaService;
+  const prisma = { user: { findMany, findUnique, update }, marketplaceOrder: { findMany: vi.fn().mockResolvedValue([]) } } as unknown as PrismaService;
   return { service: new UsersService(prisma), findMany, findUnique, update };
 }
 

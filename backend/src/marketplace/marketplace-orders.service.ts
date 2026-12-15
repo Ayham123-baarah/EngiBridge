@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from '../prisma/prisma.service.js';
 import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
 import type { CreateMarketplaceOrderDto } from './dto/marketplace-order.dto.js';
+import { releaseOrderStock } from './order-reservations.js';
 import { nextOrderStatus, releasesStock, type OrderAction } from './order-policy.js';
 
 @Injectable()
@@ -26,6 +27,11 @@ export class MarketplaceOrdersService {
       });
       if (!listing) throw new NotFoundException('Listing not available');
       if (listing.sellerId === buyerId) throw new BadRequestException('You cannot buy your own listing');
+      for (const id of [buyerId, listing.sellerId].sort()) {
+        const member = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User"
+          WHERE id = ${id}::uuid AND status = 'ACTIVE' AND "emailVerifiedAt" IS NOT NULL FOR UPDATE`;
+        if (!member.length) throw new ConflictException('Account is no longer available');
+      }
       if (!listing.priceIls.equals(body.expectedUnitPriceIls)) throw new ConflictException('Price changed; refresh the listing');
       if (listing.quantityAvailable < body.quantity) throw new ConflictException('Not enough stock');
       const stock = await tx.marketplaceListing.updateMany({
@@ -54,9 +60,9 @@ export class MarketplaceOrdersService {
       },
     });
     return rows.map(({ buyer, seller, listing, ...order }) => ({
-      ...order, buyer: presentMember(buyer), seller: presentMember(seller),
+      ...order, buyer: buyer ? presentMember(buyer) : null, seller: seller ? presentMember(seller) : null,
       // Only expose a thumbnail while the listing is publicly available.
-      thumbnailPath: listing.status === 'APPROVED' && listing.availability === 'AVAILABLE' &&
+      thumbnailPath: listing?.status === 'APPROVED' && listing.availability === 'AVAILABLE' &&
         listing.seller.status === 'ACTIVE' && listing.seller.emailVerifiedAt && listing.imageFiles[0]
         ? '/marketplace/' + order.listingId + '/images/' + listing.imageFiles[0] : null,
     }));
@@ -73,13 +79,7 @@ export class MarketplaceOrdersService {
         where: { id, status: order.status }, data: { status, lastActorId: userId },
       });
       if (changed.count !== 1) throw new ConflictException('Order changed; refresh and retry');
-      if (releasesStock(status)) {
-        const restored = await tx.marketplaceListing.updateMany({
-          where: { id: order.listingId, availability: { in: ['AVAILABLE', 'SOLD'] } },
-          data: { quantityAvailable: { increment: order.quantity }, availability: 'AVAILABLE', revision: { increment: 1 } },
-        });
-        if (restored.count !== 1) throw new ConflictException('Could not release reserved stock');
-      }
+      if (releasesStock(status)) await releaseOrderStock(tx, order);
       return tx.marketplaceOrder.findUniqueOrThrow({ where: { id } });
     });
   }
