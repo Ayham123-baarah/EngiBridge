@@ -1,3 +1,4 @@
+import 'admin_section_widgets.dart';
 import 'admin_community_reports.dart';
 import 'admin_dashboard_overview.dart';
 import 'admin_users_view.dart';
@@ -405,12 +406,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (index == 0 || index == 6 || index == 5 || index == 9) _reload();
   }
 
-  Widget _panel(Widget child) => Card(
-    margin: EdgeInsets.zero, elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
-    child: Padding(padding: const EdgeInsets.all(16), child: child),
-  );
+  Widget _panel(Widget child) => AdminSurface(child: child);
 
   Widget _searchBox(String hint) => TextField(controller: _searchController,
     decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr(hint),
@@ -442,19 +438,23 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       child: EngiText(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
   );
 
-  Widget _categoryFilter() => DropdownButton<int>(value: _category,
+  Widget _categoryFilter() => AdminFilter(child: DropdownButton<int>(value: _category,
     hint: const EngiText('All categories'), items: [
       const DropdownMenuItem<int>(value: null, child: EngiText('All categories')),
       for (final c in _categories) DropdownMenuItem<int>(value: c['id'] as int, child: EngiText('${c['name']}')),
-    ], onChanged: (v) => setState(() { _category = v; _page = 0; }));
+    ], onChanged: (v) => setState(() { _category = v; _page = 0; })));
 
-  Widget _table(List<String> headers, List<DataRow> rows) => _panel(
+  Widget _table(List<String> headers, List<DataRow> rows) =>
     LayoutBuilder(builder: (context, area) => SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(constraints: BoxConstraints(minWidth: area.maxWidth),
-        child: DataTable(columnSpacing: 20, headingRowColor: WidgetStatePropertyAll(Theme.of(context).colorScheme.surface.withValues(alpha: .6)),
-          columns: headers.map((s) => DataColumn(label: EngiText(s, style: const TextStyle(fontWeight: FontWeight.bold)))).toList(),
-          rows: rows)))));
+        child: DataTable(horizontalMargin: 12, columnSpacing: 20,
+          dataRowMinHeight: 58, dataRowMaxHeight: 68, headingRowHeight: 42,
+          headingRowColor: WidgetStatePropertyAll(adminAccent(context).withValues(alpha: .06)),
+          dataRowColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.hovered)
+            ? adminAccent(context).withValues(alpha: .06) : null),
+          columns: headers.map((s) => DataColumn(label: EngiText(s, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)))).toList(),
+          rows: rows))));
 
   List<Map<String, dynamic>> _slice(List<Map<String, dynamic>> rows) =>
     rows.skip(_page * 15).take(15).toList();
@@ -573,6 +573,14 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final matches = _pendingListings.where((item) => _matches([item['title'], item['description'],
       _categoryName(item['categoryId']), (item['seller'] as Map?)?['name']])).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdminStats(items: [
+        AdminStat('Pending listings', _pendingListings.length, Icons.fact_check_outlined, onTap: () => setState(() { _reviewHistory = false; _resetAudit(); })),
+        AdminStat('Available listings', _count('listings'), Icons.storefront_outlined),
+        AdminStat('Matching listings', matches.length, Icons.filter_alt_outlined),
+        AdminStat('Reported content', _count('reports'), Icons.flag_outlined, onTap: () => _navigate(7)),
+      ]),
+      const SizedBox(height: 16),
+      AdminSection(title: 'Listing moderation', description: 'Review student listings before publication.',   children: [
       Wrap(spacing: 12, children: [
         ChoiceChip(label: Text('${context.tr('Pending')} (${_pendingListings.length})'), selected: !_reviewHistory,
           onSelected: (_) => setState(() { _reviewHistory = false; _resetAudit(); })),
@@ -583,10 +591,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       if (_reviewHistory) _auditView() else ...[
         _searchBox('Search pending listings'),
         const SizedBox(height: 14),
-        if (matches.isEmpty) _panel(const EngiText('No matching pending listings.')),
+        if (matches.isEmpty) const AdminEmpty(title: 'No matching pending listings.', description: 'New listings awaiting moderation will appear here.', icon: Icons.fact_check_outlined),
         for (final item in _slice(matches)) Padding(padding: const EdgeInsets.only(bottom: 14), child: _reviewCard(item)),
         _pagination(matches.length),
       ],
+      ]),
     ]);
   }
 
@@ -641,17 +650,24 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final matches = _components.where((p) => _matches([p['name'], p['id'], p['supplierName']]) &&
       (_category == null || p['categoryId'] == _category)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdminStats(items: [
+        AdminStat('Catalog components', _components.length, Icons.memory),
+        AdminStat('Categories covered', _components.map((p) => p['categoryId']).whereType<int>().toSet().length, Icons.category_outlined),
+        AdminStat('Suppliers', _components.map((p) => p['supplierName']).whereType<String>().where((name) => name.trim().isNotEmpty).toSet().length, Icons.storefront_outlined),
+        AdminStat('Matching components', matches.length, Icons.filter_alt_outlined),
+      ]),
+      const SizedBox(height: 16),
+      AdminSection(title: 'All components', description: 'Manage the engineering component catalog.', count: matches.length, action: FilledButton.icon(onPressed: () => _editComponent(), icon: const Icon(Icons.add), label: const EngiText('Add component')), children: [
       _searchBox('Search components, IDs or suppliers'),
       const SizedBox(height: 12),
       Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
         _categoryFilter(),
-        FilledButton.icon(onPressed: () => _editComponent(), icon: const Icon(Icons.add), label: const EngiText('Add component')),
       ]),
       const SizedBox(height: 12),
-      _table(['Component', 'Category', 'Supplier', 'Price', 'Actions'], [
+      if (matches.isNotEmpty) _table(['Component', 'Category', 'Supplier', 'Price', 'Actions'], [
         for (final item in _slice(matches)) DataRow(cells: [
           DataCell(Row(children: [
-            SizedBox(width: 48, height: 40, child: _catalogImage(item)),
+            SizedBox(width: 48, height: 44, child: ClipRRect(borderRadius: BorderRadius.circular(8), child: _catalogImage(item))),
             const SizedBox(width: 10),
             SizedBox(width: 200, child: Text('${item['name']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
           ])),
@@ -665,7 +681,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]),
       ]),
       _pagination(matches.length),
-      if (matches.isEmpty) const Center(child: EngiText('No matching components.')),
+      if (matches.isEmpty) const AdminEmpty(title: 'No matching components.', description: 'Try another search or filter.', icon: Icons.memory),
+      ]),
     ]);
   }
 
@@ -681,15 +698,20 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       _matches([item['name'], if (sub) _categoryName(item['categoryId'])]) &&
       (!sub || _category == null || item['categoryId'] == _category)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdminStats(items: [
+        AdminStat(sub ? 'Subcategories' : 'Categories', (sub ? _subcategories : _categories).length, Icons.category_outlined),
+        AdminStat(sub ? 'Parent categories' : 'Subcategories', sub ? _categories.length : _subcategories.length, Icons.account_tree_outlined),
+        AdminStat('Catalog components', _components.length, Icons.memory),
+        AdminStat('Student listings', (sub ? _subcategoryCounts : _categoryCounts).values.fold<int>(0, (sum, count) => sum + count), Icons.storefront_outlined),
+      ]),
+      const SizedBox(height: 16),
+      AdminSection(title: sub ? 'All subcategories' : 'All categories', description: sub ? 'Organize components within parent categories.' : 'Organize the marketplace catalog.', count: rows.length, action: FilledButton.icon(onPressed: sub && _categories.isEmpty ? null : () => _createCategory(sub: sub), icon: const Icon(Icons.add), label: EngiText(sub ? 'Add subcategory' : 'Add category')), children: [
       _searchBox(sub ? 'Search subcategories' : 'Search categories'),
       const SizedBox(height: 12),
-      Wrap(spacing: 20, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (sub) _categoryFilter(),
-        FilledButton.icon(onPressed: sub && _categories.isEmpty ? null : () => _createCategory(sub: sub),
-          icon: const Icon(Icons.add), label: EngiText(sub ? 'Add subcategory' : 'Add category')),
-      ]),
+      if (sub) Align(alignment: AlignmentDirectional.centerStart, child: _categoryFilter()),
       const SizedBox(height: 12),
-      _table(['Name', if (sub) 'Parent category', 'Catalog components', 'Student listings', if (!sub) 'Subcategories', 'Actions'], [
+      if (rows.isEmpty) const AdminEmpty(title: 'No matching results.', description: 'Try another search or filter.', icon: Icons.category_outlined)
+      else _table(['Name', if (sub) 'Parent category', 'Catalog components', 'Student listings', if (!sub) 'Subcategories', 'Actions'], [
         for (final item in _slice(rows)) DataRow(cells: [
           DataCell(EngiText('${item['name']}')),
           if (sub) DataCell(EngiText(_categoryName(item['categoryId']))),
@@ -703,6 +725,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]),
       ]),
       _pagination(rows.length),
+      ]),
     ]);
   }
 
@@ -774,7 +797,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     ]));
   }
 
-  Widget _auditView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget _auditView() => AdminSection(title: _reviewHistory ? 'Decision history' : 'Administrative activity', description: 'Review recorded administrative actions.', count: _audit.length, children: [
     TextField(controller: _auditSearch, maxLength: 200,
       onSubmitted: (_) => _applyAudit(),
       decoration: InputDecoration(hintText: context.tr('Search actions, targets, or reasons'),
@@ -803,7 +826,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       TextButton(onPressed: () { setState(_resetAudit); _reload(); }, child: const EngiText('Reset filters')),
     ]),
     const SizedBox(height: 16),
-    if (_audit.isEmpty) _panel(const EngiText('No matching audit events.'))
+    if (_audit.isEmpty) const AdminEmpty(title: 'No matching audit events.', description: 'Try another search or filter.', icon: Icons.history)
     else _table(['Date and time', 'Action', 'Actor', 'Target', 'Detail'], [
       for (final row in _audit) DataRow(cells: [
         DataCell(Text(_dateTime(row['createdAt']), textDirection: TextDirection.ltr)),
@@ -1051,7 +1074,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]))else if(!_loading)AbsorbPointer(absorbing:_busy,child:switch(_tab){
           0=>_overview(),1=>_usersView(),2=>_catalogView(),3=>_groupsView(false),
           4=>_groupsView(true),5=>_reviewView(),7=>AdminReportsCenter(key:ValueKey(_reportRevision)),
-          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision),9=>_overview(analytics:true),10=>AdminOrdersView(key:ValueKey(_ordersRevision)),_=>_auditView(),
+          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision, pendingCount:_count('pendingProjects'), publishedCount:_count('projects')),9=>_overview(analytics:true),10=>AdminOrdersView(key:ValueKey(_ordersRevision), totalOrders:_count('orders'), activeOrders:_count('activeOrders'), completedOrders:_count('completedOrders')),_=>_auditView(),
         }),
       ]);
       return Row(children:[

@@ -1,3 +1,4 @@
+import 'admin_section_widgets.dart';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -39,9 +40,10 @@ class AdminProjectStatusChip extends StatelessWidget {
 }
 
 class AdminProjectReviews extends StatefulWidget {
-  const AdminProjectReviews({super.key, this.refreshVersion = 0, this.session});
+  const AdminProjectReviews({super.key, this.refreshVersion = 0, this.session, this.pendingCount, this.publishedCount});
   final AuthSession? session;
   final int refreshVersion;
+  final int? pendingCount, publishedCount;
 
   @override
   State<AdminProjectReviews> createState() => _AdminProjectReviewsState();
@@ -79,8 +81,12 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    const Text('Review hardware projects and their supporting files before publication.'),
+    AdminStats(items: [
+      AdminStat('Pending review', widget.pendingCount, Icons.fact_check_outlined),
+      AdminStat('Published projects', widget.publishedCount, Icons.folder_outlined),
+    ]),
     const SizedBox(height: 16),
+    AdminSection(title: 'Project moderation', description: 'Review hardware projects and their supporting files before publication.', children: [
     Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 8, runSpacing: 8, children: [
       for (final status in ['PENDING', 'APPROVED', 'REJECTED'])
         ChoiceChip(label: Text(hardwareProjectStatusLabel(status)), selected: _status == status,
@@ -100,9 +106,8 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
         Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(
           '${rows.length} ${rows.length == 1 ? 'project' : 'projects'} on this page',
           style: Theme.of(context).textTheme.bodySmall)),
-        if (rows.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(28),
-          child: Column(children: [Icon(Icons.inbox_outlined, size: 36), SizedBox(height: 12),
-            Text('No projects in this status.')]))),
+        if (rows.isEmpty) const AdminEmpty(title: 'No projects in this status.',
+          description: 'Projects matching the selected status will appear here.', icon: Icons.folder_open_outlined),
         for (final row in rows)
           Card(margin: const EdgeInsets.only(bottom: 12), elevation: 2,
             surfaceTintColor: Colors.transparent, clipBehavior: Clip.antiAlias,
@@ -128,6 +133,7 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
         ]),
       ]);
     }),
+    ]),
   ]);
 }
 

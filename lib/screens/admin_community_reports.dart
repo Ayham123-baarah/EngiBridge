@@ -1,3 +1,4 @@
+import 'admin_section_widgets.dart';
 import 'package:flutter/material.dart';
 import '../l10n/engi_localization.dart';
 import '../services/auth_session.dart';
@@ -232,6 +233,12 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
       ('chat', _text('Chat reports','بلاغات المحادثات'), Icons.chat_bubble_outline),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdminStats(items: [
+        for (final (key, title, icon) in tabs)
+          AdminStat(title, _counts[key], icon, onTap: _loading || _busy ? null : () => _change(scope: key, resolved: false)),
+      ]),
+      const SizedBox(height: 16),
+      AdminSection(title: 'Content reports', description: 'Review reported content across the platform.',   children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final (key, title, icon) in tabs) ChoiceChip(
           avatar: Icon(icon, size: 18),
@@ -256,8 +263,10 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
         if (_failed) TextButton(onPressed: _loading || _busy ? null : _load,
           child: Text(_text('Unable to load or update reports. Retry.','تعذر تحميل البلاغات أو تحديثها. حاول مجدداً.'))),
         if (!_loading && !_failed && _rows.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Text(_resolved
-            ? _text('No resolved reports','لا توجد بلاغات مغلقة') : _text('No pending reports','لا توجد بلاغات معلقة'))),
+          AdminEmpty(title: _resolved
+            ? _text('No resolved reports','لا توجد بلاغات مغلقة') : _text('No pending reports','لا توجد بلاغات معلقة'),
+            description: _resolved ? 'Resolved reports will appear here.' : 'New reports awaiting review will appear here.',
+            icon: Icons.flag_outlined),
         for (final row in _rows) _report(row),
         if (_page > 1 || _more) Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           IconButton(tooltip: _text('Previous page','الصفحة السابقة'), onPressed: _loading || _busy || _page == 1 ? null : () => _change(page: _page - 1), icon: const Icon(Icons.chevron_left)),
@@ -265,6 +274,7 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
           IconButton(tooltip: _text('Next page','الصفحة التالية'), onPressed: _loading || _busy || !_more ? null : () => _change(page: _page + 1), icon: const Icon(Icons.chevron_right)),
         ]),
       ],
+      ]),
     ]);
   }
 }

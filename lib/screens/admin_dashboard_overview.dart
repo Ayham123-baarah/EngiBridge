@@ -1,3 +1,4 @@
+import 'admin_section_widgets.dart';
 import 'package:flutter/material.dart';
 import '../l10n/engi_localization.dart';
 
@@ -324,10 +325,19 @@ class AdminDashboardOverview extends StatelessWidget {
         ]),
       if (analytics) _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         _title(context,'Platform totals',Icons.bar_chart),
-        const SizedBox(height:12),Wrap(spacing:12,runSpacing:12,children:[
-          for(final entry in extraMetrics.entries)SizedBox(width:180,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            EngiText(entry.key),Text(entry.value?.toString()??'—',style:Theme.of(context).textTheme.headlineMedium),
-          ])),
+        const SizedBox(height:12), AdminStats(items: [
+          for (final entry in extraMetrics.entries) AdminStat(entry.key, entry.value, switch (entry.key) {
+            'Published projects' => Icons.folder_outlined,
+            'Available listings' => Icons.storefront_outlined,
+            'Community posts' => Icons.forum_outlined,
+            'Total orders' => Icons.shopping_bag_outlined,
+            'Active orders' => Icons.pending_actions,
+            'Completed orders' => Icons.check_circle_outline,
+            'Categories' => Icons.category_outlined,
+            'Active accounts' => Icons.person_outline,
+            'Suspended accounts' => Icons.person_off_outlined,
+            _ => Icons.bar_chart,
+          }),
         ]),
       ])),
     ]);

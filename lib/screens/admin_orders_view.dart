@@ -1,3 +1,4 @@
+import 'admin_section_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,7 +9,8 @@ import 'marketplace_orders_screen.dart';
 
 /// Staff review queue. It intentionally never marks an order paid or received.
 class AdminOrdersView extends StatefulWidget {
-  const AdminOrdersView({super.key});
+  const AdminOrdersView({super.key, this.totalOrders, this.activeOrders, this.completedOrders});
+  final int? totalOrders, activeOrders, completedOrders;
 
   @override
   State<AdminOrdersView> createState() => _AdminOrdersViewState();
@@ -102,7 +104,14 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
           ]),
           Wrap(spacing:8,runSpacing:6,crossAxisAlignment:WrapCrossAlignment.center,children:[
             if(row['requiresAttention']==true) Chip(label:const EngiText('Requires attention'),avatar:Icon(Icons.warning_amber_rounded,color:theme.colorScheme.error,size:18)),
-            Chip(label:EngiText(orderStatusLabel(status))),
+            AdminTag(label: orderStatusLabel(status), color: switch (status) {
+              'COMPLETED' => const Color(0xFF28724C),
+              'PENDING' => const Color(0xFF986719),
+              'ACCEPTED' => const Color(0xFF326D9D),
+              'REJECTED' => theme.colorScheme.error,
+              'CANCELLED' => theme.colorScheme.onSurfaceVariant,
+              _ => adminAccent(context),
+            }),
           ]),
         ]),
         const Divider(),
@@ -126,12 +135,15 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme=Theme.of(context);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Card(margin:EdgeInsets.zero,child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        EngiText('Order management',style:theme.textTheme.titleLarge),
-        const EngiText('Review purchases and resolve stalled orders.'),
-        const SizedBox(height:12),
+      AdminStats(items: [
+        AdminStat('Total orders', widget.totalOrders, Icons.shopping_bag_outlined),
+        AdminStat('Active orders', widget.activeOrders, Icons.pending_actions),
+        AdminStat('Completed orders', widget.completedOrders, Icons.check_circle_outline),
+        AdminStat('Requires attention', _loading || _failed ? null : _attention, Icons.warning_amber_rounded, onTap: _busy ? null : () { _status = 'attention'; _apply(); }),
+      ]),
+      const SizedBox(height:16),
+      AdminSection(title: 'Order management', description: 'Review purchases and resolve stalled orders.', count: _loading || _failed ? null : _total, children: [
         Wrap(spacing:12,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
           ChoiceChip(label:const EngiText('All statuses'),selected:_status.isEmpty,onSelected:_busy?null:(_){_status='';_apply();}),
           ChoiceChip(label:Text('${context.tr('Requires attention')} · $_attention'),selected:_status=='attention',
@@ -150,12 +162,11 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
           prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:_apply,icon:const Icon(Icons.arrow_forward),tooltip:context.tr('Search')))),
         const SizedBox(height:8),
         const EngiText('Active orders unchanged for 72 hours or involving suspended accounts require review.'),
-      ]))),
-      const SizedBox(height:12),
+      const SizedBox(height:16),
       if(_loading) const LinearProgressIndicator()
       else if(_failed) Center(child:TextButton(onPressed:_load,child:const EngiText('Retry')))
       else ...[
-        if(_rows.isEmpty) const Padding(padding:EdgeInsets.all(32),child:Center(child:EngiText('No orders yet'))),
+        if(_rows.isEmpty) const AdminEmpty(title: 'No orders yet', description: 'Orders matching the selected filters will appear here.', icon: Icons.shopping_bag_outlined),
         for(final row in _rows) _row(row),
         Row(mainAxisAlignment:MainAxisAlignment.end,children:[
           Text('$_total ${context.tr('results')}'),
@@ -164,6 +175,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
           IconButton(tooltip:context.tr('Next page'),onPressed:(_page+1)*50<_total&&!_busy?(){_page++;_load();}:null,icon:const Icon(Icons.chevron_right)),
         ]),
       ],
+      ]),
     ]);
   }
 }
