@@ -3,7 +3,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { COMMUNITY_FILE_LIMIT, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
-import { ContentReportsQuery, CommunityActivityReadDto, CommunityReportDto, CommunityResolveDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
+import { ContentReportsQuery, CommunityActivityReadDto, CommunityReportDto, CommunityResolveDto, RestoreReportedListingDto, CommunityReferenceQuery, CommunityAnswerDto, CommunityFollowDto, CommunityCommentDto, CommunityFeedQuery, CommunityPageQuery, CommunityPostDto, CommunityReactionDto } from './community.dto.js';
 import { CommunityService } from './community.service.js';
 
 type Actor = Request & { user: { sub: string; role: string } };
@@ -74,6 +74,11 @@ export class CommunityController {
   reports(@Req() req: Actor, @Query() query: ContentReportsQuery) { return this.service.reports(req.user.role,query); }
   @Patch('reports/:id')
   resolve(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityResolveDto) { return this.service.resolve(req.user.sub,req.user.role,id,body); }
+
+  @Patch('reports/:id/restore-listing')
+  restoreListing(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: RestoreReportedListingDto) {
+    return this.service.restoreReportedListing(req.user.sub,req.user.role,id,body);
+  }
 
   @Get('activity') @Header('Cache-Control','private, no-store')
   activity(@Req() req: Actor) { return this.service.activity(req.user.sub); }

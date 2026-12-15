@@ -75,6 +75,10 @@ class CommunityRepository {
       'scope': scope, 'status': resolved ? 'resolved' : 'pending', 'page': '$page',
     }).toString());
   Future<Map<String, dynamic>> reports() => _session.authorizedRequest('GET', '/community/reports');
+  Future<void> restoreReportedListing(String reportId, int revision, String reason) async {
+    await _session.authorizedRequest('PATCH','/community/reports/$reportId/restore-listing',
+      body:{'revision':revision,'reason':reason});
+  }
   Future<void> resolveReport(String id, String action) async {
     await _session.authorizedRequest('PATCH', '/community/reports/$id', body: {'action': action});
   }

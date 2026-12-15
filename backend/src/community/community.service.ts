@@ -1,9 +1,10 @@
-import { BadRequestException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { prepareCommunityFile, COMMUNITY_FILE_COUNT, type CommunityUpload } from './community-media.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { reportHiddenListingReason } from '../marketplace/listing-moderation-policy.js';
 import { reportHiddenProjectReason } from '../projects/project-moderation-policy.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto, CommunityReportDto, CommunityResolveDto, ContentReportsQuery } from './community.dto.js';
+import type { CommunityPostDto, CommunityFeedQuery, CommunityCommentDto, CommunityReactionDto, CommunityFollowDto, CommunityAnswerDto, CommunityReportDto, CommunityResolveDto, RestoreReportedListingDto, ContentReportsQuery } from './community.dto.js';
 
 const active = { status: 'ACTIVE', emailVerifiedAt: { not: null } } as const;
 const authorSelect = { id: true, name: true, username: true, major: true,
@@ -385,7 +386,7 @@ export class CommunityService {
     });
     const listingIds = rows.filter(r=>r.targetKind==='LISTING').map(r=>r.targetId);
     const listings = listingIds.length ? await this.prisma.marketplaceListing.findMany({where:{id:{in:listingIds}},
-      select:{id:true,title:true,description:true,status:true,availability:true,seller:{select:{name:true}},priceIls:true,quantityAvailable:true}}) : [];
+      select:{id:true,title:true,description:true,status:true,availability:true,rejectionReason:true,revision:true,seller:{select:{name:true,status:true,emailVerifiedAt:true}},priceIls:true,quantityAvailable:true}}) : [];
     return {hasMore:rows.length>size, pendingCounts:{community:communityPending,projects:projectPending,marketplace:marketplacePending}, items:rows.slice(0,size).map(({reporter,...r})=>{
       const target = r.targetKind==='POST' ? posts.find(x=>x.id===r.targetId)
         : r.targetKind==='COMMENT' ? comments.find(x=>x.id===r.targetId)
@@ -396,8 +397,12 @@ export class CommunityService {
         : r.targetKind==='PROJ_COMMENT' ? projectComments.filter(x=>x.id===r.targetId).map(x=>({
           id:x.id, body:x.project.title+'\n'+x.body, author:x.user, hiddenAt:x.hiddenAt,
         }))[0] : r.targetKind==='LISTING' ? listings.filter(x=>x.id===r.targetId).map(x=>({
-          id:x.id,body:x.title+'\n'+x.priceIls+' ILS · '+x.quantityAvailable+' units\n'+x.description,author:x.seller,
+          id:x.id,body:x.title+'\n'+x.priceIls+' ILS · '+x.quantityAvailable+' units\n'+x.description,author:{name:x.seller.name},
           hiddenAt:x.status==='APPROVED' && x.availability==='AVAILABLE'?null:new Date(0),
+          revision:x.revision,
+          canRestore:role==='OWNER' && r.resolution==='HIDE' && x.status==='REJECTED' &&
+            x.rejectionReason===reportHiddenListingReason && x.availability==='AVAILABLE' &&
+            x.quantityAvailable>0 && x.seller.status==='ACTIVE' && x.seller.emailVerifiedAt!=null,
         }))[0] : null;
       return {...r,reporterName:reporter.name,target:target ?? null};
     })};
@@ -426,7 +431,7 @@ export class CommunityService {
         } else if (report.targetKind === 'LISTING') {
           const hidden = await tx.marketplaceListing.updateMany({
             where:{id:report.targetId,status:'APPROVED',availability:'AVAILABLE'},
-            data:{status:'REJECTED',rejectionReason:'Unpublished after a content report review.',revision:{increment:1}},
+            data:{status:'REJECTED',rejectionReason:reportHiddenListingReason,revision:{increment:1}},
           });
           if (hidden.count!==1) throw new BadRequestException('Listing is no longer public');
           await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',
@@ -439,6 +444,34 @@ export class CommunityService {
         await tx.communityReport.updateMany({where:{targetKind:report.targetKind,targetId:report.targetId,resolvedAt:null},data:{resolvedAt:now,resolvedBy:actor,resolution:'HIDE'}});
       }
       return {resolved:true};
+    });
+  }
+
+  async restoreReportedListing(actor: string, role: string, reportId: string, dto: RestoreReportedListingDto) {
+    if (role !== 'OWNER') throw new ForbiddenException('Platform owner required');
+    const reason = communityBody(dto.reason, 500);
+    if (!Number.isInteger(dto.revision) || dto.revision < 0) throw new BadRequestException('Invalid listing revision');
+    return this.prisma.$transaction(async tx => {
+      const report = await tx.communityReport.findFirst({
+        where:{id:reportId,targetKind:'LISTING',resolution:'HIDE',resolvedAt:{not:null}},
+        select:{targetId:true},
+      });
+      if (!report) throw new NotFoundException('Hidden listing report not found');
+      const latest = await tx.adminAuditEvent.findFirst({
+        where:{targetId:report.targetId,action:{in:['listing.report.hidden','listing.report.restored','listing.approved','listing.rejected']}},
+        orderBy:[{createdAt:'desc'},{id:'desc'}],select:{action:true},
+      });
+      if (latest?.action !== 'listing.report.hidden') throw new ConflictException('Listing was not most recently hidden by a report');
+      const restored = await tx.marketplaceListing.updateMany({
+        where:{id:report.targetId,revision:dto.revision,status:'REJECTED',availability:'AVAILABLE',
+          rejectionReason:reportHiddenListingReason,quantityAvailable:{gt:0},seller:active},
+        data:{status:'APPROVED',rejectionReason:null,revision:{increment:1}},
+      });
+      if (restored.count!==1) throw new ConflictException('Listing is no longer eligible for restoration; refresh and retry');
+      await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role,action:'listing.report.restored',
+        targetId:report.targetId,detail:'Report '+reportId+' · '+reason}});
+      // Keep the original report resolution as historical evidence.
+      return {restored:true,id:report.targetId,revision:dto.revision+1};
     });
   }
 

@@ -122,6 +122,51 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
     }
   }
 
+  Future<void> _restoreListing(Map<String,dynamic> row, int revision) async {
+    if (!_current || _busy || _loading || !_resolved) return;
+    final form = GlobalKey<FormState>();
+    var reason = '';
+    final confirmed = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(_text('Restore listing?','استعادة الإعلان؟')),
+      content:SizedBox(width:480,child:SingleChildScrollView(child:Form(key:form,
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(_text('The listing will be public again with its existing photos, price and stock. The original report remains in history.',
+            'سيعود الإعلان للسوق بصوره وسعره وكميته الحالية، وسيبقى البلاغ الأصلي في السجل.')),
+          const SizedBox(height:12),
+          TextFormField(maxLength:500,maxLines:3,
+            decoration:InputDecoration(labelText:_text('Restoration reason','سبب الاستعادة')),
+            validator:(value)=>(value?.trim().isEmpty??true)?_text('Enter a reason','أدخل سبب الاستعادة'):null,
+            onSaved:(value)=>reason=value!.trim()),
+        ])))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const EngiText('Cancel')),
+        FilledButton(onPressed:(){
+          if (form.currentState?.validate()==true) {
+            form.currentState!.save();
+            Navigator.pop(ctx,true);
+          }
+        },child:Text(_text('Restore & publish','استعادة ونشر'))),
+      ],
+    ));
+    if (confirmed!=true || !_current || _busy || _loading) return;
+    setState(()=>_busy=true);
+    try {
+      await _content.restoreReportedListing(row['id'] as String,revision,reason);
+      if (!mounted || !_current) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:Text(
+        _text('Listing restored and published.','تمت استعادة الإعلان ونشره.'))));
+      await _load();
+    } catch (_) {
+      if (mounted && _current) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content:Text(
+          _text('Unable to restore listing. Refresh and check its current status.','تعذرت استعادة الإعلان. حدّث الصفحة وتحقق من حالته.'))));
+        await _load();
+      }
+    } finally {
+      if (_current) setState(()=>_busy=false);
+    }
+  }
+
   Widget _report(Map<String,dynamic> row) {
     final chat = _scope == 'chat';
     final target = row['target'] as Map?;
@@ -155,10 +200,18 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
           ],
         ],
         const SizedBox(height: 12),
-        if (_resolved) Text(
+        if (_resolved) ...[Text(
           '${resolution == 'HIDE' ? _text('Content hidden','تم إخفاء المحتوى') : resolution == 'DISMISS' ? _text('Dismissed','تم رفض البلاغ') : _text('Resolved','تم إغلاق البلاغ')} · ${_date(row['resolvedAt'])}',
-          style: Theme.of(context).textTheme.labelLarge)
-        else Wrap(spacing: 8, runSpacing: 8, children: [
+          style: Theme.of(context).textTheme.labelLarge),
+          if (row['targetKind']=='LISTING' && resolution=='HIDE' && target!=null) ...[
+            if (target['hiddenAt']==null) Text(_text('Currently public','منشور حالياً'),style:TextStyle(color:scheme.secondary)),
+            if (target['canRestore']==true && target['revision'] is int) ...[
+              const SizedBox(height:12),
+              FilledButton.icon(onPressed:_busy || _loading?null:()=>_restoreListing(row,target['revision'] as int),
+                icon:const Icon(Icons.restore),label:Text(_text('Restore & publish','استعادة ونشر'))),
+            ],
+          ],
+        ] else Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton(onPressed: _busy || _loading ? null : () => _resolve(row),
             child: Text(chat ? _text('Resolve','إغلاق البلاغ') : _text('Dismiss','رفض البلاغ'))),
           if (!chat) FilledButton(

@@ -6,6 +6,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateListingDto } from './dto/create-listing.dto.js';
 import { EditListingDto } from './dto/edit-listing.dto.js';
+import { reportHiddenListingReason } from './listing-moderation-policy.js';
 import { ReviewListingDto } from './dto/review-listing.dto.js';
 import { randomUUID } from 'node:crypto';
 import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
@@ -256,6 +257,9 @@ export class MarketplaceService {
     const reason = body.rejectionReason?.trim() || null;
     if (body.status === ListingStatus.REJECTED && !reason) {
       throw new BadRequestException('Rejection reason is required');
+    }
+    if (body.status === ListingStatus.REJECTED && reason === reportHiddenListingReason) {
+      throw new BadRequestException('This rejection reason is reserved for report moderation');
     }
     const existing = await this.prisma.marketplaceListing.findUnique({
       where: { id }, select: { id: true, status: true, availability: true, revision: true },

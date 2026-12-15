@@ -49,6 +49,11 @@ export class CommunityResolveDto {
   @IsIn(['DISMISS','HIDE']) action!: 'DISMISS' | 'HIDE';
 }
 
+export class RestoreReportedListingDto {
+  @IsString() @MaxLength(500) reason!: string;
+  @IsInt() @Min(0) revision!: number;
+}
+
 export class CommunityActivityReadDto {
   @IsISO8601() through!: string;
 }

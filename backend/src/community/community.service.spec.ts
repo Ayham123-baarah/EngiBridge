@@ -67,6 +67,61 @@ describe('CommunityService', () => {
     expect(updateMany).toHaveBeenCalledTimes(1);
   });
 
+  it('restores only report-hidden listings as owner and preserves report history',async()=>{
+    const updateMany=vi.fn().mockResolvedValue({count:1});
+    const report=vi.fn().mockResolvedValue({targetId:'listing'});
+    const latest=vi.fn().mockResolvedValue({action:'listing.report.hidden'});
+    const audit=vi.fn().mockResolvedValue({});
+    const tx={communityReport:{findFirst:report},marketplaceListing:{updateMany},
+      adminAuditEvent:{findFirst:latest,create:audit}};
+    const transaction=vi.fn((fn:(value:typeof tx)=>unknown)=>fn(tx));
+    const service=new CommunityService({$transaction:transaction} as unknown as PrismaService);
+    const dto={revision:4,reason:'  Report was mistaken  '};
+    for (const role of ['ADMIN','USER']) {
+      await expect(service.restoreReportedListing('user',role,'r',dto)).rejects.toThrow('Platform owner required');
+    }
+    await expect(service.restoreReportedListing('owner','OWNER','r',{...dto,reason:' '})).rejects.toThrow('Invalid content length');
+    await expect(service.restoreReportedListing('owner','OWNER','r',{...dto,revision:-1})).rejects.toThrow('Invalid listing revision');
+    expect(transaction).not.toHaveBeenCalled();
+    await expect(service.restoreReportedListing('owner','OWNER','r',dto)).resolves.toEqual({restored:true,id:'listing',revision:5});
+    expect(report).toHaveBeenCalledWith({where:{id:'r',targetKind:'LISTING',resolution:'HIDE',resolvedAt:{not:null}},select:{targetId:true}});
+    expect(updateMany).toHaveBeenCalledWith({
+      where:{id:'listing',revision:4,status:'REJECTED',availability:'AVAILABLE',
+        rejectionReason:'Unpublished after a content report review.',quantityAvailable:{gt:0},seller:{status:'ACTIVE',emailVerifiedAt:{not:null}}},
+      data:{status:'APPROVED',rejectionReason:null,revision:{increment:1}},
+    });
+    expect(audit).toHaveBeenCalledWith({data:{actorId:'owner',actorRole:'OWNER',action:'listing.report.restored',
+      targetId:'listing',detail:'Report r · Report was mistaken'}});
+    report.mockResolvedValueOnce(null);
+    await expect(service.restoreReportedListing('owner','OWNER','r',dto)).rejects.toThrow('Hidden listing report not found');
+    latest.mockResolvedValueOnce({action:'listing.rejected'});
+    await expect(service.restoreReportedListing('owner','OWNER','r',dto)).rejects.toThrow('not most recently hidden');
+    updateMany.mockResolvedValueOnce({count:0});
+    await expect(service.restoreReportedListing('owner','OWNER','r',dto)).rejects.toThrow('no longer eligible');
+    expect(updateMany).toHaveBeenCalledTimes(2);
+    expect(audit).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers restoration only to the owner for eligible hidden listings',async()=>{
+    const empty={findMany:vi.fn().mockResolvedValue([])};
+    const seller={name:'Seller',status:'ACTIVE',emailVerifiedAt:new Date()};
+    const listing={id:'listing',title:'Motor',description:'Motor listing',priceIls:10,quantityAvailable:3,
+      status:'REJECTED',availability:'AVAILABLE',rejectionReason:'Unpublished after a content report review.',revision:4,seller};
+    const findMany=vi.fn().mockResolvedValue([listing]);
+    const service=new CommunityService({
+      communityReport:{findMany:vi.fn().mockResolvedValue([{id:'r',targetKind:'LISTING',targetId:'listing',resolution:'HIDE',reporter:{name:'Buyer'}}]),count:vi.fn().mockResolvedValue(0)},
+      marketplaceListing:{findMany},communityPost:empty,communityComment:empty,project:empty,projectComment:empty,
+    } as unknown as PrismaService);
+    const query={scope:'marketplace',status:'resolved'} as const;
+    expect((await service.reports('OWNER',query)).items[0].target).toMatchObject({canRestore:true,revision:4,author:{name:'Seller'}});
+    expect((await service.reports('ADMIN',query)).items[0].target).toMatchObject({canRestore:false});
+    for (const change of [{rejectionReason:'Ordinary review rejection'},{availability:'ARCHIVED'},
+      {quantityAvailable:0},{seller:{...seller,status:'SUSPENDED'}},{status:'APPROVED'}]) {
+      findMany.mockResolvedValueOnce([{...listing,...change}]);
+      expect((await service.reports('OWNER',query)).items[0].target).toMatchObject({canRestore:false});
+    }
+  });
+
   it('normalizes hashtags and validates content', () => {
     expect(communityTags('#FPGA #fpga #Arduino #هندسة')).toEqual(['fpga','arduino','هندسة']);
     expect(communityBody('  hello  ', 20)).toBe('hello');
