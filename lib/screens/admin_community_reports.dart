@@ -235,7 +235,7 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AdminStats(items: [
         for (final (key, title, icon) in tabs)
-          AdminStat(title, _counts[key], icon, onTap: _loading || _busy ? null : () => _change(scope: key, resolved: false)),
+          AdminStat('${context.tr('Pending')} · $title', _counts[key], icon, onTap: _loading || _busy ? null : () => _change(scope: key, resolved: false)),
       ]),
       const SizedBox(height: 16),
       AdminSection(title: 'Content reports', description: 'Review reported content across the platform.',   children: [

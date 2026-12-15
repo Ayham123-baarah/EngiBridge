@@ -9,8 +9,9 @@ import 'marketplace_orders_screen.dart';
 
 /// Staff review queue. It intentionally never marks an order paid or received.
 class AdminOrdersView extends StatefulWidget {
-  const AdminOrdersView({super.key, this.totalOrders, this.activeOrders, this.completedOrders});
+  const AdminOrdersView({super.key, this.totalOrders, this.activeOrders, this.completedOrders, this.onChanged});
   final int? totalOrders, activeOrders, completedOrders;
+  final VoidCallback? onChanged;
 
   @override
   State<AdminOrdersView> createState() => _AdminOrdersViewState();
@@ -71,6 +72,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
       await authSession.authorizedRequest('PATCH','/administration/orders/${row['id']}/cancel',body:{'reason':reason});
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(context.tr('Order cancelled. Reserved stock released.'))));
+      widget.onChanged?.call();
       await _load();
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(context.tr('Order could not be updated. Refresh and retry.'))));

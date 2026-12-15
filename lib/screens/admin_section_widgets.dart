@@ -51,7 +51,8 @@ class AdminStats extends StatelessWidget {
   final List<AdminStat> items;
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, area) {
-    final columns = area.maxWidth >= 960 ? 4 : area.maxWidth >= 440 ? 2 : 1;
+    final preferred = area.maxWidth >= 960 ? 4 : area.maxWidth >= 440 ? 2 : 1;
+    final columns = items.isEmpty ? 1 : items.length < preferred ? items.length : preferred;
     final width = (area.maxWidth - (columns - 1) * 12) / columns;
     return Wrap(spacing: 12, runSpacing: 12, children: [
       for (final item in items) SizedBox(width: width, child: AdminSurface(

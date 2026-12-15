@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Current page": "الصفحة الحالية",
+  "Action types on this page": "أنواع الإجراءات في هذه الصفحة",
+  "Actors on this page": "المنفذون في هذه الصفحة",
+  "Events on this page": "الأحداث في هذه الصفحة",
   "Marketplace reports": "بلاغات السوق",
   "Community reports": "بلاغات المجتمع",
   "Project reports": "بلاغات المشاريع",

@@ -797,7 +797,17 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     ]));
   }
 
-  Widget _auditView() => AdminSection(title: _reviewHistory ? 'Decision history' : 'Administrative activity', description: 'Review recorded administrative actions.', count: _audit.length, children: [
+  Widget _auditView() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (!_reviewHistory) ...[
+      AdminStats(items: [
+        AdminStat('Events on this page', _audit.length, Icons.history),
+        AdminStat('Actors on this page', _audit.map((row) => row['actorId'] ?? row['actorName']).whereType<String>().toSet().length, Icons.people_outline),
+        AdminStat('Action types on this page', _audit.map((row) => row['action']).whereType<String>().toSet().length, Icons.fact_check_outlined),
+        AdminStat('Current page', _auditPage + 1, Icons.description_outlined),
+      ]),
+      const SizedBox(height: 16),
+    ],
+    AdminSection(title: _reviewHistory ? 'Decision history' : 'Administrative activity', description: 'Review recorded administrative actions.', children: [
     TextField(controller: _auditSearch, maxLength: 200,
       onSubmitted: (_) => _applyAudit(),
       decoration: InputDecoration(hintText: context.tr('Search actions, targets, or reasons'),
@@ -843,9 +853,11 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       ]),
     ]),
     Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      Expanded(child: Text('${_audit.length} ${context.tr('Events on this page').toLowerCase()}', style: Theme.of(context).textTheme.bodySmall)),
       IconButton(tooltip: 'Previous audit page', onPressed: _auditPage > 0 ? () { setState(() => _auditPage--); _reload(); } : null, icon: const Icon(Icons.chevron_left)),
       Text(context.isArabic ? 'الصفحة ${_auditPage + 1}' : 'Page ${_auditPage + 1}'),
       IconButton(tooltip: 'Next audit page', onPressed: _hasMore ? () { setState(() => _auditPage++); _reload(); } : null, icon: const Icon(Icons.chevron_right)),
+    ]),
     ]),
   ]);
 
@@ -1018,7 +1030,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
             child:Text('Ctrl + K',style:theme.textTheme.labelSmall))],
         ])) else IconButton(onPressed:_searchAdministration,tooltip:context.tr('Search administration'),icon:const Icon(Icons.search)),
       IconButton(tooltip:'Refresh administration',onPressed:_loading||_busy?null:_tab==7
-        ?()=>setState(()=>_reportRevision++):_tab==8?()=>setState(()=>_projectReviewRevision++):_tab==10?()=>setState(()=>_ordersRevision++):_reload,icon:const Icon(Icons.refresh)),
+        ?()=>setState(()=>_reportRevision++):_tab==8?(){setState(()=>_projectReviewRevision++);_loadDashboard();}:_tab==10?(){setState(()=>_ordersRevision++);_loadDashboard();}:_reload,icon:const Icon(Icons.refresh)),
       PopupMenuButton<int>(tooltip:context.tr('Requires attention'),onSelected:_navigate,
         icon:Badge(isLabelVisible:_attention>0,label:Text('$_attention'),child:const Icon(Icons.notifications_none)),
         itemBuilder:(_)=>[
@@ -1074,7 +1086,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ]))else if(!_loading)AbsorbPointer(absorbing:_busy,child:switch(_tab){
           0=>_overview(),1=>_usersView(),2=>_catalogView(),3=>_groupsView(false),
           4=>_groupsView(true),5=>_reviewView(),7=>AdminReportsCenter(key:ValueKey(_reportRevision)),
-          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision, pendingCount:_count('pendingProjects'), publishedCount:_count('projects')),9=>_overview(analytics:true),10=>AdminOrdersView(key:ValueKey(_ordersRevision), totalOrders:_count('orders'), activeOrders:_count('activeOrders'), completedOrders:_count('completedOrders')),_=>_auditView(),
+          8=>AdminProjectReviews(refreshVersion:_projectReviewRevision, pendingCount:_count('pendingProjects'), publishedCount:_count('projects'), onChanged:_loadDashboard),9=>_overview(analytics:true),10=>AdminOrdersView(key:ValueKey(_ordersRevision), totalOrders:_count('orders'), activeOrders:_count('activeOrders'), completedOrders:_count('completedOrders'), onChanged:_loadDashboard),_=>_auditView(),
         }),
       ]);
       return Row(children:[

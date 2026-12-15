@@ -40,10 +40,11 @@ class AdminProjectStatusChip extends StatelessWidget {
 }
 
 class AdminProjectReviews extends StatefulWidget {
-  const AdminProjectReviews({super.key, this.refreshVersion = 0, this.session, this.pendingCount, this.publishedCount});
+  const AdminProjectReviews({super.key, this.refreshVersion = 0, this.session, this.pendingCount, this.publishedCount, this.onChanged});
   final AuthSession? session;
   final int refreshVersion;
   final int? pendingCount, publishedCount;
+  final VoidCallback? onChanged;
 
   @override
   State<AdminProjectReviews> createState() => _AdminProjectReviewsState();
@@ -76,7 +77,10 @@ class _AdminProjectReviewsState extends State<AdminProjectReviews> {
   Future<void> _open(Map<String, dynamic> row) async {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) =>
       _AdminProjectDetail(id: row['id'] as String, session: _session)));
-    if (mounted) _refresh();
+    if (mounted) {
+      _refresh();
+      widget.onChanged?.call();
+    }
   }
 
   @override
