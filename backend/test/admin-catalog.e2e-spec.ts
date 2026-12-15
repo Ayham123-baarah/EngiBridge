@@ -103,6 +103,17 @@ describe('Authentication, roles and catalog (e2e with PostgreSQL)', () => {
       .set(ownerAuth).expect(200);
     expect(users.body.items.some((x: { id: string }) => x.id === studentId)).toBe(true);
     expect(users.body.items[0]).not.toHaveProperty('passwordHash');
+    expect(users.body.items[0]).toHaveProperty('username');
+    expect(users.body.items[0]).toHaveProperty('emailVerifiedAt');
+    const detailsPath = '/users/' + studentId + '/details';
+    await request(app.getHttpServer()).get(detailsPath).set(studentAuth).expect(403);
+    const accountDetails = await request(app.getHttpServer()).get(detailsPath).set(ownerAuth).expect(200);
+    expect(accountDetails.body.id).toBe(studentId);
+    expect(accountDetails.body).not.toHaveProperty('passwordHash');
+    expect(accountDetails.body).not.toHaveProperty('tokenVersion');
+    expect(accountDetails.body).not.toHaveProperty('sentMessages');
+    expect(accountDetails.body._count).toHaveProperty('purchases');
+    expect(accountDetails.body.activity).toBeInstanceOf(Array);
 
     await request(app.getHttpServer())
       .patch('/users/' + studentId + '/role').set(studentAuth)

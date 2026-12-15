@@ -21,11 +21,17 @@ describe('UsersService', () => {
     await expect(service.getUsers()).resolves.toEqual([]);
     expect(findMany).toHaveBeenCalledWith({
       select: {
-        id: true, name: true, email: true, role: true, status: true, createdAt: true,
+        id: true, name: true, email: true, username: true, emailVerifiedAt: true, role: true, status: true, createdAt: true,
         photos: { where: { kind: 'AVATAR' }, select: { version: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+  });
+
+  it('rejects details for a missing account', async () => {
+    const { service, findUnique } = fixture();
+    findUnique.mockResolvedValue(null);
+    await expect(service.getDetails(other)).rejects.toThrow('User not found');
   });
 
   it('allows OWNER to promote an ordinary user to ADMIN', async () => {

@@ -5,6 +5,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -28,11 +29,21 @@ export class UsersController {
   constructor(private readonly usersService: UsersService, private readonly prisma: PrismaService) {}
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   async getUsers(@Req() request: AuthenticatedRequest) {
     if (request.user.role !== Role.ADMIN && request.user.role !== Role.OWNER) {
       throw new ForbiddenException('Insufficient permissions');
     }
     return { items: await this.usersService.getUsers() };
+  }
+
+  @Get(':id/details')
+  @Header('Cache-Control', 'private, no-store')
+  async getDetails(@Req() request: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    if (request.user.role !== Role.ADMIN && request.user.role !== Role.OWNER) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+    return this.usersService.getDetails(id);
   }
 
   @Patch(':id/role')

@@ -16,6 +16,8 @@ export class UsersService {
     id: true,
     name: true,
     email: true,
+    username: true,
+    emailVerifiedAt: true,
     role: true,
     status: true,
     createdAt: true,
@@ -30,6 +32,43 @@ export class UsersService {
       avatarUrl: user.status === AccountStatus.ACTIVE && photos[0]
         ? `/profiles/${user.id}/photos/avatar/${photos[0].version}` : null,
     }));
+  }
+
+  async getDetails(id: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        ...this.safeFields, university: true, major: true,
+        _count: { select: { listings: true, purchases: true, sales: true, hardwareProjects: true, communityPosts: true } },
+        listings: { take: 10, orderBy: { createdAt: 'desc' }, select: {
+          id: true, title: true, status: true, availability: true, createdAt: true,
+        } },
+        hardwareProjects: { take: 10, orderBy: { createdAt: 'desc' }, select: {
+          id: true, title: true, status: true, archivedAt: true, createdAt: true,
+        } },
+        purchases: { take: 10, orderBy: { createdAt: 'desc' }, select: {
+          id: true, title: true, status: true, quantity: true, totalPriceIls: true, createdAt: true,
+        } },
+        sales: { take: 10, orderBy: { createdAt: 'desc' }, select: {
+          id: true, title: true, status: true, quantity: true, totalPriceIls: true, createdAt: true,
+        } },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    const [membershipCount, memberships, activity] = await Promise.all([
+      this.prisma.projectMember.count({ where: { userId: id, status: 'ACCEPTED', project: { ownerId: { not: id } } } }),
+      this.prisma.projectMember.findMany({
+        where: { userId: id, status: 'ACCEPTED', project: { ownerId: { not: id } } },
+        take: 10, orderBy: { createdAt: 'desc' },
+        select: { project: { select: { id: true, title: true, status: true, archivedAt: true, createdAt: true } } },
+      }),
+      this.prisma.adminAuditEvent.findMany({
+        where: { OR: [{ actorId: id }, { targetId: id, action: { startsWith: 'user.' } }] },
+        orderBy: { createdAt: 'desc' }, take: 10,
+        select: { id: true, action: true, actorRole: true, createdAt: true },
+      }),
+    ]);
+    return { ...user, membershipCount, memberProjects: memberships.map(row => row.project), activity };
   }
 
   async changeRole(actor: { sub: string; role: string }, id: string, role: Role) {

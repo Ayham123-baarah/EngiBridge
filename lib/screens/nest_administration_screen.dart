@@ -1,5 +1,6 @@
 import 'admin_community_reports.dart';
 import 'admin_dashboard_overview.dart';
+import 'admin_users_view.dart';
 import '../l10n/engi_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +35,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
   int _tab = 0, _reportRevision = 0, _projectReviewRevision = 0;
   String _search = '';
   String _role = 'All roles', _status = 'All statuses';
+  String _verification = 'All verification statuses', _userSort = 'Newest first';
   int? _category;
   int _page = 0, _auditPage = 0;
   bool _busy = false, _reviewHistory = false, _hasMore = false;
@@ -252,7 +254,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         ],
       ),
     );
-    if (confirm == true) {
+    if (confirm == true && mounted) {
       await _act('PATCH', '/users/${user['id']}/status', {'status': next});
     }
   }
@@ -395,7 +397,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     if (_busy || _loading) return;
     setState(() {
       _tab = index; _search = ''; _searchController.clear(); _category = null; _page = 0;
-      _role = 'All roles'; _status = 'All statuses'; _resetAudit(); _reviewHistory = false;
+      _role = 'All roles'; _status = 'All statuses';
+      _verification = 'All verification statuses'; _userSort = 'Newest first'; _resetAudit(); _reviewHistory = false;
     });
     if (index == 0 || index == 6 || index == 5 || index == 9) _reload();
   }
@@ -465,50 +468,61 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     IconButton(tooltip: 'Next page', onPressed: (_page + 1) * 15 < total ? () => setState(() => _page++) : null, icon: const Icon(Icons.chevron_right)),
   ]);
 
+  bool _canManageRole(Map<String, dynamic> user) =>
+      _owner && user['role'] != 'OWNER' && user['id'] != authSession.user?.id;
+
+  bool _canManageStatus(Map<String, dynamic> user) =>
+      user['role'] != 'OWNER' && user['id'] != authSession.user?.id &&
+      (_owner || user['role'] == 'USER');
+
+  Future<void> _openUserDetails(Map<String, dynamic> user) async {
+    final action = await showDialog<String>(context: context, builder: (_) =>
+      AdminUserDetailsDialog(
+        user: user,
+        load: () => authSession.authorizedRequest('GET', '/users/${user['id']}/details'),
+        canChangeRole: _canManageRole(user), canChangeStatus: _canManageStatus(user),
+        actionName: _actionName,
+      ));
+    if (!mounted || action == null) { return; }
+    await _userAction(user, action);
+  }
+
+  Future<void> _userAction(Map<String, dynamic> user, String action) async {
+    if (_busy || _loading) { return; }
+    switch (action) {
+      case 'details': await _openUserDetails(user); break;
+      case 'profile':
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PublicProfileScreen(userId: '${user['id']}')));
+        break;
+      case 'role-user': await _changeRole(user, 'USER'); break;
+      case 'role-admin': await _changeRole(user, 'ADMIN'); break;
+      case 'status': await _changeStatus(user); break;
+      case 'delete': await _deleteUser(user); break;
+    }
+  }
+
   Widget _usersView() {
-    final matches = _users.where((u) => _matches([u['name'], u['email']]) &&
-      (_role == 'All roles' || u['role'] == _role) &&
-      (_status == 'All statuses' || u['status'] == _status)).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _searchBox('Search users by name or email'),
-      Wrap(spacing: 24, children: [
-        _filter('Role', _role, ['All roles', 'USER', 'ADMIN', 'OWNER'], (v) => _role = v),
-        _filter('Status', _status, ['All statuses', 'ACTIVE', 'SUSPENDED'], (v) => _status = v),
-      ]),
-      const SizedBox(height: 10),
-      _table(['User', 'Role', 'Status', 'Joined', 'Actions'], [
-        for (final u in _slice(matches)) DataRow(cells: [
-          DataCell(Row(children: [
-            ProfileAvatar(name: '${u['name']}', url: ProfileIdentity.mediaUrl(u['avatarUrl']), radius: 20),
-            const SizedBox(width: 10),
-            Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('${u['email']}', style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ])),
-          DataCell(_statusTag('${u['role']}', u['role'] == 'USER' ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.primary)),
-          DataCell(_statusTag('${u['status']}', u['status'] == 'ACTIVE' ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.error)),
-          DataCell(Text(_date(u['createdAt']), textDirection: TextDirection.ltr)),
-          DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
-            if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
-              PopupMenuButton<String>(tooltip: 'Change role', onSelected: (v) => _changeRole(u, v),
-                itemBuilder: (_) => const [PopupMenuItem(value: 'USER', child: EngiText('User')), PopupMenuItem(value: 'ADMIN', child: EngiText('Admin'))]),
-            if (u['role'] != 'OWNER' && u['id'] != authSession.user?.id && (_owner || u['role'] == 'USER'))
-              OutlinedButton(onPressed: () => _changeStatus(u), child: EngiText(u['status'] == 'ACTIVE' ? 'Suspend' : 'Activate'))
-            else const Icon(Icons.lock_outline, size: 18),
-            if (_owner && u['role'] != 'OWNER' && u['id'] != authSession.user?.id)
-              IconButton(
-                tooltip: 'Delete account',
-                color: Theme.of(context).colorScheme.error,
-                onPressed: _busy || _loading ? null : () => _deleteUser(u),
-                icon: const Icon(Icons.delete_outline),
-              ),
-          ])),
-        ]),
-      ]),
-      _pagination(matches.length),
-      if (matches.isEmpty) const Center(child: EngiText('No matching users.')),
-    ]);
+    final matches = filterAdminUsers(_users, search: _search, role: _role,
+      status: _status, verification: _verification, sort: _userSort);
+    final page = matches.isEmpty ? 0 : _page.clamp(0, (matches.length-1)~/15).toInt();
+    return AdminUsersView(
+      users: _users, rows: matches.skip(page*15).take(15).toList(),
+      total: matches.length, page: page, searchController: _searchController,
+      role: _role, status: _status, verification: _verification, sort: _userSort,
+      onSearch: (value) => setState(() { _search=value; _page=0; }),
+      onRole: (value) => setState(() { _role=value; _page=0; }),
+      onStatus: (value) => setState(() { _status=value; _page=0; }),
+      onVerification: (value) => setState(() { _verification=value; _page=0; }),
+      onSort: (value) => setState(() { _userSort=value; _page=0; }),
+      onPage: (value) => setState(() => _page=value),
+      canChangeRole: _canManageRole, canChangeStatus: _canManageStatus,
+      onAction: _userAction,
+      onReset: () => setState(() {
+        _searchController.clear(); _search=''; _role='All roles'; _status='All statuses';
+        _verification='All verification statuses'; _userSort='Newest first'; _page=0;
+      }),
+    );
   }
 
   Future<void> _reviewListing(Map<String, dynamic> item, bool approve) async {
@@ -837,7 +851,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
                 ListTile(leading:Icon(_icons[i]),title:EngiText(_titles[i]),trailing:const Icon(Icons.chevron_right),
                   onTap:()=>Navigator.pop(ctx,(i,''))),
             if(query.isNotEmpty)...[
-              for(final user in _users.where((u)=>'${u['name']} ${u['email']}'.toLowerCase().contains(query)).take(5))
+              for(final user in _users.where((u)=>'${u['name']} ${u['username']} ${u['email']}'.toLowerCase().contains(query)).take(5))
                 ListTile(leading:const Icon(Icons.person_outline),title:Text('${user['name']}'),
                   subtitle:Text('${user['email']}'),onTap:()=>Navigator.pop(ctx,(1,'${user['email']}'))),
               for(final component in _components.where((c)=>'${c['name']}'.toLowerCase().contains(query)).take(5))
