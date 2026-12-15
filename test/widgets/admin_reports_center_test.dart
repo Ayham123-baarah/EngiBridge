@@ -11,12 +11,15 @@ class _Content extends CommunityRepository {
   Future<Map<String,dynamic>> reportPage({required String scope, bool resolved = false, int page = 1}) async {
     lastScope = scope;
     return {
-      'pendingCounts': {'projects': dismissed ? 0 : 1, 'community': 1},
+      'pendingCounts': {'projects': dismissed ? 0 : 1, 'community': 1, 'marketplace': 1},
       'hasMore': false,
       'items': [
         if (scope == 'projects' && dismissed == resolved)
           {'id':'project-report','targetKind':'PROJECT','reason':'SPAM','reporterName':'Reporter',
             'target':{'body':'Project title','author':{'name':'Engineer'}},'resolution':resolved ? 'DISMISS' : null},
+        if (scope == 'marketplace' && !resolved)
+          {'id':'listing-report','targetKind':'LISTING','reason':'FRAUD','reporterName':'Buyer',
+            'target':{'body':'Motor listing','author':{'name':'Seller'}}},
         if (scope == 'community' && !resolved)
           {'id':'post-report','targetKind':'POST','reason':'SPAM','reporterName':'Reporter',
             'target':{'body':'Community post body','author':{'name':'Student'}}},
@@ -51,6 +54,11 @@ void main() {
     expect(repo.lastScope,'community');
     expect(find.text('Project title'),findsNothing);
     expect(find.text('Community post body'),findsOneWidget);
+    await tester.tap(find.text('Marketplace reports (1)'));
+    await tester.pumpAndSettle();
+    expect(repo.lastScope,'marketplace');
+    expect(find.text('Motor listing'),findsOneWidget);
+    expect(find.text('Community post body'),findsNothing);
     await tester.tap(find.text('Project reports (1)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dismiss'));

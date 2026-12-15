@@ -54,6 +54,6 @@ export class CommunityActivityReadDto {
 }
 
 export class ContentReportsQuery extends CommunityPageQuery {
-  @IsOptional() @IsIn(['community','projects']) scope?: 'community'|'projects';
+  @IsOptional() @IsIn(['community','projects','marketplace']) scope?: 'community'|'projects'|'marketplace';
   @IsOptional() @IsIn(['pending','resolved']) status?: 'pending'|'resolved';
 }

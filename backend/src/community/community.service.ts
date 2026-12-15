@@ -334,8 +334,10 @@ export class CommunityService {
     return {items:rows.slice(0,limit).map(r=>presentAuthor(r.blocked)),hasMore:rows.length>limit};
   }
 
-  async report(actor: string, kind: 'POST'|'COMMENT', id: string, dto: CommunityReportDto) {
-    const target = kind === 'POST'
+  async report(actor: string, kind: 'POST'|'COMMENT'|'LISTING', id: string, dto: CommunityReportDto) {
+    const target = kind === 'LISTING'
+      ? await this.prisma.marketplaceListing.findFirst({where:{id,...publicListing,seller:visibleMember(actor)},select:{sellerId:true}}).then(row=>row ? {authorId:row.sellerId} : null)
+      : kind === 'POST'
       ? await this.prisma.communityPost.findFirst({where:{id,...visiblePost(actor)},select:{authorId:true}})
       : await this.prisma.communityComment.findFirst({where:{id,hiddenAt:null,author:visibleMember(actor),post:visiblePost(actor)},select:{authorId:true}});
     if (!target) throw new NotFoundException('Content not found');
@@ -353,19 +355,21 @@ export class CommunityService {
     this.moderator(role);
     const communityKinds = ['POST','COMMENT'];
     const projectKinds = ['PROJECT','PROJ_COMMENT'];
+    const marketplaceKinds = ['LISTING'];
     const page = query.page ?? 1;
     const size = 20;
     const resolved = query.status === 'resolved';
     const where: Prisma.CommunityReportWhereInput = {
       resolvedAt: resolved ? {not:null} : null,
-      targetKind: {in: query.scope === 'community' ? communityKinds : query.scope === 'projects' ? projectKinds : [...communityKinds,...projectKinds]},
+      targetKind: {in: query.scope === 'community' ? communityKinds : query.scope === 'projects' ? projectKinds : query.scope === 'marketplace' ? marketplaceKinds : [...communityKinds,...projectKinds,...marketplaceKinds]},
     };
-    const [rows, communityPending, projectPending] = await Promise.all([
+    const [rows, communityPending, projectPending, marketplacePending] = await Promise.all([
       this.prisma.communityReport.findMany({where,
         orderBy: resolved ? [{resolvedAt:'desc'},{id:'desc'}] : [{createdAt:'asc'},{id:'asc'}],
         skip:(page-1)*size,take:size+1,include:{reporter:{select:{name:true}}}}),
       this.prisma.communityReport.count({where:{resolvedAt:null,targetKind:{in:communityKinds}}}),
       this.prisma.communityReport.count({where:{resolvedAt:null,targetKind:{in:projectKinds}}}),
+      this.prisma.communityReport.count({where:{resolvedAt:null,targetKind:{in:marketplaceKinds}}}),
     ]);
     const posts = await this.prisma.communityPost.findMany({where:{id:{in:rows.filter(r=>r.targetKind==='POST').map(r=>r.targetId)}},
       select:{id:true,body:true,hiddenAt:true,author:{select:{name:true}},_count:{select:{attachments:true}}}});
@@ -379,7 +383,10 @@ export class CommunityService {
       where: {id:{in:rows.filter(r=>r.targetKind==='PROJ_COMMENT').map(r=>r.targetId)}},
       select: {id:true,body:true,hiddenAt:true,user:{select:{name:true}},project:{select:{title:true}}},
     });
-    return {hasMore:rows.length>size, pendingCounts:{community:communityPending,projects:projectPending}, items:rows.slice(0,size).map(({reporter,...r})=>{
+    const listingIds = rows.filter(r=>r.targetKind==='LISTING').map(r=>r.targetId);
+    const listings = listingIds.length ? await this.prisma.marketplaceListing.findMany({where:{id:{in:listingIds}},
+      select:{id:true,title:true,description:true,status:true,availability:true,seller:{select:{name:true}},priceIls:true,quantityAvailable:true}}) : [];
+    return {hasMore:rows.length>size, pendingCounts:{community:communityPending,projects:projectPending,marketplace:marketplacePending}, items:rows.slice(0,size).map(({reporter,...r})=>{
       const target = r.targetKind==='POST' ? posts.find(x=>x.id===r.targetId)
         : r.targetKind==='COMMENT' ? comments.find(x=>x.id===r.targetId)
         : r.targetKind==='PROJECT' ? projects.filter(x=>x.id===r.targetId).map(x=>({
@@ -388,6 +395,9 @@ export class CommunityService {
         }))[0]
         : r.targetKind==='PROJ_COMMENT' ? projectComments.filter(x=>x.id===r.targetId).map(x=>({
           id:x.id, body:x.project.title+'\n'+x.body, author:x.user, hiddenAt:x.hiddenAt,
+        }))[0] : r.targetKind==='LISTING' ? listings.filter(x=>x.id===r.targetId).map(x=>({
+          id:x.id,body:x.title+'\n'+x.priceIls+' ILS · '+x.quantityAvailable+' units\n'+x.description,author:x.seller,
+          hiddenAt:x.status==='APPROVED' && x.availability==='AVAILABLE'?null:new Date(0),
         }))[0] : null;
       return {...r,reporterName:reporter.name,target:target ?? null};
     })};
@@ -413,6 +423,14 @@ export class CommunityService {
           });
           await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',
             action:'project.report.hidden',targetId:report.targetId,detail:'Report '+report.id}});
+        } else if (report.targetKind === 'LISTING') {
+          const hidden = await tx.marketplaceListing.updateMany({
+            where:{id:report.targetId,status:'APPROVED',availability:'AVAILABLE'},
+            data:{status:'REJECTED',rejectionReason:'Unpublished after a content report review.',revision:{increment:1}},
+          });
+          if (hidden.count!==1) throw new BadRequestException('Listing is no longer public');
+          await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',
+            action:'listing.report.hidden',targetId:report.targetId,detail:'Report '+report.id}});
         } else if (report.targetKind === 'PROJ_COMMENT') {
           await tx.projectComment.updateMany({where:{id:report.targetId,hiddenAt:null},data:{hiddenAt:now}});
           await tx.adminAuditEvent.create({data:{actorId:actor,actorRole:role as 'ADMIN'|'OWNER',

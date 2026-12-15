@@ -25,7 +25,8 @@ export class MarketplaceService {
 
   async approved() {
     const rows = await this.prisma.marketplaceListing.findMany({
-      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE },
+      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE,
+        quantityAvailable:{gt:0},seller:{status:'ACTIVE',emailVerifiedAt:{not:null}} },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, description: true, priceIls: true,
@@ -168,6 +169,27 @@ export class MarketplaceService {
   private async cleanupFiles(id: string, names: string[]) {
     try { await removeImageFiles(id, names); }
     catch { this.logger.error('Could not clean replaced photos for listing ' + id); }
+  }
+
+  async updateStock(id: string, userId: string, revision: number, quantity: number) {
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 10000) {
+      throw new BadRequestException('Invalid stock quantity');
+    }
+    const row = await this.ownedAvailable(id,userId,revision);
+    if (row.status !== ListingStatus.APPROVED) {
+      throw new ConflictException('Only approved listings can update stock');
+    }
+    if (row.availability === ListingAvailability.SOLD && quantity === 0) {
+      throw new BadRequestException('Enter a positive quantity to restock');
+    }
+    const availability = quantity === 0 ? ListingAvailability.SOLD : ListingAvailability.AVAILABLE;
+    // An already approved listing can change stock without changing reviewed content.
+    const result = await this.prisma.marketplaceListing.updateMany({
+      where:{id,sellerId:userId,revision,status:ListingStatus.APPROVED,availability:row.availability},
+      data:{quantityAvailable:quantity,availability,revision:{increment:1}},
+    });
+    if (result.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
+    return {id,revision:revision+1,availability,quantityAvailable:quantity};
   }
 
   async markSold(id: string, userId: string, revision: number) {

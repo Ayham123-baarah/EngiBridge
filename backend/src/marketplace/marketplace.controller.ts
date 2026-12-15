@@ -8,7 +8,7 @@ import type { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth/jwt-auth.guard.js';
 import { CreateListingDto } from './dto/create-listing.dto.js';
-import { EditListingDto, ListingRevisionDto } from './dto/edit-listing.dto.js';
+import { EditListingDto, ListingRevisionDto, ListingStockDto } from './dto/edit-listing.dto.js';
 import { ReviewListingDto } from './dto/review-listing.dto.js';
 import { MarketplaceService } from './marketplace.service.js';
 import { MAX_IMAGES, MAX_BYTES, type ListingImageUpload } from './listing-images.js';
@@ -97,6 +97,13 @@ export class MarketplaceController {
       whitelist: true, forbidNonWhitelisted: true, transform: true,
     }).transform(parsed, { type: 'body', metatype: EditListingDto }) as EditListingDto;
     return this.marketplace.edit(id, req.user.sub, body, files);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/stock')
+  updateStock(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ListingStockDto) {
+    return this.marketplace.updateStock(id,req.user.sub,body.revision,body.quantityAvailable);
   }
 
   @UseGuards(JwtAuthGuard)

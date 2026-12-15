@@ -5,8 +5,8 @@ import { CommunityService, communityBody, communityTags, visiblePost, visibleMem
 describe('CommunityService', () => {
   it('separates project and community reports on the server, including resolved history', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const count = vi.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(7)
-      .mockResolvedValueOnce(3).mockResolvedValueOnce(7);
+    const count = vi.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(7).mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(3).mockResolvedValueOnce(7).mockResolvedValueOnce(2);
     const empty = {findMany:vi.fn().mockResolvedValue([])};
     const service = new CommunityService({
       communityReport:{findMany,count},communityPost:empty,communityComment:empty,
@@ -16,7 +16,7 @@ describe('CommunityService', () => {
     expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
       where:{resolvedAt:null,targetKind:{in:['PROJECT','PROJ_COMMENT']}},skip:20,take:21,
     }));
-    expect(result.pendingCounts).toEqual({community:3,projects:7});
+    expect(result.pendingCounts).toEqual({community:3,projects:7,marketplace:2});
     expect(result.hasMore).toBe(false);
     await service.reports('OWNER',{scope:'community',status:'resolved'});
     expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -24,6 +24,47 @@ describe('CommunityService', () => {
     }));
     await expect(service.reports('USER',{scope:'projects',status:'resolved'})).rejects.toThrow('Moderator required');
     expect(findMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports only visible listings belonging to another member and separates their queue',async()=>{
+    const findFirst=vi.fn().mockResolvedValue({sellerId:'seller'});
+    const upsert=vi.fn().mockResolvedValue({id:'report'});
+    const findMany=vi.fn().mockResolvedValue([{id:'report',targetKind:'LISTING',targetId:'listing',reporter:{name:'Buyer'}}]);
+    const empty={findMany:vi.fn().mockResolvedValue([])};
+    const service=new CommunityService({
+      marketplaceListing:{findFirst,findMany:vi.fn().mockResolvedValue([{id:'listing',title:'Motor',description:'Working motor',priceIls:10,quantityAvailable:2,status:'APPROVED',availability:'AVAILABLE',seller:{name:'Seller'}}])},
+      communityReport:{upsert,findMany,count:vi.fn().mockResolvedValue(1)},
+      communityPost:empty,communityComment:empty,project:empty,projectComment:empty,
+    } as unknown as PrismaService);
+    await service.report('buyer','LISTING','listing',{reason:'FRAUD'});
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({
+      id:'listing',status:'APPROVED',availability:'AVAILABLE',seller:visibleMember('buyer'),
+    })}));
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({create:expect.objectContaining({
+      reporterId:'buyer',targetKind:'LISTING',targetId:'listing',
+    })}));
+    await expect(service.report('seller','LISTING','listing',{reason:'FRAUD'})).rejects.toThrow('Cannot report your own content');
+    findFirst.mockResolvedValueOnce(null);
+    await expect(service.report('buyer','LISTING','hidden',{reason:'FRAUD'})).rejects.toThrow('Content not found');
+    expect(upsert).toHaveBeenCalledTimes(1);
+    const result=await service.reports('ADMIN',{scope:'marketplace'});
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:{resolvedAt:null,targetKind:{in:['LISTING']}}}));
+    expect(result.items[0].target).toEqual(expect.objectContaining({author:{name:'Seller'},hiddenAt:null,body:expect.stringContaining('Motor')}));
+  });
+
+  it('unpublishes reported listings and records moderation in one transaction',async()=>{
+    const updateMany=vi.fn().mockResolvedValue({count:1});
+    const claim=vi.fn().mockResolvedValue({count:1});
+    const audit=vi.fn().mockResolvedValue({});
+    const tx={communityReport:{findFirst:vi.fn().mockResolvedValue({id:'r',targetKind:'LISTING',targetId:'l'}),updateMany:claim},
+      marketplaceListing:{updateMany},adminAuditEvent:{create:audit}};
+    const service=new CommunityService({$transaction:(fn:(value:typeof tx)=>unknown)=>fn(tx)} as unknown as PrismaService);
+    await expect(service.resolve('admin','ADMIN','r',{action:'HIDE'})).resolves.toEqual({resolved:true});
+    expect(updateMany).toHaveBeenCalledWith({where:{id:'l',status:'APPROVED',availability:'AVAILABLE'},
+      data:{status:'REJECTED',rejectionReason:'Unpublished after a content report review.',revision:{increment:1}}});
+    expect(audit).toHaveBeenCalledWith({data:expect.objectContaining({action:'listing.report.hidden',targetId:'l',actorId:'admin'})});
+    await expect(service.resolve('buyer','USER','r',{action:'HIDE'})).rejects.toThrow('Moderator required');
+    expect(updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('normalizes hashtags and validates content', () => {

@@ -20,6 +20,7 @@ class EngiProductDetails extends StatefulWidget {
     required this.isStudentListing,
     this.isOwnListing = false,
     this.onManageListing,
+    this.onReportListing,
     this.onContactSeller,
     this.onMessageSeller,
     this.messageBusy = false,
@@ -46,7 +47,7 @@ class EngiProductDetails extends StatefulWidget {
   final bool hasImage;
   final bool isStudentListing;
   final bool isOwnListing;
-  final VoidCallback? onManageListing;
+  final VoidCallback? onManageListing, onReportListing;
   final VoidCallback? onContactSeller, onMessageSeller;
   final bool messageBusy, showCategory;
   final Future<bool>? contactAvailable;
@@ -207,6 +208,10 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
               }),
             if (widget.onMessageSeller == null && widget.onContactSeller == null)
               const EngiText('Contact details unavailable.'),
+            if (widget.onReportListing != null)
+              Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
+                onPressed:widget.onReportListing,icon:const Icon(Icons.flag_outlined,size:18),
+                label:Text(context.isArabic ? 'الإبلاغ عن الإعلان' : 'Report listing'))),
           ],
         ] else ...[
           if (widget.onSupplierLink != null)

@@ -68,6 +68,8 @@ export class CommunityController {
   reportPost(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) { return this.service.report(req.user.sub,'POST',id,body); }
   @Post('comments/:id/report')
   reportComment(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) { return this.service.report(req.user.sub,'COMMENT',id,body); }
+  @Post('listings/:id/report')
+  reportListing(@Req() req: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() body: CommunityReportDto) { return this.service.report(req.user.sub,'LISTING',id,body); }
   @Get('reports') @Header('Cache-Control','private, no-store')
   reports(@Req() req: Actor, @Query() query: ContentReportsQuery) { return this.service.reports(req.user.role,query); }
   @Patch('reports/:id')

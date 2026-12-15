@@ -1,10 +1,15 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, Matches, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, Matches, Max, Min, ValidateIf } from 'class-validator';
 import { CreateListingDto } from './create-listing.dto.js';
 import { IMAGE_NAME, MAX_IMAGES } from '../listing-images.js';
 
 export class ListingRevisionDto {
   @IsInt() @Min(0)
   revision!: number;
+}
+
+export class ListingStockDto extends ListingRevisionDto {
+  @IsInt() @Min(0) @Max(10000)
+  quantityAvailable!: number;
 }
 
 export class EditListingDto extends CreateListingDto {

@@ -191,6 +191,49 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     EngiNotice.show(context, message, kind: kind);
   }
 
+  Future<void> _updateStock(MarketplaceListing listing) async {
+    if (_mutating) return;
+    final viewer=authSession.user;
+    final form=GlobalKey<FormState>();
+    var quantity=listing.quantityAvailable;
+    final chosen=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(ctx.isArabic?'تحديث الكمية':'Update stock'),
+      content:SizedBox(width:380,child:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(ctx.isArabic?'أدخل عدد القطع المتبقية. الصفر يعني أن القطعة نفدت.':
+            'Enter the remaining units. Zero marks the listing sold. Restocking makes an approved listing public again.'),
+          const SizedBox(height:12),
+          TextFormField(initialValue:quantity.toString(),keyboardType:TextInputType.number,
+            decoration:InputDecoration(labelText:ctx.isArabic?'الكمية المتبقية':'Remaining quantity'),
+            validator:(value){
+              final n=int.tryParse(value?.trim()??'');
+              if(n==null || n<0 || n>10000 || (listing.availability=='sold' && n==0)) {
+                return ctx.isArabic?'أدخل كمية صالحة':'Enter a valid quantity';
+              }
+              return null;
+            },onSaved:(value)=>quantity=int.parse(value!.trim())),
+        ]))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const EngiText('Cancel')),
+        FilledButton(onPressed:(){if(form.currentState?.validate()==true){
+          form.currentState!.save();Navigator.pop(ctx,quantity);
+        }},child:Text(ctx.isArabic?'حفظ':'Save')),
+      ],
+    ));
+    if (!mounted || !identical(viewer,authSession.user) || chosen==null || _mutating) return;
+    setState(()=>_mutating=true);
+    var success=false;
+    try {await widget.repository.updateStock(listing,chosen);success=true;}
+    catch (_) { /* Refresh stale stock before another attempt. */ }
+    if (!mounted || !identical(viewer,authSession.user)) return;
+    setState((){_mutating=false;_reload();});
+    if(success) {widget.onListingsChanged?.call();}
+    EngiNotice.show(context,success
+      ? (context.isArabic?'تم تحديث الكمية.':'Stock updated.')
+      : (context.isArabic?'تعذر تحديث الكمية. حاول مجدداً.':'Unable to update stock. Please retry.'),
+      kind:success?EngiNoticeKind.success:EngiNoticeKind.error);
+  }
+
   Widget _listing(MarketplaceListing listing, {VoidCallback? beforeAction}) {
     final (label, color, icon) = switch (listing.displayStatus) {
       'sold' => ('Sold', EngiColors.muted, Icons.sell_outlined),
@@ -251,6 +294,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         if (listing.availability == 'available')
           OutlinedButton.icon(onPressed: _mutating ? null : () { beforeAction?.call(); _edit(listing); },
             icon: const Icon(Icons.edit_outlined), label: const EngiText('Edit')),
+        if (listing.status == 'approved')
+          OutlinedButton.icon(onPressed:_mutating?null:(){beforeAction?.call();_updateStock(listing);},
+            icon:const Icon(Icons.inventory_2_outlined),label:Text(context.isArabic?'تحديث الكمية':'Update stock')),
         if (listing.displayStatus == 'approved')
           OutlinedButton(onPressed: _mutating ? null : () { beforeAction?.call(); _changeAvailability(listing, sold: true); },
             child: const EngiText('Mark as sold')),
@@ -307,6 +353,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   _previewListing(listing);
                 } else if (action == 'edit') {
                   _edit(listing);
+                } else if (action == 'stock') {
+                  _updateStock(listing);
                 } else if (action == 'sold') {
                   _changeAvailability(listing, sold: true);
                 } else if (action == 'remove') {
@@ -317,6 +365,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 const PopupMenuItem(value: 'preview', child: EngiText('Preview listing')),
                 if (listing.availability == 'available')
                   const PopupMenuItem(value: 'edit', child: EngiText('Edit')),
+                if (listing.status == 'approved')
+                  PopupMenuItem(value:'stock',child:Text(context.isArabic?'تحديث الكمية':'Update stock')),
                 if (listing.displayStatus == 'approved')
                   const PopupMenuItem(value: 'sold', child: EngiText('Mark as sold')),
                 const PopupMenuDivider(),

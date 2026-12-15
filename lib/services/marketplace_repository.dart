@@ -86,6 +86,16 @@ class MarketplaceRepository {
     }
   }
 
+  Future<void> updateStock(MarketplaceListing listing, int quantity) async {
+    await authSession.authorizedRequest('PATCH', '/marketplace/${listing.id}/stock',
+      body: {'revision':listing.revision,'quantityAvailable':quantity});
+  }
+
+  Future<void> reportListing(String id,String reason,String detail) async {
+    await authSession.authorizedRequest('POST','/community/listings/$id/report',
+      body:{'reason':reason,'detail':detail});
+  }
+
   Future<void> markSold(MarketplaceListing listing) async {
     await authSession.authorizedRequest('PATCH', '/marketplace/${listing.id}/sold',
       body: {'revision': listing.revision});

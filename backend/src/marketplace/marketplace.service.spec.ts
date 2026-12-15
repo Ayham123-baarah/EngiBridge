@@ -37,7 +37,8 @@ describe('MarketplaceService', () => {
     findMany.mockResolvedValue([]);
     await service.approved();
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE },
+      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE,
+        quantityAvailable:{gt:0},seller:{status:'ACTIVE',emailVerifiedAt:{not:null}} },
       select: expect.objectContaining({ createdAt: true }),
     }));
   });
@@ -95,6 +96,24 @@ describe('MarketplaceService', () => {
     await expect(service.archive(listingId, userId, 0)).rejects.toThrow('Listing not found');
     await expect(service.markSold(listingId, userId, 0)).rejects.toThrow('Listing not found');
     expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('updates remaining units, marks zero stock sold and restocks approved listings',async()=>{
+    const {service,findUnique,updateMany}=fixture();
+    findUnique.mockResolvedValue(owned);
+    updateMany.mockResolvedValue({count:1});
+    await expect(service.updateStock(listingId,userId,0,3)).resolves.toMatchObject({quantityAvailable:3,availability:'AVAILABLE',revision:1});
+    expect(updateMany).toHaveBeenLastCalledWith({where:{id:listingId,sellerId:userId,revision:0,status:'APPROVED',availability:'AVAILABLE'},
+      data:{quantityAvailable:3,availability:'AVAILABLE',revision:{increment:1}}});
+    await expect(service.updateStock(listingId,userId,0,0)).resolves.toMatchObject({availability:'SOLD'});
+    findUnique.mockResolvedValue({...owned,availability:'SOLD',revision:1});
+    await expect(service.updateStock(listingId,userId,1,2)).resolves.toMatchObject({availability:'AVAILABLE',quantityAvailable:2});
+    await expect(service.updateStock(listingId,userId,0,2)).rejects.toThrow('Listing changed');
+    await expect(service.updateStock(listingId,'other',1,2)).rejects.toThrow('Listing not found');
+    await expect(service.updateStock(listingId,userId,1,-1)).rejects.toThrow('Invalid stock');
+    findUnique.mockResolvedValue({...owned,status:'REJECTED'});
+    await expect(service.updateStock(listingId,userId,0,2)).rejects.toThrow('Only approved listings');
+    expect(updateMany).toHaveBeenCalledTimes(3);
   });
 
   it('resubmits approved edits for moderation and checks the revision', async () => {

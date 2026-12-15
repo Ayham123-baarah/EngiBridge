@@ -30,6 +30,7 @@ import '../utils/marketplace_search.dart';
 import '../design_system/widgets/engi_animated_count.dart';
 import '../utils/related_components.dart';
 import 'marketplace_screen.dart';
+import '../widgets/listing_report_dialog.dart';
 import '../services/marketplace_repository.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1090,6 +1091,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         messageBusy: _openingSellerChat,
         contactAvailable: canContact ? _canContactOnWhatsApp(listingId) : null,
         onManageListing: () => _manageMyListings(),
+        onReportListing: canContact ? () => showListingReport(context,widget.marketplaceRepository,listingId) : null,
         onSellerProfile: student && p['seller_id'] is String ? () => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => PublicProfileScreen(userId: p['seller_id'] as String, favorites: widget.favorites,
              projectFavorites: widget.projectFavorites, onSavedChanged: widget.onProjectSavedChanged, onListing: (id) {

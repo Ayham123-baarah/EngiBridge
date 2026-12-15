@@ -32,7 +32,7 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
     setState(() { _loading = true; _failed = false; _rows = []; _more = false; });
     try {
       final results = await Future.wait([
-        _content.reportPage(scope: _scope == 'community' ? 'community' : 'projects',
+        _content.reportPage(scope: _scope == 'chat' ? 'projects' : _scope,
           resolved: _scope != 'chat' && _resolved, page: _scope == 'chat' ? 1 : _page),
         _chat.reportPage(resolved: _scope == 'chat' && _resolved, page: _scope == 'chat' ? _page : 1),
       ]);
@@ -41,9 +41,9 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
       final selected = _scope == 'chat' ? results[1] : results[0];
       setState(() {
         _counts = {'projects': counts['projects'] as int, 'community': counts['community'] as int,
-          'chat': results[1]['pendingCount'] as int};
-        _rows = _scope == 'marketplace' ? [] : communityItems(selected);
-        _more = _scope != 'marketplace' && selected['hasMore'] == true;
+          'marketplace': counts['marketplace'] as int? ?? 0, 'chat': results[1]['pendingCount'] as int};
+        _rows = communityItems(selected);
+        _more = selected['hasMore'] == true;
       });
     } catch (_) {
       if (_current) setState(() => _failed = true);
@@ -63,6 +63,7 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
   }
 
   String _kind(Object? kind) => switch (kind) {
+    'LISTING' => _text('Marketplace listing', 'إعلان سوق'),
     'PROJECT' => _text('Project', 'مشروع'),
     'PROJ_COMMENT' => _text('Project comment', 'تعليق مشروع'),
     'POST' => _text('Community post', 'منشور مجتمع'),
@@ -186,10 +187,7 @@ class _AdminReportsCenterState extends State<AdminReportsCenter> {
           onSelected: _loading || _busy ? null : (_) => _change(scope: key, resolved: false)),
       ]),
       const SizedBox(height: 18),
-      if (_scope == 'marketplace') Padding(padding: const EdgeInsets.all(16), child: Text(_text(
-        'Marketplace reporting is not enabled yet. Listing approval remains under Listing reviews.',
-        'الإبلاغ عن إعلانات السوق غير مفعّل بعد. مراجعة الإعلانات متاحة في قسم مراجعة الإعلانات.')))
-      else ...[
+      ...[
         Row(children: [
           Expanded(child: Wrap(spacing: 8, runSpacing: 6, children: [
             ChoiceChip(label: Text(_text('Pending','معلقة')), selected: !_resolved,
