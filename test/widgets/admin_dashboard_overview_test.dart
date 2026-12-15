@@ -1,3 +1,4 @@
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:engibridge/screens/admin_dashboard_overview.dart';
@@ -21,6 +22,19 @@ void main(){
     final chart = find.ancestor(of:find.text('User growth trend'),matching:find.byType(Card)).first;
     final recent = find.ancestor(of:find.text('Recent activity'),matching:find.byType(Card)).first;
     expect(tester.getSize(chart).height, closeTo(tester.getSize(recent).height, 1));
+    final trend = find.byKey(const ValueKey('admin-trend-users'));
+    final plot = tester.getRect(trend);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: plot.center);
+    await mouse.moveTo(Offset(plot.right - 4, plot.center.dy));
+    await tester.pump();
+    final valueTooltip = find.byKey(const ValueKey('admin-chart-value-tooltip'));
+    expect(valueTooltip, findsOneWidget);
+    expect(find.descendant(of:valueTooltip,matching:find.text('Dec 7 · 6')),findsOneWidget);
+    await mouse.moveTo(const Offset(1,1));
+    await tester.pump();
+    expect(valueTooltip, findsNothing);
+    await mouse.removePointer();
     for (var i=0;i<4;i++) { expect(find.text('Action $i'), findsOneWidget); }
     final more = find.byTooltip('More actions');
     await tester.ensureVisible(more);

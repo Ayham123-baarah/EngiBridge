@@ -55,7 +55,7 @@ class AdminDashboardOverview extends StatelessWidget {
       ? Theme.of(context).colorScheme.onSurface : const Color(0xFF472417);
 
   Color _border(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? Theme.of(context).colorScheme.outlineVariant : const Color(0xFFE2CDB5);
+      ? Theme.of(context).colorScheme.outlineVariant : const Color(0xFFDDC5A8);
 
   Color _teal(BuildContext context) => Theme.of(context).brightness == Brightness.dark
       ? Theme.of(context).colorScheme.secondary : const Color(0xFF087D78);
@@ -70,18 +70,19 @@ class AdminDashboardOverview extends StatelessWidget {
       side: BorderSide(color: _border(context)),
     );
     return Card(
-      margin: EdgeInsets.zero, elevation: dark || inset ? 0 : 4,
-      shadowColor: const Color(0xFF865127).withValues(alpha: .20),
+      margin: EdgeInsets.zero, elevation: dark || inset ? 0 : 5,
+      shadowColor: const Color(0xFF754520).withValues(alpha: .27),
       color: dark ? theme.colorScheme.surface : const Color(0xFFFBF3E6),
       surfaceTintColor: Colors.transparent, shape: shape, clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: dark ? null : BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: inset ? [const Color(0xFFFCF3E5), const Color(0xFFF6E9D7)]
-            : [const Color(0xFFFCF5EA), const Color(0xFFF8EDDE)],
+          colors: inset ? [const Color(0xFFFFF7EB), const Color(0xFFF3E3CB)]
+            : [const Color(0xFFFFF8ED), const Color(0xFFF5E8D6)],
         )),
         child: onTap == null ? Padding(padding: padding, child: child)
-          : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+          : InkWell(onTap: onTap, hoverColor: _teal(context).withValues(alpha: .045),
+              child: Padding(padding: padding, child: child)),
       ),
     );
   }
@@ -89,7 +90,7 @@ class AdminDashboardOverview extends StatelessWidget {
   Widget _icon(BuildContext context, IconData icon, {Color? color, double size = 24, double box = 48}) {
     final ink = color ?? _teal(context);
     return Container(width: box, height: box, decoration: BoxDecoration(
-      color: ink.withValues(alpha: .09), borderRadius: BorderRadius.circular(box >= 45 ? 13 : 9),
+      color: ink.withValues(alpha: .12), borderRadius: BorderRadius.circular(box >= 45 ? 13 : 9),
     ), child: Icon(icon, color: ink, size: size));
   }
 
@@ -103,7 +104,7 @@ class AdminDashboardOverview extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Icon(icon, color: _ink(context), size: 23), const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        EngiText(label, style: _serif(context, 20)),
+        EngiText(label, style: _serif(context, 21)),
         if (subtitle != null) EngiText(subtitle, style: theme.textTheme.bodySmall),
       ])), ?trailing,
     ]);
@@ -126,12 +127,12 @@ class AdminDashboardOverview extends StatelessWidget {
     final percent = points.length > 1 && points.first > 0 ? (delta / points.first * 100).round() : null;
     final change = percent != null ? '${percent > 0 ? '+' : ''}$percent%' : '${delta > 0 ? '+' : ''}$delta';
     return _surface(context, Row(children: [
-      _icon(context, metric.icon, color: color, size: roomy ? 30 : 24, box: roomy ? 52 : 44),
+      _icon(context, metric.icon, color: color, size: roomy ? 32 : 25, box: roomy ? 56 : 44),
       const SizedBox(width: 14),
       Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        EngiText(metric.label, maxLines: 2, style: _serif(context, 15)),
+        EngiText(metric.label, maxLines: 2, style: _serif(context, 16)),
         const SizedBox(height: 3),
-        Text(metric.value?.toString() ?? '—', style: _serif(context, 29)),
+        Text(metric.value?.toString() ?? '—', style: _serif(context, 32)),
       ])),
       if (points.length > 1 && roomy) SizedBox(width: 96, child: Column(
         mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -140,7 +141,7 @@ class AdminDashboardOverview extends StatelessWidget {
           SizedBox(height: 22, width: 96, child: CustomPaint(painter: _TrendPainter(points, color, grid: false))),
         ],
       )) else Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
-    ]), onTap: metric.onTap, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 12));
+    ]), onTap: metric.onTap, padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10));
   }
 
   Widget _periods(BuildContext context) {
@@ -188,13 +189,16 @@ class AdminDashboardOverview extends StatelessWidget {
               for (final v in {max, (max*.75).round(), (max*.5).round(), (max*.25).round(), 0})
                 Text('$v', style: theme.textTheme.labelSmall?.copyWith(fontSize: 10)),
             ])),
-          Expanded(child: SizedBox(height: chartHeight, child: CustomPaint(painter: _TrendPainter(points, _teal(context))))),
+          Expanded(child: SizedBox(height: chartHeight, child: _InteractiveTrend(
+            key: ValueKey('admin-trend-$key'), values: points,
+            dates: dates.map((row) => DateTime.parse('${(row as Map)['day']}')).toList(),
+            color: _teal(context)))),
         ])),
         Padding(padding: const EdgeInsetsDirectional.only(start: 24, top: 4),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (final i in ticks) Text(
               MaterialLocalizations.of(context).formatShortMonthDay(DateTime.parse('${(dates[i] as Map)['day']}')),
-              style: theme.textTheme.labelSmall?.copyWith(fontSize: 9), textDirection: TextDirection.ltr),
+              style: theme.textTheme.labelSmall?.copyWith(fontSize: 10), textDirection: TextDirection.ltr),
           ])),
       ],
     ]));
@@ -214,12 +218,12 @@ class AdminDashboardOverview extends StatelessWidget {
       const SizedBox(height: 7),
       if (activity.isEmpty) const Padding(padding: EdgeInsets.all(20), child: EngiText('No recorded actions yet.')),
       for (final (index,item) in activity.take(3).indexed) ...[
-        if (index > 0) Divider(height: 9, color: _border(context)),
+        if (index > 0) Divider(height: 8, color: _border(context)),
         Row(children: [
-          _icon(context,item.icon,size:20,box:36), const SizedBox(width: 10),
+          _icon(context,item.icon,size:22,box:40), const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            EngiText(item.label,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall?.copyWith(fontWeight:FontWeight.w700)),
-            Text(item.detail,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.labelSmall),
+            EngiText(item.label,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodyMedium?.copyWith(fontSize:13,fontWeight:FontWeight.w700)),
+            Tooltip(message:item.detail,child:Text(item.detail,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall?.copyWith(fontSize:12))),
             if (!roomy && item.date != null) Text(MaterialLocalizations.of(context).formatShortDate(item.date!.toLocal()),style:theme.textTheme.labelSmall),
           ])),
           if (roomy && item.date != null) ...[
@@ -248,7 +252,7 @@ class AdminDashboardOverview extends StatelessWidget {
             InkWell(onTap: task.onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               child: Row(children: [
                 Icon(task.icon, size: 18, color: _ink(context)), const SizedBox(width: 10),
-                Expanded(child: EngiText(task.label, maxLines: 2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                Expanded(child: EngiText(task.label, maxLines: 2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                 _pill(context, task.count?.toString() ?? '—', task.count == null ? scheme.onSurfaceVariant : task.count! > 0 ? scheme.error : _teal(context)),
                 const SizedBox(width: 8), const Icon(Icons.chevron_right, size: 17),
               ]))),
@@ -273,12 +277,15 @@ class AdminDashboardOverview extends StatelessWidget {
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final action in actions.take(4)) SizedBox(width: w, height: 118,
           child: _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _icon(context, action.icon, size: 21, box: 32), const SizedBox(height: 4),
-            EngiText(action.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(context, 13)),
-            const SizedBox(height: 2),
-            Expanded(child: EngiText(action.description,maxLines:2,overflow:TextOverflow.ellipsis,style:theme.textTheme.labelSmall)),
-            Icon(Icons.arrow_forward, color: _ink(context), size: 16),
-          ]), onTap: action.onTap, padding: const EdgeInsets.all(8), inset: true)),
+            Row(children:[
+              _icon(context, action.icon, size: 25, box: 40),
+              const Spacer(), Icon(Icons.arrow_forward, color: _teal(context), size: 18),
+            ]),
+            const SizedBox(height: 6),
+            EngiText(action.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(context, 14)),
+            const SizedBox(height: 3),
+            Expanded(child: EngiText(action.description,maxLines:2,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall?.copyWith(fontSize:11.5))),
+          ]), onTap: action.onTap, padding: const EdgeInsets.all(10), inset: true)),
       ]),
     ]));
   }
@@ -327,11 +334,83 @@ class AdminDashboardOverview extends StatelessWidget {
   });
 }
 
+class _InteractiveTrend extends StatefulWidget {
+  const _InteractiveTrend({super.key,required this.values,required this.dates,required this.color});
+  final List<int> values;
+  final List<DateTime> dates;
+  final Color color;
+
+  @override
+  State<_InteractiveTrend> createState() => _InteractiveTrendState();
+}
+
+class _InteractiveTrendState extends State<_InteractiveTrend> {
+  int? _selected;
+
+  @override
+  void didUpdateWidget(covariant _InteractiveTrend oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dates.length != widget.dates.length ||
+        oldWidget.dates.firstOrNull != widget.dates.firstOrNull ||
+        oldWidget.dates.lastOrNull != widget.dates.lastOrNull) {
+      _selected = null;
+    }
+  }
+
+  void _select(Offset position) {
+    final width = context.size?.width ?? 0;
+    if (width <= 6 || widget.values.isEmpty) { return; }
+    final index = ((position.dx - 3) / (width - 6) * (widget.values.length - 1))
+        .round().clamp(0, widget.values.length - 1).toInt();
+    if (_selected != index) { setState(() => _selected = index); }
+  }
+
+  void _clear() {
+    if (_selected != null) { setState(() => _selected = null); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = _selected;
+    final theme = Theme.of(context);
+    final tooltipOnLeft = index != null && index >= widget.values.length / 2;
+    return MouseRegion(
+      cursor: SystemMouseCursors.precise,
+      onHover: (event) => _select(event.localPosition),
+      onExit: (_) => _clear(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (details) => _select(details.localPosition),
+        onTapCancel: _clear,
+        child: Stack(fit: StackFit.expand,children:[
+          CustomPaint(painter:_TrendPainter(widget.values,widget.color,selected:index)),
+          if(index != null && index < widget.dates.length)
+            Positioned(
+              top: 6, left: tooltipOnLeft ? 6 : null, right: tooltipOnLeft ? null : 6,
+              child: IgnorePointer(child: Material(
+                key: const ValueKey('admin-chart-value-tooltip'),
+                color: theme.brightness == Brightness.dark
+                    ? theme.colorScheme.surface : const Color(0xFFFFF8ED),
+                elevation: 3, borderRadius: BorderRadius.circular(8),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal:10,vertical:6),
+                  child: Text(
+                    '${MaterialLocalizations.of(context).formatShortMonthDay(widget.dates[index])} · ${widget.values[index]}',
+                    style: theme.textTheme.bodySmall?.copyWith(fontWeight:FontWeight.w700,color:widget.color),
+                  )),
+              )),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _TrendPainter extends CustomPainter {
-  const _TrendPainter(this.values,this.color,{this.grid=true});
+  const _TrendPainter(this.values,this.color,{this.grid=true,this.selected});
   final List<int> values;
   final Color color;
   final bool grid;
+  final int? selected;
   @override
   void paint(Canvas canvas,Size size){
     if(values.isEmpty||size.width<=0||size.height<=0) { return; }
@@ -358,8 +437,8 @@ class _TrendPainter extends CustomPainter {
     }
     final fill=Path.from(line)..lineTo(points.last.dx,size.height)..lineTo(points.first.dx,size.height)..close();
     canvas.drawPath(fill,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
-      colors:[color.withValues(alpha:.24),color.withValues(alpha:.015)]).createShader(Offset.zero&size));
-    canvas.drawPath(line,Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=(grid?2.4:1.6)..strokeJoin=StrokeJoin.round..strokeCap=StrokeCap.round);
+      colors:[color.withValues(alpha:.29),color.withValues(alpha:.025)]).createShader(Offset.zero&size));
+    canvas.drawPath(line,Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=(grid?2.7:1.6)..strokeJoin=StrokeJoin.round..strokeCap=StrokeCap.round);
     if(grid) {
       for(final (i,point) in points.indexed) {
         if(i==0||i==points.length-1||i%((points.length/8).ceil())==0){
@@ -368,9 +447,17 @@ class _TrendPainter extends CustomPainter {
         }
       }
     }
+    final index=selected;
+    if(index!=null && index>=0 && index<points.length) {
+      final point=points[index];
+      canvas.drawLine(Offset(point.dx,3),Offset(point.dx,size.height-3),
+        Paint()..color=color.withValues(alpha:.55)..strokeWidth=1);
+      canvas.drawCircle(point,6,Paint()..color=color.withValues(alpha:.18));
+      canvas.drawCircle(point,4,Paint()..color=color);
+    }
   }
   @override
-  bool shouldRepaint(covariant _TrendPainter oldDelegate)=>oldDelegate.values!=values||oldDelegate.color!=color||oldDelegate.grid!=grid;
+  bool shouldRepaint(covariant _TrendPainter oldDelegate)=>oldDelegate.values!=values||oldDelegate.color!=color||oldDelegate.grid!=grid||oldDelegate.selected!=selected;
 }
 
 /// The dashboard's architectural ornament is painted locally, without raster assets.

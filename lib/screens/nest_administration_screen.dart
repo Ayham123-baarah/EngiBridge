@@ -901,7 +901,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
 
   Widget _adminNavItem(String label,IconData icon,VoidCallback onTap,{bool selected=false,int? count}) {
     final foreground=selected?const Color(0xFFF9F2E5):EngiColors.canvas;
-    return Padding(padding:const EdgeInsets.only(bottom:3),child:Tooltip(message:context.tr(label),child:Semantics(
+    return Padding(padding:const EdgeInsets.only(bottom:2),child:Tooltip(message:context.tr(label),child:Semantics(
       button:true,selected:selected,child:Material(color:Colors.transparent,
         borderRadius:BorderRadius.circular(10),child:Ink(decoration:BoxDecoration(borderRadius:BorderRadius.circular(10),
           gradient:selected?const LinearGradient(colors:[Color(0xFF27AAA2),Color(0xFF087D78)]):null),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(10),
@@ -932,19 +932,23 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
           padding:EdgeInsets.fromLTRB(_collapsed?8:19,18,_collapsed?8:14,8),
           child: LayoutBuilder(builder:(context,area)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Align(alignment:AlignmentDirectional.centerStart,child:EngiBrand(onBrown:true,compact:_collapsed,markOnly:_collapsed,showMonogram:false)),
-            const SizedBox(height:14),Divider(color:rule,height:1),const SizedBox(height:8),
+            const SizedBox(height:10),Divider(color:rule,height:1),const SizedBox(height:5),
             Expanded(child:ScrollConfiguration(behavior:ScrollConfiguration.of(context).copyWith(scrollbars:false),
               child:ListView(controller:_navigationScroll,primary:false,padding:EdgeInsets.zero,children:[
                 for(final (index,group) in groups.indexed)...[
-                  if(index>0 && !_collapsed) Divider(color:rule,height:12),
-                  if(!_collapsed) Padding(padding:const EdgeInsets.fromLTRB(10,8,10,4),child:Text(context.tr(group.$1).toUpperCase(),
+                  if(index>0 && !_collapsed) Divider(color:rule,height:9),
+                  if(!_collapsed) Padding(padding:const EdgeInsets.fromLTRB(10,5,10,3),child:Text(context.tr(group.$1).toUpperCase(),
                     style:TextStyle(color:EngiColors.canvas.withValues(alpha:.88),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1.2))),
                   for(final i in group.$2) _adminNavItem(_titles[i],_icons[i],()=>_navigate(i),
                     selected:_tab==i,count:i==5?_pendingListings.length:i==8?_count('pendingProjects'):i==7?_count('reports'):null),
-                  const SizedBox(height:7),
+                  const SizedBox(height:4),
                 ],
+                if(!_collapsed && area.maxHeight<820)
+                  SizedBox(height:(area.maxHeight-635).clamp(0.0,58.0).toDouble(),
+                    child:AdminBridgeWatermark(color:const Color(0xFFD38A4D).withValues(alpha:.32))),
               ]))),
-            if(!_collapsed && area.maxHeight>=660) SizedBox(height:70,child:AdminBridgeWatermark(color:const Color(0xFFD38A4D).withValues(alpha:.32))),
+            if(!_collapsed && area.maxHeight>=820)
+              SizedBox(height:70,child:AdminBridgeWatermark(color:const Color(0xFFD38A4D).withValues(alpha:.32))),
             _adminNavItem(_collapsed?'Expand sidebar':'Collapse sidebar',_collapsed?Icons.keyboard_double_arrow_right:Icons.keyboard_double_arrow_left,
               ()=>setState(()=>_collapsed=!_collapsed)),
             Divider(color:rule,height:1),
