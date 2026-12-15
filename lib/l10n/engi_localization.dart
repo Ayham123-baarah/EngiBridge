@@ -3,6 +3,19 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Invalid login response from server.": "استجابة تسجيل دخول غير صالحة من الخادم.",
+  "Unexpected response from the server.": "استجابة غير متوقعة من الخادم.",
+  "Request failed. Please try again.": "فشل الطلب. حاول مجدداً.",
+  "Invalid email or password": "بيانات تسجيل الدخول غير صحيحة",
+  "Could not generate a username. Please choose one.": "تعذر توليد اسم مستخدم. اختر اسماً بنفسك.",
+  "Passwords do not match": "كلمتا المرور غير متطابقتين",
+  "Confirm your password": "أكد كلمة المرور",
+  "Include at least one number (0-9)": "أضف رقماً واحداً على الأقل",
+  "Include at least one letter (A-Z)": "أضف حرفاً إنجليزياً واحداً على الأقل",
+  "Use at least 8 characters": "استخدم 8 أحرف على الأقل",
+  "Enter a valid email address": "أدخل بريداً إلكترونياً صحيحاً",
+  "3–40 letters, numbers, dots or underscores": "من 3 إلى 40 حرفاً إنجليزياً أو رقماً أو نقطة أو شرطة سفلية",
+  "Enter a name (2–80 characters)": "أدخل اسماً من حرفين إلى 80 حرفاً",
   "These project terms require operator review before public deployment.": "تحتاج شروط المشروع إلى مراجعة الجهة المشغلة قبل النشر العام.",
   "Do not post unlawful, abusive, misleading or unsafe content. Report issues through the platform; moderators may restrict content or accounts.": "لا تنشر محتوى مخالفاً أو مسيئاً أو مضللاً أو غير آمن. أبلغ عن المشكلات عبر المنصة، وقد يقيّد المشرفون المحتوى أو الحسابات.",
   "Purchases between members are arranged directly and paid at pickup. EngiBridge does not process online payments or guarantee a transaction.": "تُرتب عمليات الشراء بين الأعضاء مباشرة ويكون الدفع عند الاستلام. لا تعالج المنصة المدفوعات الإلكترونية ولا تضمن المعاملات.",

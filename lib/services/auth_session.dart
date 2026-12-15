@@ -382,8 +382,11 @@ class AuthSession extends ChangeNotifier {
         _user = AuthUser.fromJson(response);
         _token = token;
       }
-    } catch (_) {
+    } catch (error) {
       if (current != _generation) return;
+      if (error is AuthApiException && error.statusCode == 401) {
+        _signInNotice = 'Your session ended. Please sign in again.';
+      }
       _token = null;
       _user = null;
       try {

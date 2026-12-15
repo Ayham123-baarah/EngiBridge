@@ -113,7 +113,7 @@ void main() {
     expect(tester.widget<TextFormField>(password).controller!.text, isEmpty);
     await tester.enterText(password, 'hello1234');
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Password meets all requirements'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('auth-password-hint')), matching: find.byIcon(Icons.check_circle)), findsNWidgets(3));
     final back = find.text('Already have an account? Sign in');
     await tester.ensureVisible(back);
     await tester.tap(back);
@@ -208,7 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);
     expect(find.text('Passwords do not match'), findsNothing);
-    expect(find.bySemanticsLabel('Password meets all requirements'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('auth-password-hint')), matching: find.byIcon(Icons.check_circle)), findsNWidgets(3));
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.text('Enter a valid email address'), findsNothing);
