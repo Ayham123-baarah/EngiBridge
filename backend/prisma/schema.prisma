@@ -43,6 +43,8 @@ model User {
   photos           ProfilePhoto[]
   tokenVersion     Int                  @default(0)
   listings         MarketplaceListing[]
+  purchases        MarketplaceOrder[] @relation("OrderBuyer")
+  sales            MarketplaceOrder[] @relation("OrderSeller")
   catalogFavorites CatalogFavorite[]
   listingFavorites ListingFavorite[]
   directConversationsOne Conversation[] @relation("ConversationParticipantOne")
@@ -163,6 +165,7 @@ model MarketplaceListing {
   updatedAt         DateTime            @updatedAt
   seller            User                @relation(fields: [sellerId], references: [id])
 
+  orders MarketplaceOrder[]
   favorites ListingFavorite[]
   sharedMessages Message[]
   projectComponents ProjectComponent[]
@@ -632,4 +635,33 @@ model ActivityReceipt {
   readAt DateTime
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([userId, eventKey])
+}
+
+enum MarketplaceOrderStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+model MarketplaceOrder {
+  id            String @id @default(uuid()) @db.Uuid
+  listingId     String @db.Uuid
+  buyerId       String @db.Uuid
+  sellerId      String @db.Uuid
+  title         String
+  quantity      Int
+  unitPriceIls  Decimal @db.Decimal(12, 2)
+  totalPriceIls Decimal @db.Decimal(16, 2)
+  status        MarketplaceOrderStatus @default(PENDING)
+  lastActorId   String @db.Uuid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  buyer User @relation("OrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  seller User @relation("OrderSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  @@index([buyerId, createdAt])
+  @@index([sellerId, createdAt])
+  @@index([listingId, status])
 }

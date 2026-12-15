@@ -1,0 +1,78 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
+import type { CreateMarketplaceOrderDto } from './dto/marketplace-order.dto.js';
+import { nextOrderStatus, releasesStock, type OrderAction } from './order-policy.js';
+
+@Injectable()
+export class MarketplaceOrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(buyerId: string, body: CreateMarketplaceOrderDto) {
+    if (!Number.isInteger(body.quantity) || body.quantity < 1 || body.quantity > 10000) {
+      throw new BadRequestException('Invalid order quantity');
+    }
+    return this.prisma.$transaction(async tx => {
+      const existing = await tx.marketplaceOrder.findUnique({ where: { id: body.requestId } });
+      if (existing) {
+        if (existing.buyerId === buyerId && existing.listingId === body.listingId &&
+            existing.quantity === body.quantity && existing.unitPriceIls.equals(body.expectedUnitPriceIls)) return existing;
+        throw new ConflictException('Order request ID already used');
+      }
+      const listing = await tx.marketplaceListing.findFirst({
+        where: { id: body.listingId, status: 'APPROVED', availability: 'AVAILABLE',
+          seller: { status: 'ACTIVE', emailVerifiedAt: { not: null } } },
+        select: { id: true, sellerId: true, title: true, quantityAvailable: true, priceIls: true, revision: true },
+      });
+      if (!listing) throw new NotFoundException('Listing not available');
+      if (listing.sellerId === buyerId) throw new BadRequestException('You cannot buy your own listing');
+      if (!listing.priceIls.equals(body.expectedUnitPriceIls)) throw new ConflictException('Price changed; refresh the listing');
+      if (listing.quantityAvailable < body.quantity) throw new ConflictException('Not enough stock');
+      const stock = await tx.marketplaceListing.updateMany({
+        where: { id: listing.id, revision: listing.revision, status: 'APPROVED', availability: 'AVAILABLE',
+          quantityAvailable: { gte: body.quantity }, seller: { status: 'ACTIVE', emailVerifiedAt: { not: null } } },
+        data: { quantityAvailable: { decrement: body.quantity }, revision: { increment: 1 },
+          availability: listing.quantityAvailable === body.quantity ? 'SOLD' : 'AVAILABLE' },
+      });
+      if (stock.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
+      return tx.marketplaceOrder.create({
+        data: { id: body.requestId, listingId: listing.id, buyerId, sellerId: listing.sellerId,
+          title: listing.title, quantity: body.quantity, unitPriceIls: listing.priceIls,
+          totalPriceIls: listing.priceIls.mul(body.quantity), lastActorId: buyerId },
+      });
+    });
+  }
+
+  async list(userId: string, sales: boolean) {
+    const rows = await this.prisma.marketplaceOrder.findMany({
+      where: sales ? { sellerId: userId } : { buyerId: userId },
+      orderBy: { createdAt: 'desc' },
+      include: { buyer: { select: memberPhotoSelect }, seller: { select: memberPhotoSelect } },
+    });
+    return rows.map(({ buyer, seller, ...order }) => ({
+      ...order, buyer: presentMember(buyer), seller: presentMember(seller),
+    }));
+  }
+
+  async update(userId: string, id: string, action: OrderAction) {
+    return this.prisma.$transaction(async tx => {
+      const order = await tx.marketplaceOrder.findFirst({
+        where: { id, OR: [{ buyerId: userId }, { sellerId: userId }] },
+      });
+      if (!order) throw new NotFoundException('Order not found');
+      const status = nextOrderStatus(order.status, action, order.buyerId === userId);
+      const changed = await tx.marketplaceOrder.updateMany({
+        where: { id, status: order.status }, data: { status, lastActorId: userId },
+      });
+      if (changed.count !== 1) throw new ConflictException('Order changed; refresh and retry');
+      if (releasesStock(status)) {
+        const restored = await tx.marketplaceListing.updateMany({
+          where: { id: order.listingId, availability: { in: ['AVAILABLE', 'SOLD'] } },
+          data: { quantityAvailable: { increment: order.quantity }, availability: 'AVAILABLE', revision: { increment: 1 } },
+        });
+        if (restored.count !== 1) throw new ConflictException('Could not release reserved stock');
+      }
+      return tx.marketplaceOrder.findUniqueOrThrow({ where: { id } });
+    });
+  }
+}

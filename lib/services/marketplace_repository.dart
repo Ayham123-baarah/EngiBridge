@@ -9,6 +9,34 @@ import 'auth_session.dart';
 class MarketplaceRepository {
   const MarketplaceRepository();
 
+  Future<Map<String, dynamic>> createOrder({
+    required String requestId,
+    required String listingId,
+    required int quantity,
+    required String expectedUnitPriceIls,
+  }) async {
+    return authSession.authorizedRequest('POST', '/marketplace/orders', body: {
+      'requestId': requestId,
+      'listingId': listingId,
+      'quantity': quantity,
+      'expectedUnitPriceIls': expectedUnitPriceIls,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getOrders({bool sales = false}) async {
+    final response = await authSession.authorizedRequest(
+      'GET', sales ? '/marketplace/orders/sales' : '/marketplace/orders/mine',
+    );
+    final rows = response['items'];
+    if (rows is! List) throw const FormatException('Invalid orders response');
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<void> updateOrder(String id, String action) async {
+    await authSession.authorizedRequest('PATCH', '/marketplace/orders/$id',
+      body: {'action': action});
+  }
+
   Future<List<ListingCategory>> getCategories() async {
     final api = AuthApi();
     try {

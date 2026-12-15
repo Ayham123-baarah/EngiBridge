@@ -149,7 +149,7 @@ export class MarketplaceService {
     let result;
     try {
       result = await this.prisma.marketplaceListing.updateMany({
-        where: { id, sellerId: userId, revision: body.revision, availability: ListingAvailability.AVAILABLE },
+        where: { id, sellerId: userId, revision: body.revision, availability: ListingAvailability.AVAILABLE, orders: { none: { status: { in: ['PENDING', 'ACCEPTED'] } } } },
         data: { ...details, imageFiles: order.map(i => combined[i]),
           ...(Array.isArray(body.specifications) && { specifications: body.specifications.map(s => s.trim()) }),
           status: ListingStatus.PENDING,
@@ -186,7 +186,7 @@ export class MarketplaceService {
     const availability = quantity === 0 ? ListingAvailability.SOLD : ListingAvailability.AVAILABLE;
     // An already approved listing can change stock without changing reviewed content.
     const result = await this.prisma.marketplaceListing.updateMany({
-      where:{id,sellerId:userId,revision,status:ListingStatus.APPROVED,availability:row.availability},
+      where:{id,sellerId:userId,revision,status:ListingStatus.APPROVED,availability:row.availability, orders: { none: { status: { in: ['PENDING', 'ACCEPTED'] } } }},
       data:{quantityAvailable:quantity,availability,revision:{increment:1}},
     });
     if (result.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
@@ -200,7 +200,7 @@ export class MarketplaceService {
     }
     const result = await this.prisma.marketplaceListing.updateMany({
       where: { id, sellerId: userId, revision, availability: ListingAvailability.AVAILABLE,
-        status: ListingStatus.APPROVED },
+        status: ListingStatus.APPROVED, orders: { none: { status: { in: ['PENDING', 'ACCEPTED'] } } } },
       data: { availability: ListingAvailability.SOLD, quantityAvailable: 0, revision: { increment: 1 } },
     });
     if (result.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
@@ -210,7 +210,7 @@ export class MarketplaceService {
   async archive(id: string, userId: string, revision: number) {
     const row = await this.ownedAvailable(id, userId, revision);
     const result = await this.prisma.marketplaceListing.updateMany({
-      where: { id, sellerId: userId, revision, availability: row.availability },
+      where: { id, sellerId: userId, revision, availability: row.availability, orders: { none: { status: { in: ['PENDING', 'ACCEPTED'] } } } },
       data: { availability: ListingAvailability.ARCHIVED, revision: { increment: 1 } },
     });
     if (result.count !== 1) throw new ConflictException('Listing changed; refresh and retry');
