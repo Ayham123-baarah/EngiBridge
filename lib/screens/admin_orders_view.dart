@@ -133,7 +133,7 @@ class _AdminOrdersViewState extends State<AdminOrdersView> {
         const EngiText('Review purchases and resolve stalled orders.'),
         const SizedBox(height:12),
         Wrap(spacing:12,runSpacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          ChoiceChip(label:EngiText(context.tr('All statuses')),selected:_status.isEmpty,onSelected:_busy?null:(_){_status='';_apply();}),
+          ChoiceChip(label:const EngiText('All statuses'),selected:_status.isEmpty,onSelected:_busy?null:(_){_status='';_apply();}),
           ChoiceChip(label:Text('${context.tr('Requires attention')} · $_attention'),selected:_status=='attention',
             onSelected:_busy?null:(_){_status='attention';_apply();}),
           DropdownButton<String>(

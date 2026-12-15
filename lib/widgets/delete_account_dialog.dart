@@ -41,7 +41,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.email, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            const Text('The account, its listings, photos, favorites, verification records and conversations (including messages for both participants) will be permanently deleted. Administrative audit records are retained. This cannot be undone.'),
+            const Text('The account, its listings, photos, favorites, verification records and conversations (including messages for both participants) will be permanently deleted. Administrative audit records and order history are retained. Pending orders are cancelled; accepted orders must be resolved before deletion. This cannot be undone.'),
             const SizedBox(height: 20),
             TextField(
               key: const ValueKey('delete-current-password'),
