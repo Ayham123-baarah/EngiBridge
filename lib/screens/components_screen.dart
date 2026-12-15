@@ -30,6 +30,7 @@ import '../utils/marketplace_search.dart';
 import '../design_system/widgets/engi_animated_count.dart';
 import '../utils/related_components.dart';
 import 'marketplace_screen.dart';
+import 'marketplace_orders_screen.dart';
 import '../widgets/listing_report_dialog.dart';
 import '../services/marketplace_repository.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -75,6 +76,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   String _search = '';
   bool _mine = false;
   bool _saved = false;
+  bool? _orderSales;
   int _listingRevision = 0;
   final _listingDraft = ListingEditorDraft();
   final _recentSearches = <String>[];
@@ -104,7 +106,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     if (_recentViews.length > 8) _recentViews.removeLast();
   }
   void _openDetails(Map<String, dynamic> product) {
-    setState(() { _remember(product); _details = product; _contactKey = null; _contactAvailability = null; });
+    setState(() { _orderSales = null; _mine = false; _remember(product); _details = product; _contactKey = null; _contactAvailability = null; });
   }
 
   @override
@@ -121,6 +123,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     super.didUpdateWidget(oldWidget);
     final requestedNavigation = oldWidget.navigationRequest != widget.navigationRequest;
     if (requestedNavigation) {
+      _orderSales = null;
       _mine = false;
       _saved = false;
       _details = null;
@@ -282,8 +285,9 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       widget.onOpenFavorites?.call();
       return;
     }
-    if (_saved) return;
+    if (_saved && _orderSales == null) return;
     setState(() {
+      _orderSales = null;
       _mine = false;
       _saved = true;
       _details = null;
@@ -294,8 +298,9 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   }
 
   void _showExplore() {
-    if (!_mine && !_saved) return;
+    if (!_mine && !_saved && _orderSales == null) return;
     setState(() {
+      _orderSales = null;
       _mine = false;
       _saved = false;
       _resetBrowseFilters();
@@ -321,14 +326,50 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       return;
     }
     if (!mounted) return;
-    if (_mine && _details == null) return;
+    if (_mine && _details == null && _orderSales == null) return;
     setState(() {
+      _orderSales = null;
       _mine = true;
       _visitedListings = true;
       _saved = false;
       _details = null;
       _resetBrowseFilters();
     });
+  }
+
+  void _showOrders(bool sales) {
+    if (_orderSales == sales && _details == null) return;
+    setState(() {
+      _orderSales = sales;
+      _mine = false;
+      _saved = false;
+      _details = null;
+      _resetBrowseFilters();
+    });
+  }
+
+  void _ordersChanged() {
+    if (!mounted) return;
+    setState(() {
+      _listingRevision++;
+      _future = _fetch();
+    });
+    widget.onCatalogChanged?.call();
+  }
+
+  Future<void> _buyListing(Map<String, dynamic> product) async {
+    final owner = authSession.user;
+    if (owner == null) return;
+    final created = await showMarketplacePurchase(context,
+      repository: widget.marketplaceRepository,
+      listingId: product['listing_id'].toString(),
+      title: product['name'].toString(),
+      unitPrice: product['price_nis'].toString(),
+      available: _id(product['quantity_available']));
+    if (!mounted || !identical(owner, authSession.user) || created != true) return;
+    _ordersChanged();
+    _showOrders(false);
+    EngiNotice.show(context, context.tr('Order placed successfully.'), kind: EngiNoticeKind.success);
   }
 
   void _selectCategory(Object? id) {
@@ -487,7 +528,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     required ValueChanged<T?>? onChanged,
   }) => EngiBrowseSelect<T>(label: label, value: value, items: items, onChanged: onChanged);
 
-  String get searchHint => _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...';
+  String get searchHint => _orderSales != null ? (_orderSales! ? 'Search my sales...' : 'Search my orders...') : _mine ? 'Search my listings...' : _saved ? 'Search favorites...' : 'Search components...';
 
   void searchChanged(String value) {
     if (_searchController.text != value) _searchController.text = value;
@@ -507,7 +548,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
 
   List<EngiSearchSuggestion> searchSuggestions(String query) {
     final data = _cachedCatalog;
-    if (_mine || data == null) return [];
+    if (_orderSales != null || _mine || data == null) return [];
     return marketplaceProductSuggestions(_browseCatalog(data).products, query)
       .map((p) => EngiSearchSuggestion(id: '${p['catalog_id']}', name: '${p['name']}',
         price: _price(p['price_nis']), imageUrl: p['image_url']?.toString(),
@@ -533,8 +574,8 @@ class ComponentsScreenState extends State<ComponentsScreen> {
 
   Widget _marketSearch() => EngiWorkspaceHeader(controller: _searchController,
     showWelcome: false, inline: true, hint: searchHint, onChanged: _updateSearch,
-    searchTooltip: _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
-    suggestions: _mine ? null : searchSuggestions,
+    searchTooltip: _orderSales != null ? searchHint : _mine ? 'Search my listings' : _saved ? 'Search favorites' : 'Search marketplace',
+    suggestions: _mine || _orderSales != null ? null : searchSuggestions,
     onSuggestionSelected: selectSearchSuggestion, recentSearches: _recentSearches,
     onSubmitted: _submitSearch, onClear: clearSearch);
 
@@ -548,16 +589,21 @@ class ComponentsScreenState extends State<ComponentsScreen> {
   );
 
   Widget _marketHeader(_Catalog data) {
-    final tabs = EngiBrowseTabs(compact: true, tight: widget.headerSearch != null, selectedIndex: _mine ? 1 : _saved ? 2 : 0, items: [
+    final hasFavorites = widget.favorites != null || widget.onOpenFavorites != null;
+    final ordersIndex = hasFavorites ? 3 : 2;
+    final tabs = EngiBrowseTabs(compact: true, tight: widget.headerSearch != null,
+      selectedIndex: _orderSales != null ? ordersIndex + (_orderSales! ? 1 : 0) : _mine ? 1 : _saved ? 2 : 0, items: [
       EngiBrowseTabItem(widget.headerSearch == null ? 'Explore components' : 'Explore', Icons.explore_outlined, _showExplore),
       EngiBrowseTabItem('My listings', Icons.folder_open_outlined, () => _manageMyListings()),
       if (widget.favorites != null || widget.onOpenFavorites != null)
         EngiBrowseTabItem('Favorites', Icons.favorite_border, _showFavorites),
+      EngiBrowseTabItem('My orders', Icons.shopping_bag_outlined, () => _showOrders(false)),
+      EngiBrowseTabItem('My sales', Icons.inventory_2_outlined, () => _showOrders(true)),
     ]);
     final contextual = widget.headerSearch != null;
     final toolbar = contextual ? const SizedBox.shrink() : Row(children: [
       Expanded(child: _marketSearch()),
-      if (!_mine) ...[const SizedBox(width: 8), _filterButton(data)],
+      if (!_mine && _orderSales == null) ...[const SizedBox(width: 8), _filterButton(data)],
     ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       EngiBrowseHeading(compact: true, eyebrow: contextual ? '' : 'ENGINEERING MARKETPLACE', title: 'Marketplace',
@@ -929,10 +975,14 @@ class ComponentsScreenState extends State<ComponentsScreen> {
       return Padding(padding: EdgeInsetsDirectional.fromSTEB(horizontalInset, inset, 0, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: EdgeInsetsDirectional.only(end: horizontalInset), child: _marketHeader(data)),
-          Expanded(child: IndexedStack(index: _mine ? 1 : 0, sizing: StackFit.expand, children: [
-            TickerMode(enabled: !_mine, child: ExcludeFocus(excluding: _mine, child: explore)),
+          Expanded(child: IndexedStack(index: _orderSales != null ? 2 : _mine ? 1 : 0, sizing: StackFit.expand, children: [
+            TickerMode(enabled: !_mine && _orderSales == null, child: ExcludeFocus(excluding: _mine || _orderSales != null, child: explore)),
             if (_visitedListings)
               TickerMode(enabled: _mine, child: ExcludeFocus(excluding: !_mine, child: listings()))
+            else const SizedBox.shrink(),
+            if (_orderSales != null) Padding(padding: EdgeInsetsDirectional.only(end: horizontalInset),
+              child: MarketplaceOrdersScreen(key: ValueKey(_orderSales), repository: widget.marketplaceRepository,
+                sales: _orderSales!, search: _search, onChanged: _ordersChanged))
             else const SizedBox.shrink(),
           ])),
         ]));
@@ -1087,6 +1137,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
         sellerAvatarUrl: p['seller_avatar_url'] as String?,
         isOwnListing: own,
         showCategory: false,
+        onBuy: canMessage && _id(p['quantity_available']) > 0 ? () => _buyListing(p) : null,
         onMessageSeller: canMessage ? () => _messageSeller(sellerId, listingId) : null,
         messageBusy: _openingSellerChat,
         contactAvailable: canContact ? _canContactOnWhatsApp(listingId) : null,

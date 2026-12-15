@@ -6,7 +6,7 @@ import { CommunityService, visibleMember, visiblePost } from './community.servic
 
 type Activity = {
   id: string; kind: string; createdAt: Date; author?: ReturnType<typeof presentMember> | null;
-  preview?: string; projectId?: string; listingId?: string; postId?: string | null;
+  preview?: string; projectId?: string; listingId?: string; orderId?: string; postId?: string | null;
   commentId?: string; parentCommentId?: string | null;
   category: 'community' | 'projects' | 'marketplace' | 'system';
   unread?: boolean;
@@ -99,7 +99,8 @@ export class PlatformActivityService {
         id:'decision:'+row.id,kind:row.kind,category:activityCategory(row.kind),createdAt:row.createdAt,
         author:row.actorId ? people.get(row.actorId) ?? null : null,preview:row.preview,
         ...(row.targetId && activityCategory(row.kind)==='projects'?{projectId:row.targetId}:{}),
-        ...(row.targetId && activityCategory(row.kind)==='marketplace'?{listingId:row.targetId}:{}),
+        ...(row.targetId && row.kind.startsWith('LISTING_ORDER_')?{orderId:row.targetId}:{}),
+        ...(row.targetId && activityCategory(row.kind)==='marketplace' && !row.kind.startsWith('LISTING_ORDER_')?{listingId:row.targetId}:{}),
       })),
     ];
     const ordered = rows.sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime() || a.id.localeCompare(b.id)).slice(0,150);

@@ -21,6 +21,7 @@ class EngiProductDetails extends StatefulWidget {
     this.isOwnListing = false,
     this.onManageListing,
     this.onReportListing,
+    this.onBuy,
     this.onContactSeller,
     this.onMessageSeller,
     this.messageBusy = false,
@@ -47,7 +48,7 @@ class EngiProductDetails extends StatefulWidget {
   final bool hasImage;
   final bool isStudentListing;
   final bool isOwnListing;
-  final VoidCallback? onManageListing, onReportListing;
+  final VoidCallback? onManageListing, onReportListing, onBuy;
   final VoidCallback? onContactSeller, onMessageSeller;
   final bool messageBusy, showCategory;
   final Future<bool>? contactAvailable;
@@ -191,10 +192,18 @@ class _EngiProductDetailsState extends State<EngiProductDetails> {
             const SizedBox(height: 4),
             FilledButton(onPressed: widget.onManageListing, style: _primaryAction(), child: const EngiText('Manage my listings')),
           ] else ...[
+            if (widget.onBuy != null) ...[
+              FilledButton.icon(onPressed: widget.onBuy, style: _primaryAction(),
+                icon: const Icon(Icons.shopping_bag_outlined), label: const EngiText('Buy now')),
+              const SizedBox(height: 8),
+            ],
             if (widget.onMessageSeller != null)
               FilledButton.icon(
                 onPressed: widget.messageBusy ? null : widget.onMessageSeller,
-                style: _primaryAction(),
+                style: widget.onBuy == null ? _primaryAction() : FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                  foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12)),
                 icon: widget.messageBusy ? const SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.chat_bubble_outline, size: 19),
                 label: EngiText(widget.messageBusy ? 'Opening conversation…' : 'Message seller'),
