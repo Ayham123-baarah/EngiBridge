@@ -34,7 +34,8 @@ class EngiAuthHeader extends StatelessWidget {
 }
 
 class EngiAuthBrand extends StatelessWidget {
-  const EngiAuthBrand({super.key});
+  const EngiAuthBrand({super.key, this.compact = false});
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -42,15 +43,15 @@ class EngiAuthBrand extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Center(child: EngiBrand(vertical: true)),
-        const SizedBox(height: 8),
+        Center(child: EngiBrand(vertical: true, compact: compact)),
+        SizedBox(height: compact ? 5 : 8),
         Center(
           child: EngiText(
             'BUILD · CONNECT · INNOVATE',
             style: theme.textTheme.bodyMedium?.copyWith(
               letterSpacing: 0,
               color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 16,
+              fontSize: compact ? 13 : 16,
             ),
           ),
         ),
