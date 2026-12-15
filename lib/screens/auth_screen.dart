@@ -275,10 +275,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         'Confirm password' => 'Repeat your password',
         _ => 'Enter your name',
       }),
-      prefixIcon: Icon(icon, size: _isSignUp ? 18 : 21), suffixIcon: suffix,
-      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: _isSignUp ? 10 : 16),
-      prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
-      suffixIconConstraints: BoxConstraints(minWidth: 44, minHeight: _isSignUp ? 44 : 52),
+      prefixIcon: Icon(icon, size: 20), suffixIcon: suffix,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 46),
+      suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 46),
       hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: .75), fontSize: 15),
       prefixIconColor: WidgetStateColor.resolveWith((states) => (invalid || states.contains(WidgetState.error))
         ? scheme.error : states.contains(WidgetState.focused) ? scheme.secondary : scheme.onSurfaceVariant),
@@ -292,7 +292,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _labeledField(String label, Widget field) {
+  Widget _labeledField(String label, Widget field, {bool showUsernameStatus = true}) {
     final theme = Theme.of(context);
     final error = _submitted ? _validationError(label) : null;
     final labelWidget = EngiText(label, textAlign: TextAlign.start,
@@ -307,7 +307,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         Row(
             children: [
               labelWidget,
-              if (label == 'Username' && error == null && _usernameStatus != null) ...[
+              if (showUsernameStatus && label == 'Username' && error == null && _usernameStatus != null) ...[
                 const SizedBox(width: 8),
                 Expanded(child: EngiText(_usernameStatus!, textAlign: TextAlign.end, maxLines: 1,
                   style: theme.textTheme.bodySmall?.copyWith(fontSize: 11,
@@ -328,7 +328,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
               ],
             ],
           ),
-        SizedBox(height: _isSignUp ? 3 : 5),
+        const SizedBox(height: 4),
         Semantics(label: context.tr(label), child: field),
       ],
     );
@@ -413,6 +413,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         : scheme.surface;
     final switchDisabled = _isLoading || _switching;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final viewportSize = MediaQuery.sizeOf(context);
+    final pairedIdentity = viewportSize.width >= 640 && viewportSize.height >= 680;
 
     final fields = Column(
       mainAxisSize: MainAxisSize.min,
@@ -420,13 +422,14 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
       children: [
                         EngiAuthHeader(isSignUp: _isSignUp, showBrand: false),
                         Padding(
-                          padding: EdgeInsets.only(top: _isSignUp ? 6 : 18, bottom: _isSignUp ? 4 : 12),
+                          padding: EdgeInsets.only(top: _isSignUp ? 10 : 18, bottom: _isSignUp ? 6 : 14),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                         if (_isSignUp) ...[
-                          _labeledField('Display name', TextFormField(
+                           Builder(builder: (context) {
+                             final displayName = _labeledField('Display name', TextFormField(
                             key: const ValueKey('auth-name'),
                             textAlign: TextAlign.start,
                             controller: _nameController,
@@ -435,9 +438,8 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.name],
                             decoration: _field('Display name', Icons.person_outline),
-                          )),
-                          const SizedBox(height: 7),
-                          _labeledField('Username', TextFormField(
+                          ));
+                             final username = _labeledField('Username', TextFormField(
                             key: const ValueKey('auth-username'),
                             controller: _usernameController,
                             textDirection: TextDirection.ltr,
@@ -447,9 +449,23 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             decoration: _field('Username', Icons.alternate_email).copyWith(
                               hintText: context.tr('Optional · generated if empty'),
                               fillColor: cardColor),
-                          )),
-                          const SizedBox(height: 12),
-                        ],
+                          ), showUsernameStatus: !pairedIdentity);
+                             if (!pairedIdentity) return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+                               children: [displayName, const SizedBox(height: 8), username]);
+                             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                 Expanded(child: displayName), const SizedBox(width: 12),
+                                 Expanded(child: username),
+                               ]),
+                               SizedBox(height: 16, child: _usernameStatus == null ? null : Align(
+                                 alignment: AlignmentDirectional.centerEnd,
+                                 child: EngiText(_usernameStatus!, maxLines: 1,
+                                   style: TextStyle(fontSize: 11.5, color: _usernameTaken ? scheme.error : scheme.secondary)),
+                               )),
+                             ]);
+                           }),
+                           SizedBox(height: pairedIdentity ? 2 : 8),
+                         ],
                         _labeledField(_isSignUp ? 'Email address' : 'Email or username', TextFormField(
                           key: const ValueKey('auth-email'),
                           textDirection: TextDirection.ltr,
@@ -461,7 +477,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           autofillHints: _isSignUp ? const [AutofillHints.email] : const [AutofillHints.username],
                           decoration: _field(_isSignUp ? 'Email address' : 'Email or username', Icons.email_outlined),
                         )),
-                        SizedBox(height: _isSignUp ? 9 : 20),
+                        SizedBox(height: _isSignUp ? 8 : 20),
                         _labeledField('Password', TextFormField(
                           key: const ValueKey('auth-password'),
                           textDirection: TextDirection.ltr,
@@ -496,20 +512,23 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             Checkbox(value: _rememberMe, onChanged: switchDisabled ? null : (value) => setState(() => _rememberMe = value ?? false),
                               visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
                             Flexible(child: GestureDetector(onTap: switchDisabled ? null : () => setState(() => _rememberMe = !_rememberMe),
-                              child: const EngiText('Remember me', style: TextStyle(fontSize: 12)))),
+                              child: const EngiText('Remember me', style: TextStyle(fontSize: 13)))),
                             const Spacer(),
                             TextButton(
                               key: const ValueKey('auth-forgot-password'),
                               onPressed: switchDisabled ? null : _forgotPassword,
                               style: TextButton.styleFrom(
                                 foregroundColor: scheme.secondary,
-                                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                                textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                 padding: EdgeInsets.zero,
+                                 minimumSize: const Size(0, 34),
+                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               child: const EngiText('Forgot password?'),
                             ),
                           ]),
                         if (_isSignUp) ...[
-                          const SizedBox(height: 9),
+                          const SizedBox(height: 8),
                           _labeledField('Confirm password', TextFormField(
                             key: const ValueKey('auth-confirm'),
                             textDirection: TextDirection.ltr,
@@ -533,7 +552,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                             Checkbox(value: _acceptedPolicies, onChanged: switchDisabled ? null : (value) => setState(() => _acceptedPolicies = value ?? false),
                               visualDensity: VisualDensity.compact, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
                             Expanded(child: GestureDetector(onTap: switchDisabled ? null : () => setState(() => _acceptedPolicies = !_acceptedPolicies),
-                              child: const EngiText('I agree to the terms and privacy policy.', style: TextStyle(fontSize: 12)))),
+                              child: const EngiText('I agree to the terms and privacy policy.', style: TextStyle(fontSize: 13)))),
                           ]),
                         ],
                         if (_message != null) ...[
@@ -565,10 +584,10 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                           onHover: (hovered) => setState(() => _submitHovered = hovered),
                           onPressed: switchDisabled ? null : _submit,
                           style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                             backgroundColor: EngiColors.accent,
                             foregroundColor: EngiColors.accentInk,
-                            minimumSize: Size(0, _isSignUp ? 48 : 58),
+                            minimumSize: const Size(0, 50),
                             textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                             shadowColor: EngiColors.accentDark.withValues(alpha: .45),
@@ -592,12 +611,13 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   const SizedBox(width: 10), const Icon(Icons.arrow_forward, size: 18),
                                 ]),
                         )),
-                        SizedBox(height: _isSignUp ? 3 : 12),
-                        Divider(height: _isSignUp ? 10 : 16, color: scheme.outlineVariant.withValues(alpha: .65)),
-                        if (!_isSignUp) const SizedBox(height: 8),
+                        const SizedBox(height: 8),
+                         Divider(height: 12, color: scheme.outlineVariant.withValues(alpha: .65)),
                         TextButton(
                           onHover: (hovered) => setState(() => _switchHovered = hovered),
                           onPressed: switchDisabled ? null : _switchMode,
+                           style: TextButton.styleFrom(minimumSize: const Size(0, 30),
+                             padding: const EdgeInsets.symmetric(vertical: 4), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                           child: Text.rich(
                             TextSpan(
                               text: '${context.tr(_isSignUp ? 'Already have an account?' : 'New to EngiBridge?')} ',
@@ -636,16 +656,16 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
           SafeArea(
             child: LayoutBuilder(builder: (context, viewport) {
               final compact = viewport.maxWidth < 420 || viewport.maxHeight < 700;
-              final inset = compact ? 12.0 : 24.0;
-              final verticalPadding = compact ? 16.0 : 22.0;
-              final horizontalPadding = viewport.maxWidth < 420 ? 20.0 : 25.0;
-              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 700.0).toDouble();
+              final inset = compact ? 12.0 : 16.0;
+              final verticalPadding = compact ? 16.0 : 18.0;
+              final horizontalPadding = viewport.maxWidth < 420 ? 20.0 : 32.0;
+              final cardHeight = (viewport.maxHeight - inset * 2).clamp(0.0, 720.0).toDouble();
 
               return Padding(
                 padding: EdgeInsets.all(inset),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 500),
+                    constraints: const BoxConstraints(maxWidth: 520),
                     child: SizedBox(
                       width: double.infinity,
                       height: cardHeight,
@@ -719,7 +739,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                                         constraints: BoxConstraints(minHeight: _isSignUp ? available.maxHeight : 0),
                                                         child: Column(
                                                           mainAxisSize: MainAxisSize.min,
-                                                          mainAxisAlignment: _isSignUp ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
+                                                          mainAxisAlignment: MainAxisAlignment.start,
                                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                                           children: [fields, actions],
                                                         ),

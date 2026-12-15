@@ -5,6 +5,23 @@ import 'package:engibridge/design_system/widgets/engi_auth_backdrop.dart';
 import 'package:engibridge/screens/auth_screen.dart';
 
 void main() {
+  testWidgets('desktop signup pairs identity inputs and preserves card bounds', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 730));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: EngiTheme.light, home: const AuthScreen()));
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('auth-floating-card'));
+    final originalCard = tester.getRect(card);
+    await tester.tap(find.text('New to EngiBridge? Create an account'));
+    await tester.pumpAndSettle();
+    final name = tester.getRect(find.byKey(const ValueKey('auth-name')));
+    final username = tester.getRect(find.byKey(const ValueKey('auth-username')));
+    expect(name.top, closeTo(username.top, 1));
+    expect(name.right, lessThan(username.left));
+    expect(tester.getRect(card), originalCard);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('signup requires policy acknowledgement', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));

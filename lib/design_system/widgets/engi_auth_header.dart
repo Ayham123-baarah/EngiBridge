@@ -14,9 +14,9 @@ class EngiAuthHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showBrand) const EngiAuthBrand(),
-        SizedBox(height: isSignUp ? 5 : 20),
-        Divider(height: isSignUp ? 8 : 16, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
-        SizedBox(height: isSignUp ? 4 : 18),
+        const SizedBox(height: 8),
+        Divider(height: 10, color: theme.colorScheme.outlineVariant.withValues(alpha: .5)),
+        const SizedBox(height: 8),
         EngiText(isSignUp ? 'Create an account' : 'Welcome back.',
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w600, fontSize: 28,
