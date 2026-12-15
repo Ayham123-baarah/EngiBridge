@@ -48,6 +48,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     'listing.approved': 'Listing approved', 'listing.rejected': 'Listing rejected',
     'project.approved': 'Project approved', 'project.rejected': 'Project rejected', 'project.archived': 'Project archived', 'project.restored': 'Project restored',
     'project.report.hidden': 'Project hidden after report',
+    'listing.report.restored': 'Listing restored',
+    'listing.report.hidden': 'Listing hidden after report',
     'user.role': 'User role changed', 'user.status': 'Account status changed',
     'user.deleted': 'Account deleted', 'user.self_deleted': 'Account self-deleted',
     'category.created': 'Category created', 'category.updated': 'Category updated',
@@ -56,7 +58,26 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     'component.created': 'Component created', 'component.updated': 'Component updated',
     'component.deleted': 'Component deleted',
   };
-  String _actionName(Object? value) => _actionNames[value] ?? '$value';
+  String _actionName(Object? value) {
+    final code = value?.toString() ?? '';
+    if (_actionNames.containsKey(code)) { return _actionNames[code]!; }
+    final words = code.split(RegExp(r'[._-]+')).where((word) => word.isNotEmpty).join(' ');
+    return words.isEmpty ? 'Administrative activity' : '${words[0].toUpperCase()}${words.substring(1)}';
+  }
+
+  IconData _activityIcon(Object? value) {
+    final code = value?.toString() ?? '';
+    if (code.contains('hidden')) { return Icons.visibility_off_outlined; }
+    if (code.contains('restored')) { return Icons.restore; }
+    if (code.contains('approved')) { return Icons.check_circle_outline; }
+    if (code.contains('rejected')) { return Icons.cancel_outlined; }
+    if (code.contains('deleted')) { return Icons.delete_outline; }
+    if (code.startsWith('user.')) { return Icons.manage_accounts_outlined; }
+    if (code.startsWith('component.')) { return Icons.memory; }
+    if (code.startsWith('project.')) { return Icons.folder_outlined; }
+    if (code.startsWith('listing.')) { return Icons.storefront_outlined; }
+    return Icons.history;
+  }
   String _auditPath() {
     final range = _auditRange;
     final params = <String, String>{
@@ -838,12 +859,12 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
 
   Widget _overview({bool analytics = false}) {
     final stats = <AdminMetric>[
-      AdminMetric('Total users',_users.length,Icons.people_outline,()=>_openUsers('All statuses'),seriesKey:'users'),
-      AdminMetric('Catalog components',_components.length,Icons.memory,()=>_navigate(2),seriesKey:'components'),
-      AdminMetric('Categories',_categories.length,Icons.category_outlined,()=>_navigate(3)),
-      AdminMetric('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5),attention:true),
-      AdminMetric('Active accounts',_users.where((u)=>u['status']=='ACTIVE').length,Icons.person_outline,()=>_openUsers('ACTIVE')),
-      AdminMetric('Suspended accounts',_users.where((u)=>u['status']=='SUSPENDED').length,Icons.person_off_outlined,()=>_openUsers('SUSPENDED'),attention:true),
+      AdminMetric('Total users',_users.length,Icons.people_outline,()=>_openUsers('All statuses'),seriesKey:'users',accent:const Color(0xFF147E79)),
+      AdminMetric('Catalog components',_components.length,Icons.memory,()=>_navigate(2),seriesKey:'components',accent:const Color(0xFF805A32)),
+      AdminMetric('Published projects',_count('projects'),Icons.folder_outlined,()=>_navigate(9),accent:const Color(0xFF675A9E)),
+      AdminMetric('Total orders',_count('orders'),Icons.shopping_bag_outlined,()=>_navigate(9),accent:const Color(0xFF386D95)),
+      AdminMetric('Available listings',_count('listings'),Icons.storefront_outlined,()=>_navigate(9),accent:const Color(0xFF408063)),
+      AdminMetric('Community posts',_count('posts'),Icons.forum_outlined,()=>_navigate(9),accent:const Color(0xFF996A35)),
     ];
     final tasks = <AdminTask>[
       AdminTask('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5)),
@@ -861,7 +882,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final activity = <AdminActivity>[
       for(final row in _audit.take(8))
         AdminActivity(_actionName(row['action']),[row['actorName'],row['targetName']].whereType<String>().join(' · '),
-          DateTime.tryParse('${row['createdAt']}'),Icons.history),
+          DateTime.tryParse('${row['createdAt']}'),_activityIcon(row['action'])),
       if (!_dashboardFailed)
         for(final row in (_dashboard?['recent'] as List? ?? const []))
           AdminActivity('New user registered','${row['name']}',DateTime.tryParse('${row['createdAt']}'),Icons.person_add_outlined),
@@ -873,6 +894,8 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
         'Published projects':_count('projects'),'Available listings':_count('listings'),
         'Community posts':_count('posts'),'Total orders':_count('orders'),
         'Active orders':_count('activeOrders'),'Completed orders':_count('completedOrders'),
+        'Categories':_categories.length,'Active accounts':_users.where((u)=>u['status']=='ACTIVE').length,
+        'Suspended accounts':_users.where((u)=>u['status']=='SUSPENDED').length,
       });
   }
 
@@ -916,7 +939,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
                     style:TextStyle(color:EngiColors.canvas.withValues(alpha:.76),fontSize:10,fontWeight:FontWeight.w700,letterSpacing:1))),
                   for(final i in group.$2) _adminNavItem(_titles[i],_icons[i],()=>_navigate(i),
                     selected:_tab==i,count:i==5?_pendingListings.length:i==8?_count('pendingProjects'):i==7?_count('reports'):null),
-                  Divider(color:rule,height:8),
+                  const SizedBox(height:7),
                 ],
               ]))),
             if(!_collapsed && area.maxHeight>=730) const EngiBridgeDecoration(),
@@ -932,7 +955,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     final theme=Theme.of(context);
     final user=authSession.user;
     final identity=_users.where((row)=>row['id']==user?.id).firstOrNull;
-    final title=Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    final title=Column(key:const ValueKey('admin-header-title'),mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       EngiText(_tab==0?'Admin Dashboard':_titles[_tab],style:theme.textTheme.headlineMedium?.copyWith(
         fontFamily:'EngiSerif',color:theme.colorScheme.primary,fontWeight:FontWeight.bold)),
       const SizedBox(height:3),
@@ -961,12 +984,12 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       ],
     ]);
     return LayoutBuilder(builder:(context,area)=>Container(
-      padding:const EdgeInsets.only(bottom:16),
+      padding:const EdgeInsets.only(bottom:8),
       child:area.maxWidth>=850?Row(children:[
         Container(width:4,height:52,decoration:BoxDecoration(color:theme.colorScheme.primary,borderRadius:BorderRadius.circular(4))),
-        const SizedBox(width:14),Expanded(child:Stack(alignment:AlignmentDirectional.centerEnd,children:[
+        const SizedBox(width:14),Expanded(child:Stack(alignment:AlignmentDirectional.centerStart,children:[
           PositionedDirectional(end:8,child:IgnorePointer(child:Opacity(opacity:.33,child:SizedBox(width:160,child:const EngiBridgeDecoration())))),
-          title,
+          Align(alignment:AlignmentDirectional.centerStart,child:title),
         ])),const SizedBox(width:12),controls,
       ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[if(!wide)IconButton(onPressed:()=>Navigator.maybePop(context),icon:const Icon(Icons.arrow_back)),Expanded(child:title)]),
@@ -980,10 +1003,6 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
     body:SafeArea(child:LayoutBuilder(builder:(context,area){
       final wide=area.maxWidth>=EngiBreakpoints.desktop;
       final content=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if(!wide)DropdownButton<int>(value:_tab,isExpanded:true,items:[
-          for(var i=0;i<_titles.length;i++)DropdownMenuItem(value:i,child:EngiText(_titles[i]))],
-          onChanged:_loading||_busy?null:(v){if(v!=null)_navigate(v);}),
-        _header(wide),
         if(_loading||_busy)const LinearProgressIndicator(),
         if(_error!=null)_panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(_error!,style:TextStyle(color:Theme.of(context).colorScheme.error)),
@@ -996,8 +1015,25 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       ]);
       return Row(children:[
         if(wide)_navigation(),
-        Expanded(child:EngiPageScroll(key:ValueKey(_tab),maxWidth:1440,showBackToTop:true,
-          padding:EdgeInsets.all(wide?24:16),child:content)),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Material(
+            key:const ValueKey('admin-fixed-header'),
+            color:Theme.of(context).brightness==Brightness.dark?EngiColors.darkCanvas:const Color(0xFFF4E7D2),
+            child:Padding(padding:EdgeInsets.fromLTRB(wide?24:16,wide?20:10,wide?24:16,0),
+              child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
+                constraints:const BoxConstraints(maxWidth:1440),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  if(!wide) DropdownButton<int>(value:_tab,isExpanded:true,items:[
+                    for(var i=0;i<_titles.length;i++)DropdownMenuItem(value:i,child:EngiText(_titles[i]))],
+                    onChanged:_loading||_busy?null:(v){if(v!=null){_navigate(v);}}),
+                  _header(wide),
+                ]),
+              ))),
+          ),
+          Divider(height:1,color:Theme.of(context).colorScheme.outlineVariant.withValues(alpha:.45)),
+          Expanded(child:EngiPageScroll(key:ValueKey(_tab),maxWidth:1440,showBackToTop:true,
+            padding:EdgeInsets.fromLTRB(wide?24:16,12,wide?24:16,wide?24:16),child:content)),
+        ])),
       ]);
     })),
   );

@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import '../l10n/engi_localization.dart';
 
 class AdminMetric {
-  const AdminMetric(this.label,this.value,this.icon,this.onTap,{this.seriesKey,this.attention=false});
+  const AdminMetric(this.label,this.value,this.icon,this.onTap,{this.seriesKey,this.attention=false,this.accent});
   final String label;
-  final int value;
+  final int? value;
   final IconData icon;
   final VoidCallback onTap;
   final String? seriesKey;
   final bool attention;
+  final Color? accent;
 }
 class AdminTask {
   const AdminTask(this.label,this.count,this.icon,this.onTap);
@@ -78,14 +79,15 @@ class AdminDashboardOverview extends StatelessWidget {
   }
   Widget _metric(BuildContext context,AdminMetric metric) {
     final theme=Theme.of(context);
-    final color=metric.attention&&metric.value>0?theme.colorScheme.error:theme.colorScheme.secondary;
+    final color=metric.attention&&(metric.value??0)>0?theme.colorScheme.error:
+      theme.brightness==Brightness.dark?Color.lerp(metric.accent??theme.colorScheme.secondary,Colors.white,.38)!:metric.accent??theme.colorScheme.secondary;
     final points=metric.seriesKey==null?const <int>[]:adminSeries(history,metric.seriesKey!,days);
     final delta=points.length>1?points.last-points.first:0;
     return _surface(context,Row(children:[
       _icon(context,metric.icon,color:color),const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         EngiText(metric.label,maxLines:2,style:theme.textTheme.bodyMedium?.copyWith(fontWeight:FontWeight.w600)),
-        Text('${metric.value}',style:theme.textTheme.headlineMedium?.copyWith(fontFamily:'EngiSerif',fontWeight:FontWeight.w700,color:theme.colorScheme.primary)),
+        Text(metric.value?.toString()??'—',style:theme.textTheme.headlineMedium?.copyWith(fontFamily:'EngiSerif',fontWeight:FontWeight.w700,color:theme.colorScheme.primary)),
       ])),
       if(points.length>1)SizedBox(width:70,child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
         Text(delta>0?'+$delta':'$delta',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:color)),
@@ -97,7 +99,8 @@ class AdminDashboardOverview extends StatelessWidget {
     final theme=Theme.of(context);
     final points=adminSeries(history,key,days);
     final dates=history.skip((history.length-days).clamp(0,history.length).toInt()).toList();
-    final max=points.fold<int>(1,(a,b)=>a>b?a:b);
+    final max=points.fold<int>(2,(a,b)=>a>b?a:b);
+    const chartHeight=166.0;
     return _surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       _title(context,title,Icons.show_chart,subtitle:'Current records by creation date'),
       const SizedBox(height:10),
@@ -105,12 +108,12 @@ class AdminDashboardOverview extends StatelessWidget {
         for(final d in [7,30,90]) ChoiceChip(label:EngiText('$d Days'),selected:days==d,onSelected:(_)=>onDaysChanged(d)),
       ])),
       const SizedBox(height:10),
-      if(points.isEmpty)SizedBox(height:120,child:Center(child:EngiText(unavailable?'Statistics unavailable':'No activity recorded yet.')))
+      if(points.isEmpty)SizedBox(height:chartHeight+18,child:Center(child:EngiText(unavailable?'Statistics unavailable':'No activity recorded yet.')))
       else ...[
         Semantics(label:'${context.tr(title)}: ${points.first} – ${points.last}',child:Row(children:[
-          SizedBox(height:116,width:34,child:Column(mainAxisAlignment:MainAxisAlignment.spaceBetween,
+          SizedBox(height:chartHeight,width:34,child:Column(mainAxisAlignment:MainAxisAlignment.spaceBetween,
             children:[Text('$max',style:theme.textTheme.labelSmall),Text('${max~/2}',style:theme.textTheme.labelSmall),Text('0',style:theme.textTheme.labelSmall)])),
-          Expanded(child:SizedBox(height:116,child:CustomPaint(painter:_TrendPainter(points,theme.colorScheme.secondary)))),
+          Expanded(child:SizedBox(height:chartHeight,child:CustomPaint(painter:_TrendPainter(points,theme.colorScheme.secondary)))),
         ])),
         Padding(padding:const EdgeInsetsDirectional.only(start:34),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
           for(final i in {0,dates.length~/2,dates.length-1})
@@ -156,24 +159,26 @@ class AdminDashboardOverview extends StatelessWidget {
     _title(context,'Quick actions',Icons.bolt_outlined,subtitle:'Common administrative tasks, just a click away.'),
     const SizedBox(height:12),
     LayoutBuilder(builder:(context,area){
-      final n=area.maxWidth>=550?4:area.maxWidth>=270?2:1;
+      final n=area.maxWidth>=460?3:area.maxWidth>=270?2:1;
       final w=(area.maxWidth-(n-1)*8)/n;
       return Wrap(spacing:8,runSpacing:8,children:[
-        for(final action in actions.take(4))SizedBox(width:w,child:_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        for(final action in actions)SizedBox(width:w,height:112,child:_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(children:[Icon(action.icon,color:Theme.of(context).colorScheme.secondary),const Spacer(),const Icon(Icons.arrow_forward,size:15)]),
           const SizedBox(height:7),EngiText(action.label,maxLines:2,style:const TextStyle(fontWeight:FontWeight.w700)),
-          EngiText(action.description,maxLines:2,style:Theme.of(context).textTheme.bodySmall),
+          Expanded(child:EngiText(action.description,maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
         ]),onTap:action.onTap,padding:const EdgeInsets.all(10))),
       ]);
     }),
-    if(actions.length>4)Padding(padding:const EdgeInsets.only(top:4),child:Wrap(spacing:8,children:[
-      for(final action in actions.skip(4))TextButton.icon(onPressed:action.onTap,icon:Icon(action.icon,size:17),label:EngiText(action.label)),
-    ])),
   ]));
-  Widget _pair(Widget left,Widget right,int flexLeft,int flexRight)=>LayoutBuilder(builder:(context,area)=>
-    area.maxWidth>=760?Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Widget _pair(Widget left,Widget right,int flexLeft,int flexRight,{bool equalHeight=false})=>LayoutBuilder(builder:(context,area){
+    if(area.maxWidth<760) {
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[left,const SizedBox(height:14),right]);
+    }
+    final row=Row(crossAxisAlignment:equalHeight?CrossAxisAlignment.stretch:CrossAxisAlignment.start,children:[
       Expanded(flex:flexLeft,child:left),const SizedBox(width:14),Expanded(flex:flexRight,child:right),
-    ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[left,const SizedBox(height:14),right]));
+    ]);
+    return equalHeight?IntrinsicHeight(child:row):row;
+  });
   @override
   Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     if(unavailable)Padding(padding:const EdgeInsets.only(bottom:10),child:EngiText('Statistics unavailable',style:TextStyle(color:Theme.of(context).colorScheme.error))),
@@ -183,7 +188,7 @@ class AdminDashboardOverview extends StatelessWidget {
       return Wrap(spacing:12,runSpacing:12,children:[for(final metric in metrics)SizedBox(width:w,child:_metric(context,metric))]);
     }),
     if(!analytics)const SizedBox(height:16),
-    _pair(_chart(context,'users','User growth trend'),analytics?_chart(context,'components','Catalog growth trend'):_recent(context),6,5),
+    _pair(_chart(context,'users','User growth trend'),analytics?_chart(context,'components','Catalog growth trend'):_recent(context),6,5,equalHeight:true),
     const SizedBox(height:16),
     if(!analytics)_pair(_attention(context),_quick(context),4,6),
     if(analytics)_surface(context,Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -204,14 +209,16 @@ class _TrendPainter extends CustomPainter {
   final bool grid;
   @override
   void paint(Canvas canvas,Size size){
-    if(values.isEmpty||size.width<=0||size.height<=0)return;
-    final max=values.fold<int>(1,(a,b)=>a>b?a:b);
+    if(values.isEmpty||size.width<=0||size.height<=0) { return; }
+    final max=values.fold<int>(2,(a,b)=>a>b?a:b);
     final h=size.height-6;
     final points=List.generate(values.length,(i)=>Offset(
       values.length==1?size.width/2:3+(size.width-6)*i/(values.length-1),3+h*(1-values[i]/max)));
-    if(grid)for(final ratio in [0.0,.25,.5,.75,1.0]){
-      final y=3+h*ratio;
-      canvas.drawLine(Offset(0,y),Offset(size.width,y),Paint()..color=color.withValues(alpha:.13));
+    if(grid) {
+      for(final ratio in [0.0,.25,.5,.75,1.0]){
+        final y=3+h*ratio;
+        canvas.drawLine(Offset(0,y),Offset(size.width,y),Paint()..color=color.withValues(alpha:.13));
+      }
     }
     final line=Path()..moveTo(points.first.dx,points.first.dy);
     for(final point in points.skip(1))line.lineTo(point.dx,point.dy);
@@ -219,8 +226,12 @@ class _TrendPainter extends CustomPainter {
     canvas.drawPath(fill,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
       colors:[color.withValues(alpha:.24),color.withValues(alpha:.015)]).createShader(Offset.zero&size));
     canvas.drawPath(line,Paint()..color=color..style=PaintingStyle.stroke..strokeWidth=(grid?2.4:1.6)..strokeJoin=StrokeJoin.round..strokeCap=StrokeCap.round);
-    if(grid)for(final (i,point) in points.indexed)if(i==0||i==points.length-1||i%((points.length/8).ceil())==0){
-      canvas.drawCircle(point,3,Paint()..color=color);
+    if(grid) {
+      for(final (i,point) in points.indexed) {
+        if(i==0||i==points.length-1||i%((points.length/8).ceil())==0){
+          canvas.drawCircle(point,3,Paint()..color=color);
+        }
+      }
     }
   }
   @override

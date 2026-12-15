@@ -74,7 +74,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
         return name.length < 2 || name.length > 80
             ? 'Enter a name (2–80 characters)' : null;
       case 'Username':
-        if (_usernameController.text.trim().isEmpty) return null;
+        if (_usernameController.text.trim().isEmpty) { return null; }
         return RegExp(r'^[A-Za-z0-9][A-Za-z0-9._]{2,39}$').hasMatch(_usernameController.text.trim())
             ? null : '3–40 letters, numbers, dots or underscores';
       case 'Email or username':
@@ -87,14 +87,14 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
             .hasMatch(_emailController.text.trim()) ? null : 'Enter a valid email address';
       case 'Password':
         final password = _passwordController.text;
-        if (password.isEmpty) return 'Enter your password';
-        if (!_isSignUp) return null;
-        if (password.length < _minimumPasswordLength) return 'Use at least 8 characters';
-        if (!RegExp(r'[a-zA-Z]').hasMatch(password)) return 'Include at least one letter (A-Z)';
-        if (!RegExp(r'[0-9]').hasMatch(password)) return 'Include at least one number (0-9)';
+        if (password.isEmpty) { return 'Enter your password'; }
+        if (!_isSignUp) { return null; }
+        if (password.length < _minimumPasswordLength) { return 'Use at least 8 characters'; }
+        if (!RegExp(r'[a-zA-Z]').hasMatch(password)) { return 'Include at least one letter (A-Z)'; }
+        if (!RegExp(r'[0-9]').hasMatch(password)) { return 'Include at least one number (0-9)'; }
         return null;
       case 'Confirm password':
-        if (_confirmController.text.isEmpty) return 'Confirm your password';
+        if (_confirmController.text.isEmpty) { return 'Confirm your password'; }
         return _confirmController.text == _passwordController.text
             ? null : 'Passwords do not match';
       default:
@@ -309,7 +309,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   }
 
   Widget _appear(BuildContext context, Widget child) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    if (MediaQuery.disableAnimationsOf(context)) { return child; }
     return TweenAnimationBuilder<double>(tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic,
       builder: (_, value, child) => Opacity(opacity: value,

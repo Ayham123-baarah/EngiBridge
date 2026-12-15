@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 // UI labels only. User-created titles, descriptions, messages and account names
 // remain unchanged. Missing translations safely fall back to their source label.
 const engiArabic = <String, String>{
+  "Administrative activity": "نشاط إداري",
+  "Listing hidden after report": "تم إخفاء الإعلان بعد البلاغ",
+  "Listing restored": "تمت استعادة الإعلان",
   "Search users, components or sections": "ابحث عن المستخدمين أو القطع أو الأقسام",
   "Total orders": "إجمالي الطلبات",
   "Community posts": "منشورات المجتمع",
