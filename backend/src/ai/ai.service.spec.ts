@@ -16,6 +16,7 @@ describe('AiModule and AiService', () => {
       'AI_MAX_OUTPUT_TOKENS',
       'AI_GLOBAL_DAILY_LIMIT',
       'GEMINI_API_KEY',
+      'GEMINI_THINKING_LEVEL',
     ]) {
       vi.stubEnv(name, undefined);
     }
@@ -51,6 +52,7 @@ describe('AiModule and AiService', () => {
     ['GEMINI_API_KEY', '  '],
     ['GEMINI_API_KEY', 'bad\nheader'],
     ['AI_PROVIDER', 'other'],
+    ['GEMINI_THINKING_LEVEL', 'unlimited'],
     ['AI_MODEL', '../invalid'],
     ['AI_MODEL', ''],
     ['AI_TIMEOUT_MS', 'NaN'],

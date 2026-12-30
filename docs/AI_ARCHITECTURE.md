@@ -1,13 +1,53 @@
-# EngiBridge AI — implementation proposal (not yet implemented)
+# EngiBridge AI architecture and verification
 
-Status: 2026-12-30. The current frontend has four descriptive preview screens
+The backend implements the AI foundation and the ungrounded Project Advisor
+through AI-02A. The current frontend has four descriptive preview screens
 under `lib/screens/`: `ai_project_advisor_screen.dart`,
 `project_planner_screen.dart`, `compatibility_checker_screen.dart`,
 `component_identifier_screen.dart`. Their directory/navigation is
 `ai_tools_screen.dart`; `lib/config/feature_flags.dart` keeps AI previews
 off unless explicitly enabled with `--dart-define=ENABLE_AI_TOOLS_PREVIEW=true`.
-There is no AI backend in `AppModule` yet. No vendor, model, cost commitment,
-API key or database migration has been chosen.
+
+## AI-02A development checkpoint
+
+`POST /ai/advisor` requires a verified, active account. The JWT guard supplies
+the account ID for rate limiting. The endpoint accepts student preferences
+in the [request DTO](../backend/src/ai/dto/advisor-request.dto.ts). It rejects
+client-supplied identity, prompts, schemas and generation settings.
+
+Each accepted generation makes one provider call with no automatic retry.
+The Advisor supplies a [JSON schema](../backend/src/ai/advisor-schema.ts)
+and independently validates the response. Success returns the requested
+language, `grounded: false` and exactly three ideas. Each idea has 0–6 generic
+component types and 1–3 entries each for skills, challenges and risks.
+The Advisor does not retrieve project, catalog or marketplace records.
+Text screening and script checks cannot establish accuracy, affordability
+or fluency. Durations are estimates.
+
+AI is disabled by default. The server defaults to a 45-second provider
+timeout, 1,024 output tokens and no explicit thinking level. See
+[`.env.example`](../backend/.env.example) for configuration and process-local
+quotas, which reset on restart. Invalid configuration leaves AI unavailable.
+
+### Verification with the native schema
+
+The backend suite passed 441 tests, including 178 AI tests. Automated tests
+use fake providers or mocked HTTP. Live checks used the real endpoint and
+JWT guard with isolated credentials, a mocked account lookup and synthetic
+student preferences. Only the test processes enabled `gemini-helium` with
+`LOW` thinking, 4,096 output tokens and a 120-second timeout.
+
+| Request | Gemini / Advisor HTTP | Endpoint latency | Observed result |
+|---|---|---:|---|
+| English | 200 / 200 | 63.260 s | Three validated ideas, five component types each, no database matches. 936 input and 771 output tokens. |
+| Arabic, first attempt | 503 / 503 | 6.885 s | Provider unavailable. |
+| Arabic, separate checkpoint attempt | 503 / 503 | 6.379 s | Provider unavailable. No generated answer or usage reported. |
+
+**Live Arabic verification remains pending.** Arabic fixtures pass, but neither
+live call returned content to evaluate. The successful English request exceeded
+the default timeout. A prior 1,024-token run without an explicit thinking level
+ended with `MAX_TOKENS` and no answer. These observations do not establish
+production latency or reliability under the defaults.
 
 ## Product goal and scope
 
@@ -22,7 +62,7 @@ API key or database migration has been chosen.
 - **Identifier (later):** identify user-supplied component images with
   uncertainty and possible alternatives, then retrieve genuine catalog matches.
 
-## Proposed architecture
+## Target architecture including future retrieval and Flutter integration
 
 ```text
 Flutter AI form/results -> AI repository -> authenticated NestJS AI controller
@@ -48,7 +88,7 @@ typed AI response models; replace existing preview content incrementally.
 Reuse `AuthSession` and NestJS guards. Do not expose a provider credential
 or unrestricted prompt/data interface in Flutter.
 
-## Phase AI-01: foundational service
+## AI-01 foundation and deployment guidance
 
 - Agree provider/model and a capped demo budget; verify current official
   API documentation and privacy/data-retention terms at that time.
@@ -67,19 +107,12 @@ or unrestricted prompt/data interface in Flutter.
   clearly disabled in development builds. An interface is complete only
   when it has real behavior and tests.
 
-## Phase AI-02: Advisor
+## Remaining Advisor work
 
-Proposed endpoint `POST /ai/advisor`: validated interests, skill/major,
-timeframe, optional budget/team context and language. Fetch a bounded set of
-public approved projects through existing visibility logic. Ask for a small
-structured list of ideas with title, rationale, difficulty, prerequisites,
-estimated effort, risks and required component types. Attach related projects
-only after the server verifies canonical IDs. Results are suggestions,
-not claims of originality, guaranteed completion or availability.
-
-Acceptance: useful Arabic/English results for representative student inputs;
-no inaccessible project references; handles no matches, invalid input,
-provider failure and retry; selecting one idea can carry it into Planner.
+- **AI-02B** will retrieve bounded public context through existing visibility
+  rules and attach references only after verifying canonical IDs on the server.
+- **AI-02C** will compare grounded and ungrounded recommendations.
+- **AI-02D** will connect Flutter to the endpoint and test the complete flow.
 
 ## Phase AI-03: Planner and data grounding
 

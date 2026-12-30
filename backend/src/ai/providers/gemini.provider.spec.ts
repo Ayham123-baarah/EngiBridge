@@ -16,6 +16,8 @@ describe('GeminiProvider', () => {
     vi.stubEnv('AI_MODEL', 'model-fixture.1');
     vi.stubEnv('AI_MAX_OUTPUT_TOKENS', '512');
     vi.stubEnv('AI_TIMEOUT_MS', '2500');
+    vi.stubEnv('GEMINI_API_KEY', key);
+    vi.stubEnv('GEMINI_THINKING_LEVEL', undefined);
     provider = new GeminiProvider(new AiConfig(), key);
   });
 
@@ -50,6 +52,61 @@ describe('GeminiProvider', () => {
       },
     );
     expect(JSON.stringify(provider)).not.toContain(key);
+  });
+
+  it.each([
+    'MINIMAL',
+    'LOW',
+    'MEDIUM',
+    'HIGH',
+    'XHIGH',
+    ' low ',
+    '',
+    undefined,
+  ])('includes only the configured thinking level (%s)', async (level) => {
+    vi.stubEnv('GEMINI_THINKING_LEVEL', level);
+    const configured = GeminiProvider.fromEnvironment(new AiConfig());
+    http.mockResolvedValueOnce(reply([{ text: 'ok' }]));
+    await expect(configured?.generate('question')).resolves.toBe('ok');
+    const raw = http.mock.calls[0][1]?.body;
+    if (typeof raw !== 'string') throw new Error('Expected JSON request body');
+    const body = JSON.parse(raw) as {
+      generationConfig: unknown;
+    };
+    expect(body.generationConfig).toEqual(
+      level
+        ? {
+            maxOutputTokens: 512,
+            thinkingConfig: { thinkingLevel: level.trim().toUpperCase() },
+          }
+        : { maxOutputTokens: 512 },
+    );
+    expect(http).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps an internal JSON schema alongside the thinking level on generateContent', async () => {
+    vi.stubEnv('GEMINI_THINKING_LEVEL', 'LOW');
+    const configured = GeminiProvider.fromEnvironment(new AiConfig());
+    const jsonSchema = {
+      type: 'object',
+      required: ['answer'],
+      properties: { answer: { type: 'string' } },
+    };
+    const answer = JSON.stringify({ answer: 'ok' });
+    http.mockResolvedValueOnce(reply([{ text: answer }]));
+    await expect(
+      configured?.generate('question', { jsonSchema }),
+    ).resolves.toBe(answer);
+    expect(http).toHaveBeenCalledTimes(1);
+    const raw = http.mock.calls[0][1]?.body;
+    if (typeof raw !== 'string') throw new Error('Expected JSON request body');
+    const body = JSON.parse(raw) as { generationConfig: unknown };
+    expect(body.generationConfig).toEqual({
+      maxOutputTokens: 512,
+      thinkingConfig: { thinkingLevel: 'LOW' },
+      responseMimeType: 'application/json',
+      responseJsonSchema: jsonSchema,
+    });
   });
 
   it.each([400, 401, 403, 429, 500, 503])(

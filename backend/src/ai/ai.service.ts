@@ -2,7 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AiConfig } from './ai.config.js';
 import { AiError } from './ai-errors.js';
 import { AiRateLimit } from './ai-rate-limit.js';
-import { AI_PROVIDER, type AiProvider } from './providers/ai-provider.js';
+import {
+  AI_PROVIDER,
+  type AiProvider,
+  type StructuredResponse,
+} from './providers/ai-provider.js';
 
 @Injectable()
 export class AiService {
@@ -14,7 +18,11 @@ export class AiService {
 
   // Internal only. Future features must derive userId from the verified session
   // and construct prompts server-side from their validated inputs.
-  async generate(userId: string, prompt: string): Promise<string> {
+  async generate(
+    userId: string,
+    prompt: string,
+    response?: StructuredResponse,
+  ): Promise<string> {
     if (!this.config.enabled) throw new AiError('AI_DISABLED');
     const provider = this.provider;
     if (!provider) throw new AiError('AI_UNAVAILABLE');
@@ -28,7 +36,9 @@ export class AiService {
     }
     return this.limits.run(userId, async () => {
       try {
-        const result = await provider.generate(prompt);
+        const result = response
+          ? await provider.generate(prompt, response)
+          : await provider.generate(prompt);
         if (
           typeof result !== 'string' ||
           !result.trim() ||

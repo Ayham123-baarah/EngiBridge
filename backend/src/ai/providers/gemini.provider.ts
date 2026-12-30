@@ -1,6 +1,6 @@
 import { AiError } from '../ai-errors.js';
 import type { AiConfig } from '../ai.config.js';
-import type { AiProvider } from './ai-provider.js';
+import type { AiProvider, StructuredResponse } from './ai-provider.js';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -63,17 +63,32 @@ function extractText(data: unknown): string {
   return result.trim();
 }
 
+const thinkingLevels = ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH', 'XHIGH'] as const;
+
 export class GeminiProvider implements AiProvider {
   readonly #key: string;
+
+  static fromEnvironment(config: AiConfig): GeminiProvider | null {
+    const key = process.env.GEMINI_API_KEY?.trim();
+    if (!key || !/^[\x21-\x7e]+$/.test(key)) return null;
+    const value = process.env.GEMINI_THINKING_LEVEL?.trim().toUpperCase();
+    const level = thinkingLevels.find((item) => item === value);
+    if (value && !level) return null;
+    return new GeminiProvider(config, key, level);
+  }
 
   constructor(
     private readonly config: AiConfig,
     key: string,
+    private readonly thinkingLevel?: (typeof thinkingLevels)[number],
   ) {
     this.#key = key;
   }
 
-  async generate(prompt: string): Promise<string> {
+  async generate(
+    prompt: string,
+    structured?: StructuredResponse,
+  ): Promise<string> {
     const { model, timeoutMs, maxOutputTokens } = this.config;
     const signal = AbortSignal.timeout(timeoutMs);
     try {
@@ -88,7 +103,14 @@ export class GeminiProvider implements AiProvider {
           },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens },
+            generationConfig: {
+              maxOutputTokens,
+              responseMimeType: structured ? 'application/json' : undefined,
+              responseJsonSchema: structured?.jsonSchema,
+              thinkingConfig: this.thinkingLevel
+                ? { thinkingLevel: this.thinkingLevel }
+                : undefined,
+            },
           }),
           signal,
         },
