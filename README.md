@@ -63,14 +63,31 @@ management screen is visible to ADMIN/OWNER after re-login.
 - Public category and component browsing
 - ADMIN/OWNER catalog editing
 - Student Marketplace listings, own submissions, and moderation queue
-- AI feature UI (some services are still placeholders)
-- Engineering Projects module (under development)
+- Engineering Projects: portfolio publishing, moderation, members, resources and interactions
+- Community: posts, comments, reactions, follows, reporting and activity
+- Messaging, notifications and marketplace orders
+- AI feature previews (hidden by default until implemented)
 
 ## Validation and migration
 
 See [admin and catalog migration guide](docs/admin-catalog-migration.md) for
-safe migration, test cases and local database commands. GitHub Actions runs
-Flutter analyzer/tests, NestJS tests/build and PostgreSQL migrations.
+safe migration, test cases and local database commands. The manually dispatched GitHub Actions checks run
+Flutter analyzer/tests, NestJS tests/build and PostgreSQL integration checks.
+
+## Development reference
+
+Start with [AGENTS.md](AGENTS.md) for contributor/agent instructions. These
+documents describe the current baseline, planned work and quality expectations:
+
+- [Project overview](docs/PROJECT_OVERVIEW.md) and [architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md) and [technical decisions](docs/DECISIONS.md)
+- [Testing and verification](docs/TESTING.md) and [design system](docs/DESIGN_SYSTEM.md)
+- [AI architecture proposal](docs/AI_ARCHITECTURE.md) (not yet implemented)
+- [ChatGPT / Codex workspace setup](docs/CHATGPT_WORKSPACE.md)
+
+Use current code, migrations and tests as the source of truth; older detailed
+feature notes may describe historical stages. Keep the reference current as
+implementation lands.
 
 ## Work with a teammate
 

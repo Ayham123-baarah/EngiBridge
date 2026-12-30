@@ -1,5 +1,23 @@
 # EngiBridge design system
 
+## Current development standard (2026-12-30)
+
+Use `lib/design_system/design_tokens.dart`, `engi_theme.dart` and existing
+shared widgets as the current source of truth. The historical phases below
+record earlier UI decisions; not every old feature/status description is
+still current. See [project overview](PROJECT_OVERVIEW.md) and [UX cleanup](ux-cleanup.md).
+
+- Preserve centralized theme, shared spacing/radius/layout tokens, existing
+  page scroll and navigation patterns; do not introduce one-off brand colors.
+- Support Arabic RTL, English, light/dark and narrow/desktop widths using
+  existing localization and theme-aware roles. Bundled fonts are Lora
+  (EngiSerif), Manrope and IBM Plex Sans Arabic; use the existing font/theme conventions.
+- Give each action an understandable, distinct result; omit decorative
+  numbering, filler copy and redundant or inactive controls. Hide unfinished
+  AI previews in normal builds. Retain meaningful loading/empty/error states.
+- Verify actual UI in browser, including long translated text and keyboard
+  interaction. Do not conflate widget tests with a live visual walkthrough.
+
 ## Approved visual direction (November 27, 2026)
 
 Student-selected warm cream `#EBDAB5`, dark brown `#5A2414`, turquoise
