@@ -76,14 +76,13 @@ Flutter analyzer/tests, NestJS tests/build and PostgreSQL integration checks.
 
 ## Development reference
 
-Start with [AGENTS.md](AGENTS.md) for contributor/agent instructions. These
+Start with the [contributor guide](CONTRIBUTING.md). These
 documents describe the current baseline, planned work and quality expectations:
 
 - [Project overview](docs/PROJECT_OVERVIEW.md) and [architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md) and [technical decisions](docs/DECISIONS.md)
 - [Testing and verification](docs/TESTING.md) and [design system](docs/DESIGN_SYSTEM.md)
 - [AI architecture proposal](docs/AI_ARCHITECTURE.md) (not yet implemented)
-- [ChatGPT / Codex workspace setup](docs/CHATGPT_WORKSPACE.md)
 
 Use current code, migrations and tests as the source of truth; older detailed
 feature notes may describe historical stages. Keep the reference current as

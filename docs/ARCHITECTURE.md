@@ -62,8 +62,7 @@ families (verify decorators for individual endpoints):
 | Storage and infrastructure | `prisma/`, `mail/` | Shared services, not a separate frontend |
 
 There is no implemented AI backend module at this baseline.
-Follow [backend guidelines](../backend/AGENTS.md) and existing DTO/service
-patterns. Protected endpoints must validate server-side authentication and
+Follow existing backend DTO and service patterns. Protected endpoints must validate server-side authentication and
 authorization, including account status and email verification where required.
 
 ## Database and data boundaries
