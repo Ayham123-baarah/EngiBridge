@@ -1,6 +1,7 @@
 
 import { Module } from '@nestjs/common';
 import { AdminModule } from './admin/admin.module.js';
+import { AiModule } from './ai/ai.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js';
@@ -14,7 +15,7 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { CommunityModule } from './community/community.module.js';
 
 @Module({
-  imports: [UsersModule, PrismaModule, AuthModule, CatalogModule, MarketplaceModule, AdminModule, MessagingModule, ProjectsModule, CommunityModule],
+  imports: [UsersModule, PrismaModule, AuthModule, CatalogModule, MarketplaceModule, AdminModule, MessagingModule, ProjectsModule, CommunityModule, AiModule],
   controllers: [AppController],
   providers: [AppService],
 })
