@@ -6,7 +6,6 @@ import '../services/home_products.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../design_system/widgets/favorite_button.dart';
-import '../design_system/widgets/engi_quick_view.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key, required this.store, this.onDetails});
@@ -94,11 +93,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicProfileScreen(
             userId: product['sellerId'] as String, onListing: (id) => widget.onDetails?.call('listing:$id'))))
         : null,
-      onQuickView: () => showEngiQuickView(context, name: name, category: category,
-        supplier: supplier, price: product['priceNis'],
-        images: product['resolvedImageUrls'] is List<String>
-          ? product['resolvedImageUrls'] as List<String> : [?cover],
-        description: product['description']?.toString() ?? '', condition: condition,
-        onDetails: details));
+    );
   }
 }

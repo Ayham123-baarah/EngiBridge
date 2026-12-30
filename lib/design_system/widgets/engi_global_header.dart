@@ -46,9 +46,7 @@ class EngiGlobalHeader extends StatelessWidget {
       isDense: true, filled: true,
       fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
       prefixIcon: const Icon(Icons.search, size: 20),
-      suffixIcon: compact ? IconButton(tooltip: 'Submit global search',
-        onPressed: () => onSearch(controller.text), icon: const Icon(Icons.search, size: 18))
-        : Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: Center(widthFactor: 1,
+      suffixIcon: compact ? null : Padding(padding: const EdgeInsetsDirectional.only(end: 10), child: Center(widthFactor: 1,
             child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
               borderRadius: BorderRadius.circular(5)), child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -116,7 +114,7 @@ class EngiGlobalHeader extends StatelessWidget {
         side: BorderSide(color: theme.colorScheme.outlineVariant)),
       onSelected: onAccount,
       itemBuilder: (_) => [
-        PopupMenuItem<GlobalAccountAction>(value: GlobalAccountAction.profile, height: 76, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+        PopupMenuItem<GlobalAccountAction>(enabled: false, height: 76, padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
           ProfileAvatar(name: name, url: avatarUrl, radius: 24),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,8 +125,6 @@ class EngiGlobalHeader extends StatelessWidget {
                 Text('@$username', textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall),
             ])),
-          const SizedBox(width: 6),
-          Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.onSurfaceVariant),
         ])),
         const PopupMenuDivider(height: 9),
         _menuItem(GlobalAccountAction.profile, Icons.person_outline, 'My profile'),
@@ -136,7 +132,7 @@ class EngiGlobalHeader extends StatelessWidget {
         _menuItem(GlobalAccountAction.projects, Icons.folder_open_outlined, 'My projects'),
         _menuItem(GlobalAccountAction.favorites, Icons.favorite_border, 'Favorites'),
         const PopupMenuDivider(height: 9),
-        _menuItem(GlobalAccountAction.settings, Icons.settings_outlined, 'Settings & privacy'),
+        _menuItem(GlobalAccountAction.settings, Icons.settings_outlined, 'Preferences'),
         _menuItem(GlobalAccountAction.security, Icons.lock_outline, 'Security'),
         if (admin) ...[
           _menuItem(GlobalAccountAction.administration, Icons.admin_panel_settings_outlined, 'Administration'),

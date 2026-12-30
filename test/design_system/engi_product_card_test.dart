@@ -71,27 +71,26 @@ void main() {
     expect(EngiProductCard.formatPrice(null), 'Price unavailable');
   });
 
-  testWidgets('source label and independent seller and preview actions', (tester) async {
+  testWidgets('source label, separate seller and one details destination', (tester) async {
     var details = 0;
     var seller = 0;
-    var preview = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
       child: SizedBox(width: 300, height: 286, child: EngiProductCard(
         name: 'Arduino', category: 'Boards', supplier: 'Student A',
         price: 40, imageUrl: null, marketplace: true, reserveTitleSpace: true,
         isStudentListing: true, condition: 'Used',
         onDetails: () => details++, onSeller: () => seller++,
-        onQuickView: () => preview++,
       )),
     ))));
     expect(find.text('Student listing'), findsOneWidget);
     await tester.tap(find.text('Student A · Used'));
-    await tester.tap(find.byTooltip('Quick view'));
+    expect(find.byTooltip('Quick view'), findsNothing);
     expect(seller, 1);
-    expect(preview, 1);
     expect(details, 0);
     await tester.tap(find.text('Arduino'));
     expect(details, 1);
+    await tester.tap(find.text('Details'));
+    expect(details, 2);
     expect(tester.takeException(), isNull);
   });
 
@@ -102,7 +101,7 @@ void main() {
           name: 'Arduino Uno R4 WiFi', category: 'Microcontrollers & Boards',
           supplier: 'Student A', price: 50, imageUrl: null,
           marketplace: true, reserveTitleSpace: true, isStudentListing: true,
-          onDetails: () {}, onQuickView: () {},
+          onDetails: () {},
         ),
       )))));
     expect(tester.getSize(find.byKey(const ValueKey('browse-card-media'))).height,

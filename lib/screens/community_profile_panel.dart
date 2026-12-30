@@ -124,7 +124,6 @@ class _CommunityProfilePanelState extends State<CommunityProfilePanel> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () async { await openCommunityView(context,postId:post['id'] as String); if (mounted) await _load(); },
         )),
-        if (_preview.isNotEmpty) TextButton(onPressed:_posts,child:Text(_label(context,'View all posts','عرض جميع المنشورات'))),
       ])));
   }
 }

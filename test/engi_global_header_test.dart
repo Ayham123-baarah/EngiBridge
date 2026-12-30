@@ -54,6 +54,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Administration'), findsNothing);
     expect(find.text('My profile'), findsOneWidget);
+    final items = tester.widgetList<PopupMenuItem<GlobalAccountAction>>(find.byType(PopupMenuItem<GlobalAccountAction>));
+    expect(items.where((item) => item.enabled && item.value == GlobalAccountAction.profile), hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
     unread.dispose();

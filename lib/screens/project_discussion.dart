@@ -375,7 +375,7 @@ class _ProjectDiscussionState extends State<ProjectDiscussion> {
           Expanded(child: Text(_tr(context, 'Project discussion ($_totalCount)', 'مناقشة المشروع ($_totalCount)'),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily:'EngiSerif',
               fontWeight:FontWeight.w700,color:Theme.of(context).colorScheme.primary))),
-          IconButton(tooltip: context.tr('Retry'), onPressed: _focusing || _loading || _busy ? null : () => _load(reset: true),
+          if (!_failed) IconButton(tooltip: context.tr('Refresh'), onPressed: _focusing || _loading || _busy ? null : () => _load(reset: true),
             icon: const Icon(Icons.refresh)),
         ]),
         if (_loading || _focusing) const LinearProgressIndicator(minHeight: 2),

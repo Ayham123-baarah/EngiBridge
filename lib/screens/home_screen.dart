@@ -1,4 +1,5 @@
 import '../l10n/engi_localization.dart';
+import '../config/feature_flags.dart';
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
 import '../design_system/widgets/engi_loading_cards.dart';
@@ -9,7 +10,6 @@ import '../design_system/design_tokens.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../services/favorites_store.dart';
 import '../design_system/widgets/engi_recent_products_slider.dart';
-import '../design_system/widgets/engi_quick_view.dart';
 import 'public_profile_screen.dart';
 import '../design_system/widgets/engi_hero_slider.dart';
 import '../design_system/widgets/engi_carousel_clock.dart';
@@ -92,8 +92,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final supplier = product['supplierName']?.toString() ?? '';
     final condition = product['itemCondition']?.toString();
     final cover = product['resolvedImageUrl'] as String?;
-    final images = product['resolvedImageUrls'] is List<String>
-      ? product['resolvedImageUrls'] as List<String> : [?cover];
     void details() => widget.onProductDetails('${product['id']}');
     return EngiProductCard(
       key: ValueKey(product['id']), name: name, category: category,
@@ -110,10 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
             if (mounted) widget.onProductDetails('listing:$id');
           },
         ))) : null,
-      onQuickView: () => showEngiQuickView(context, name: name,
-        category: category, supplier: supplier, price: product['priceNis'],
-        images: images, description: product['description']?.toString() ?? '',
-        condition: condition, onDetails: details),
       onDetails: details,
     );
   }
@@ -173,8 +167,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       favorites: widget.favorites, projectFavorites: widget.projectFavorites,
                       onSavedChanged: widget.onProjectSavedChanged,
                       refreshVersion: widget.projectRevision, active: widget.active)),
-                    const SizedBox(height: 36),
-                    EngiHomeAiTools(onOpen: widget.onAiTool),
+                    if (aiToolsPreviewEnabled) ...[
+                      const SizedBox(height: 36),
+                      EngiHomeAiTools(onOpen: widget.onAiTool),
+                    ],
                   ],
                 );
               },

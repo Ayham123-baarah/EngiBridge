@@ -18,7 +18,6 @@ import 'messages_screen.dart';
 import '../design_system/widgets/engi_product_card.dart';
 import '../services/favorites_store.dart';
 import '../services/project_favorites_store.dart';
-import '../design_system/widgets/engi_quick_view.dart';
 import '../design_system/widgets/engi_product_details.dart';
 import '../design_system/widgets/listing_photo_gallery.dart';
 import '../design_system/widgets/favorite_button.dart';
@@ -485,8 +484,6 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     final supplier = product['supplier_name']?.toString() ?? '';
     final cover = product['image_url']?.toString();
     final condition = product['item_condition']?.toString();
-    final images = product['listing_images'] is List<String>
-      ? product['listing_images'] as List<String> : [?cover];
     final seller = product['seller_id'];
     void details() {
       if (mounted) _openDetails(product);
@@ -513,10 +510,6 @@ class ComponentsScreenState extends State<ComponentsScreen> {
             }
           },
         ))) : null,
-      onQuickView: () => showEngiQuickView(context, name: name,
-        category: category, supplier: supplier, price: product['price_nis'],
-        images: images, description: product['description']?.toString() ?? '',
-        condition: condition, onDetails: details),
       onDetails: details,
     );
   }
@@ -608,7 +601,7 @@ class ComponentsScreenState extends State<ComponentsScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       EngiBrowseHeading(compact: true, eyebrow: contextual ? '' : 'ENGINEERING MARKETPLACE', title: 'Marketplace',
         subtitle: 'Find, buy, and share engineering components.',
-        actions: EngiBrowseAction(useAccent: true, label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
+        actions: _orderSales != null ? null : EngiBrowseAction(useAccent: true, label: 'Sell a component', onPressed: () => _manageMyListings(create: true))),
       const SizedBox(height: 12),
       if (contextual) tabs else LayoutBuilder(builder: (context, area) => area.maxWidth >= 960
         ? Row(children: [

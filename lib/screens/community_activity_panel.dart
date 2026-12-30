@@ -59,6 +59,12 @@ class CommunityActivityTile extends StatelessWidget {
     final author = rawAuthor is Map ? ChatParticipant.fromJson(Map<String,dynamic>.from(rawAuthor)) : null;
     final date = DateTime.tryParse(item['createdAt'] as String? ?? '')?.toLocal();
     final unread = item['unread'] == true;
+    final hasTarget = onOpen != null
+      ? item['projectId'] is String || item['listingId'] is String ||
+        item['orderId'] is String || item['postId'] is String ||
+        item['conversationId'] is String || (item['kind'] == 'FOLLOW' && author != null)
+      : item['postId'] is String || author != null;
+    final actionable = hasTarget || (unread && onOpen != null);
     final icon = switch(item['kind']) {
       'REACTION' || 'PROJECT_LIKE' || 'PROJECT_COMMENT_LIKE' || 'COMMENT_LIKE' => Icons.favorite,
       'TEAM_INVITATION' => Icons.group_add_outlined, 'NEW_MESSAGE' => Icons.chat_bubble_outline,
@@ -87,8 +93,8 @@ class CommunityActivityTile extends StatelessWidget {
           if ((item['preview'] as String? ?? '').isNotEmpty) Text(item['preview'] as String,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.onSurfaceVariant)),
           if (date != null) Text(notificationAge(date,DateTime.now(),arabic:context.isArabic),style:theme.textTheme.bodySmall?.copyWith(color:theme.colorScheme.secondary)),
         ]),
-        trailing:unread ? Icon(Icons.circle,size:9,color:theme.colorScheme.secondary) : const Icon(Icons.chevron_right),
-        onTap:() async {
+        trailing:unread ? Icon(Icons.circle,size:9,color:theme.colorScheme.secondary) : hasTarget ? const Icon(Icons.chevron_right) : null,
+        onTap:actionable ? () async {
           if (onOpen != null) {
             await onOpen!(item);
             return;
@@ -100,6 +106,6 @@ class CommunityActivityTile extends StatelessWidget {
             await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId:author.id)));
           }
           if (context.mounted) onReturned?.call();
-        }));
+        } : null));
   }
 }

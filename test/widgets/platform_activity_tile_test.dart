@@ -16,4 +16,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened?['projectId'],'p');
   });
+  testWidgets('read informational notification does not pretend to navigate', (tester) async {
+    var opens = 0;
+    Widget tile(bool unread) => MaterialApp(home: Scaffold(body: CommunityActivityTile(
+      item: {'id':'report:1', 'kind':'REPORT_DISMISSED', 'unread':unread},
+      onOpen: (_) async { opens++; },
+    )));
+    await tester.pumpWidget(tile(true));
+    await tester.tap(find.text('Your report was dismissed'));
+    expect(opens, 1);
+    await tester.pumpWidget(tile(false));
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(tester.widget<ListTile>(find.byType(ListTile)).onTap, isNull);
+  });
 }

@@ -349,9 +349,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               padding: EdgeInsets.zero, iconSize: 18, enabled: !_mutating,
               tooltip: context.tr('Manage listing'), icon: const Icon(Icons.more_horiz),
               onSelected: (action) {
-                if (action == 'preview') {
-                  _previewListing(listing);
-                } else if (action == 'edit') {
+                if (action == 'edit') {
                   _edit(listing);
                 } else if (action == 'stock') {
                   _updateStock(listing);
@@ -362,7 +360,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'preview', child: EngiText('Preview listing')),
                 if (listing.availability == 'available')
                   const PopupMenuItem(value: 'edit', child: EngiText('Edit')),
                 if (listing.status == 'approved')
@@ -572,12 +569,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                           Text(context.isArabic ? 'عدد الإعلانات: ${visible.length}' : '${visible.length} ${visible.length == 1 ? 'listing' : 'listings'} shown',
                             style: theme.textTheme.bodySmall),
                       ]),
-                      if (widget.compactWorkspace) PopupMenuButton<String>(
-                        tooltip: 'Listing actions',
-                        onSelected: (_) => setState(_reload),
-                        itemBuilder: (_) => [PopupMenuItem(value: 'refresh', enabled: !refreshing,
-                          child: const EngiText('Refresh listings'))],
-                        icon: const Icon(Icons.more_horiz),
+                      if (widget.compactWorkspace) IconButton(
+                        tooltip: context.tr('Refresh listings'),
+                        onPressed: refreshing ? null : () => setState(_reload),
+                        icon: const Icon(Icons.refresh),
                       ) else Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(width: 176, child: EngiBrowseSelect<String>(
                           label: 'Status', value: _filter,
@@ -1062,9 +1057,6 @@ class _CreateListingPageState extends State<CreateListingPage> {
               onPressed: _saving || _picking ? null : () => _removePhoto(i), icon: const Icon(Icons.delete_outline)),
           ]),
         ])),
-      if (_ordered.length < 5) for (var i = _ordered.length; i < 5; i++)
-        SizedBox(width: 64, height: 64, child: OutlinedButton(onPressed: _saving || _picking ? null : _pickPhotos,
-          style: OutlinedButton.styleFrom(padding: EdgeInsets.zero), child: const Icon(Icons.add_photo_alternate_outlined))),
     ]),
     if (_photoError != null) EngiText(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
     const SizedBox(height: 12),

@@ -5,32 +5,24 @@ import '../design_system/widgets/engi_product_card.dart';
 import '../models/profile_identity.dart';
 import '../services/auth_session.dart';
 import '../services/favorites_store.dart';
-import '../design_system/widgets/engi_quick_view.dart';
-import '../design_system/widgets/engi_hover.dart';
 
 class ProfilePortfolioStats extends StatelessWidget {
-  const ProfilePortfolioStats({super.key, required this.projectCount, required this.listingCount,
-    this.onProjects, this.onListings});
+  const ProfilePortfolioStats({super.key, required this.projectCount, required this.listingCount});
   final int? projectCount;
   final int listingCount;
-  final VoidCallback? onProjects, onListings;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget metric(IconData icon, String label, int? count, VoidCallback? onTap) => EngiHover(
-      scale: 1.025, scrollAware: true,
-      child: Material(type: MaterialType.transparency, child: InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(8),
-        mouseCursor: onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
-        child: Padding(padding: const EdgeInsets.all(4), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Widget metric(IconData icon, String label, int? count) => Padding(
+      padding: const EdgeInsets.all(4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, size: 22, color: EngiColors.accentDark),
         const SizedBox(height: 6),
         Text(count?.toString() ?? '—', style: theme.textTheme.headlineSmall?.copyWith(
           fontWeight: FontWeight.w700, color: EngiColors.primary)),
         Text(label, style: theme.textTheme.bodySmall),
-      ])))));
+      ]));
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -38,9 +30,9 @@ class ProfilePortfolioStats extends StatelessWidget {
         border: Border.all(color: theme.colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(EngiRadius.lg)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: metric(Icons.folder_outlined, 'Published projects', projectCount, onProjects)),
+        Expanded(child: metric(Icons.folder_outlined, 'Published projects', projectCount)),
         const SizedBox(width: 12),
-        Expanded(child: metric(Icons.storefront_outlined, 'Available listings', listingCount, onListings)),
+        Expanded(child: metric(Icons.storefront_outlined, 'Available listings', listingCount)),
       ]),
     );
   }
@@ -94,13 +86,6 @@ class ProfilePortfolioListings extends StatelessWidget {
               supplier: profile.name, price: item['priceIls'], imageUrl: photos[item['id']]?.firstOrNull,
               sellerAvatarUrl: profile.avatarUrl,
               favorites: favorites, favoriteKey: 'listing:${item['id']}',
-              onQuickView: () => showEngiQuickView(context,
-                name: item['title']?.toString() ?? 'Component',
-                category: item['categoryName']?.toString() ?? 'Student listing',
-                supplier: profile.name, price: item['priceIls'],
-                images: photos[item['id']] ?? const [], description: item['description']?.toString() ?? '',
-                condition: item['itemCondition']?.toString(),
-                onDetails: () => onOpen(item['id'].toString())),
               marketplace: true, isStudentListing: true,
               condition: item['itemCondition']?.toString(),
               onDetails: () => onOpen(item['id'].toString()),

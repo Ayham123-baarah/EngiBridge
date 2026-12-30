@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../config/feature_flags.dart';
 import '../design_tokens.dart';
 import 'engi_brand.dart';
 import 'engi_hero_art.dart';
@@ -67,7 +68,8 @@ class _HomePreview extends StatelessWidget {
                 (Icons.home_outlined, 'Home'),
                 (Icons.storefront_outlined, 'Marketplace'),
                 (Icons.folder_outlined, 'Projects'),
-                (Icons.build_outlined, 'AI Tools'),
+                (Icons.groups_outlined, 'Community'),
+                if (aiToolsPreviewEnabled) (Icons.build_outlined, 'AI Tools'),
               ]) Padding(padding: const EdgeInsets.only(bottom: 8),
                 child: DecoratedBox(decoration: BoxDecoration(
                   color: label == 'Home' ? EngiColors.accent : Colors.transparent,

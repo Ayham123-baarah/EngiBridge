@@ -264,7 +264,8 @@ class AdminDashboardOverview extends StatelessWidget {
 
   Widget _quick(BuildContext context, double width) {
     final theme = Theme.of(context);
-    final n = width >= 560 ? 4 : width >= 260 ? 2 : 1;
+    final capacity = width >= 560 ? 4 : width >= 260 ? 2 : 1;
+    final n = actions.length.clamp(1, capacity);
     final w = (width - (n-1)*8)/n;
     return _surface(context, Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _title(context, 'Quick actions', Icons.rocket_launch_outlined, subtitle: 'Common administrative tasks, just a click away.',

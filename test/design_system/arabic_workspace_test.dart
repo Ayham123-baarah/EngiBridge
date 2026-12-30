@@ -14,7 +14,7 @@ Widget _app(Widget screen, String language) => MaterialApp(
 
 void main() {
   testWidgets('community displays Arabic labels and RTL layout', (tester) async {
-    final screen = CommunityScreen(onFindPeople: () {}, onProjects: () {});
+    final screen = CommunityScreen(onFindPeople: () {});
     await tester.pumpWidget(_app(screen, 'ar'));
     await tester.pumpAndSettle();
     expect(find.text('المجتمع'), findsOneWidget);
@@ -32,7 +32,7 @@ void main() {
     testWidgets('community uses one feed and no duplicate search at $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width,900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {},onProjects: () {}),'en'));
+      await tester.pumpWidget(_app(CommunityScreen(onFindPeople: () {}),'en'));
       await tester.pumpAndSettle();
       expect(find.text('Community'),findsOneWidget);
       expect(find.text('Explore the network'),findsNothing);

@@ -45,13 +45,7 @@ void main() {
         matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: true);
       await tester.pumpAndSettle();
-      checkLayout('AI TOOLS', 'Engineer smarter.');
-      await tester.tap(find.text('Explore AI tools'));
-      expect(selected, 3);
-      expect(find.descendant(of: find.byType(EngiHeroSlider),
-        matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
-      await swipe(tester, forward: true);
-      await tester.pumpAndSettle();
+      expect(find.text('Explore AI tools'), findsNothing);
       expect(find.text('Explore community'), findsOneWidget);
       checkLayout('COMMUNITY', 'Connect. Create. Collaborate.');
       expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
@@ -61,7 +55,13 @@ void main() {
         matching: find.byType(ShaderMask)), width >= 720 ? findsOneWidget : findsNothing);
       await swipe(tester, forward: false);
       await tester.pumpAndSettle();
-      expect(find.text('Explore AI tools'), findsOneWidget);
+      expect(find.text('Browse projects'), findsOneWidget);
+      await swipe(tester, forward: true);
+      await tester.pumpAndSettle();
+      await swipe(tester, forward: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Explore marketplace'), findsOneWidget);
+      expect(find.text('Explore AI tools'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
@@ -77,7 +77,8 @@ void main() {
     expect(find.byType(IconButton), findsNothing);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    expect(find.text('Explore AI tools'), findsOneWidget);
+    expect(find.text('Explore community'), findsOneWidget);
+    expect(find.text('Explore AI tools'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

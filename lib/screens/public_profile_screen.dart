@@ -46,6 +46,30 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool _chatMinimized = false, _chatExpanded = false;
   int _chatRequest = 0;
   bool _refreshing = false;
+  Future<bool>? _contactAvailability;
+  AuthUser? _contactViewer;
+
+  Future<bool> _canContact() async {
+    final viewer = _session.user;
+    if (viewer == null || viewer.id == widget.userId) return false;
+    try {
+      final result = await _session.authorizedRequest('GET', '/profiles/${widget.userId}/contact');
+      final number = result['whatsappNumber'];
+      return mounted && identical(viewer, _session.user) && number is String &&
+        RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(number);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _sellerContactAvailability() {
+    final viewer = _session.user;
+    if (!identical(_contactViewer, viewer)) {
+      _contactViewer = viewer;
+      _contactAvailability = null;
+    }
+    return _contactAvailability ??= _canContact();
+  }
 
   Future<void> _refreshListings() async {
     if (_refreshing) return;
@@ -89,6 +113,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           final profile = refreshed;
           if (profile != null && identical(viewer, _session.user)) {
             _profile = Future<ProfileIdentity>.value(profile);
+            _contactAvailability = null;
           }
         });
       }
@@ -113,12 +138,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   }
 
   Future<void> _contact() async {
-    if (_contacting) return;
+    final viewer = _session.user;
+    if (_contacting || viewer == null || viewer.id == widget.userId) return;
     setState(() => _contacting = true);
     try {
       final path = '/profiles/${widget.userId}/contact';
       final result = await _session.authorizedRequest('GET', path);
-      if (!mounted) return;
+      if (!mounted || !identical(viewer, _session.user)) return;
       final number = result['whatsappNumber'];
       if (number is! String || !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(number)) {
         throw const AuthApiException('This seller has not shared a WhatsApp number.');
@@ -129,9 +155,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const EngiText('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const EngiText('Continue'))],
       ));
-      if (!mounted || confirmed != true) return;
+      if (!mounted || !identical(viewer, _session.user) || confirmed != true) return;
       final latest = await _session.authorizedRequest('GET', path);
-      if (!mounted) return;
+      if (!mounted || !identical(viewer, _session.user)) return;
       if (latest['whatsappNumber'] != number) throw const AuthApiException('Contact settings changed.');
       if (!await launchUrl(Uri.https('wa.me', '/${number.substring(1)}'), mode: LaunchMode.externalApplication)) {
         throw const AuthApiException('Could not open WhatsApp.');
@@ -165,10 +191,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             repository: widget.projectsRepository,
             favorites: widget.favorites, projectFavorites: widget.projectFavorites,
             onSavedChanged: widget.onSavedChanged,
-            headerBuilder: (count, selectTab) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ProfileIdentityHeader(
+            headerBuilder: (count) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ProfileIdentityHeader(
               name: p.name, identity: p,
-              portfolioStats: ProfilePortfolioStats(projectCount: count, listingCount: p.listings.length,
-                onProjects: () => selectTab(0), onListings: () => selectTab(1)),
+              portfolioStats: ProfilePortfolioStats(projectCount: count, listingCount: p.listings.length),
               actions: [
                 if (p.githubUsername.isNotEmpty) OutlinedButton.icon(icon: const Icon(Icons.code),
                   label: const Text('GitHub'), onPressed: () async {
@@ -178,8 +203,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   FilledButton.icon(onPressed: _openingChat ? null : _message,
                     icon: const Icon(Icons.chat_bubble_outline), label: const EngiText('Send message')),
                 if (p.id != _session.user?.id && p.listings.isNotEmpty)
-                  OutlinedButton.icon(onPressed: _contacting ? null : _contact, icon: const Icon(Icons.chat_outlined),
-                    label: const EngiText('Contact via WhatsApp')),
+                  FutureBuilder<bool>(
+                    future: _sellerContactAvailability(),
+                    builder: (context, snapshot) => snapshot.connectionState == ConnectionState.done && snapshot.data == true
+                      ? OutlinedButton.icon(onPressed: _contacting ? null : _contact,
+                          icon: const Icon(Icons.chat_outlined), label: const EngiText('Contact via WhatsApp'))
+                      : const SizedBox.shrink(),
+                  ),
               ]),
               const SizedBox(height: 12), CommunityProfilePanel(key: ValueKey(p.id), userId: p.id, session: _session),
             ]),

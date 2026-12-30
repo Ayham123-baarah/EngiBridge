@@ -41,7 +41,7 @@ class _Feed extends CommunityRepository {
   }
 }
 Widget _screen(_Feed repository,{bool saved=false,bool liked=false,VoidCallback? onFindPeople}) => MaterialApp(home:Scaffold(body:CommunityScreen(
-  repository:repository,onFindPeople:onFindPeople,onProjects:null,savedOnly:saved,likedOnly:liked)));
+  repository:repository,onFindPeople:onFindPeople,savedOnly:saved,likedOnly:liked)));
 
 void main() {
   testWidgets('opening a comment notification expands the post discussion',(tester) async {
@@ -49,7 +49,7 @@ void main() {
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final repo=_Feed();
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:CommunityScreen(
-      repository:repo,onFindPeople:null,onProjects:null,postId:'post-1',focusCommentId:'comment-1'))));
+      repository:repo,onFindPeople:null,postId:'post-1',focusCommentId:'comment-1'))));
     await tester.pumpAndSettle();
     expect(find.text('Thread test comment'),findsOneWidget);
     expect(repo.commentRequests,1);

@@ -909,7 +909,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       AdminMetric('Total users',_users.length,Icons.people_outline,()=>_openUsers('All statuses'),seriesKey:'users'),
       AdminMetric('Catalog components',_components.length,Icons.memory,()=>_navigate(2),seriesKey:'components'),
       AdminMetric('Categories',_categories.length,Icons.category_outlined,()=>_navigate(3)),
-      AdminMetric('Pending listing reviews',_pendingListings.length,Icons.fact_check_outlined,()=>_navigate(5),attention:true),
+      AdminMetric('Total orders',_count('orders'),Icons.shopping_bag_outlined,()=>_navigate(10)),
       AdminMetric('Active accounts',_users.where((u)=>u['status']=='ACTIVE').length,Icons.people_outline,()=>_openUsers('ACTIVE')),
       AdminMetric('Suspended accounts',_users.where((u)=>u['status']=='SUSPENDED').length,Icons.person_off_outlined,()=>_openUsers('SUSPENDED'),attention:true),
     ];
@@ -919,12 +919,7 @@ class _NestAdministrationScreenState extends State<NestAdministrationScreen> {
       AdminTask('Reported content',_count('reports'),Icons.flag_outlined,()=>_navigate(7)),
     ];
     final actions = <AdminAction>[
-      AdminAction('Review listings','Review pending listings',Icons.fact_check_outlined,()=>_navigate(5)),
-      AdminAction('Review projects','Review hardware projects',Icons.precision_manufacturing_outlined,()=>_navigate(8)),
-      AdminAction('Manage users','Manage user accounts',Icons.people_outline,()=>_navigate(1)),
-      AdminAction('Manage categories','Organize categories',Icons.category_outlined,()=>_navigate(3)),
       AdminAction('Add component','Add a catalog component',Icons.add_box_outlined,()=>_editComponent()),
-      AdminAction('Reports Center','Review content reports',Icons.flag_outlined,()=>_navigate(7)),
     ];
     final activity = <AdminActivity>[
       for(final row in _audit.take(8))

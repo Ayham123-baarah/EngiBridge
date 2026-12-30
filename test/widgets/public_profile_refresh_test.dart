@@ -19,6 +19,26 @@ class _Session extends AuthSession {
   bool get isAuthenticated => true;
 }
 
+class _VisitorSession extends _Session {
+  _VisitorSession(this.number);
+  final String? number;
+  int contactRequests = 0;
+  @override
+  AuthUser? get user => const AuthUser(id: 'visitor', name: 'Visitor',
+    email: 'visitor@example.com', role: 'USER');
+
+  @override
+  Future<Map<String, dynamic>> authorizedRequest(String method, String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    if (path == '/profiles/member/contact') {
+      contactRequests++;
+      return {'whatsappNumber': number};
+    }
+    return {'items': [], 'posts': 0, 'followers': 0, 'following': 0};
+  }
+}
+
 const _initial = ProfileIdentity(id: 'member', name: 'Engineer', listings: [
   {'id': 'l1', 'title': 'Motor driver', 'priceIls': 50},
 ]);
@@ -59,6 +79,24 @@ class _Resources extends HardwareProjectsRepository {
 }
 
 void main() {
+  for (final shared in [false, true]) {
+    testWidgets('public profile WhatsApp button follows contact availability: $shared', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1100, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final session = _VisitorSession(shared ? '+970599123456' : null);
+      addTearDown(session.dispose);
+      await tester.pumpWidget(MaterialApp(home: PublicProfileScreen(
+        userId: 'member', session:session, repository:_Profiles(),
+        projectsRepository:_Projects(),
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('Send message'), findsOneWidget);
+      expect(find.text('Contact via WhatsApp'), shared ? findsOneWidget : findsNothing);
+      expect(session.contactRequests, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('refresh updates real public profile listings without throwing or resetting tabs', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));

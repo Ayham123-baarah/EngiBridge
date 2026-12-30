@@ -61,9 +61,9 @@ void main() {
       expect(repo.requests, 1);
       await tester.tap(find.widgetWithText(ListTile, 'Overview'));
       await tester.pumpAndSettle();
-      final shortcut = find.widgetWithText(ListTile, 'Manage your own projects and shared projects');
-      await tester.ensureVisible(shortcut);
-      await tester.tap(shortcut);
+      expect(find.text('Your workspace'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'My projects'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ListTile, 'My projects'));
       await tester.pumpAndSettle();
       expect(find.text('My profile'), findsOneWidget);
       expect(find.text('Shared CNC'), findsOneWidget);
@@ -85,8 +85,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Test member'), findsNWidgets(2));
       expect(find.text('Published'), findsOneWidget);
-      await tester.ensureVisible(find.text('Manage listings'));
-      await tester.tap(find.text('Manage listings'));
+      expect(find.text('Manage listings'), findsNothing);
+      final listings = find.text('My listings');
+      expect(listings, findsOneWidget);
+      await tester.ensureVisible(listings);
+      await tester.tap(listings);
       await tester.pumpAndSettle();
       expect(find.text('Test motor'), findsOneWidget);
       expect(tester.takeException(), isNull);

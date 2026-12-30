@@ -18,7 +18,7 @@ class ProfilePublishedProjects extends StatefulWidget {
   final String ownerId;
   final HardwareProjectsRepository repository;
   final ValueChanged<HardwareProject>? onOpen;
-  final Widget Function(int? projectCount, ValueChanged<int> selectTab)? headerBuilder;
+  final Widget Function(int? projectCount)? headerBuilder;
   final FavoritesStore? favorites;
   final ProjectFavoritesStore? projectFavorites;
   final VoidCallback? onSavedChanged;
@@ -154,7 +154,7 @@ class _ProfilePublishedProjectsState extends State<ProfilePublishedProjects> {
     final listings = widget.listings;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.headerBuilder != null) ...[
-        widget.headerBuilder!(_total, _selectTab), const SizedBox(height: 24),
+        widget.headerBuilder!(_total), const SizedBox(height: 24),
       ],
       if (listings != null) ...[
         EngiBrowseTabs(selectedIndex: _tab, items: [

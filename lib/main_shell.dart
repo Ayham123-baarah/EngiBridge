@@ -1,4 +1,5 @@
 import 'services/sound_service.dart';
+import 'config/feature_flags.dart';
 import 'l10n/engi_localization.dart';
 import 'dart:async';
 
@@ -67,7 +68,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   ];
 
   // Presentation order is independent of the stable page IDs used by Home.
-  static const _navigationOrder = [0, 2, 1, 7, 3];
+  static const _navigationOrder = [0, 2, 1, 7, if (aiToolsPreviewEnabled) 3];
   static const _icons = <IconData>[
     Icons.home_outlined,
     Icons.folder_open_outlined,
@@ -399,6 +400,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void changePage(int index) {
+    if (index == 3 && !aiToolsPreviewEnabled) return;
     if (index == 5) { _showMessenger(); return; }
     if (index == 6) { unawaited(_quickNotifications()); return; }
     if (index == currentIndex && index != 3 && _projectDetail == null) return;
@@ -420,6 +422,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _openAiTool(AiToolsView view) {
+    if (!aiToolsPreviewEnabled) return;
     _toolsSearch.controller.clear();
     _toolsQuery.value = '';
     setState(() {
@@ -828,7 +831,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         onOpenConversation: _openNotificationChat, unreadCount: _unread, communityUnread: _communityUnread,
         onCommunityReadChanged: () => unawaited(_communityUnread.refresh()),
         onProjectInvitationsChanged: _projectsChanged,onOpenActivity:_openActivity),
-      7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()), onProjects: _browseProjects,
+      7 => CommunityScreen(onFindPeople: () => unawaited(_findPeople()),
         onOpenProfile: (id) => unawaited(_openMemberProfile(id)), avatarUrl: _identity?.avatarUrl,
         onOpenReference: (kind, id) async {
           if (kind == 'PROJECT') {

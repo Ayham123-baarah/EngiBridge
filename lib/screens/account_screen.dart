@@ -135,7 +135,7 @@ class _AccountScreenState extends State<AccountScreen> {
       return SingleChildScrollView(scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Row(children: [
-          for (final item in _sections)
+          for (final item in _sections.where((item) => item.$1 != AccountSection.favorites || widget.favorites != null))
             Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(
               avatar: Icon(item.$2, size: 18),
               label: EngiText(item.$3), selected: _section == item.$1,
@@ -146,7 +146,7 @@ class _AccountScreenState extends State<AccountScreen> {
     return _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const Padding(padding: EdgeInsets.only(bottom: 12),
         child: EngiText('MY WORKSPACE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .7))),
-      for (final item in _sections)
+      for (final item in _sections.where((item) => item.$1 != AccountSection.favorites || widget.favorites != null))
         Padding(padding: const EdgeInsets.only(bottom: 4), child: Material(
           color: _section == item.$1 ? EngiColors.accent.withValues(alpha: .15) : Colors.transparent,
           borderRadius: BorderRadius.circular(EngiRadius.md),
@@ -161,11 +161,6 @@ class _AccountScreenState extends State<AccountScreen> {
             onTap: () => _select(item.$1),
           ),
         )),
-      const Divider(),
-      ListTile(dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
-        title: EngiText('Sign out', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        onTap: widget.onSignOut),
     ]));
   }
 
@@ -181,10 +176,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget _overview(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     _identity(context),
     const SizedBox(height: 24),
-    Row(children: [
-      Expanded(child: EngiText('Marketplace activity', style: _heading(context))),
-      TextButton(onPressed: () => _select(AccountSection.listings), child: const EngiText('Manage listings')),
-    ]),
+    EngiText('Marketplace activity', style: _heading(context)),
     const SizedBox(height: 10),
     FutureBuilder<List<MarketplaceListing>>(future: _listings, builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
@@ -222,22 +214,6 @@ class _AccountScreenState extends State<AccountScreen> {
       SelectableText(widget.email.isEmpty ? 'Unavailable' : widget.email),
       const SizedBox(height: 6),
       const EngiText('Only visible in your private account.'),
-    ])),
-    const SizedBox(height: 24),
-    EngiText('Your workspace', style: _heading(context)),
-    const SizedBox(height: 10),
-    _panel(Column(children: [
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.inventory_2_outlined),
-        title: const EngiText('My listings'), subtitle: const EngiText('Manage the components you sell'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.listings)),
-      const Divider(),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.folder_open_outlined),
-        title: const EngiText('My projects'), subtitle: const EngiText('Manage your own projects and shared projects'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.projects)),
-      const Divider(),
-      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.forum_outlined),
-        title: const EngiText('My posts'), subtitle: const EngiText('Manage your community contributions'),
-        trailing: const Icon(Icons.chevron_right), onTap: () => _select(AccountSection.posts)),
     ])),
   ]);
 

@@ -93,9 +93,9 @@ const _arabic = <String, String>{
 String _tr(BuildContext context, String text) => context.isArabic ? (_arabic[text] ?? context.tr(text)) : text;
 
 class CommunityScreen extends StatefulWidget {
-  const CommunityScreen({super.key, required this.onFindPeople, required this.onProjects,
+  const CommunityScreen({super.key, required this.onFindPeople,
     this.onOpenProfile, this.repository, this.avatarUrl, this.onOpenReference, this.authorId, this.postId, this.focusCommentId, this.initialQuery = '', this.savedOnly = false, this.likedOnly = false});
-  final VoidCallback? onFindPeople, onProjects;
+  final VoidCallback? onFindPeople;
   final ValueChanged<String>? onOpenProfile;
   final CommunityRepository? repository;
   final String? avatarUrl;
@@ -467,7 +467,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
               style: theme.textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           ))),
           const SizedBox(width: 8),
-          TextButton(onPressed: () => _comments(post), child: Text(communityCommentCount(post['commentCount'] as int? ?? 0, arabic: context.isArabic))),
+          Text(communityCommentCount(post['commentCount'] as int? ?? 0, arabic: context.isArabic),
+            style: theme.textTheme.bodySmall),
         ]),
         const Divider(height: 1),
         const SizedBox(height: 6),
@@ -629,7 +630,7 @@ Future<void> openCommunityView(BuildContext context, {String? authorId, String? 
   Navigator.of(context).push<void>(MaterialPageRoute(builder: (routeContext) => Scaffold(
     appBar: AppBar(title: Text(_tr(routeContext, savedOnly ? 'Saved posts' : likedOnly ? 'Liked posts' : postId != null ? 'Community post' : authorId != null ? 'Member posts' : 'Community'))),
     body: CommunityScreen(authorId: authorId, postId: postId, focusCommentId:focusCommentId, initialQuery: query, savedOnly: savedOnly, likedOnly: likedOnly,
-      onFindPeople: null, onProjects: null,
+      onFindPeople: null,
       onOpenProfile: (id) => Navigator.of(routeContext).push<void>(MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: id))),
       onOpenReference: (kind, id) async {
         if (kind == 'PROJECT') {

@@ -8,7 +8,7 @@ class EngiBrowseHeading extends StatelessWidget {
   const EngiBrowseHeading({super.key, required this.eyebrow, required this.title,
     required this.subtitle, required this.actions, this.inlineAt = 680, this.compact = false});
   final String eyebrow, title, subtitle;
-  final Widget actions;
+  final Widget? actions;
   final double inlineAt;
   final bool compact;
 
@@ -28,10 +28,12 @@ class EngiBrowseHeading extends StatelessWidget {
       EngiText(subtitle, style: theme.textTheme.bodyMedium?.copyWith(
         color: theme.colorScheme.onSurfaceVariant)),
     ]);
+    final action = actions;
+    if (action == null) return SizedBox(width: double.infinity, child: heading);
     return SizedBox(width: double.infinity, child: area.maxWidth >= inlineAt
-      ? Row(children: [Expanded(child: heading), const SizedBox(width: 24), actions])
+      ? Row(children: [Expanded(child: heading), const SizedBox(width: 24), action])
       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        heading, SizedBox(height: compact ? 8 : 14), actions,
+        heading, SizedBox(height: compact ? 8 : 14), action,
       ]));
   });
 }

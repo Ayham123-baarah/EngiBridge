@@ -378,7 +378,8 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
           }
         },
         itemBuilder: (_) => [
-          const PopupMenuItem(value: 'preview', child: EngiText('Preview project')),
+          if (project.status == 'DRAFT' || project.status == 'REJECTED')
+            const PopupMenuItem(value: 'preview', child: EngiText('Preview project')),
           PopupMenuItem(value: 'edit', child: Text(project.status == 'DRAFT'
             ? 'Continue editing' : 'Edit project')),
           const PopupMenuItem(value: 'team', child: EngiText('Manage team')),
@@ -659,7 +660,7 @@ class HardwareProjectsScreenState extends State<HardwareProjectsScreen> {
         decoration: InputDecoration(
           hintText: 'Search my projects...',
           prefixIcon: const Icon(Icons.search),
-          suffixIcon: IconButton(tooltip: 'Clear project search', onPressed: () {
+          suffixIcon: _search.text.isEmpty ? null : IconButton(tooltip: 'Clear project search', onPressed: () {
             _search.clear();
             unawaited(_load());
           }, icon: const Icon(Icons.close)),

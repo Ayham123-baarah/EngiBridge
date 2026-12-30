@@ -26,7 +26,6 @@ class EngiProductCard extends StatelessWidget {
     this.condition,
     this.onSeller,
     this.sellerAvatarUrl,
-    this.onQuickView,
     this.favorites,
     this.favoriteKey,
   });
@@ -45,7 +44,6 @@ class EngiProductCard extends StatelessWidget {
   final String? condition;
   final VoidCallback? onSeller;
   final String? sellerAvatarUrl;
-  final VoidCallback? onQuickView;
   final FavoritesStore? favorites;
   final String? favoriteKey;
   bool get _hasFavorite => favorites != null && favoriteKey != null;
@@ -307,12 +305,6 @@ class EngiProductCard extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Padding(padding: const EdgeInsets.all(5), child: _photo()),
                 if (_hasFavorite) Positioned(top: 2, right: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
-                if (onQuickView != null) Positioned(top: 2, left: 2, child: IconButton(
-                  tooltip: context.tr('Quick view'), onPressed: onQuickView,
-                  icon: const Icon(Icons.visibility_outlined, size: 18),
-                  style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-                    foregroundColor: Theme.of(context).colorScheme.primary,
-                    minimumSize: const Size(36, 36), tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
               ]))),
             Expanded(child: Padding(padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -353,21 +345,14 @@ class EngiProductCard extends StatelessWidget {
       cardKey: const ValueKey('marketplace-editorial-card'), onTap: onDetails,
       media: ColoredBox(color: Colors.white, child: Stack(fit: StackFit.expand, children: [
         Padding(padding: EdgeInsets.fromLTRB(alignSeller ? 1 : 3,
-          isStudentListing != null || onQuickView != null || _hasFavorite ? (alignSeller ? 28 : 32) : 4,
+          isStudentListing != null || _hasFavorite ? (alignSeller ? 28 : 32) : 4,
           alignSeller ? 1 : 3, alignSeller ? 1 : 3),
           child: _photo()),
         if (isStudentListing != null)
-          PositionedDirectional(start: 7, top: 8, end: (onQuickView == null ? 7 : 43) + (_hasFavorite ? 40 : 0),
+          PositionedDirectional(start: 7, top: 8, end: 7 + (_hasFavorite ? 40 : 0),
             child: Align(alignment: AlignmentDirectional.centerStart, child: _sourceLabel(context))),
         if (_hasFavorite)
           PositionedDirectional(end: 2, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
-        if (onQuickView != null)
-          PositionedDirectional(end: _hasFavorite ? 44 : 2, top: 2, child: IconButton(
-            tooltip: context.tr('Quick view'), onPressed: onQuickView,
-            icon: const Icon(Icons.visibility_outlined, size: 18),
-            style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.surface,
-              foregroundColor: Theme.of(context).colorScheme.primary, minimumSize: const Size(36, 36),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap))),
       ])),
       body: Column(mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -415,21 +400,11 @@ class EngiProductCard extends StatelessWidget {
                   child: _photo(),
                 ),
                 if (isStudentListing != null)
-                  PositionedDirectional(start: 8, top: 7, end: (onQuickView == null ? 8 : 46) + (_hasFavorite ? 44 : 0),
+                  PositionedDirectional(start: 8, top: 7, end: 8 + (_hasFavorite ? 44 : 0),
                     child: Align(alignment: AlignmentDirectional.centerStart,
                       child: _sourceLabel(context))),
                 if (_hasFavorite)
                   PositionedDirectional(end: 3, top: 2, child: FavoriteButton(store: favorites!, productKey: favoriteKey!)),
-                if (onQuickView != null)
-                  PositionedDirectional(end: _hasFavorite ? 47 : 3, top: 2, child: IconButton(
-                    tooltip: context.tr('Quick view'), onPressed: onQuickView,
-                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      foregroundColor: Theme.of(context).colorScheme.primary,
-                      minimumSize: const Size(36, 36),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  )),
               ]),
             ),
           ),
