@@ -71,7 +71,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
     if (currentView == AiToolsView.advisor) {
       content = AiProjectAdvisorScreen(onOpenSource: widget.onOpenSource);
     } else if (currentView == AiToolsView.planner) {
-      content = const ProjectPlannerScreen();
+      content = ProjectPlannerScreen(onOpenSource: widget.onOpenSource);
     } else if (currentView == AiToolsView.compatibility) {
       content = const CompatibilityCheckerScreen();
     } else if (currentView == AiToolsView.identifier) {
@@ -161,7 +161,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ),
 
           Expanded(
-            child: currentView == AiToolsView.list || currentView == AiToolsView.advisor
+            child: currentView == AiToolsView.list || currentView == AiToolsView.advisor || currentView == AiToolsView.planner
                 ? content : EngiPageScroll(centerVertically: true, child: content),
           ),
         ],

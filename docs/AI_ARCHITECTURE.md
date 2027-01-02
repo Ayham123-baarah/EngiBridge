@@ -1,11 +1,12 @@
 # EngiBridge AI architecture and verification
 
-The Project Advisor connects the bilingual Flutter form to the authenticated
-NestJS endpoint and read-only PostgreSQL retrieval. The existing AI Tools
-preview flag controls navigation. Planner, compatibility and identification
-are still previews. The server keeps AI disabled by default.
+The Advisor suggests three ideas. The Planner turns one idea or a student's
+own brief into a schedule and component estimate. Both use authenticated NestJS
+endpoints and read-only PostgreSQL queries. The existing AI Tools preview flag
+controls navigation. Compatibility and identification remain unfinished.
+Server AI stays disabled by default.
 
-## Running and verifying the Advisor
+## Running and verifying the Advisor and Planner
 
 Use an existing development database, a verified test account, and a valid
 local backend configuration. Keep the Gemini key exclusively in the server
@@ -14,11 +15,15 @@ the repository root. These use mock providers, Prisma fixtures and mock HTTP.
 
 ```powershell
 Set-Location backend
+# In a fresh test shell, skip dotenv and generate an ephemeral test signing value.
+$env:DOTENV_CONFIG_PATH = '__offline_no_env__'
+$env:JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 npm.cmd test -- src/ai --pool=threads --maxWorkers=1
 npm.cmd test -- --pool=threads --maxWorkers=1
 npm.cmd run lint
 npm.cmd run build
 Set-Location ..
+flutter test --no-pub test/advisor_test.dart test/planner_test.dart
 flutter test --no-pub --concurrency=3
 flutter analyze --no-pub
 flutter build web --no-pub --dart-define=ENABLE_AI_TOOLS_PREVIEW=true
@@ -52,13 +57,13 @@ the correct public record. Return via AI Tools to revisit the results. Editing
 preferences preserves inputs and never submits automatically. Switch the app
 locale to check RTL labels separately from the answer language.
 
-The client allows 135 seconds for the Advisor HTTP response and keeps the
-ordinary 15-second request setting. This gives the 120-second provider budget
+Both AI routes use 135-second client timeouts for sending and reading.
+Ordinary requests retain their 15-second setting. This gives the 120-second provider budget
 room for retrieval, verification and transport. A slow database or lower
 proxy timeout can still interrupt the request. Neither client nor provider
 automatically retries. Ensure a deployment proxy allows the same interval.
 
-## Grounding and trust boundaries
+## Advisor grounding and shared retrieval
 
 1. The existing JWT guard supplies the verified account. The DTO rejects extra
    keys, including user IDs and prompt options. AI configuration and quota
@@ -207,7 +212,7 @@ production latency or reliability under the defaults.
 - **Identifier (later):** identify user-supplied component images with
   uncertainty and possible alternatives, then retrieve genuine catalog matches.
 
-## Advisor architecture and future Planner extension
+## Shared architecture
 
 ```text
 Flutter AI form/results -> AI repository -> authenticated NestJS AI controller
@@ -226,8 +231,8 @@ Flutter AI form/results -> AI repository -> authenticated NestJS AI controller
                                 match status and source labels
 ```
 
-The Flutter form and result cards use `lib/services/advisor_repository.dart`,
-`lib/models/advisor_result.dart` and the existing `AuthSession`. NestJS owns
+Flutter uses the Advisor and Planner repositories, typed result models
+and the existing `AuthSession`. NestJS owns
 provider configuration, prompt construction and validation in `backend/src/ai/`.
 
 ## AI-01 foundation and deployment guidance
@@ -255,25 +260,140 @@ Verify both languages through Flutter against an authorized development
 database and provider. Evaluate usefulness with human reviewers before making
 claims about recommendation quality.
 
-## Phase AI-03: Planner and data grounding
+## Project Planner
 
-Proposed endpoint `POST /ai/planner`: idea and constraints; return milestones,
-tasks, component types and quantities. Match required parts to actual
-`CatalogComponent` and visible `MarketplaceListing` records using real
-search/taxonomy/specs. Start with bounded deterministic retrieval and improve
-ranking using evaluation; vector search is not a prerequisite.
+### Request and response flow
 
-- Match by canonical database IDs; display the actual product name, current
-  listed price, quantity, condition and destination where known/applicable.
-  Never infer stock for an external catalog supplier.
-- Distinguish exact/possible/no match; let the student confirm substitutions.
-- Recalculate BOM subtotal server-side from priceNis and quantities, not
-  from model arithmetic. Explicitly exclude unavailable or unknown-priced
-  components; label estimates and partial totals. Availability/price can change.
-- Use verified data and existing navigation to view product/project details.
-  Do not automatically create orders, publish projects, contact sellers or
-  mutate any user record. Any draft creation should be an explicit later
-  action through existing APIs and permissions.
+1. Open **AI Tools → Project Planner** or select **Plan this project** on
+   any Advisor result. [The shared form](../lib/screens/ai_project_form.dart)
+   takes a title (120 characters), description (1,200), major, experience,
+   1–52 weeks, 1–10 people, answer language, optional skills, NIS budget
+   and constraints. Advisor prefill copies the chosen title, summary and
+   original preferences, including the available weeks. It leaves interests,
+   citations, account data and the other recommendations behind.
+2. [PlannerRepository](../lib/services/planner_repository.dart) sends an
+   authenticated `POST /ai/planner`. The JWT guard checks the account and
+   session. [The DTO](../backend/src/ai/dto/planner-request.dto.ts) shares
+   Advisor validation and rejects unknown keys. The response is private and
+   uncached. The existing AI service checks enablement, provider, shared
+   quotas and concurrency before starting retrieval.
+3. [PlannerService](../backend/src/ai/planner.service.ts) uses the same
+   bilingual search and public filters described above. The title and
+   description take the place of interests, followed by skills and major.
+   At most 12 screened records enter the prompt as untrusted data under
+   request-local aliases. Gemini gets the brief, server instructions and
+   native JSON schema in one generation call. No automatic retries.
+4. [Server validation](../backend/src/ai/planner-response.ts) checks exact
+   fields, types, lengths, duplicate parts, language cues and common unsafe
+   or commercial claims. Each milestone represents an implementation phase.
+   Its inclusive range starts immediately after the preceding phase. The
+   schedule runs from week 1 to the requested end, with at most eight phases.
+   This makes the displayed duration a planning window. A one-week brief
+   gets one phase. There is one role and responsibility per member. A
+   software plan has an empty BOM, hardware requires an essential part and
+   mixed work needs both software and hardware. Parts have quantities 1–100.
+5. Reject unissued aliases. Recheck up to three cited records against current
+   visibility and label rules. Drop records that disappeared, changed names
+   or became private. In parallel, search public products for the validated
+   BOM. Empty searches are valid. A database failure yields a sanitized
+   `AI_RETRIEVAL_UNAVAILABLE` error. No invented references fill the gaps.
+6. [Flutter checks the response](../lib/models/planner_result.dart) and
+   displays expandable sections, including testing and risk mitigation.
+   Existing shell callbacks open catalog items, marketplace listings and
+   projects. Use the shell's AI Tools navigation to return from the catalog.
+   **Back to project ideas** returns to the original Advisor results.
+   **Edit planning inputs** restores the form and requires an explicit new
+   submission. State lives in memory. Leaving the tool, reloading or signing
+   out can discard it. Leaving a loading screen does not cancel server work.
+
+### How the component estimate works
+
+[The pricing code](../backend/src/ai/planner-cost.ts) runs two bounded reads
+for up to eight requirements, even if the original context contained no
+parts. It reads at most 64 rows per table ordered by ID. Catalog entries
+are public. Marketplace rows must pass the same approved, available, positive
+stock and active verified seller checks as browsing. Only public name, price,
+record kind, destination ID and applicable quantity are returned.
+
+- **Exact** means equal names after Unicode NFKC, case and whitespace
+  normalization. It establishes record identity only. Check ratings,
+  interfaces, dimensions and suitability before selecting any part.
+- **Possible** requires all retained search concepts to match whole tokens
+  in the product name, including bilingual aliases. Substring hits alone
+  are insufficient. **None** means no qualifying record in the sample.
+- Pick one record per requirement. Prefer exact, then sufficient listed
+  quantity, then a known price. Stable ties favor catalog then ID order.
+  This does not optimize for the cheapest item. Catalog stock is unknown.
+  No inventory is reserved. Prices and availability can change.
+- Compute each priced exact line using Prisma Decimal unit price multiplied
+  by quantity. Insufficient listings, unpriced records, possible matches
+  and missing parts have null subtotals. Optional lines can show a price
+  but never enter the required subtotal. With no known essential lines the
+  subtotal is null. A genuine zero price counts. Amounts use two-decimal
+  NIS strings.
+- Subtract the known subtotal from a supplied budget, even when partial.
+  Only a fully priced essential list with a budget gets a fit decision.
+  For example, three sensors at 0.10 NIS use 0.30 of a 10.15 NIS budget.
+  If a required buzzer is missing, the balance after known costs is 9.85
+  NIS, and affordability remains unknown. Labor, shipping, optional parts
+  and other project expenses fall outside this calculation.
+
+### Manual Planner verification
+
+Use the two local commands above only in an authorized development setup.
+Try the following synthetic request through the form.
+
+```json
+{
+  "title": "Water leak alert for a lab bench",
+  "description": "Use a water sensor to detect a leak in a tray, log the time and signal with a buzzer. Demonstrate with a simulated input first.",
+  "major": "Computer Engineering",
+  "experienceLevel": "BEGINNER",
+  "skills": ["Python", "Arduino", "Digital inputs"],
+  "durationWeeks": 6,
+  "teamSize": 2,
+  "budgetNis": 150.50,
+  "constraints": "Use a low-voltage educational kit. Keep electronics dry. No mains wiring. Include a repeatable alarm test.",
+  "language": "en"
+}
+```
+
+Check all six weeks exactly once, two responsibilities, concrete acceptance
+criteria, risks and a hardware list. Compare matched prices, quantities and
+names against opened records. Check the essential subtotal by hand and
+confirm missing parts leave a partial estimate. Results depend on local
+records. Try the same brief with Arabic answers and the Arabic interface.
+Also test a solo software-only simulation, then enter via Advisor and return
+without regenerating ideas. Check light and dark themes and a compact viewport.
+
+### Limits and verification
+
+The search caps and small vocabulary can miss valid products. Technical
+requirements are shown for human review. No automatic electrical check,
+supplier inventory confirmation, order placement or project publication
+occurs. Screening can reject useful technical wording or miss unsafe prose,
+names or incorrect advice. Review suggestions with a supervisor. The larger
+plan may exceed the default provider token or time limit. The diagnostic
+settings above do not guarantee a successful response.
+
+### Automated verification on the Planner working tree
+
+| Offline check | Result |
+|---|---|
+| Backend AI suite including [Planner tests](../backend/src/ai/planner.spec.ts) | 253 passed |
+| Full backend unit suite | 516 passed across 40 files |
+| Backend build and lint | Passed. 15 lint warnings in unchanged files outside AI |
+| [Planner](../test/planner_test.dart) and [Advisor](../test/advisor_test.dart) Flutter tests | 22 passed |
+| Full Flutter suite and analyzer | 302 passed. No analyzer issues |
+| Flutter web build with AI Tools enabled | Passed. Existing secure storage WebAssembly and Cupertino font warnings |
+| Git whitespace checks | Passed for tracked changes and new files |
+
+The focused counts are subsets of the full suites. Tests used mock providers,
+isolated Prisma fixtures and mock HTTP. Flutter tests exercise the three source
+callbacks. Verify the destination pages with real development records during
+manual testing. No live Planner generation or live database search was run.
+Provider schema acceptance, response quality in both languages, latency,
+actual token use and local product coverage still need a live check.
 
 ## Trust and evaluation
 

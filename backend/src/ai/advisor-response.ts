@@ -31,11 +31,11 @@ export interface AdvisorResponse {
   ideas: (AdvisorIdea & { sources: VerifiedSource[] })[];
 }
 
-function invalid(): never {
+export function invalid(): never {
   throw new AiError('AI_INVALID_RESPONSE');
 }
 
-function exactObject(value: unknown, keys: string[]): Record<string, unknown> {
+export function exactObject(value: unknown, keys: string[]): Record<string, unknown> {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -62,7 +62,7 @@ const commerce =
 const inventoryClaim =
   /\b(?:in|out of|no|limited)\s+stock\b|\bstock\b\s*(?:[:=]|\p{N}|is\b|available\b|unavailable\b|remaining\b)|\p{N}+\s*(?:units?|items?)?\s*(?:left|available|in stock)\b|(?:في|نفد|نفاد)\s+المخزون|مخزون\s*(?:[:=\p{N}]|متوفر|محدود)|(?:متوفر|متبقي)\s*\p{N}/iu;
 
-function text(value: unknown, max = 80): string {
+export function text(value: unknown, max = 80): string {
   if (
     typeof value !== 'string' ||
     value.length > max ||

@@ -230,7 +230,7 @@ class AuthApi {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
     // Allow the 120 s provider deadline plus retrieval and network overhead.
-    if (route == '/ai/advisor') {
+    if (route == '/ai/advisor' || route == '/ai/planner') {
       return _sendJson(request, timeout: const Duration(seconds: 135),
           timeoutCode: 'AI_TIMEOUT');
     }

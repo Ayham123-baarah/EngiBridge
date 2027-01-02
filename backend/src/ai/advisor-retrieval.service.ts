@@ -4,7 +4,6 @@ import { publicProjectWhere } from '../projects/project-moderation-policy.js';
 import { publicListingWhere } from '../marketplace/listing-moderation-policy.js';
 import { AiError } from './ai-errors.js';
 import { publicLabel, relevance, searchTerms } from './advisor-search.js';
-import type { AdvisorRequestDto } from './dto/advisor-request.dto.js';
 
 export const contextLimit = 3000;
 const candidateLimit = 24;
@@ -104,7 +103,9 @@ function selectContext(rows: Candidate[], terms: string[][]) {
 export class AdvisorRetrievalService {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
 
-  async retrieve(student: AdvisorRequestDto): Promise<SelectedSource[]> {
+  async retrieve(
+    student: Parameters<typeof searchTerms>[0],
+  ): Promise<SelectedSource[]> {
     const terms = searchTerms(student);
     if (!terms.length) return [];
     const words = terms.flat();

@@ -35,7 +35,7 @@ const generic = new Set([
   'من',
 ]);
 
-function words(value: string) {
+export function words(value: string) {
   return (
     value
       .normalize('NFKC')
@@ -48,7 +48,9 @@ function words(value: string) {
   );
 }
 
-export function searchTerms(student: AdvisorRequestDto) {
+export function searchTerms(
+  student: Pick<AdvisorRequestDto, 'interests' | 'skills' | 'major'>,
+) {
   const groups = new Map<string, string[]>();
   for (const field of [
     ...student.interests,

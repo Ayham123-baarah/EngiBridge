@@ -142,7 +142,7 @@ Future<void> submit(
 
 void main() {
   testWidgets(
-    'only the Advisor gets the longer deadline and late results are ignored',
+    'both AI tools get the longer deadline and late results are ignored',
     (tester) async {
       final pending = Completer<http.Response>();
       final api = AuthApi(client: MockClient((request) => pending.future));
@@ -151,16 +151,23 @@ void main() {
         api.request('GET', '/catalog/components'),
         throwsA(isA<AuthApiException>().having((e) => e.code, 'code', isNull)),
       );
-      final advisor = expectLater(
-        api.request('POST', '/ai/advisor'),
-        throwsA(
-          isA<AuthApiException>().having((e) => e.code, 'code', 'AI_TIMEOUT'),
-        ),
-      );
+      final ai = [
+        for (final route in ['/ai/advisor', '/ai/planner'])
+          expectLater(
+            api.request('POST', route),
+            throwsA(
+              isA<AuthApiException>().having(
+                (e) => e.code,
+                'code',
+                'AI_TIMEOUT',
+              ),
+            ),
+          ),
+      ];
       await tester.pump(const Duration(seconds: 16));
       await ordinary;
       await tester.pump(const Duration(seconds: 120));
-      await advisor;
+      await Future.wait(ai);
       pending.complete(response(fixture()));
       await tester.pump();
       expect(tester.takeException(), isNull);

@@ -14,10 +14,12 @@ class AdvisorResults extends StatelessWidget {
     super.key,
     required this.result,
     required this.onEdit,
+    required this.onPlan,
     this.onOpenSource,
   });
   final AdvisorResult result;
   final VoidCallback onEdit;
+  final ValueChanged<ProjectIdea> onPlan;
   final Future<void> Function(AdvisorSource)? onOpenSource;
 
   @override
@@ -141,15 +143,28 @@ class AdvisorResults extends StatelessWidget {
                 'Verified EngiBridge references',
                 style: theme.textTheme.titleSmall,
               ),
-              for (final source in idea.sources) _source(context, source),
+              for (final source in idea.sources)
+                AiSourceTile(source: source, onOpenSource: onOpenSource),
             ],
+            const SizedBox(height: 12),
+            FilledButton.tonalIcon(
+              onPressed: () => onPlan(idea),
+              icon: const Icon(Icons.assignment_outlined),
+              label: const EngiText('Plan this project'),
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _source(BuildContext context, AdvisorSource source) {
+class AiSourceTile extends StatelessWidget {
+  const AiSourceTile({super.key, required this.source, this.onOpenSource});
+  final AdvisorSource source;
+  final Future<void> Function(AdvisorSource)? onOpenSource;
+  @override
+  Widget build(BuildContext context) {
     final (label, icon) = switch (source.kind) {
       'PROJECT' => ('Project', Icons.folder_outlined),
       'CATALOG' => ('Catalog', Icons.memory),

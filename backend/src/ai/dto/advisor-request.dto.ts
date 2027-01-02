@@ -19,20 +19,11 @@ import { AiError } from '../ai-errors.js';
 export const levels = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
 export type Level = (typeof levels)[number];
 
-export class AdvisorRequestDto {
+export class ProjectPreferences {
   @IsString()
   @MaxLength(100)
   @Matches(/\p{L}/u)
   major!: string;
-
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(6)
-  @ArrayUnique()
-  @IsString({ each: true })
-  @MaxLength(60, { each: true })
-  @Matches(/\p{L}/u, { each: true })
-  interests!: string[];
 
   @IsIn(levels)
   experienceLevel!: Level;
@@ -72,9 +63,26 @@ export class AdvisorRequestDto {
   language!: 'en' | 'ar';
 }
 
-// Check raw keys before transformation can silently discard reserved properties.
+export class AdvisorRequestDto extends ProjectPreferences {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  @Matches(/\p{L}/u, { each: true })
+  interests!: string[];
+}
+
 export function parseAdvisorRequest(body: unknown): AdvisorRequestDto {
-  const dto = new AdvisorRequestDto();
+  return validatePreferences(new AdvisorRequestDto(), body);
+}
+
+// Check raw keys before transformation can silently discard reserved properties.
+export function validatePreferences<T extends ProjectPreferences>(
+  dto: T,
+  body: unknown,
+): T {
   if (
     !body ||
     typeof body !== 'object' ||

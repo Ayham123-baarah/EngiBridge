@@ -4,6 +4,8 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { AdvisorController } from './advisor.controller.js';
 import { AdvisorRetrievalService } from './advisor-retrieval.service.js';
 import { AdvisorService } from './advisor.service.js';
+import { PlannerController } from './planner.controller.js';
+import { PlannerService } from './planner.service.js';
 import { AiConfig } from './ai.config.js';
 import { AiRateLimit } from './ai-rate-limit.js';
 import { AiService } from './ai.service.js';
@@ -12,8 +14,9 @@ import { GeminiProvider } from './providers/gemini.provider.js';
 
 @Module({
   imports: [AuthModule, PrismaModule],
-  controllers: [AdvisorController],
+  controllers: [AdvisorController, PlannerController],
   providers: [
+    PlannerService,
     AdvisorService,
     AdvisorRetrievalService,
     AiConfig,

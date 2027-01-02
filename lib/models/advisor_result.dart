@@ -69,7 +69,7 @@ class ProjectIdea {
         json['sources'],
         0,
         3,
-        (item) => AdvisorSource._(_object(item)),
+        (item) => AdvisorSource.fromJson(_object(item)),
       ) {
     if (!advisorLevels.contains(difficulty) ||
         estimatedWeeks < 1 ||
@@ -84,7 +84,7 @@ class AdvisorSource {
   final String? priceNis;
   final int? quantity;
 
-  AdvisorSource._(Map<String, dynamic> json)
+  AdvisorSource.fromJson(Map<String, dynamic> json)
     : kind = _text(json['kind']),
       id = _text(json['id']),
       name = _text(json['name']),
