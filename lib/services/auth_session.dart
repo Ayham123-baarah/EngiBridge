@@ -229,6 +229,11 @@ class AuthApi {
     if (accessToken != null) {
       request.headers['Authorization'] = 'Bearer $accessToken';
     }
+    // Allow the 120 s provider deadline plus retrieval and network overhead.
+    if (route == '/ai/advisor') {
+      return _sendJson(request, timeout: const Duration(seconds: 135),
+          timeoutCode: 'AI_TIMEOUT');
+    }
     // Email delivery can take longer than an ordinary API request.
     return _sendJson(request, timeout: route == '/auth/verification/send' || route == '/auth/password-reset/request'
         ? const Duration(seconds: 60) : const Duration(seconds: 15));
@@ -236,6 +241,7 @@ class AuthApi {
 
   Future<Map<String, dynamic>> _sendJson(http.BaseRequest request, {
     Duration timeout = const Duration(seconds: 15),
+    String? timeoutCode,
   }) async {
     try {
       final streamed = await _client.send(request).timeout(timeout);
@@ -264,7 +270,7 @@ class AuthApi {
     } on AuthApiException {
       rethrow;
     } on TimeoutException {
-      throw const AuthApiException('Server timed out. Please try again.');
+      throw AuthApiException('Server timed out. Please try again.', code: timeoutCode);
     } on http.ClientException {
       throw const AuthApiException('Cannot reach the server. Check the API URL.');
     }

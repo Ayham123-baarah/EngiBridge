@@ -6,7 +6,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateListingDto } from './dto/create-listing.dto.js';
 import { EditListingDto } from './dto/edit-listing.dto.js';
-import { reportHiddenListingReason } from './listing-moderation-policy.js';
+import { publicListingWhere, reportHiddenListingReason } from './listing-moderation-policy.js';
 import { ReviewListingDto } from './dto/review-listing.dto.js';
 import { randomUUID } from 'node:crypto';
 import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
@@ -26,8 +26,7 @@ export class MarketplaceService {
 
   async approved() {
     const rows = await this.prisma.marketplaceListing.findMany({
-      where: { status: ListingStatus.APPROVED, availability: ListingAvailability.AVAILABLE,
-        quantityAvailable:{gt:0},seller:{status:'ACTIVE',emailVerifiedAt:{not:null}} },
+      where: publicListingWhere,
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, title: true, description: true, priceIls: true,

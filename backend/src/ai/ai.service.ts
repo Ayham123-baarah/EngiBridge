@@ -8,6 +8,11 @@ import {
   type StructuredResponse,
 } from './providers/ai-provider.js';
 
+type PreparePrompt = () => Promise<{
+  prompt: string;
+  response: StructuredResponse;
+}>;
+
 @Injectable()
 export class AiService {
   constructor(
@@ -20,7 +25,7 @@ export class AiService {
   // and construct prompts server-side from their validated inputs.
   async generate(
     userId: string,
-    prompt: string,
+    input: string | PreparePrompt,
     response?: StructuredResponse,
   ): Promise<string> {
     if (!this.config.enabled) throw new AiError('AI_DISABLED');
@@ -29,16 +34,22 @@ export class AiService {
     if (
       !userId.trim() ||
       userId.length > 128 ||
-      !prompt.trim() ||
-      prompt.length > 16_000
+      (typeof input === 'string' && (!input.trim() || input.length > 16_000))
     ) {
       throw new AiError('AI_INVALID_REQUEST');
     }
     return this.limits.run(userId, async () => {
       try {
-        const result = response
-          ? await provider.generate(prompt, response)
-          : await provider.generate(prompt);
+        // Defer retrieval until configuration, identity and quota checks pass.
+        const prepared =
+          typeof input === 'string'
+            ? { prompt: input, response }
+            : await input();
+        if (!prepared.prompt.trim() || prepared.prompt.length > 16_000)
+          throw new AiError('AI_INVALID_REQUEST');
+        const result = prepared.response
+          ? await provider.generate(prepared.prompt, prepared.response)
+          : await provider.generate(prepared.prompt);
         if (
           typeof result !== 'string' ||
           !result.trim() ||

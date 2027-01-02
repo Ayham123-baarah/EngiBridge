@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { memberPhotoSelect, presentMember } from '../auth/member-identity.js';
 import { Prisma, ProjectStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { publicProjectWhere as publicWhere } from './project-moderation-policy.js';
 import type { CreateProjectDto, EditProjectDto, ProjectListQuery, ProjectCommentDto, ProjectCommentQuery } from './dto/project.dto.js';
 
 import type { CommunityReportDto } from '../community/community.dto.js';
@@ -35,11 +36,6 @@ function presentProject<T extends { owner: PublicMember; members: { user: Public
   return { ...rest, owner: presentMember(owner),
     members: members.flatMap(({ user }) => user ? [{ user: presentMember(user) }] : []) };
 }
-
-const publicWhere: Prisma.ProjectWhereInput = {
-  status: ProjectStatus.APPROVED, archivedAt: null, publishedAt: { not: null },
-  owner: { status: 'ACTIVE', emailVerifiedAt: { not: null } },
-};
 
 // Keep social interactions consistent with the community's mutual block policy.
 const visibleLiker = (actor: string): Prisma.UserWhereInput => ({

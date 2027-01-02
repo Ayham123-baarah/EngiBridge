@@ -2,6 +2,7 @@ import '../l10n/engi_localization.dart';
 
 import 'package:flutter/material.dart';
 import '../design_system/widgets/engi_page_scroll.dart';
+import '../models/advisor_result.dart';
 
 import 'ai_project_advisor_screen.dart';
 import 'project_planner_screen.dart';
@@ -17,8 +18,9 @@ enum AiToolsView {
 }
 
 class AiToolsScreen extends StatefulWidget {
-  const AiToolsScreen({super.key, this.initialView = AiToolsView.list, this.searchQuery = ''});
+  const AiToolsScreen({super.key, this.initialView = AiToolsView.list, this.searchQuery = '', this.onOpenSource});
 
+  final Future<void> Function(AdvisorSource)? onOpenSource;
   final AiToolsView initialView;
   final String searchQuery;
 
@@ -67,7 +69,7 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
     Widget content;
 
     if (currentView == AiToolsView.advisor) {
-      content = const AiProjectAdvisorScreen();
+      content = AiProjectAdvisorScreen(onOpenSource: widget.onOpenSource);
     } else if (currentView == AiToolsView.planner) {
       content = const ProjectPlannerScreen();
     } else if (currentView == AiToolsView.compatibility) {
@@ -159,7 +161,8 @@ class _AiToolsScreenState extends State<AiToolsScreen> {
             ),
 
           Expanded(
-            child: currentView == AiToolsView.list ? content : EngiPageScroll(centerVertically: true, child: content),
+            child: currentView == AiToolsView.list || currentView == AiToolsView.advisor
+                ? content : EngiPageScroll(centerVertically: true, child: content),
           ),
         ],
       ),

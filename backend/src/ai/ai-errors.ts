@@ -3,6 +3,10 @@ import { HttpException } from '@nestjs/common';
 const failures = {
   AI_DISABLED: [503, 'AI is disabled.'],
   AI_UNAVAILABLE: [503, 'AI is temporarily unavailable.'],
+  AI_RETRIEVAL_UNAVAILABLE: [
+    503,
+    'Advisor sources are temporarily unavailable.',
+  ],
   AI_PROVIDER_LIMITED: [503, 'AI provider capacity is temporarily limited.'],
   AI_TIMEOUT: [504, 'AI request timed out.'],
   AI_INVALID_RESPONSE: [502, 'AI returned an invalid or incomplete response.'],

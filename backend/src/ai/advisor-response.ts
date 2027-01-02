@@ -1,5 +1,11 @@
 import { AiError } from './ai-errors.js';
-import { componentLimit, ideaCount, phraseLimit } from './advisor-schema.js';
+import {
+  componentLimit,
+  ideaCount,
+  phraseLimit,
+  citationLimit,
+} from './advisor-schema.js';
+import type { VerifiedSource } from './advisor-retrieval.service.js';
 import {
   levels,
   type AdvisorRequestDto,
@@ -20,8 +26,9 @@ export interface AdvisorIdea {
 
 export interface AdvisorResponse {
   language: AdvisorRequestDto['language'];
-  grounded: false;
-  ideas: AdvisorIdea[];
+  grounded: boolean;
+  groundingStatus: 'VERIFIED_REFERENCES' | 'CONTEXT_ONLY' | 'NO_MATCHES';
+  ideas: (AdvisorIdea & { sources: VerifiedSource[] })[];
 }
 
 function invalid(): never {
@@ -40,8 +47,8 @@ function exactObject(value: unknown, keys: string[]): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-// No record references or commerce fields in this phase. Also reject obvious
-// attempts to place links, identifiers or marketplace claims in free text.
+// References and commerce data belong only in server-resolved sources.
+// Reject obvious links, identifiers and marketplace claims in free text.
 // Exempt standalone framework names only during domain detection. A host
 // prefix, domain suffix, URL path or scheme must still trigger rejection.
 const framework =
@@ -69,6 +76,7 @@ function text(value: unknown, max = 80): string {
     link.test(clean.replace(framework, 'framework')) ||
     markup.test(clean) ||
     recordReference.test(clean) ||
+    /\b[PCM]\d+\b/.test(clean) ||
     commerce.test(clean) ||
     inventoryClaim.test(clean)
   )
@@ -84,7 +92,11 @@ function list(value: unknown, min = 1, max = phraseLimit): string[] {
   return items;
 }
 
-function parseIdea(value: unknown, student: AdvisorRequestDto): AdvisorIdea {
+function parseIdea(
+  value: unknown,
+  student: AdvisorRequestDto,
+  hasContext: boolean,
+) {
   const idea = exactObject(value, [
     'title',
     'summary',
@@ -95,7 +107,15 @@ function parseIdea(value: unknown, student: AdvisorRequestDto): AdvisorIdea {
     'componentTypes',
     'challenges',
     'risks',
+    ...(hasContext ? ['sourceAliases'] : []),
   ]);
+  const aliases: unknown = hasContext ? idea.sourceAliases : [];
+  if (!Array.isArray(aliases) || aliases.length > citationLimit) invalid();
+  const sourceAliases = aliases.map((alias: unknown) => {
+    if (typeof alias !== 'string' || !/^[PCM][1-9]\d{0,2}$/.test(alias))
+      invalid();
+    return alias;
+  });
   const difficulty = levels.find((level) => level === idea.difficulty);
   const weeks = idea.estimatedWeeks;
   if (
@@ -121,13 +141,15 @@ function parseIdea(value: unknown, student: AdvisorRequestDto): AdvisorIdea {
     componentTypes: list(idea.componentTypes, 0, componentLimit),
     challenges: list(idea.challenges),
     risks: list(idea.risks),
+    sourceAliases: [...new Set(sourceAliases)],
   };
 }
 
 export function parseAdvisorResponse(
   output: string,
   student: AdvisorRequestDto,
-): AdvisorResponse {
+  hasContext: boolean,
+) {
   if (output.length > 12_000) invalid();
   let data: unknown;
   try {
@@ -137,7 +159,7 @@ export function parseAdvisorResponse(
   }
   const { ideas } = exactObject(data, ['ideas']);
   if (!Array.isArray(ideas) || ideas.length !== ideaCount) invalid();
-  const parsed = ideas.map((idea) => parseIdea(idea, student));
+  const parsed = ideas.map((idea) => parseIdea(idea, student, hasContext));
   for (const field of ['title', 'summary'] as const) {
     const distinct = new Set(
       parsed.map((idea) =>
@@ -146,5 +168,5 @@ export function parseAdvisorResponse(
     );
     if (distinct.size !== ideaCount) invalid();
   }
-  return { language: student.language, grounded: false, ideas: parsed };
+  return parsed;
 }

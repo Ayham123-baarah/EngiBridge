@@ -3,6 +3,7 @@ import { levels } from './dto/advisor-request.dto.js';
 export const ideaCount = 3;
 export const componentLimit = 6;
 export const phraseLimit = 3;
+export const citationLimit = 3;
 
 function phrases(minItems: number, maxItems: number) {
   return { type: 'array', minItems, maxItems, items: { type: 'string' } };
@@ -10,7 +11,7 @@ function phrases(minItems: number, maxItems: number) {
 
 // Only the model-authored fields belong here. The server supplies language
 // and grounding status after independently checking the response.
-export function advisorSchema(durationWeeks: number) {
+export function advisorSchema(durationWeeks: number, aliases: string[] = []) {
   const properties = {
     title: { type: 'string' },
     summary: { type: 'string' },
@@ -21,6 +22,16 @@ export function advisorSchema(durationWeeks: number) {
     componentTypes: phrases(0, componentLimit),
     challenges: phrases(1, phraseLimit),
     risks: phrases(1, phraseLimit),
+    ...(aliases.length
+      ? {
+          sourceAliases: {
+            type: 'array',
+            minItems: 0,
+            maxItems: citationLimit,
+            items: { type: 'string', enum: aliases },
+          },
+        }
+      : {}),
   };
   return {
     type: 'object',

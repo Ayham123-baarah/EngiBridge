@@ -133,6 +133,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   String? _catalogComponentId;
   AccountSection _accountSection = AccountSection.overview;
   AiToolsView _initialAiView = AiToolsView.list;
+  int _toolSelection = 0;
   final _headerSearch = TextEditingController();
   final _marketSearch = EngiContextSearch('Search components...');
   final _projectsSearch = EngiContextSearch('Search projects...');
@@ -426,6 +427,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _toolsSearch.controller.clear();
     _toolsQuery.value = '';
     setState(() {
+      _toolSelection++;
       _initialAiView = view;
       _catalogQuery = '';
       _catalogComponentId = null;
@@ -763,7 +765,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       TickerMode(enabled: detail == null, child: ExcludeFocus(excluding: detail != null,
         child: EngiWorkspaceStack(
           key: _workspaceKey, index: currentIndex, pageCount: _titles.length,
-          retainedIndices: const {0, 1, 2}, pageBuilder: _page))),
+          retainedIndices: const {0, 1, 2, 3}, pageBuilder: _page))),
       if (detail != null) HardwareProjectOverview(
         key: ValueKey('shell-project-${detail.$1.id}-${detail.$2}-${_focusProjectComment==null ? '' : _focusProjectRequest}'),
         focusCommentId:_focusProjectComment,focusParentId:_focusProjectParent,
@@ -842,11 +844,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           }
         }),
       _ => ValueListenableBuilder<String>(valueListenable: _toolsQuery,
-        builder: (_, query, _) => AiToolsScreen(initialView: _initialAiView, searchQuery: query)),
+        builder: (_, query, _) => AiToolsScreen(initialView: _initialAiView, searchQuery: query,
+          onOpenSource: (source) async {
+            if (source.kind == 'PROJECT') {
+              final owner = authSession.user;
+              final version = navigationVersion;
+              final project = await const HardwareProjectsRepository().detail(source.id);
+              if (mounted && identical(owner, authSession.user) && currentIndex == 3 &&
+                  version == navigationVersion) {
+                _openProjectDetail(project, false);
+              }
+            } else {
+              _openCatalogComponent(source.kind == 'MARKETPLACE' ? 'listing:${source.id}' : source.id);
+            }
+          })),
     };
     if (index <= 2) return page;
     return TweenAnimationBuilder<double>(
-      key: ValueKey<int>(navigationVersion),
+      key: index == 3 ? ValueKey((authSession.user?.id, _toolSelection)) : ValueKey<int>(navigationVersion),
       tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1.0 : .86, end: 1.0),
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOut,

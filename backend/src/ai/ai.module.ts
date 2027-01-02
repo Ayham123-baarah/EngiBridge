@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { AdvisorController } from './advisor.controller.js';
+import { AdvisorRetrievalService } from './advisor-retrieval.service.js';
 import { AdvisorService } from './advisor.service.js';
 import { AiConfig } from './ai.config.js';
 import { AiRateLimit } from './ai-rate-limit.js';
@@ -14,6 +15,7 @@ import { GeminiProvider } from './providers/gemini.provider.js';
   controllers: [AdvisorController],
   providers: [
     AdvisorService,
+    AdvisorRetrievalService,
     AiConfig,
     {
       provide: AI_PROVIDER,
